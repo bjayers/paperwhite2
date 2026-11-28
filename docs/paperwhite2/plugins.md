@@ -911,18 +911,25 @@ list's last two entries); the debug menu's Time of day override changes harsh su
   none, placed before the camera each frame and held between animation frames 6 and 16 on a slow cosine (about 7
   seconds a pulse in DeSmuME), so it pulses. A building exit's own flare is left to play.
 - Evening: the evening flare (flare 4), pulsing; no shimmer.
-- Night: **embers**, the weather's OBJs at priority 3 as the snow's flakes (so the place name banner and the message
-  boxes draw over them): the diamond dust's speck cells (archive 0x37 members 0x19-0x1c) with the particles' palette
-  replaced by four ember shades (`WeatherTask_SetParticlePalette`); one every 4 frames, each living 45-85 frames,
-  rising 0.6-1.5 px a frame with a sine sway of 2-3 px and fading through its shape's cells from yellow to dim red
-  (`Ember_Move`, a new routine: the specks' own move never sets the position, a `// BUG:` of the original).
+- Night: **motes of light** (since 2026-11-28; first embers, which read as autumn leaves), the weather's OBJs at
+  priority 3 as the snow's flakes (so the place name banner and the message boxes draw over them). Round points with a
+  warm white core and a gold halo, the glow as opaque pixels brighter than the night around them (no blending: the
+  blend registers are the menus' and the banner's): three sizes (a 1-pixel core 5 pixels across with its halo, a
+  plus-shaped core 5 across, a 3x3 core 7 across; half small, three in eight medium, one in eight large), each in two
+  halos (the twinkle: a mote swaps halos every 8-15 frames) and four brightness levels, 24 tiles that
+  `Mote_DrawCells` draws from rings (`sMoteRings`, squared distances from the middle pixel) over the diamond dust's
+  speck tiles (archive 0x37 members 0x19-0x1c, whose 24 cells it keeps; `WeatherTask_WriteParticleChars`), on six
+  light colours from (31,31,28) to (22,16,8) (`WeatherTask_SetParticlePalette`); a dimmer level shifts every ring a
+  colour down and drops what passes the last. One every 4 frames, each living 45-85
+  frames, rising 0.6-1.5 px a frame with a sine sway of 2-3 px, lighting up and fading through the levels
+  (`Mote_Move`, a new routine: the specks' own move never sets the position, a `// BUG:` of the original).
 - Code: the weather in overlay 75 with the particle weathers (`src/paperwhite2/ov075/paperwhite2_harsh_sun.c`); the
   shimmer and the flare in overlay 36 (`src/paperwhite2/ov036/paperwhite2_harsh_sun_field.c`), driven by the strength
   the weather sets (`PaperWhite2_HarshSun_SetLevel`, faded over 60 frames in and 40 out) and updated each frame from
   `fieldmap.c`'s `FieldG3D_Update` after the lens flare's own update. The weather's exit (also when the field closes)
   removes the HBlank task and writes BG0's offset back to 0; `PaperWhite2_HarshSun_FieldEnd`, before the field frees
   its 3D objects, does the same and frees the flare. `weather_task.c` gains `WeatherTask_GetSeason` and
-  `WeatherTask_SetParticlePalette`.
+  `WeatherTask_SetParticlePalette` and `WeatherTask_WriteParticleChars`.
 - Battle: sun (`ConvFieldWeatherToBtl`), so the battle starts with the vanilla sun animation and "The sunlight turned
   harsh!"; every sun rule follows. The battle is lit by harsh sun's light file: `FieldLightStatus_Get` gets the
   battle's own weather (a `BTL_WEATHER_*`, which the original reads as a field weather's index), and sun now takes

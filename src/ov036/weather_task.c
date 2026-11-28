@@ -476,7 +476,7 @@ u16 WeatherTask_GetSeason(WeatherTask *task) {
     return task->season;
 }
 
-// Paper White 2: replaces the particles' palette with a palette of 16 colours, harsh sun's embers' (32 bytes, kept
+// Paper White 2: replaces the particles' palette with a palette of 16 colours, harsh sun's motes' (32 bytes, kept
 // until the copy is done)
 void WeatherTask_SetParticlePalette(WeatherTask *task, const GXRgb *colors) {
     NNSG2dPaletteData palette;
@@ -487,6 +487,13 @@ void WeatherTask_SetParticlePalette(WeatherTask *task, const GXRgb *colors) {
         palette.szByte = 16 * sizeof(GXRgb);
         palette.pRawData = (void *)colors;
         ClActSys_ReplacePlttData(task->res.palette, &palette, 1);
+    }
+}
+
+// Paper White 2: writes size bytes of tiles over the particles' characters from offset, harsh sun's motes' art
+void WeatherTask_WriteParticleChars(WeatherTask *task, void *src, u32 size, u32 offset) {
+    if (task->res.loaded) {
+        ClActSys_WriteCharData(task->res.chars, src, size, offset, CLACT_VRAM_MAIN);
     }
 }
 #endif

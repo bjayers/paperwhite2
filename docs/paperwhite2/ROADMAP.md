@@ -29,7 +29,7 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
 | Fairy type | Done |
 | Entralink roguelike (the Entree) | Built and playtested; screens' art, C-Gear run display and reaching it in play left |
 | Roaming legendaries | Phase 1 built (roaming, encounters, weather, debug menu), with harsh sun and the dry thunderstorm; DexNav page, gate board, editor, story left |
-| Harsh sun and the dry thunderstorm (new field weathers) | Built 2026-11-27; the user's look check and the 3DS shimmer check left |
+| Harsh sun and the dry thunderstorm (new field weathers) | Built 2026-11-27, night embers made motes of light 2026-11-28; the user's look check and the 3DS shimmer check left |
 | Final wireless removal | Started: 9 wireless-only screens are shells; the final pass at the end |
 | Move and ability effect designer | Later |
 

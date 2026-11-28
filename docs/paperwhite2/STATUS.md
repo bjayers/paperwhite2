@@ -2,6 +2,19 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-11-28: Harsh sun's night motes (ROM session)
+
+- **Changed** (plugins.md "Harsh sun and the dry thunderstorm", design/harsh-sun.md section 13): harsh sun's night
+  embers, which looked like autumn leaves, are round **motes of light**: a warm white core in a gold halo (opaque
+  pixels, no blending), three sizes, each twinkling between two halo sizes and fading through four levels; the same
+  rise, sway, number and timing. `src/paperwhite2/ov075/paperwhite2_harsh_sun.c` draws the 24 tiles over the specks'
+  at the weather's start (`WeatherTask_WriteParticleChars`, new in `weather_task.c`).
+- **Tested** in py-desmume on a save copy, Route 19 at night (`Pokemon Paper White\harsh_sun\motes_*`: the embers
+  before, the motes after, the motes under the debug menu's message box, a still side by side). Hack build clean,
+  `verify_dsi_rom.py` intact; the plain build is untouched (the change is in `PAPERWHITE2` code only).
+- **Next:** the user's look check (colours, sizes and twinkle are `sMotePalette`, `sMoteRings` and the `MOTE_*`
+  defines).
+
 ## 2026-11-27: Harsh sun and the dry thunderstorm (ROM session)
 
 - **Built** (design/harsh-sun.md section 13, plugins.md "Harsh sun and the dry thunderstorm"): `WEATHER_HARSH_SUN`

@@ -10,8 +10,8 @@
 // - morning and day: a warm, bright light, a 1-pixel heat shimmer on the far part of the scene (the lines above the
 //   player) and the vanilla lens flare, slowly pulsing;
 // - evening: the light's orange and the evening lens flare, pulsing;
-// - night: a warm night light and embers, small specks that rise, sway and fade, drawn as the snow's are (the weather's
-//   OBJs at the lowest priority, under the place name banner and the message boxes).
+// - night: a warm night light and motes of light, small round glowing points that rise, sway, twinkle and fade, drawn
+//   as the snow's are (the weather's OBJs at the lowest priority, under the place name banner and the message boxes).
 // The light is harsh sun's own weather light file (HARSH_SUN_LIGHT_FILE of ARCID_LIGHTS_BATTLE), which a battle in it
 // uses too. In battle harsh sun is sun (ConvFieldWeatherToBtl), and Sunny Day or Drought leave it in the field for a
 // while (paperwhite2/battle_weather.h); for encounters it is clear (paperwhite2/weather_groups.h).

@@ -386,6 +386,15 @@ this note's plan changed:
 - **Also found:** Sweet Scent works only in weather 0, so harsh sun is let through there too, as it is clear for
   encounters.
 
+**Motes of light (2026-11-28):** the user found the embers looked like autumn leaves (not round, no glow) and wanted
+harsh sun's night supernatural: little round motes of light rising, with a glow. The embers became motes (plugins.md):
+round points drawn at run time over the specks' tiles, a warm white core in a gold halo of opaque pixels (the blend
+registers are shared with the menus and the banner), three sizes, a twinkle between two halo sizes per mote and four
+brightness levels for the fade, on warm white and gold colours instead of orange and red. The halo's colours are
+lighter than the warm night's ground (about (22,16,12) on Route 19's path, (2,9,8) in the trees), so they read as glow
+rather than as a dark rim; the dimmest is about the ground's own, so a fading mote melts into it. The movement, number
+and timing are the embers' (`built_*` → `motes_*` in the same folder).
+
 **Left for the user:** the look (the light's strength by period, the shimmer's lines and speed, the pulse, the embers'
 number and colours are all constants or data: `paperwhite2_harsh_sun_field.c`'s and `paperwhite2_harsh_sun.c`'s
 defines, `010.json`); the shimmer on the 3DS and in melonDS (per-line BG0 scroll, and the backdrop's single column at
