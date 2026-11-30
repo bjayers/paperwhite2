@@ -13,7 +13,7 @@ import { markSprite, saveSprite } from "../server/spriteEditor.ts";
 import { readIndexedPng } from "../src/modules/palettes/png.ts";
 import { History, ICON_SLOTS, brushPixels, canonicalIcon, clearedPixels, fill, framesOf, iconFiles, iconKeyOf, indexColour,
   linePixels, markSets, matchesFilter, paint, paintIndex, readReview, replaceIndex, sheetKey, spriteColours, stepKey, swatchOfIndex, toHex,
-  viewPalettes, type Rgb, type Sprite } from "../src/modules/spriteeditor/model.ts";
+  viewPalettes, applyMapping, currentRemap, mappingState, suggestMapping, usedIndices, type Rgb, type Sprite } from "../src/modules/spriteeditor/model.ts";
 
 const REPO = resolve(import.meta.dirname, "../..");
 
@@ -257,4 +257,24 @@ test("saving an icon and a sheet round-trips through sprite_edit.py", async () =
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("Revert to vanilla: used colours, suggestions, merges and applying a mapping", () => {
+  // Vanilla colours 1, 2 and 3 (3 twice); the current remap merged 1 and 2 into 5 and split 3 into 6 and 7
+  const vanilla: Sprite = { width: 4, height: 2, pixels: Uint8Array.from([0, 1, 2, 3, 3, 3, 1, 0]) };
+  const now: Sprite = { width: 4, height: 2, pixels: Uint8Array.from([0, 5, 5, 6, 7, 6, 5, 0]) };
+  assert.deepEqual(usedIndices(vanilla.pixels), [{ index: 1, count: 2 }, { index: 2, count: 1 }, { index: 3, count: 3 }]);
+  assert.deepEqual(currentRemap(vanilla, now).get(3), [{ index: 6, count: 2 }, { index: 7, count: 1 }]);
+  // Only an unambiguous colour is suggested: 1 and 2 (both 5, a merge the table will flag), not the split 3
+  assert.deepEqual([...suggestMapping(vanilla, now)], [[1, 5], [2, 5]]);
+  assert.equal(suggestMapping(vanilla, { ...now, width: 2 }).size, 0);
+  const used = [1, 2, 3];
+  let state = mappingState(used, new Map([[1, 5], [2, 5]]));
+  assert.deepEqual(state.unmapped, [3]);
+  assert.deepEqual([...state.duplicates], [[5, [1, 2]]]);
+  state = mappingState(used, new Map([[1, 5], [2, 4], [3, 6]]));
+  assert.equal(state.unmapped.length + state.duplicates.size, 0);
+  // Applying keeps 0 at 0 and re-indexes the rest; an unmapped colour takes the given marker
+  assert.deepEqual([...applyMapping(vanilla.pixels, new Map([[1, 5], [2, 4], [3, 6]]))], [0, 5, 4, 6, 6, 6, 5, 0]);
+  assert.deepEqual([...applyMapping(vanilla.pixels, new Map([[1, 5]]), 16)], [0, 5, 16, 16, 16, 16, 5, 0]);
 });

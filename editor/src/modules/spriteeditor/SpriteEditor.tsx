@@ -16,6 +16,7 @@ import { fromHex, parsePal, snap, toHex as rgbHex, writePal } from "../palettes/
 import { readIndexedPng } from "../palettes/png.ts";
 import { paletteOf } from "../palettes/sheetColors.ts";
 import type { ToolProps } from "../types.ts";
+import { RevertToVanilla } from "./RevertToVanilla.tsx";
 import { SpriteCanvas, type Backdrop } from "./SpriteCanvas.tsx";
 import { GREYS, History, ICON_SLOTS, REVIEW_FILE, REVIEW_FILTERS, SHEET_FRAME_NAMES, brushPixels, canonicalIcon, emptyReview, fill, framesOf,
   iconFiles, iconKeyOf, indexColour, linePixels, markSets, matchesFilter, paint, paintIndex, readReview, replaceIndex, sameSnapshot, sameSwatch,
@@ -160,6 +161,7 @@ export function SpriteEditor({ constants }: ToolProps) {
   const [saving, setSaving] = useState(false);
   const [editColour, setEditColour] = useState<string | null>(null);
   const [epoch, setEpoch] = useState(0);
+  const [reverting, setReverting] = useState(false);
   // The Game tone view of an icon (icon_tone.json's tone, as the build applies it when enabled)
   const [gameTone, setGameTone] = useState(true);
   const [toneParams, setToneParams] = useState<ToneParams | null>(null);
@@ -410,6 +412,15 @@ export function SpriteEditor({ constants }: ToolProps) {
     return { points: tool === "fill" ? [[x, y] as [number, number]] : brushPixels(x, y, brush, area), colour };
   };
 
+  // Revert to vanilla: the re-indexed vanilla sheet replaces the pixels, one undoable step
+  const applyRevert = (pixels: Uint8Array) => {
+    if (!current) return;
+    history.current.push(current);
+    change({ pixels, slots: [] });
+    setReverting(false);
+    setMessage({ text: "Reverted to the vanilla sheet on the battle palette (Undo restores the previous pixels; Save writes it)", error: false });
+  };
+
   const undo = () => { if (current) { const s = history.current.undo(current); if (s) change(s); } };
   const redo = () => { if (current) { const s = history.current.redo(current); if (s) change(s); } };
 
@@ -471,7 +482,7 @@ export function SpriteEditor({ constants }: ToolProps) {
 
   // Keys while the page is shown (not in a text field)
   useEffect(() => {
-    if (!toolActive) return;
+    if (!toolActive || reverting) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return;
@@ -533,6 +544,10 @@ export function SpriteEditor({ constants }: ToolProps) {
 
   return (
     <div className="se-page">
+      {reverting && loaded?.vanilla && sprite && (
+        <RevertToVanilla vanilla={loaded.vanilla} current={sprite} battle={battle?.sprite ?? null} normal={loaded.normal} shiny={loaded.shiny}
+                         onApply={applyRevert} onClose={() => setReverting(false)} />
+      )}
       <div className="se-head">
         <h2>Sprite Editor</h2>
         <span className={`se-status${dirty ? " dirty" : ""}`}>{status}</span>
@@ -675,6 +690,11 @@ export function SpriteEditor({ constants }: ToolProps) {
               </div>
               {tool === "replace" && <label className="se-inline" title="Replace in every frame, not only the one shown">
                 <input type="checkbox" checked={replaceAll} onChange={(e) => setReplaceAll(e.target.checked)} /> All frames</label>}
+              {loaded?.layout === "sheet" && loaded.linked && (
+                <button onClick={() => setReverting(true)} disabled={!loaded.vanilla}
+                        title={loaded.vanilla ? "Re-map the sheet from before the battle-palette remap onto the battle palette by hand, colour by colour" : loaded.vanillaNote}>
+                  Revert to vanilla…</button>
+              )}
               <button onClick={undo} disabled={!history.current.canUndo} title="Ctrl+Z">Undo</button>
               <button onClick={redo} disabled={!history.current.canRedo} title="Ctrl+Y">Redo</button>
             </div>

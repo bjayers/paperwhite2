@@ -789,6 +789,20 @@ the game doesn't build from yet), or of one of its walking or follower sheets, b
   palette colour (with a warning).
 - **Icon rules:** an icon has 13 battle slots plus the two outline greys, and only the transparent swatch clears a
   pixel.
+- **Revert to vanilla…** (a walking or follower sheet on the battle palette, in the Sheet section's actions): a modal
+  that re-maps the sheet as it was before the battle-palette remap (from git, as the "before the remap" reference)
+  onto the battle palette by hand, so colours the generated remap merged can be told apart again
+  (`RevertToVanilla.tsx`; logic in `model.ts`). **Left:** the vanilla sheet's frames in their own colours (a checkbox
+  fades all but the selected colour) and the battle sprite with the palette's swatches (large chip normal, small chip
+  shiny); clicking a battle pixel or a swatch sets the selected row's index, then moves on to the next unmapped row.
+  **Middle:** a row per original colour (swatch, index, pixel count) with an arrow to its battle index; the selected
+  row shows what the current remap made of its pixels. Transparent stays 0. **Suggestions:** a row starts with the
+  index the current remap gave *all* of that colour's pixels (marked "suggested" until chosen by hand; "Use
+  suggestions" refills after Clear all); a colour the remap split starts unmapped. **Right:** a live preview in the
+  normal and shiny palettes (unmapped colours magenta). **Safety:** two colours on one index are flagged on both rows
+  ("merged: also #N") and Apply needs a ticked "on purpose" box; Apply is disabled until every colour is mapped (and
+  while the sizes differ). **Apply** replaces the sheet's pixels as one undoable step (Undo restores them; Save writes
+  as usual). Sheets have no fixed slots (that is the icon's 13 + 2 greys), so any of the 15 indices is allowed.
 - **Review marks** (`res/paperwhite2/sprite_review.json`, kept apart for icons and for walking/follower sheets):
   hand-edited, set by any save that changes a sprite, and checked, the **Mark checked** toggle (C) for a pass over
   every sprite, with each kind's progress. The species picker shows them, **Show** filters by them (All, Not checked,

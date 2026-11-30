@@ -349,3 +349,65 @@ export function replaceIndex(binding: Binding, swatch: Swatch, snapshot: Snapsho
   const after = { pixels, slots };
   return sameSnapshot(after, snapshot) ? { points: [], index: from, after: snapshot } : { points, index: r.index, after };
 }
+
+// ---------------------------------------------------------------- Revert to vanilla (re-mapping a sheet by hand)
+
+/** A mapping of the vanilla sheet's colours onto battle-palette indices: original index -> battle index (1-15).
+ * Index 0 is transparent and never in it: it stays 0. */
+export type ColourMapping = Map<number, number>;
+
+/** The indices of a sheet's pixels with their pixel counts, transparent (0) left out, in index order. */
+export function usedIndices(pixels: Uint8Array): { index: number; count: number }[] {
+  const counts = new Map<number, number>();
+  for (const v of pixels) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts].map(([index, count]) => ({ index, count })).sort((a, b) => a.index - b.index);
+}
+
+/** What the current remap did to each vanilla colour: for each vanilla index, the battle indices its pixels are now
+ * (by count, most first). Empty when the two sheets differ in size. */
+export function currentRemap(vanilla: Sprite, current: Sprite): Map<number, { index: number; count: number }[]> {
+  const out = new Map<number, Map<number, number>>();
+  if (vanilla.width !== current.width || vanilla.height !== current.height) return new Map();
+  for (let i = 0; i < vanilla.pixels.length; i++) {
+    const from = vanilla.pixels[i];
+    if (!from) continue;
+    const to = current.pixels[i];
+    const m = out.get(from) ?? new Map<number, number>();
+    m.set(to, (m.get(to) ?? 0) + 1);
+    out.set(from, m);
+  }
+  return new Map([...out].map(([from, m]) => [from, [...m].map(([index, count]) => ({ index, count })).sort((a, b) => b.count - a.count)]));
+}
+
+/** The suggested mapping: a vanilla colour whose every pixel is one battle index (not transparent) now takes that
+ * index. A colour the current remap split over several indices, or turned transparent anywhere, gets no suggestion. */
+export function suggestMapping(vanilla: Sprite, current: Sprite): ColourMapping {
+  const out: ColourMapping = new Map();
+  for (const [from, to] of currentRemap(vanilla, current)) if (to.length === 1 && to[0].index > 0) out.set(from, to[0].index);
+  return out;
+}
+
+export interface MappingState {
+  /** Vanilla colours with no battle index yet. */
+  unmapped: number[];
+  /** Battle indices two or more vanilla colours share, with those colours: a merge. */
+  duplicates: Map<number, number[]>;
+}
+
+/** The unmapped colours and the merges of a mapping, over the vanilla colours the sheet uses. */
+export function mappingState(used: number[], mapping: ColourMapping): MappingState {
+  const unmapped: number[] = [];
+  const by = new Map<number, number[]>();
+  for (const from of used) {
+    const to = mapping.get(from);
+    if (to === undefined) { unmapped.push(from); continue; }
+    by.set(to, [...(by.get(to) ?? []), from]);
+  }
+  return { unmapped, duplicates: new Map([...by].filter(([, froms]) => froms.length > 1)) };
+}
+
+/** The vanilla pixels through the mapping (0 stays 0); an unmapped colour becomes `unmapped` (the preview gives it a
+ * loud index of its own); apply only a complete mapping. */
+export function applyMapping(pixels: Uint8Array, mapping: ColourMapping, unmapped = 0): Uint8Array {
+  return pixels.map((v) => (v ? mapping.get(v) ?? unmapped : 0));
+}
