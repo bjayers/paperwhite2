@@ -1389,7 +1389,18 @@
         ]
     },
     "followers": {
-        "hand_edited": [],
+        "hand_edited": [
+            "pokemon/blastoise",
+            "pokemon/bulbasaur",
+            "pokemon/charizard",
+            "pokemon/charmander",
+            "pokemon/charmeleon",
+            "pokemon/pidgey",
+            "pokemon/venusaur_female",
+            "pokemon/venusaur_male",
+            "pokemon/wartortle",
+            "pokemon/weedle"
+        ],
         "checked": []
     }
 }
