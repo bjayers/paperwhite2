@@ -195,8 +195,8 @@ enum {
 // The most icons the bottom screen shows: 4 seasons, 5 times, 5 weathers, and an icon for each row
 #define ICON_SHOWN_MAX (AREA_SEASON_COUNT + AREA_TIME_COUNT + AREA_WEATHER_COUNT + AREA_ROW_MAX)
 // The icons' OBJs: the type icons' cells (ARCID_APP_MENU_COMMON's, a 32 by 16 OBJ centered on its place) for the sub
-// engine's 1D 128 KB mapping, and the type icons' palette's first row as their palette resource (the VBlank loads the
-// icons' colours into their rows, PokedexInfoArea_SwapIconRows); over the panels' windows
+// engine's 1D 128 KB mapping, and the panels' type icons' palette resource, which each icon's proxy moves to its row
+// (the VBlank loads the icons' colours into their rows, PokedexInfoArea_VBlankIconRows); over the panels' windows
 #define ICON_CELL_MAPPING 2
 #define ICON_BG_PRIORITY 1
 
@@ -404,9 +404,10 @@ struct PokedexInfoArea {
     BOOL found;
     u32 range[2];
     u8 block[AREA_BLOCK_MAX];
-    // The icons' member (its palette rows' colours, each icon's row, and the tiles), and while Area shows, their
-    // resources and OBJs; whether their rows have the icons' colours, or are to have them from the next VBlank, and
-    // the rows' own colours, which come back as Area hides
+    // The icons' member (its palette rows' colours, each icon's row, and the tiles), the panels' type icons' palette
+    // resource that their OBJs are made with, and while Area shows, their other resources and OBJs; whether their rows
+    // have the icons' colours, or are to have them from the next VBlank, and the rows' own colours, which come back as
+    // Area hides
     void *icons;
     BOOL iconsLoaded;
     u32 iconChars;
@@ -483,7 +484,6 @@ static void PokedexInfoArea_LoadIcons(PokedexInfoArea *area);
 static void PokedexInfoArea_DeleteIcons(PokedexInfoArea *area);
 static ClActor *PokedexInfoArea_ShowIcon(PokedexInfoArea *area, u32 icon, BOOL grey, int x, int y);
 static void PokedexInfoArea_Shake(PokedexInfoArea *area);
-static void PokedexInfoArea_SwapIconRows(PokedexInfoArea *area);
 static u32 PokedexInfoArea_Print(PokedexInfoArea *area, GFLBitmap *bitmap, int top, Font *font, u32 messageId, int x,
                                  int y, u32 align, u16 color);
 static void PokedexInfoArea_SetKeptRanges(PokedexInfoArea *area);
@@ -504,7 +504,8 @@ static ClActor *PokedexInfoArea_CreateBoxActor(PokedexInfoArea *area, int x, u32
                                                ClActorSetup *setup);
 static void PokedexInfoArea_FreeBox(PokedexInfoArea *area);
 
-PokedexInfoArea *PokedexInfoArea_Create(HeapID heapId, Font *font, Font *smallFont, ClActUnit *unit) {
+PokedexInfoArea *PokedexInfoArea_Create(HeapID heapId, Font *font, Font *smallFont, ClActUnit *unit,
+                                        u32 typeIconPalette) {
     PokedexInfoArea *area =
         GFL_HeapAllocate(heapId, sizeof(PokedexInfoArea), TRUE, "paperwhite2_pokedex_info_area.c", __LINE__);
 
@@ -512,6 +513,7 @@ PokedexInfoArea *PokedexInfoArea_Create(HeapID heapId, Font *font, Font *smallFo
     area->font = font;
     area->smallFont = smallFont;
     area->unit = unit;
+    area->iconPalette = typeIconPalette;
     area->msgData = GFL_MsgSysLoadData(FALSE, ARCID_SYSTEM_MESSAGE, TEXT_BANK_POKEDEX_DATA, heapId);
     area->wordSet = GFL_WordSetSystemCreateDefault(heapId);
     area->message = GFL_StrBufCreate(0x40, heapId);
@@ -698,8 +700,11 @@ static void PokedexInfoArea_DrawRow(PokedexInfoArea *area, GFLBitmap *bitmap, in
 }
 
 // The icons' resources, as Area shows: all the icons' tiles (the grey ones' too) in one character resource, and the
-// cells and palette resource that their OBJs are made with; their palette rows take the icons' colours in the next
-// VBlank, with the OBJs, so that neither shows a frame early
+// cells that their OBJs are made with; their palette rows take the icons' colours in the next VBlank, with the OBJs, so
+// that neither shows a frame early.
+// Paper White 2: no palette resource of their own: loading one wrote its colours into the first row at once, and the
+// rest of the sub-page's change takes several frames, all of which still showed the OBJs of the sub-page before, so
+// that from Evo its fourth icon (Dipplin in Applin's family), whose row that is, flickered with a white outline
 static void PokedexInfoArea_LoadIcons(PokedexInfoArea *area) {
     ArcTool *arc;
 
@@ -707,8 +712,6 @@ static void PokedexInfoArea_LoadIcons(PokedexInfoArea *area) {
         return;
     }
     arc = GFL_ArcSysCreateFileHandle(ARCID_APP_MENU_COMMON, area->heapId);
-    area->iconPalette = ClActSys_LoadPlttRange(arc, AppMenuCommon_GetTypeIconPaletteFile(), CLACT_VRAM_SUB,
-                                               sIconObjRows[0] * PALETTE_SIZE, 0, 1, area->heapId);
     area->iconCellAnims = ClActSys_LoadCellAnims(arc, AppMenuCommon_GetTypeIconCellFile(ICON_CELL_MAPPING),
                                                  AppMenuCommon_GetTypeIconAnimFile(ICON_CELL_MAPPING), area->heapId);
     GFL_ArcToolFree(arc);
@@ -725,7 +728,6 @@ void PokedexInfoArea_Hide(PokedexInfoArea *area) {
     PokedexInfoArea_DeleteIcons(area);
     ClActSys_FreeChars(area->iconChars);
     ClActSys_FreeCellAnims(area->iconCellAnims);
-    ClActSys_FreePltt(area->iconPalette);
     area->iconsLoaded = FALSE;
     area->iconRowsPending = FALSE;
 }
@@ -790,11 +792,18 @@ static void PokedexInfoArea_Shake(PokedexInfoArea *area) {
     area->shakeFrame = (area->shakeFrame + 1) % SHAKE_FRAMES;
 }
 
-// In the VBlank: the icons' rows take their colours as Area shows (and again as its palette resource is loaded over the
-// first), keeping the rows' own colours (the knob's and the cursor's), or get those back as it hides
-static void PokedexInfoArea_SwapIconRows(PokedexInfoArea *area) {
+// In the panels' VBlank: the icons' rows take their colours as Area shows, keeping the rows' own colours (the knob's
+// and the cursor's), or get those back as it hides.
+// Paper White 2: from the panels' VBlank, before Evo's, no longer from Area's own: Area's VBlank ran after the
+// panels', so switching from Area to Evo put back the kept colours over the rows that Evo's fourth and fifth icons had
+// just taken (14 and 15), giving the fourth (Dipplin in Applin's family) the type icons' first row (a white outline)
+// and the fifth whatever row 15 held before Area showed (black if Evo hadn't shown first)
+void PokedexInfoArea_VBlankIconRows(PokedexInfoArea *area) {
     u32 i;
 
+    if (!area->iconRowsPending && area->iconRowsLoaded == area->iconsLoaded) {
+        return;
+    }
     for (i = 0; i < ICON_PALETTE_ROWS; i++) {
         void *row = (void *)(HW_DB_OBJ_PLTT + sIconObjRows[i] * PALETTE_SIZE);
 
@@ -969,9 +978,6 @@ static void PokedexInfoArea_CopyPieces(PokedexInfoArea *area, const u8 *src, u32
 static void PokedexInfoArea_VBlank(TCB *tcb, void *data) {
     PokedexInfoArea *area = data;
 
-    if (area->iconRowsPending || area->iconRowsLoaded != area->iconsLoaded) {
-        PokedexInfoArea_SwapIconRows(area);
-    }
     if (area->boxPending != NULL) {
         ClActSys_WriteCharData(area->boxChars, area->boxPending, BOX_CHARS_SIZE, 0, CLACT_VRAM_MAIN);
         GFL_HeapFree(area->boxPending);

@@ -154,8 +154,9 @@ u16 PokedexInfoEvo_GetTouchedSpecies(PokedexInfoEvo *evo);
 // levels, rarities and rates, the times and the weathers, drawn into the panels' content window, with icons as sub
 // OBJs in palette rows of their own (POKEDEX_INFO_AREA_ICON_ROW_*)
 
-// The sub engine's OBJ palette rows of the icons, loaded in the VBlank as Area shows: two that no sub-page uses, and
-// Moves' knob's and cursor's (the panels' PALETTE_KNOB and PALETTE_CURSOR), whose colours Area puts back as it hides
+// The sub engine's OBJ palette rows of the icons, loaded in the VBlank as Area shows: two that Evo's fourth and fifth
+// icons take as Evo shows (sEvoIconRows), and Moves' knob's and cursor's (the panels' PALETTE_KNOB and
+// PALETTE_CURSOR); Area puts back the colours they had as it hides
 #define POKEDEX_INFO_AREA_ICON_ROW_0 14
 #define POKEDEX_INFO_AREA_ICON_ROW_1 15
 #define POKEDEX_INFO_AREA_ICON_ROW_2 4
@@ -163,8 +164,10 @@ u16 PokedexInfoEvo_GetTouchedSpecies(PokedexInfoEvo *evo);
 
 typedef struct PokedexInfoArea PokedexInfoArea;
 
-// fonts are font 0 and font 1; unit is the page's, for the icons' OBJs
-PokedexInfoArea *PokedexInfoArea_Create(HeapID heapId, Font *font, Font *smallFont, ClActUnit *unit);
+// fonts are font 0 and font 1; unit is the page's, for the icons' OBJs, made with typeIconPalette, the panels' type
+// icons' palette resource, which stays loaded while the page runs
+PokedexInfoArea *PokedexInfoArea_Create(HeapID heapId, Font *font, Font *smallFont, ClActUnit *unit,
+                                        u32 typeIconPalette);
 void PokedexInfoArea_Free(PokedexInfoArea *area);
 // Draws the species' places and methods into bitmap, a window whose top is top pixels down the screen, and shows its
 // icons, loading their resources if they aren't
@@ -185,6 +188,9 @@ void PokedexInfoArea_ShowPlaces(PokedexInfoArea *area);
 void PokedexInfoArea_ShowPokemon(PokedexInfoArea *area, u16 species, u16 form, u16 sex);
 // Each frame: the shaking rows' icons, and while the map is open its glow and the season it shows
 void PokedexInfoArea_Update(PokedexInfoArea *area);
+// The icons' rows take their colours as Area shows, or get their own back as it hides; the panels' VBlank, before
+// Evo's, which writes rows 14 and 15 as Evo shows
+void PokedexInfoArea_VBlankIconRows(PokedexInfoArea *area);
 // The panels' Area, and its update each frame but while the page fades
 PokedexInfoArea *PokedexInfoPanels_GetArea(PokedexInfoPanels *panels);
 void PokedexInfoPanels_UpdateArea(PokedexInfoPanels *panels);

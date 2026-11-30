@@ -128,8 +128,9 @@ enum {
 // What the ClAct system's loads give when no resource is left (clact.c's CLACT_RES_NONE)
 #define EVO_RES_NONE 0xffffffff
 
-// The icons' sub OBJ rows: EVO_ICON_PALETTE and the two after it, then 14 and 15, which the page never uses, then the
-// borrowed ones. Each icon's palette proxy points at row 0, so that its palette is its row
+// The icons' sub OBJ rows: EVO_ICON_PALETTE and the two after it, then 14 and 15, which only Area's icons use too (Area
+// gives them back before Evo writes them, in the panels' VBlank: PokedexInfoArea_VBlankIconRows), then the borrowed
+// ones. Each icon's palette proxy points at row 0, so that its palette is its row
 static const u8 sEvoIconRows[POKEDEX_INFO_EVO_FAMILY_MAX] = { 5, 6, 7, 14, 15, 0, 1, 2 };
 
 // What an evolution's parameter is, for its text: a number (a level, a Beauty), an item, a move or a species; Shedinja
@@ -238,8 +239,10 @@ struct PokedexInfoEvo {
     u32 iconCellAnims;
     u32 iconChars;
     ClActor *icons[POKEDEX_INFO_EVO_FAMILY_MAX];
-    // The icons' colours, written into their rows in the next VBlank (PokedexInfoEvo_VBlank) with their characters'
-    // OAM, and the type icons' rows' colours while Eevee's family has them, which that VBlank puts back as Evo hides
+    // The icons' characters and colours, written into their places and rows in the next VBlank (PokedexInfoEvo_VBlank)
+    // with their OAM, the characters from the heap, and the type icons' rows' colours while Eevee's family has them,
+    // which that VBlank puts back as Evo hides
+    u8 *iconTiles;
     u16 iconColours[POKEDEX_INFO_EVO_FAMILY_MAX][ICON_BATTLE_COLOURS];
     u16 borrowedColours[EVO_BORROWED_ROWS][ICON_BATTLE_COLOURS];
     BOOL iconColoursPending;
@@ -352,6 +355,10 @@ void PokedexInfoEvo_Hide(PokedexInfoEvo *evo) {
     ClActSys_FreeCellAnims(evo->iconCellAnims);
     ClActSys_FreePltt(evo->iconPalette);
     evo->iconsLoaded = FALSE;
+    if (evo->iconTiles != NULL) {
+        GFL_HeapFree(evo->iconTiles);
+        evo->iconTiles = NULL;
+    }
     evo->iconColoursPending = FALSE;
     evo->rowsReturnPending = evo->rowsBorrowed;
 }
@@ -374,6 +381,9 @@ void PokedexInfoEvo_VBlank(PokedexInfoEvo *evo) {
         MI_CpuCopy16(rows + EVO_BORROWED_ROW * ICON_BATTLE_COLOURS, evo->borrowedColours, sizeof(evo->borrowedColours));
         evo->rowsBorrowed = TRUE;
     }
+    ClActSys_WriteCharData(evo->iconChars, evo->iconTiles, evo->count * EVO_ICON_SIZE, 0, CLACT_VRAM_SUB);
+    GFL_HeapFree(evo->iconTiles);
+    evo->iconTiles = NULL;
     for (i = 0; i < evo->count; i++) {
         MI_CpuCopy16(evo->iconColours[i], rows + sEvoIconRows[i] * ICON_BATTLE_COLOURS, sizeof(evo->iconColours[i]));
     }
@@ -676,7 +686,10 @@ static void PokedexInfoEvo_LoadFormName(PokedexInfoEvo *evo, u16 species, u16 fo
 }
 
 // Each species' party icon in the strip, or the "?" of the Bad Egg's for one not yet seen: its two frames written into
-// its place in the icons' characters, which its actor shows. The icons show in their row's form and the shown
+// its place in the icons' characters, which its actor shows, in the next VBlank with its colours.
+// Paper White 2: the characters no longer at once: the rest of a species' change takes several frames, and a family's
+// icons showed the next family's characters in their own colours until the VBlank (Ditto's in Eevee's, going up from
+// Eevee on Evo). The icons show in their row's form and the shown
 // species' sex where they have them (Burmy's cloaks are Wormadam's), as the icons' files fall back to the first form
 // and the male
 static void PokedexInfoEvo_ShowIcons(PokedexInfoEvo *evo, u16 sex) {
@@ -686,6 +699,10 @@ static void PokedexInfoEvo_ShowIcons(PokedexInfoEvo *evo, u16 sex) {
     PokedexInfoEvo_LoadIcons(evo);
     if (!evo->iconsLoaded) {
         return;
+    }
+    if (evo->iconTiles == NULL) {
+        evo->iconTiles = GFL_HeapAllocate(HEAPID_TAIL(evo->heapId), EVO_ICON_SIZE * POKEDEX_INFO_EVO_FAMILY_MAX, FALSE,
+                                          "paperwhite2_pokedex_info_evo.c", __LINE__);
     }
     arc = GFL_ArcSysCreateFileHandle(ARCID_POKEICON, evo->heapId);
     for (i = 0; i < POKEDEX_INFO_EVO_FAMILY_MAX; i++) {
@@ -709,7 +726,7 @@ static void PokedexInfoEvo_ShowIcons(PokedexInfoEvo *evo, u16 sex) {
         file = GFL_ArcToolReadHeapNew(arc, PaperWhite2_GetIconBattleFile(species, iconForm, iconSex, FALSE),
                                       HEAPID_TAIL(evo->heapId));
         NNS_G2dGetUnpackedCharacterData(file, &chars);
-        ClActSys_WriteCharData(evo->iconChars, chars->pRawData, EVO_ICON_SIZE, i * EVO_ICON_SIZE, CLACT_VRAM_SUB);
+        MI_CpuCopy32(chars->pRawData, evo->iconTiles + i * EVO_ICON_SIZE, EVO_ICON_SIZE);
         GFL_HeapFree(file);
         ClActSys_GetCharProxy(evo->iconChars, &proxy);
         proxy.vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DSUB] += i * EVO_ICON_SIZE;

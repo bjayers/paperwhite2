@@ -624,12 +624,14 @@ PokedexInfoPanels *PokedexInfoPanels_Create(HeapID heapId, Font *font, ClActUnit
     panels->contentWindow = BmpWin_CreateDynamic(BG_PANELS, CONTENT_WINDOW_X, CONTENT_WINDOW_Y, CONTENT_WINDOW_WIDTH,
                                                  CONTENT_WINDOW_HEIGHT, PALETTE_PANELS, FALSE);
     PokedexInfoPanels_CreateArt(panels);
-    // Evo first, as the VBlank writes its icons' colours
+    // Evo and Area before the VBlank, which writes their icons' rows
     panels->evo = PokedexInfoEvo_Create(heapId, font, panels->smallFont, unit, pokedex);
-    panels->vblankTcb = GFL_VBlankTCBAdd(PokedexInfoPanels_VBlank, panels, 0);
     PokedexInfoPanels_CreateTypeIcons(panels, unit);
     PokedexInfoPanels_CreateMoveActors(panels, unit);
-    panels->area = PokedexInfoArea_Create(heapId, font, panels->smallFont, unit);
+    // Area's icons are made with the type icons' palette resource, as Moves' are, rather than loading one
+    // that would write a row at once (PokedexInfoArea_LoadIcons)
+    panels->area = PokedexInfoArea_Create(heapId, font, panels->smallFont, unit, panels->typeIconPalette);
+    panels->vblankTcb = GFL_VBlankTCBAdd(PokedexInfoPanels_VBlank, panels, 0);
     panels->subpage = POKEDEX_INFO_SUBPAGE_COUNT;
     GFL_BGSysSetBGEnabled(BG_GRID, TRUE);
     GFL_BGSysSetBGEnabled(BG_PANELS, TRUE);
@@ -1012,6 +1014,8 @@ static void PokedexInfoPanels_VBlank(TCB *tcb, void *data) {
         GXS_LoadBGPltt(panels->pendingPalette, PALETTE_CONTENT * PALETTE_SIZE, PALETTE_SIZE);
         panels->pendingPalette = NULL;
     }
+    // Area's rows first, so that the rows Evo takes as it shows aren't given Area's kept colours after Evo's
+    PokedexInfoArea_VBlankIconRows(panels->area);
     PokedexInfoEvo_VBlank(panels->evo);
     if (panels->pendingWindows & PENDING_BAR) {
         BmpWin_FlushChar(panels->barWindow);

@@ -170,12 +170,24 @@ or extended palette itself. The bank palette resources stay loaded (the actors n
 ### 4.2 The Info page (ov298)
 
 - **Evo tab** (`paperwhite2_pokedex_info_evo.c`, sub engine): standard rows, route B of shiny-icons.md 6.2. Icon i
-  takes row 5, 6, 7, 14, 15, then 0, 1, 2 (`sEvoIconRows`). Only Eevee's family of 8 reaches rows 0-2, the type icons'
+  takes row 5, 6, 7, 14, 15, then 0, 1, 2 (`sEvoIconRows`). Rows 14 and 15 are Area's icon rows too: Area gives them
+  back as it hides in the panels' VBlank, before Evo writes its icons' colours (`PokedexInfoArea_VBlankIconRows`; fixed
+  2026-11-30: Area's own VBlank ran after the panels', so going from Area to Evo gave the fourth icon, Dipplin in
+  Applin's family, the type icons' first row as its colours, a white outline, and the fifth, Hydrapple, whatever row 15
+  held before Area showed, black when Area came before Evo). Only Eevee's family of 8 reaches rows 0-2, the type icons'
   rows (only Matchups shows type icons): their colours are kept as Evo borrows them and put back as Evo hides. The
   colours are written in the panels' VBlank (`PokedexInfoEvo_VBlank`), so the type icons and the icons never show a
-  frame in each other's colours. The palette resource is now one bank row (it was three). No VRAM and no ClAct
-  resource change: Evo still takes its 3 resources only while it shows (the 32/32 limit isn't touched). Route A
-  (bank I extended palette) wasn't needed.
+  frame in each other's colours. The icons' characters wait for that VBlank too, from a buffer in the heap's tail
+  (8 KB while a change is pending; fixed 2026-11-30: written at once, they showed under the old family's colours
+  for a frame, Ditto's blob in Eevee's browns going up from Eevee). Nothing on a sub-page's change may write at once to
+  characters or a palette row that an OBJ on screen uses (Evo's palette resource still writes row 5 at once, which
+  only its hidden icons use): the change takes several frames (Area's draw about 8), and the OAM keeps the old
+  sub-page's OBJs until it ends. Area's icons therefore load no palette resource of their own but are made with the
+  panels' type icons' one, as Moves' are (fixed 2026-11-30: loading one wrote the type icons' first row into row 14
+  at once, so going from Evo to Area showed Dipplin with a white outline for about 8 frames). The palette resource
+  is now one bank row (it was three). No VRAM and no ClAct resource change: Evo still takes its 3 resources only
+  while it shows, and Area now takes 2 (the 32/32 limit isn't touched). Route A (bank I extended palette) wasn't
+  needed.
 - **Area box** (`paperwhite2_pokedex_info_area.c`, main row 12): the icon's own colours, loaded in Area's VBlank as
   before; the bank palette file Area kept in its heap to pick a row from is gone (−0.1 KB of heap).
 - **Flavour tab art:** unchanged. It uses the icon cells and one bank row as a palette resource only, with its own
