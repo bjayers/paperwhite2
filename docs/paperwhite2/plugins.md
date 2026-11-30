@@ -1853,6 +1853,54 @@ docs/paperwhite2/design/dexnav.md ("As built").
 
 The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so far:
 
+- **Pages (2026-11-30):** the touch screen is a watch of pages, Home, DexNav and Party, under a **status bar** (the
+  time, the season, time of day and weather icons of the Area tab's sheet, the date "Nov 30") and over a **tab bar**
+  (Home, DexNav, Party and a fourth with no page yet; the shown one lit). Tapping a tab saves the page in
+  `CGearSettings`' unused bytes (`page`; the DexNav page's method in `dexnavMethod`) and changes the touch screen with
+  `FieldSubscreen_ReqChange(FLD_SUBSCREEN_ID_DEFAULT)`, behind the sub screen's fade while the field runs; the page
+  comes back after battles, menus and saving, as the C-Gear did. The C-Gear's own startup (the power-on event) is
+  always Home. Before the C-Gear is had the touch screen stays NoGear's. Design and limits: design/cgear.md, "The
+  pages"; art: `res/paperwhite2/cgear/README.md`.
+  - **How:** the C-Gear's mode (`FLD_SUBSCREEN_ID_DEFAULT`, `src/ov036/field_subscreen.c`) shows the saved page:
+    Home is the C-Gear (overlay 79); DexNav and Party are `CGearPages` in overlay 82, the Union Room's touch screen's
+    (a shell now, `src/ov082/union_subdisp.c`; the Union Room can't be reached), which loads at the C-Gear's address,
+    so the pages cost the DS arena nothing up to that slot's size. `FieldSubscreen_GetCGear` is NULL on the other
+    pages. A new overlay isn't possible (Memory, above).
+  - **The bars** (`include/paperwhite2/cgear_bars.h`, `src/paperwhite2/ov082/paperwhite2_cgear_bars.c`): the art,
+    canvases of BG tiles drawn in RAM (text and icons at any pixel, over a piece's art or clear), and the bars. Home's
+    copy is the same file compiled into overlay 79 (`src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c`) under the
+    names `CGEAR_BARS_HOME` gives it: two overlays at one address never load together, and a file that includes the
+    bars' header must name them the same way, or the link resolves a call to the other overlay's copy (found as a
+    jump into the wrong overlay on the first try). The text borrows the field's font
+    (`MsgBGPrinter_GetFont`): a font of its own took 21 KB of `HEAPID_FIELD_MENU` and Home ran out.
+  - **Home** (`src/ov079/c_gear_sw.c`): the picture and rings as before; the bars on the bezel's BG (characters
+    320-511, palette rows 11 and 12), the status icons as sprites in OBJ rows 10-13; no clock, date, battery or title
+    strip (their actors are kept off the screen, their touch areas skipped); the save, help and edit buttons up the
+    right side of the circle (239, 121), (242, 96), (239, 70). Marker places under the bars or at those buttons
+    can't be taken (`CGearSw_IsPlaceCovered`), and a marker saved at one moves to a free place; the yellow marker's
+    first place is the middle.
+  - **Party** (`paperwhite2_cgear_party.c`): six slots, each the Pokémon's icon (its own colours, both frames,
+    animated), nickname, level, HP bar and HP; touching one opens its summary (`FIELD_APP_POKESTATUS` with
+    `CGEAR_SUMMARY_SLOT_PARAM` plus the slot, `FieldAppCall_CreatePStatusParam`). The slots check the party every
+    30 frames (poison while walking). The real party screen's and the bag's Medicine buttons are left out: the
+    party screen is the blue marker on Home already, and the bag opened on a pocket needs a new app param.
+  - **DexNav** (`paperwhite2_cgear_dexnav.c`): the info bar (the area, and the chosen Pokémon's caught, seen or not
+    seen ball, name, share and levels), a 6 by 3 grid of the method's icons (sprites in their own OBJ rows, the "?"
+    icon sharing one, then BG rows 13-15 on canvases for any past 16; only the chosen one moves, over the cursor BG,
+    which scrolls under it; arrows page through more than 18), and the method bar: Grass, Dark Grass, Surf and
+    Fishing (colour shown, grey otherwise, absent where the area has none), the star for the special method
+    (Rustling, Surf Ripple, Rod Ripple; disabled for Dark Grass or when it has none here) and "Chain ×N". Touching the
+    name of a seen Pokémon opens its Pokédex page (`FIELD_APP_POKEDEX_INFO` from the field, appParam the species,
+    back to the field after). The lists are the DexNav app's (`Dexnav_Build`), compiled into overlay 82 too
+    (`paperwhite2_cgear_dexnav_data.c`, `cgear_dexnav_names.h`), built again when the zone, the area, the season,
+    the time of day or the weather changes (checked every 30 frames); icons load one a frame. A dust cloud's items
+    aren't shown.
+  - **No wireless left on the C-Gear:** in the hack's build the beacons' colors and notices, the call and intrusion
+    alerts (`CGearSw_SetAlert`, `ShowAlert`, `UpdateAlert`, `UpdateIntrudeAlert`, `UpdateCallAlert`, `UpdateNotices`,
+    `IsCalled`), the communication's darkening (`SetCommDark`, `ClearCommDark`), the sleep callbacks, the touch lock
+    without beacons and the exported `CGearSw_IsStartingTvt`/`StopRinging` (and their call in `fieldmap_event.c`) are
+    gone; the plain build keeps them.
+
 - **No question on Continue:** `StartMenu_Continue` (`src/ov162/startmenu.c`) starts the C-Gear as Yes did whenever
   the save has it on, without asking, whatever the console's wireless setting (it uses no wireless). Aspertia's
   C-Gear scene (`aspertia_city.s`) no longer checks the setting either, so it powers the C-Gear on with wireless off;

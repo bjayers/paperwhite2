@@ -133,6 +133,37 @@ obtained-and-on setting); the story's own power-on event is unchanged.
   - more markers than three (2: arrays, palettes, save bytes, cells);
   - repurposing the networked apps (6).
 
+## The pages (built 2026-11-30)
+
+The user's design (mockup of 2026-11-30, three screens): the C-Gear as a watch of pages with a status bar and a tab
+bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are `res/paperwhite2/cgear/README.md`.
+
+| | Home | DexNav | Party |
+| --- | --- | --- | --- |
+| Overlay | 79 (the C-Gear), 0x3ca0 (+2.1 KB) | 82, 0x2da0 with Party | 82 |
+| BG layers | bezel + bars (BG0), picture, rings, vignette | text and icons, art (bezel, bars), cursor, grid | the same, no cursor |
+| BG tiles | the bars 192 of BG0's 512 | of 768: bezel 40, bars 192, status icons 39, art, text about 240 | the same, text 270 |
+| BG palette rows | the C-Gear's, bars 11 and 12 | 0-12 fixed (README), 13-15 icons past the sprites' | 0-5, 8-11 |
+| OBJ VRAM (16 KB) | 15.1 KB | 9.7 KB | 6 KB |
+| OBJ palette rows | the C-Gear's 0-8, status icons 10-13 | 16 icon rows | 6 icon rows |
+| `HEAPID_FIELD_MENU` free | 17.7 KB | 22.2 KB | 29.3 KB |
+
+- **Why overlay 82:** a new overlay isn't possible in this build, and the field's touch screen modes share one slot
+  after overlay 36 whose top is the beacon view's end (overlay 84, wireless only too). The Union Room's touch screen
+  (overlay 82) starts at the slot's start, so a page can be 0x4420 bytes (17 KB) before the arena moves; it is
+  0x2da0. The beacon view (84) is the other wireless-only mode, kept as is.
+- **The bars on Home:** Home's four BGs are all used, so the bars are on the bezel's BG, and the time and date are
+  drawn on the status bar's art itself (its colors 15 and 14); the status icons, which need their own rows, are
+  sprites above it. On the pages they are BG tiles on the text BG.
+- **Swapping pages:** the field's touch screen ends one mode and starts the next in one frame, as the original's
+  modes do: measured in py-desmume while walking, the top screen holds 9 to 12 frames for DexNav or Party and 7 for
+  Home (the C-Gear's own start, as before).
+- **Grid:** 6 by 3 (the user changed it from 7 by 3), the six columns 36 apart from x 20, so no two icons share a
+  tile column and a BG icon's row never colors its neighbour.
+- **Left for later:** the user's art and pixel tweaks; the customizable shortcuts; the fourth tab's page; DexNav
+  paging was not seen in game (no area with more than 18 by one method was found in the save's season); the chosen
+  Pokémon is the first again when the page comes back.
+
 ## To decide
 
 - **The buttons:** what each one starts (our apps, scripts, menus), and how many markers there should be.

@@ -2,6 +2,21 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-11-30: C-Gear pages (ROM session)
+
+- **Built** (plugins.md, C-Gear, "Pages"; design/cgear.md, "The pages"): the C-Gear's touch screen as Home, DexNav and
+  Party pages with a status bar (time, season/time/weather icons, date) and a tab bar. DexNav and Party run in overlay
+  82 (the Union Room's touch screen, now a shell), Home in the C-Gear's 79; the page is saved in `CGearSettings`.
+  Placeholder art in `res/paperwhite2/cgear/` (README, templates), packed as the C-Gear archive's member 31 (the
+  pictures from 32), listed on the editor's Sprite sheets page. The C-Gear's remaining wireless code is out of the
+  hack's build. Arena 0x3e20 → 0x3d60.
+- **Tested** (py-desmume, a copy of the user's save): Home, DexNav and Party show; tabs switch while walking (the top
+  screen holds 7-12 frames at a swap, as the C-Gear's own start does); the page comes back after the X menu, the
+  summary and the Pokédex page; Party's slot opens the summary and back; DexNav's methods, a chosen cell, the name to
+  the Pokédex page and back; the page follows a zone change (Route 4 to Join Avenue) and a debug warp (Route 7, the
+  snow icon); Home's save button opens saving. Not seen: DexNav's paging (no method with more than 18 here), a battle.
+- **Next:** the user's art and pixel tweaks from the templates; then customizable shortcuts and the fourth tab.
+
 ## 2026-11-30: Encounter chains (ROM session)
 
 - **Built** (plugins.md, Encounter chains; design/dexnav.md, Chains):

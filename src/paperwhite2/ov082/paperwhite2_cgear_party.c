@@ -71,6 +71,8 @@ struct CGearParty {
     u32 iconCells;
     u16 iconColours[SLOT_COUNT][ICON_BATTLE_COLOURS];
     u8 count;
+    // The next slot whose icon to load, one a frame so that the page's first frame doesn't read every icon
+    u8 nextIcon;
     u8 frame;
     u8 frameWait;
     u8 refreshWait;
@@ -191,8 +193,8 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
         party->icons[i] = ClActor_Create(context->unit, party->iconChars, context->palette, party->iconCells, &setup,
                                          CLACT_SURFACE_SUB, context->heapId);
         ClActor_SetAutoAnim(party->icons[i], FALSE);
+        ClActor_SetVisible(party->icons[i], FALSE);
         CGearParty_ReadSlot(party, i, pkm);
-        CGearParty_LoadIcon(party, i, pkm);
         CGearParty_DrawSlot(party, i, pkm);
     }
     CGearParty_ShowFrame(party);
@@ -216,6 +218,10 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
     int touched;
     u32 i;
 
+    if (party->nextIcon < party->count) {
+        CGearParty_LoadIcon(party, party->nextIcon, PokeParty_GetPkm(party->party, party->nextIcon));
+        party->nextIcon++;
+    }
     if (++party->frameWait >= ICON_FRAME_TIME) {
         party->frameWait = 0;
         party->frame ^= 1;
@@ -231,7 +237,8 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
             u32 personality = party->shown[i].personality;
 
             if (CGearParty_ReadSlot(party, i, pkm)) {
-                if (species != party->shown[i].species || personality != party->shown[i].personality) {
+                if (i < party->nextIcon &&
+                    (species != party->shown[i].species || personality != party->shown[i].personality)) {
                     CGearParty_LoadIcon(party, i, pkm);
                 }
                 CGearParty_DrawSlot(party, i, pkm);
