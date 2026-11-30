@@ -45,9 +45,16 @@
 #include "system/palanm.h"
 #include "system/wipe.h"
 #ifdef PAPERWHITE2
+// Home's copy of the bars (src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c), named before any header includes
+// paperwhite2/cgear_bars.h
+#define CGEAR_BARS_HOME
 #include "field/app_call.h"
+#include "field/field_msgbg.h"
+#include "field/subscreen.h"
 #include "gfl/rtc_cache.h"
+#include "paperwhite2/cgear_bars.h"
 #include "paperwhite2/cgear_event.h"
+#include "paperwhite2/cgear_pages.h"
 #endif
 
 // The C-Gear, the field's touch screen while it is on, named after the ROM's "c_gear_sw.c" ("sw" is probably swan,
@@ -266,6 +273,9 @@ struct CGearSw {
     // Paper White 2: a background picture to show in the next VBlank (CGearSw_LoadQueuedPicture), or none if NULL
     CGearPictureSave *queuedPicture;
     u8 pictureQueued;
+    // Paper White 2: the pages' art and the bars (paperwhite2/cgear_bars.h)
+    void *art;
+    CGearBars *bars;
 #endif
     u8 panels[PANEL_COUNT + 1];
     u8 gender;
@@ -346,9 +356,13 @@ static void CGearSw_InitPatterns(CGearSw *work);
 static void CGearSw_InitPatternsAtStartup(CGearSw *work);
 static void CGearSw_TurnLampsOff(CGearSw *work);
 static void CGearSw_SetLampPattern(CGearSw *work, int pattern, int lamp, BOOL init, BOOL alert);
+#ifndef PAPERWHITE2
 static BOOL CGearSw_IsCalled(CGearSw *work);
+#endif
 static void CGearSw_UpdatePatterns(CGearSw *work);
+#ifndef PAPERWHITE2
 static void CGearSw_SetAlert(CGearSw *work, BOOL alert, BOOL call);
+#endif
 static void CGearSw_UpdateLamps(CGearSw *work);
 static void CGearSw_BlinkLampFast(CGearSw *work, int lamp, CGearSwPattern *pattern);
 static void CGearSw_BlinkLampSlow(CGearSw *work, int lamp, CGearSwPattern *pattern);
@@ -367,7 +381,9 @@ static u16 CGearSwPattern_GetCount(CGearSwPattern *pattern, int lamp);
 static void CGearSwPattern_SetActive(CGearSwPattern *pattern, u8 active);
 static BOOL CGearSw_IsScreenShown(CGearSw *work);
 static void CGearSw_SetDark(CGearSw *work, BOOL dark);
+#ifndef PAPERWHITE2
 static void CGearSw_ShowAlert(CGearSw *work, BOOL alert);
+#endif
 static void CGearSw_StopFade(CGearSw *work);
 static void CGearSw_LoadBG(CGearSw *work, int gender, int skin, BOOL palettes);
 static void CGearSw_LoadObjRes(CGearSw *work, int gender);
@@ -398,7 +414,9 @@ static void CGearSw_SetNoticeGlow(CGearSw *work, u8 fraction);
 static void CGearSw_StartNoticeGlow(CGearSw *work);
 static void CGearSw_StopNoticeGlow(CGearSw *work);
 static void CGearSw_NoticeTask(TCBEx *task, void *data);
+#ifndef PAPERWHITE2
 static void CGearSw_UpdateBeacons(CGearSw *work);
+#endif
 static void CGearSw_LoadSkinColors(CGearSw *work, int color);
 static void CGearSw_LoadMarkerColors(CGearSw *work, int marker, int color);
 static void CGearSw_LoadPanelColors(CGearSw *work, u8 panel, u8 color);
@@ -430,8 +448,15 @@ static void CGearSw_ShowPicture(CGearSw *work, int number);
 static void CGearSw_FreeQueuedPicture(CGearSw *work);
 static void CGearSw_LoadQueuedPicture(CGearSw *work);
 #endif
+#ifndef PAPERWHITE2
 static void CGearSw_SleepCallback(void *data);
+#endif
+#ifdef PAPERWHITE2
+static void CGearSw_CreateBars(CGearSw *work);
+#endif
+#ifndef PAPERWHITE2
 static void CGearSw_WakeCallback(void *data);
+#endif
 static void CGearSw_VBlankTask(TCB *tcb, void *data);
 static void CGearSw_Init(CGearSw *work, CGearSettings *settings, FieldSubscreen *subscreen, GameSystem *gsys,
                          BOOL startup);
@@ -440,14 +465,20 @@ static BOOL CGearSw_UpdateButtonAnim(CGearSw *work);
 static BOOL CGearSw_UpdateButtonFlash(CGearSw *work);
 static void CGearSw_StateLeave(CGearSw *work);
 static void CGearSw_SetEventDark(CGearSw *work);
+#ifndef PAPERWHITE2
 static void CGearSw_SetCommDark(CGearSw *work);
+#endif
+#ifndef PAPERWHITE2
 static void CGearSw_ClearCommDark(CGearSw *work);
+#endif
 static void CGearSw_ClearEventDark(CGearSw *work);
 static void CGearSw_UpdateDark(CGearSw *work);
 static void CGearSw_ApplyDark(CGearSw *work);
 static BOOL CGearSw_IsDark(CGearSw *work);
 static BOOL CGearSw_IsDarkOrChanging(CGearSw *work);
+#ifndef PAPERWHITE2
 static void CGearSw_UpdateAlert(CGearSw *work);
+#endif
 static void CGearSwFlash_Init(CGearSw *work, CGearSwFlash *flash);
 static void CGearSwFlash_Exit(CGearSwFlash *flash);
 static void CGearSwFlash_Start(CGearSwFlash *flash, u32 paletteMask);
@@ -459,10 +490,16 @@ static void CGearSw_FreeTouchEffects(CGearSw *work);
 static BOOL CGearSw_AreTouchEffectsFinished(CGearSw *work);
 static void CGearSw_StateRefused(CGearSw *work);
 static void CGearSw_SetActive(CGearSw *work, BOOL active);
+#ifndef PAPERWHITE2
 static void CGearSw_UpdateIntrudeAlert(CGearSw *work, u32 state);
+#endif
+#ifndef PAPERWHITE2
 static void CGearSw_UpdateCallAlert(CGearSw *work, u32 state);
+#endif
 static void CGearSw_SetNotice(CGearSw *work, int notice);
+#ifndef PAPERWHITE2
 static void CGearSw_UpdateNotices(CGearSw *work);
+#endif
 
 // The order of these tables, and that the actors' tables come after the function that sets the BGs up, is what gives
 // the ROM's order of the data: MWCC sorts a file's objects by size, and the sort is not stable
@@ -508,11 +545,21 @@ static const u8 sDarkActors[] = {
 };
 
 // clang-format off
+#ifdef PAPERWHITE2
+// Paper White 2: the power (save), help and edit buttons up the right side; the clock's circles, the survey, the log
+// and the title strip are gone (the status bar is over the top), so their places are skipped
+static const TouchRect sCGearSwButtonRects[8] = {
+    { TOUCH_RECT_SKIP, 0, 0, 0 },        { TOUCH_RECT_SKIP, 0, 0, 0 },       { TOUCH_RECT_CIRCLE, 239, 121, 10 },
+    { TOUCH_RECT_CIRCLE, 242, 96, 10 },  { TOUCH_RECT_CIRCLE, 239, 70, 10 }, { TOUCH_RECT_SKIP, 0, 0, 0 },
+    { TOUCH_RECT_SKIP, 0, 0, 0 },        { TOUCH_RECT_SKIP, 0, 0, 0 },
+};
+#else
 static const TouchRect sCGearSwButtonRects[8] = {
     { TOUCH_RECT_CIRCLE, 48, 22, 16 },   { TOUCH_RECT_CIRCLE, 208, 22, 16 },  { TOUCH_RECT_CIRCLE, 200, 180, 10 },
     { TOUCH_RECT_CIRCLE, 215, 163, 10 }, { TOUCH_RECT_CIRCLE, 228, 144, 10 }, { TOUCH_RECT_CIRCLE, 35, 160, 15 },
     { 84, 108, 84, 172 },                { 10, 26, 102, 154 },
 };
+#endif
 
 // clang-format on
 
@@ -795,12 +842,14 @@ static void CGearSw_SetLampPattern(CGearSw *work, int pattern, int lamp, BOOL in
     }
 }
 
+#ifndef PAPERWHITE2
 static BOOL CGearSw_IsCalled(CGearSw *work) {
     if (work->call == TRUE && work->alert == TRUE) {
         return TRUE;
     }
     return FALSE;
 }
+#endif
 
 static void CGearSw_UpdatePatterns(CGearSw *work) {
     int i;
@@ -836,6 +885,7 @@ static void CGearSw_UpdatePatterns(CGearSw *work) {
     work->lampsChanged = FALSE;
 }
 
+#ifndef PAPERWHITE2
 static void CGearSw_SetAlert(CGearSw *work, BOOL alert, BOOL call) {
     int i;
     int lamp;
@@ -852,6 +902,7 @@ static void CGearSw_SetAlert(CGearSw *work, BOOL alert, BOOL call) {
     work->alertWait = 0;
     work->call = call;
 }
+#endif
 
 static void CGearSw_UpdateLamps(CGearSw *work) {
     int lamp;
@@ -1060,6 +1111,7 @@ static void CGearSw_SetDark(CGearSw *work, BOOL dark) {
     PaletteFade_BlendPalettes(work->fade, PALFADE_BUFFER_SUB_BG, 0x3e, fraction, sDarkColors[work->gender]);
 }
 
+#ifndef PAPERWHITE2
 // Shows the buttons that can't be used while the player is called as dark
 static void CGearSw_ShowAlert(CGearSw *work, BOOL alert) {
     u32 fraction;
@@ -1081,6 +1133,7 @@ static void CGearSw_ShowAlert(CGearSw *work, BOOL alert) {
     }
     PaletteFade_BlendPalettes(work->fade, PALFADE_BUFFER_SUB_OBJ, 0x20, fraction, sDarkColors[work->gender]);
 }
+#endif
 
 static void CGearSw_StopFade(CGearSw *work) {
     PaletteFade_RequestStop(work->fade);
@@ -1295,9 +1348,12 @@ static int CGearSw_GetTouchedButton(CGearSw *work) {
     MI_CpuCopy8(sCGearSwButtonRects, &rects[MARKER_COUNT], sizeof(sCGearSwButtonRects));
     rects[MARKER_COUNT + NELEMS(sCGearSwButtonRects)].top = TOUCH_RECT_END;
     touched = GFL_HIDGetTouchPressedRect(rects);
+#ifndef PAPERWHITE2
+    // Paper White 2: every button works, whatever the beacons
     if (touched == TOUCH_RECT_NONE || (!work->beacons && touched != TOUCH_POWER)) {
         touched = TOUCH_RECT_NONE;
     }
+#endif
     return touched;
 }
 
@@ -1348,6 +1404,16 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
     if (!GFL_HIDIsTouchPressed()) {
         return;
     }
+#ifdef PAPERWHITE2
+    // Paper White 2: a page's tab shows that page (paperwhite2/cgear_pages.h)
+    touched = CGearBars_GetTouchedTab();
+    if (touched > CGEAR_PAGE_HOME && !work->editing && FieldSubscreen_IsReady(work->subscreen)) {
+        GFL_SndSEPlay(SEQ_SE_MSCL_07);
+        work->settings->page = touched;
+        FieldSubscreen_ReqChange(work->subscreen, FLD_SUBSCREEN_ID_DEFAULT);
+        return;
+    }
+#endif
     touched = CGearSw_GetTouchedButton(work);
     if (touched == TOUCH_RECT_NONE) {
         touched = CGearSw_GetTouchedColorButton(work);
@@ -1468,11 +1534,14 @@ static const CGearSwActorData sActorData[ACTOR_COUNT - ACTOR_CLOCK] = {
     // of their own), and the right-hand circle drawn by the clock's colonless frame
     { 1, 48, 22, 1, 2, 0 },   { 5, 48, 22, 1, 1, 0 },   { 1, 208, 22, 1, 2, 0 },
     { 0, 201, 13, 1, 1, 0 },  { 0, 207, 13, 1, 1, 0 },  { 0, 201, 23, 1, 1, 0 },  { 0, 207, 23, 1, 1, 0 },
-    { 21, 128, 10, 1, 1, 0 }, { 6, 200, 180, 1, 1, 0 },
+    { 21, 128, 10, 1, 1, 0 },
+    // Paper White 2: the buttons up the right side of the circle, under the status bar: edit, help and save (power)
+    { 6, 239, 121, 1, 1, 0 }, { 8, 242, 96, 1, 1, 0 },  { 10, 239, 70, 1, 1, 0 },
+    { 12, 35, 160, 1, 1, 0 }, { 3, 128, 96, 1, 7, 0 },
 #else
     { 1, 48, 22, 1, 2, 0 },   { 5, 208, 22, 1, 2, 0 },  { 21, 128, 10, 1, 1, 0 }, { 6, 200, 180, 1, 1, 0 },
-#endif
     { 8, 215, 163, 1, 1, 0 }, { 10, 228, 144, 1, 1, 0 }, { 12, 35, 160, 1, 1, 0 }, { 3, 128, 96, 1, 7, 0 },
+#endif
     { 16, 128, 86, 1, 7, 0 }, { 0, 68, 60, 1, 5, 1 },   { 22, 68, 60, 1, 6, 0 },  { 1, 128, 164, 1, 5, 1 },
     { 23, 128, 164, 1, 6, 0 }, { 2, 188, 60, 1, 5, 1 },  { 24, 188, 60, 1, 6, 0 },
 #ifdef PAPERWHITE2
@@ -1666,6 +1735,10 @@ static void CGearSw_AddActors(CGearSw *work) {
     CGearSw_SetActorPos(work->actors[ACTOR_RADAR], -128, 160);
     CGearSw_SetActorPos(work->actors[ACTOR_LOGO], -128, 96);
     CGearSw_SetActorPos(work->actors[ACTOR_NOTICE], -128, 86);
+    // Paper White 2: no clock, date or battery circles, and no title strip: the status bar shows the time and date
+    for (i = ACTOR_CLOCK_DIGIT; i <= ACTOR_TITLE; i++) {
+        CGearSw_SetActorPos(work->actors[i], -128, 22);
+    }
 #endif
     if (OS_IsRunOnTwl()) {
         CGearSw_SetActorAnim(work->actors[ACTOR_BATTERY], 4);
@@ -1886,6 +1959,7 @@ static void CGearSw_NoticeTask(TCBEx *task, void *data) {
     }
 }
 
+#ifndef PAPERWHITE2
 // Shows the favorite colors of the players the last beacons came from
 static void CGearSw_UpdateBeacons(CGearSw *work) {
     int beaconNo;
@@ -1930,6 +2004,7 @@ static void CGearSw_UpdateBeacons(CGearSw *work) {
         }
     }
 }
+#endif
 
 static void CGearSw_LoadSkinColors(CGearSw *work, int color) {
     PaletteFade_LoadData(work->fade, work->skinColors[color], PALFADE_BUFFER_SUB_BG, 0,
@@ -2063,8 +2138,21 @@ static void CGearSw_PlaceMarker(CGearSw *work, int marker, int pos) {
 }
 
 #ifdef PAPERWHITE2
-// Paper White 2: the green and purple markers' first places, below the red and the yellow
-static const u8 sDefaultMarkerPos[MARKER_COUNT] = { 12, 21, 9, 18, 15 };
+// Paper White 2: the green and purple markers' first places, below the red and the blue, and the yellow's in the
+// middle, its original place being under the tab bar
+static const u8 sDefaultMarkerPos[MARKER_COUNT] = { 12, 21, 42, 18, 15 };
+
+// Paper White 2: the places a marker can't take: under the status bar or the tab bar, or at the buttons up the right
+// side
+#define MARKER_TOP_MIN 36
+#define MARKER_BOTTOM_MAX 156
+#define MARKER_RIGHT_MAX 232
+
+static BOOL CGearSw_IsPlaceCovered(u32 pos) {
+    const CGearSwMarkerPos *place = &sMarkerPositions[pos];
+
+    return place->y < MARKER_TOP_MIN || place->y > MARKER_BOTTOM_MAX || place->x > MARKER_RIGHT_MAX;
+}
 
 // A marker without a place yet takes its default, or the first place that no marker placed before it is near
 static u8 CGearSw_GetFreeMarkerPos(CGearSw *work, int marker) {
@@ -2073,6 +2161,10 @@ static u8 CGearSw_GetFreeMarkerPos(CGearSw *work, int marker) {
     int i;
 
     for (tries = 0; tries < MARKER_POS_COUNT; tries++) {
+        if (CGearSw_IsPlaceCovered(pos)) {
+            pos = tries;
+            continue;
+        }
         for (i = 0; i < marker; i++) {
             const CGearSwMarkerPos *other = &sMarkerPositions[work->markerPos[i]];
 
@@ -2096,7 +2188,8 @@ static void CGearSw_PlaceMarkers(CGearSw *work) {
     for (i = 0; i < MARKER_COUNT; i++) {
         work->markerPos[i] = CGearSettings_GetColor(work->settings, i);
 #ifdef PAPERWHITE2
-        if (work->markerPos[i] >= MARKER_POS_COUNT) {
+        // A marker with no place yet, or under the bars or the buttons since the pages came, takes a free one
+        if (work->markerPos[i] >= MARKER_POS_COUNT || CGearSw_IsPlaceCovered(work->markerPos[i])) {
             work->markerPos[i] = CGearSw_GetFreeMarkerPos(work, i);
             CGearSettings_SetColor(work->settings, i, work->markerPos[i]);
         }
@@ -2144,6 +2237,11 @@ static u32 CGearSw_FindMarkerPos(CGearSw *work, int marker, u8 x, u8 y) {
     for (i = 0; i < MARKER_POS_COUNT; i++) {
         const CGearSwMarkerPos *pos = &sMarkerPositions[i];
 
+#ifdef PAPERWHITE2
+        if (CGearSw_IsPlaceCovered(i)) {
+            continue;
+        }
+#endif
         if (!CGearSw_IsMarkerNear(work, marker, pos->x, pos->y)) {
             fx32 distance = CGearSw_GetDistance(pos->x, pos->y, x, y);
 
@@ -2349,13 +2447,20 @@ static void CGearSw_UpdateMain(CGearSw *work) {
 #endif
     CGearSw_UpdateTouch(work);
     CGearSw_UpdateDark(work);
+#ifdef PAPERWHITE2
+    // Paper White 2: no calls, intrusions or beacons; the bars' clock, date and conditions
+    CGearBars_Update(work->bars);
+#else
     CGearSw_UpdateAlert(work);
+#endif
     CGearSw_UpdateClock(work);
     if (!CGearSw_IsDark(work)) {
         if (work->beacons) {
             CGearSw_UpdatePatterns(work);
             CGearSw_UpdateLamps(work);
+#ifndef PAPERWHITE2
             CGearSw_UpdateBeacons(work);
+#endif
         }
     } else {
         work->touchAction = ACTION_NONE;
@@ -2405,7 +2510,7 @@ static void CGearSw_StateWake(CGearSw *work) {
 // Paper White 2: the hack's background pictures, members of the C-Gear's archive after the original's, each a
 // downloaded skin's picture (CGearPictureSave), packed from res/paperwhite2/cgear_pictures/ by
 // tools/paperwhite2/cgear_pictures.py
-#define PICTURE_FIRST_MEMBER 31
+#define PICTURE_FIRST_MEMBER (CGEAR_ART_MEMBER + 1)
 
 static int CGearSw_GetPictureCount(CGearSw *work) {
     return GFL_ArcToolGetDataMax(work->arc) - PICTURE_FIRST_MEMBER;
@@ -2494,6 +2599,37 @@ static BOOL CGearSw_LoadSkin(CGearSw *work, GameSystem *gsys) {
     return loaded;
 }
 
+#ifdef PAPERWHITE2
+// Paper White 2: the bars over Home, on the bezel's BG after the C-Gear's characters, in palette rows the C-Gear
+// doesn't use; the status icons are OBJs, above the bars, in OBJ rows 10 to 13
+#define HOME_BARS_BG 4
+#define HOME_BARS_FIRST_CHAR 320
+#define HOME_STATUS_ROW 11
+#define HOME_TAB_ROW 12
+#define HOME_ICON_ROW 10
+
+static void CGearSw_CreateBars(CGearSw *work) {
+    CGearBarsSetup setup;
+
+    work->art = CGearArt_Load(work->arc, work->heapId);
+    MI_CpuFill8(&setup, 0, sizeof(CGearBarsSetup));
+    setup.gameData = work->gameData;
+    setup.font = MsgBGPrinter_GetFont(Field_GetMsgBGSys(GSYS_GetField(work->gsys)));
+    setup.art = work->art;
+    setup.bg = HOME_BARS_BG;
+    setup.statusRow = HOME_STATUS_ROW;
+    setup.tabRow = HOME_TAB_ROW;
+    setup.iconsOnObj = TRUE;
+    setup.iconRow = HOME_ICON_ROW;
+    setup.firstChar = HOME_BARS_FIRST_CHAR;
+    setup.unit = work->unit;
+    setup.palette = work->objRes[0];
+    setup.page = CGEAR_PAGE_HOME;
+    work->bars = CGearBars_Create(&setup, work->heapId);
+}
+
+#endif
+#ifndef PAPERWHITE2
 static void CGearSw_SleepCallback(void *data) {
     CGearSw *work = data;
 
@@ -2506,12 +2642,15 @@ static void CGearSw_SleepCallback(void *data) {
     CGearSw_HidePanels(work);
     work->sleep = SLEEP_ASLEEP;
 }
+#endif
 
+#ifndef PAPERWHITE2
 static void CGearSw_WakeCallback(void *data) {
     CGearSw *work = data;
 
     work->sleep = SLEEP_WOKEN;
 }
+#endif
 
 static void CGearSw_VBlankTask(TCB *tcb, void *data) {
     CGearSw *work = data;
@@ -2555,6 +2694,8 @@ static void CGearSw_Init(CGearSw *work, CGearSettings *settings, FieldSubscreen 
 #ifdef PAPERWHITE2
     // Paper White 2: the hack's background picture in place of a downloaded one
     CGearSw_ShowPicture(work, CGearSettings_GetPicture(work->settings));
+    // Paper White 2: the status and tab bars, before the palette fade takes the palettes
+    CGearSw_CreateBars(work);
 #else
     if (CGearSettings_GetSkinValid(work->settings)) {
         CGearSw_LoadSkin(work, gsys);
@@ -2574,10 +2715,15 @@ static void CGearSw_Init(CGearSw *work, CGearSettings *settings, FieldSubscreen 
 #endif
     PaletteFade_Transfer(work->fade);
     work->vblankTcb = GFL_VBlankTCBAdd(CGearSw_VBlankTask, work, 1);
+#ifndef PAPERWHITE2
+    // Paper White 2: the sleep callbacks only stopped the beacons' notice and the panels
     GCTX_HIDSetSleepCallback(CGearSw_SleepCallback, work);
     GCTX_HIDSetWakeCallback(CGearSw_WakeCallback, work);
+#endif
     CGearSwFlash_Init(work, &work->flash);
+#ifndef PAPERWHITE2
     CGearSw_UpdateBeacons(work);
+#endif
     CGearSw_UpdateClock(work);
     if (!startup) {
         if (GSYS_GetEventRunningFlag(gsys)) {
@@ -2610,6 +2756,8 @@ static void CGearSw_Exit(CGearSw *work) {
 #ifdef PAPERWHITE2
     // Paper White 2: a picture still waiting for the VBlank
     CGearSw_FreeQueuedPicture(work);
+    CGearBars_Free(work->bars);
+    GFL_HeapFree(work->art);
 #endif
     GFL_TCBMgrDelete(work->tcbMgr);
     GFL_HeapFree(work->tcbMgrBuffer);
@@ -2658,6 +2806,8 @@ void CGearSw_Update(CGearSw *work, BOOL active) {
         return;
     }
     CGearSw_SetActive(work, active);
+#ifndef PAPERWHITE2
+    // Paper White 2: no intrusions, Xtransceiver calls or beacons' notices
     if (!CGearSw_IsDark(work)) {
         u32 intrude = Intrude_GetAlertState(GSYS_GetGameCommSystem(work->gsys));
 
@@ -2665,6 +2815,7 @@ void CGearSw_Update(CGearSw *work, BOOL active) {
         CGearSw_UpdateCallAlert(work, intrude);
         CGearSw_UpdateNotices(work);
     }
+#endif
     if (work->sleep == SLEEP_WOKEN) {
         work->sleep = SLEEP_NONE;
         if (!CGearSw_IsDark(work)) {
@@ -2720,6 +2871,8 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
         return NULL;
     }
     switch (work->touchAction) {
+#ifndef PAPERWHITE2
+    // Paper White 2: no marker starts these any more
     case ACTION_IRC:
     case ACTION_GSYNC:
         if (!CGearSw_IsCalled(work)) {
@@ -2732,6 +2885,7 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
             CGearSw_SetStateDebug(work, CGearSw_StateRefused, 4425);
         }
         break;
+#endif
     case ACTION_TVT:
         GFL_SndSEPlay(SEQ_SE_DECIDE3);
         event = CGearSw_CreateEvent(work, work->touchAction);
@@ -2766,6 +2920,8 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
         event = CGearSw_CreateEvent(work, work->touchAction);
         break;
+#ifndef PAPERWHITE2
+    // Paper White 2: the log and the survey are gone
     case ACTION_LOG:
     case ACTION_RADAR:
         if (!CGearSw_IsCalled(work)) {
@@ -2775,6 +2931,7 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
             GFL_SndSEPlay(SEQ_SE_SYS_100);
         }
         break;
+#endif
     }
     if (event != NULL) {
         work->action = work->touchAction;
@@ -2784,6 +2941,7 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
     return event;
 }
 
+#ifndef PAPERWHITE2
 BOOL CGearSw_IsStartingTvt(CGearSw *work) {
     if (work == NULL) {
         return FALSE;
@@ -2793,13 +2951,16 @@ BOOL CGearSw_IsStartingTvt(CGearSw *work) {
     }
     return FALSE;
 }
+#endif
 
+#ifndef PAPERWHITE2
 void CGearSw_StopRinging(CGearSw *work) {
     if (work != NULL) {
         work->ringing = FALSE;
         CGearSw_SetAlert(work, FALSE, FALSE);
     }
 }
+#endif
 
 static BOOL CGearSw_UpdateButtonAnim(CGearSw *work) {
     switch (work->effectSeq) {
@@ -2854,17 +3015,17 @@ static void CGearSw_SetEventDark(CGearSw *work) {
     }
 }
 
-static void CGearSw_SetCommDark(CGearSw *work) {
 #ifndef PAPERWHITE2
-    // Paper White 2: no dimming for the missing connection
+static void CGearSw_SetCommDark(CGearSw *work) {
     if (!work->commDark) {
         work->commDark = TRUE;
         work->darkChanged = TRUE;
         work->darkWait = 0;
     }
-#endif
 }
+#endif
 
+#ifndef PAPERWHITE2
 static void CGearSw_ClearCommDark(CGearSw *work) {
     if (work->commDark) {
         work->commDark = FALSE;
@@ -2872,6 +3033,7 @@ static void CGearSw_ClearCommDark(CGearSw *work) {
         work->darkWait = 0;
     }
 }
+#endif
 
 static void CGearSw_ClearEventDark(CGearSw *work) {
     if (work->eventDark == TRUE) {
@@ -2915,6 +3077,7 @@ static BOOL CGearSw_IsDarkOrChanging(CGearSw *work) {
     return work->darkChanged;
 }
 
+#ifndef PAPERWHITE2
 static void CGearSw_UpdateAlert(CGearSw *work) {
     if (!CGearSw_IsDark(work) && work->alertChanged) {
         work->alertWait++;
@@ -2928,6 +3091,7 @@ static void CGearSw_UpdateAlert(CGearSw *work) {
         }
     }
 }
+#endif
 
 static void CGearSwFlash_Init(CGearSw *work, CGearSwFlash *flash) {
     flash->fade = work->fade;
@@ -3109,11 +3273,14 @@ static void CGearSw_StateRefused(CGearSw *work) {
 }
 
 static void CGearSw_SetActive(CGearSw *work, BOOL active) {
+#ifndef PAPERWHITE2
+    // Paper White 2: never dark for the connection (CGearSw_SetCommDark)
     if (!GFL_NetIsInitialized() && work->beacons) {
         CGearSw_SetCommDark(work);
     } else {
         CGearSw_ClearCommDark(work);
     }
+#endif
     if (work->active != active) {
         if (!active) {
             CGearSw_SetEventDark(work);
@@ -3124,6 +3291,7 @@ static void CGearSw_SetActive(CGearSw *work, BOOL active) {
     }
 }
 
+#ifndef PAPERWHITE2
 static void CGearSw_UpdateIntrudeAlert(CGearSw *work, u32 state) {
     if (state == 3) {
         if (!work->intruded) {
@@ -3135,7 +3303,9 @@ static void CGearSw_UpdateIntrudeAlert(CGearSw *work, u32 state) {
         work->intruded = FALSE;
     }
 }
+#endif
 
+#ifndef PAPERWHITE2
 // Rings while the Xtransceiver is called
 static void CGearSw_UpdateCallAlert(CGearSw *work, u32 state) {
     if (state == 0) {
@@ -3157,6 +3327,7 @@ static void CGearSw_UpdateCallAlert(CGearSw *work, u32 state) {
         }
     }
 }
+#endif
 
 static void CGearSw_SetNotice(CGearSw *work, int notice) {
     switch (notice) {
@@ -3180,6 +3351,7 @@ static void CGearSw_SetNotice(CGearSw *work, int notice) {
     }
 }
 
+#ifndef PAPERWHITE2
 static void CGearSw_UpdateNotices(CGearSw *work) {
     if (!CGearSw_IsIdle(work)) {
         return;
@@ -3205,3 +3377,4 @@ static void CGearSw_UpdateNotices(CGearSw *work) {
         CGearSw_SetNotice(work, NOTICE_NONE);
     }
 }
+#endif

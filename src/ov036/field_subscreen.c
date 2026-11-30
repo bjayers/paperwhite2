@@ -38,6 +38,9 @@
 #include "system/game_system.h"
 #include "system/infowin.h"
 #include "system/wipe.h"
+#ifdef PAPERWHITE2
+#include "paperwhite2/cgear_pages.h"
+#endif
 
 // The previous screen that FieldSubscreen_Create gives the first screen's init. It is no screen, past
 // FLD_SUBSCREEN_ID_MAX, so it stays out of swan's FieldSubscreenID
@@ -66,8 +69,15 @@ struct FieldSubscreen {
     void *callbackWork;
     // The current screen's work
     void *work;
+#ifdef PAPERWHITE2
+    // Paper White 2: the C-Gear's page shown while the screen is the C-Gear (paperwhite2/cgear_pages.h), whose work is
+    // a CGearPages but on Home
+    u32 cgearPage;
+    u32 unused;
+#else
     // Allocated but never used
     u32 unused[2];
+#endif
 };
 
 typedef struct {
@@ -358,6 +368,16 @@ static void FieldSubscreen_CGear_Init(FieldSubscreen *subscreen, u32 previousScr
     u8 wasOn;
     u32 isOn;
 
+#ifdef PAPERWHITE2
+    // Paper White 2: the page the settings keep; one but Home is the pages' overlay's, with no startup
+    subscreen->cgearPage = CGearSettings_GetPage(settings);
+    if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
+        GFL_OvlLoad(OVERLAY_CGEAR_PAGES);
+        subscreen->work = CGearPages_Create(subscreen, gsys, subscreen->cgearPage);
+        CGearSettings_SetWasOn(settings, GSYS_IsCGearOn(gsys));
+        return;
+    }
+#endif
     GFL_OvlLoad(OVERLAY_C_GEAR_SW);
     // The settings keep whether the C-Gear was on when it last showed, so that it plays its startup when it has been
     // turned on since
@@ -379,6 +399,11 @@ static void FieldSubscreen_CGear_InitPowerOn(FieldSubscreen *subscreen, u32 prev
     GFL_OvlLoad(OVERLAY_C_GEAR_SW);
     isOn = GSYS_IsCGearOn(gsys);
     settings = CGearSettings_GetFromSave(save);
+#ifdef PAPERWHITE2
+    // Paper White 2: the C-Gear's first showing is Home's startup
+    settings->page = CGEAR_PAGE_HOME;
+    subscreen->cgearPage = CGEAR_PAGE_HOME;
+#endif
     subscreen->work = CGearSw_CreateWithCallback(settings, subscreen, Field_GetGameSystem(subscreen->field),
                                                  subscreen->callback, subscreen->callbackWork, isOn);
     CGearSettings_SetWasOn(settings, isOn);
@@ -390,15 +415,33 @@ static void FieldSubscreen_CGear_InitPowerOn(FieldSubscreen *subscreen, u32 prev
 }
 
 static void FieldSubscreen_CGear_Terminate(FieldSubscreen *subscreen) {
+#ifdef PAPERWHITE2
+    if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
+        CGearPages_Free(subscreen->work);
+        GFL_OvlUnload(OVERLAY_CGEAR_PAGES);
+        return;
+    }
+#endif
     CGearSw_Free(subscreen->work);
     GFL_OvlUnload(OVERLAY_C_GEAR_SW);
 }
 
 static void FieldSubscreen_CGear_Draw(FieldSubscreen *subscreen) {
+#ifdef PAPERWHITE2
+    if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
+        return;
+    }
+#endif
     CGearSw_Draw(subscreen->work);
 }
 
 static void FieldSubscreen_CGear_Update(FieldSubscreen *subscreen, BOOL active) {
+#ifdef PAPERWHITE2
+    if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
+        CGearPages_Update(subscreen->work, active);
+        return;
+    }
+#endif
     if (active) {
         GameSystem *gsys = Field_GetGameSystem(subscreen->field);
         CGearSettings *settings = CGearSettings_GetFromSave(GameData_GetSaveControl(GSYS_GetGameData(gsys)));
@@ -415,6 +458,11 @@ static void FieldSubscreen_CGear_Update(FieldSubscreen *subscreen, BOOL active) 
 }
 
 static GameEvent *FieldSubscreen_CGear_CheckEvent(FieldSubscreen *subscreen, BOOL enabled) {
+#ifdef PAPERWHITE2
+    if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
+        return CGearPages_CheckEvent(subscreen->work, enabled);
+    }
+#endif
     return CGearSw_CheckEvent(subscreen->work, enabled, subscreen);
 }
 
@@ -533,6 +581,12 @@ void FieldSubscreen_LoadBackdrop(FieldSubscreen *subscreen, HeapID heapId) {
 }
 
 CGearSw *FieldSubscreen_GetCGear(FieldSubscreen *subscreen) {
+#ifdef PAPERWHITE2
+    // Paper White 2: only Home is the C-Gear's own work
+    if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
+        return NULL;
+    }
+#endif
     if (subscreen->screenId == FLD_SUBSCREEN_ID_DEFAULT || subscreen->screenId == FLD_SUBSCREEN_ID_CGEAR_WELCOME) {
         return subscreen->work;
     }

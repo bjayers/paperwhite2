@@ -35,7 +35,11 @@ struct CGearSettings {
     u8 extraColors[CGEAR_EXTRA_COLOR_MAX];
     // Paper White 2: the background picture shown, of the hack's (0 for none)
     u8 picture;
-    u8 padding14[0x25 - CGEAR_EXTRA_COLOR_MAX - 1];
+    // Paper White 2: the page shown (CGEAR_PAGE_*, paperwhite2/cgear_pages.h), and the DexNav page's method (an index
+    // of DEXNAV_METHOD_ORDER plus one, 0 for none yet)
+    u8 page;
+    u8 dexnavMethod;
+    u8 padding16[0x25 - CGEAR_EXTRA_COLOR_MAX - 3];
 #else
     u8 padding0F[0x25];
 #endif

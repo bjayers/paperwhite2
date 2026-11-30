@@ -23,8 +23,10 @@ void CGearSw_Free(CGearSw *work);
 BOOL CGearSw_Reload(CGearSw *work);
 // The event of what the player touched, or NULL. The field subscreen passes itself, which goes unused
 GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subscreen);
-// Whether the C-Gear is leaving for the Xtransceiver
+#ifndef PAPERWHITE2
+// Whether the C-Gear is leaving for the Xtransceiver. Paper White 2: no calls, so neither is in the hack's build
 BOOL CGearSw_IsStartingTvt(CGearSw *work);
 void CGearSw_StopRinging(CGearSw *work);
+#endif
 
 #endif // POKEBW2_FIELD_C_GEAR_SW_H

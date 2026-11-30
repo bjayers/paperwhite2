@@ -764,6 +764,10 @@ static void FieldEventProvider_InitCheckData(FieldInteractWk *wk, GameSystem *gs
 
 // Stops the Xtransceiver's ringtone, and its ringing on the C-Gear unless a call is starting
 static void StopXtransceiverRinging(GameSystem *gsys, Field *field) {
+#ifdef PAPERWHITE2
+    // Paper White 2: the C-Gear never rings (no calls), so only the ringtone is stopped
+    FieldSnd_StopRingtone(GameData_GetFieldSoundSystem(GSYS_GetGameData(gsys)));
+#else
     CGearSw *cgear = FieldSubscreen_GetCGear(Field_GetSubscreen(field));
 
     if (cgear == NULL) {
@@ -772,6 +776,7 @@ static void StopXtransceiverRinging(GameSystem *gsys, Field *field) {
         FieldSnd_StopRingtone(GameData_GetFieldSoundSystem(GSYS_GetGameData(gsys)));
         CGearSw_StopRinging(cgear);
     }
+#endif
 }
 
 static void GameData_UpdateGlobalStepCounter(GameData *gameData) {

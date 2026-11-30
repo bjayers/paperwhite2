@@ -41,6 +41,7 @@
 
 #ifdef PAPERWHITE2
 #include "constants/items.h"
+#include "paperwhite2/cgear_pages.h"
 #include "paperwhite2/dexnav.h"
 #include "paperwhite2/dexnav_event.h"
 #include "paperwhite2/encounters.h"
@@ -588,6 +589,11 @@ void *FieldAppCall_CreatePStatusParam(FieldAppCallWork *work, s32 appParam, s32 
     // Paper White 2: back from the Pokédex's page, the summary as it was left
     else if (prevAppId == FIELD_APP_POKEDEX_INFO) {
         PaperWhite2_PokedexShortcut_RestoreSummary(param, prevParam);
+    }
+    // Paper White 2: the C-Gear's Party page opens the summary on the Pokémon touched (paperwhite2/cgear_pages.h)
+    if (prevAppId == FIELD_APP_POKESTATUS && appParam >= CGEAR_SUMMARY_SLOT_PARAM) {
+        param->partyIndex = appParam - CGEAR_SUMMARY_SLOT_PARAM;
+        param->page = PSTATUS_PAGE_INFO;
     }
 #endif
     return param;

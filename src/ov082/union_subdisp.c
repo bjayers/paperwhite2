@@ -29,6 +29,24 @@
 #include "system/printsys.h"
 #include "text/system/union_subdisp.h"
 
+#ifdef PAPERWHITE2
+// Paper White 2: the Union Room can't be reached (docs/paperwhite2/design/wireless-shells.md), and its overlay holds
+// the C-Gear's pages (paperwhite2/cgear_pages.h): its touch screen is a shell that shows nothing and allocates nothing
+UnionSubdisp *UnionSubdisp_Create(GameSystem *gsys) {
+    return NULL;
+}
+
+void UnionSubdisp_Free(UnionSubdisp *work) {
+}
+
+void UnionSubdisp_Update(UnionSubdisp *work, BOOL active) {
+}
+
+void UnionSubdisp_UpdateAltFrame(UnionSubdisp *work, BOOL active) {
+}
+
+#else
+
 // The Union Room's touch screen, named after the ROM's "union_subdisp.c". Five icons at the bottom pick what the
 // player wants to do, and the three lines above show the Union Room's chat of what the players around say, newest
 // at the bottom, which a bar at the right scrolls. The names are ours
@@ -968,3 +986,4 @@ static void UnionSubdisp_UpdateKeyScroll(UnionSubdisp *work, UnionSystem *sys) {
         sys->visitorList.viewEnd = viewEnd;
     }
 }
+#endif

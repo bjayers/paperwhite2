@@ -53,7 +53,8 @@ void PaperWhite2_PokedexShortcutList_SetSummaryPokemon(const PokedexShortcutList
 // The field app call's (src/paperwhite2/ov012/paperwhite2_pokedex_shortcut_event.c)
 
 // opened from the party screen (FIELD_APP_POKELIST) or the summary screen (FIELD_APP_POKESTATUS), whose param is
-// prevParam: the party without its eggs, and where the chosen Pokémon is in it
+// prevParam: the party without its eggs, and where the chosen Pokémon is in it; or from the field (the C-Gear's DexNav
+// page), the species appParam as the Pokédex shows it
 void *PaperWhite2_FieldAppCall_CreatePokedexInfoParam(FieldAppCallWork *work, s32 appParam, s32 prevAppId,
                                                       const void *prevParam);
 // Back to the screen it was opened from

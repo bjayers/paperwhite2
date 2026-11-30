@@ -10,7 +10,8 @@ pictures.json lists them.
 
     cgear_pictures.py import FILE NAME      # a .cgb, or a PNG of any colors 256 by 192 (transparent where see-through)
     cgear_pictures.py export NAME FILE.cgb
-    cgear_pictures.py archive IN OUT        # the build: the C-Gear's archive with the pictures after its members
+    cgear_pictures.py archive IN OUT        # the build: the C-Gear's archive with the pages' art (cgear_pages.py)
+                                            # and the pictures after its members
 
 Importing a PNG with more colors takes the 15 most representative (median cut), and with more than 255 distinct
 tiles merges the most alike ones until it has 255, so it may lose detail; the PNG written is what the game shows.
@@ -28,6 +29,7 @@ sys.path.insert(1, str(Path(__file__).resolve().parents[2] / "tools" / "data"))
 from tools.data.map_texture_data import decode_png  # noqa: E402
 from tools.data.narc import read_narc, write_narc  # noqa: E402
 from tools.data.nitro_2d import read_indexed_png, write_indexed_png  # noqa: E402
+from tools.paperwhite2 import cgear_pages  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 PICTURES = ROOT / "res" / "paperwhite2" / "cgear_pictures"
@@ -37,7 +39,8 @@ TILES_ACROSS, TILES_DOWN = WIDTH // 8, HEIGHT // 8
 TILE_MAX = 255
 PICTURE_SIZE = 0x2600
 CHARS_SIZE = TILE_MAX * 32
-# The C-Gear archive's members before the pictures (PICTURE_FIRST_MEMBER)
+# The C-Gear archive's own members, then the pages' art (cgear_pages.PAGES_MEMBER), then the pictures
+# (PICTURE_FIRST_MEMBER in src/ov079/c_gear_sw.c)
 ARCHIVE_MEMBERS = 31
 # The screen palette the C-Gear shows the picture in
 SCREEN_PALETTE = 13
@@ -273,6 +276,7 @@ def archive(source, output):
     files = read_narc(source.read_bytes())
     if len(files) != ARCHIVE_MEMBERS:
         raise PictureError(f"{source}: {len(files)} members, not the C-Gear archive's {ARCHIVE_MEMBERS}")
+    files.append(cgear_pages.member())
     files += [picture_bytes(name) for name in load_list()]
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(write_narc(files))
@@ -298,7 +302,7 @@ def main():
             args.output.write_bytes(picture_bytes(args.name))
         else:
             archive(args.source, args.output)
-    except PictureError as error:
+    except (PictureError, cgear_pages.ArtError) as error:
         sys.exit(f"cgear_pictures.py: {error}")
 
 

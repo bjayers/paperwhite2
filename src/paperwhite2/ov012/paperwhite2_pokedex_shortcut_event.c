@@ -22,7 +22,8 @@
 // Pokémon but its eggs; the screen it was opened from is opened again from what is kept here
 typedef struct {
     PokedexShortcutList list;
-    // The screen to go back to, FIELD_APP_POKELIST or FIELD_APP_POKESTATUS, and the summary's param as it was
+    // The screen to go back to, FIELD_APP_POKELIST or FIELD_APP_POKESTATUS (-1 for the field), and the summary's param
+    // as it was
     s32 returnApp;
     PStatusParam summary;
 } PokedexShortcutParam;
@@ -36,6 +37,18 @@ void *PaperWhite2_FieldAppCall_CreatePokedexInfoParam(FieldAppCallWork *work, s3
     u8 openedSlot;
     u32 i;
 
+    // Opened from the field by the C-Gear's DexNav page: the species in appParam alone, as the Pokédex shows it, then
+    // back to the field
+    if (prevAppId == FIELD_APP_POKEDEX_INFO) {
+        PaperWhite2_PokedexShortcutList_Init(&param->list, gameData);
+        param->list.species[0] = appParam;
+        param->list.detail.count = 1;
+        param->list.detail.pokemon = NULL;
+        param->returnApp = -1;
+        FieldSnd_DuckVolume(GameData_GetFieldSoundSystem(gameData), GameSystem_GetISS(work->input->gameSystem));
+        GFL_OvlLoad(OVERLAY_POKEDEX);
+        return param;
+    }
     if (prevAppId == FIELD_APP_POKESTATUS) {
         const PStatusParam *summary = prevParam;
 
@@ -70,6 +83,9 @@ u32 PaperWhite2_FieldAppCall_GetPokedexInfoResult(FieldAppCallWork *work, void *
     GFL_OvlUnload(OVERLAY_POKEDEX);
     FieldSnd_RestoreVolume(GameData_GetFieldSoundSystem(param->list.detail.gameData),
                            GameSystem_GetISS(work->input->gameSystem));
+    if (param->returnApp < 0) {
+        return 0;
+    }
     work->nextAppId = param->returnApp;
     return FIELD_APP_RESULT_NEXT;
 }

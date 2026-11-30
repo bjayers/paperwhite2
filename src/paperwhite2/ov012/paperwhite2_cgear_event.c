@@ -41,7 +41,12 @@ BOOL PaperWhite2_CGearEvent_CanOpen(GameSystem *gsys, s32 appId) {
     case FIELD_APP_POKEDEX:
         return EventWork_FlagGet(eventWork, EVENT_FLAG_0x0962);
     case FIELD_APP_POKELIST:
+    // A party Pokémon's summary, from the C-Gear's Party page
+    case FIELD_APP_POKESTATUS:
         return EventWork_FlagGet(eventWork, EVENT_FLAG_0x0961);
+    // A species' Pokédex page, from the C-Gear's DexNav page
+    case FIELD_APP_POKEDEX_INFO:
+        return EventWork_FlagGet(eventWork, EVENT_FLAG_0x0962);
     case FIELD_APP_BAG:
         return !IsZoneBlackTowerOrWhiteTreehollow(PlayerState_GetZoneID(GSYS_GetPlayerState(gsys)));
     case FIELD_APP_DEXNAV:
@@ -134,6 +139,10 @@ static GameEventReturnCode PaperWhite2_CGearEvent_Main(GameEvent *event, u32 *st
 }
 
 GameEvent *PaperWhite2_CGearEvent_Create(GameSystem *gsys, Field *field, s32 appId) {
+    return PaperWhite2_CGearEvent_CreateWithParam(gsys, field, appId, -1);
+}
+
+GameEvent *PaperWhite2_CGearEvent_CreateWithParam(GameSystem *gsys, Field *field, s32 appId, s32 appParam) {
     GameEvent *event = GameEvent_Create(gsys, NULL, PaperWhite2_CGearEvent_Main, sizeof(CGearAppEvent));
     CGearAppEvent *work = GameEvent_GetData(event);
 
@@ -145,7 +154,7 @@ GameEvent *PaperWhite2_CGearEvent_Create(GameSystem *gsys, Field *field, s32 app
     work->input.field = field;
     work->input.parent = event;
     work->input.appId = appId;
-    work->input.appParam = -1;
+    work->input.appParam = appParam;
     DisableAllActorsMovement(Field_GetActorSystem(field));
     return event;
 }
