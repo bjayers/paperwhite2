@@ -41,6 +41,13 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
   // The frame shown large (Down when the sheet has one), and the original colour under the pointer there
   const [frameIndex, setFrameIndex] = useState(2);
   const [hovered, setHovered] = useState<number | null>(null);
+  // An original colour's row under the pointer, marked on the big frames as a pixel there is
+  const [rowHover, setRowHover] = useState<number | null>(null);
+  // The battle index under the pointer on the battle sprite (its swatch is marked) or on a swatch (its pixels are)
+  const [battleHover, setBattleHover] = useState<number | null>(null);
+  const [swatchHover, setSwatchHover] = useState<number | null>(null);
+  // The battle sprite, its swatches and the big re-indexed frame in shiny.pal instead of normal.pal
+  const [showShiny, setShowShiny] = useState(false);
 
   const state = useMemo(() => mappingState(used.map((u) => u.index), mapping), [used, mapping]);
   const merged = [...state.duplicates.values()].reduce((n, froms) => n + froms.length, 0);
@@ -72,16 +79,22 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
       const index = originalAt(x, y);
       if (index) setSelected(index);
     },
-    preview: (x: number, y: number) => {
-      const index = originalAt(x, y);
-      if (!index || !big) return null;
-      const points: [number, number][] = [];
-      for (let py = big.y; py < big.y + big.height; py++)
-        for (let px = big.x; px < big.x + big.width; px++) if (originalAt(px, py) === index) points.push([px, py]);
-      return { points, colour: null };
-    },
     onHover: (x: number | null, y: number | null) => setHovered(x === null || y === null ? null : originalAt(x, y) || null),
   };
+  // Every pixel of an index in a frame (or the whole sprite)
+  const pixelsOf = (sprite: Sprite, index: number | null, area?: { x: number; y: number; width: number; height: number }) => {
+    if (!index) return null;
+    const a = area ?? { x: 0, y: 0, width: sprite.width, height: sprite.height };
+    const points: [number, number][] = [];
+    for (let py = a.y; py < a.y + a.height; py++)
+      for (let px = a.x; px < a.x + a.width; px++) if (sprite.pixels[py * sprite.width + px] === index) points.push([px, py]);
+    return points;
+  };
+  // The original colour marked on both big frames: the hovered row's, else the one under the pointer there
+  const bigMarks = big ? pixelsOf(vanilla.sprite, rowHover ?? hovered, big) : null;
+  const battlePalette = showShiny && shiny ? shiny : normal;
+  const otherPalette = showShiny ? normal : shiny;
+  const battleAt = (x: number, y: number) => (battle ? battle.pixels[y * battle.width + x] : 0);
 
   const pick = (battleIndex: number) => {
     if (!selected) return;
@@ -131,6 +144,12 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
                 {" "}Apply with {merged} colours merged into {state.duplicates.size} {state.duplicates.size === 1 ? "index" : "indices"} on purpose
               </label>
             )}
+            {shiny && (
+              <span className="view-switch" title="The battle sprite, its swatches and the big re-indexed frame in this palette">
+                <button className={showShiny ? "" : "active"} onClick={() => setShowShiny(false)}>Normal</button>
+                <button className={showShiny ? "active" : ""} onClick={() => setShowShiny(true)}>Shiny</button>
+              </span>
+            )}
             <span className={canApply ? "muted small" : "se-error"}>{canApply ? "Ready to apply." : why}</span>
           </div>
         </div>
@@ -152,24 +171,28 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
             <section className="se-section">
               <h5>Battle sprite <span className="muted">click a pixel or a swatch to pick the selected colour's index</span></h5>
               {battle
-                ? <SpriteCanvas sprite={battle} colours={[null, ...normal.slice(1)]} scale={battle.width > 128 ? 2 : 3}
+                ? <SpriteCanvas sprite={battle} colours={[null, ...battlePalette.slice(1)]} scale={battle.width > 128 ? 2 : 3}
+                                marks={pixelsOf(battle, swatchHover)}
                                 pointer={{ cursor: "crosshair", onStroke: (x, y, phase) => {
                                   if (phase !== "start") return;
-                                  const i = battle.pixels[y * battle.width + x];
+                                  const i = battleAt(x, y);
                                   if (i) pick(i);
-                                } }} />
+                                },
+                                preview: (x, y) => { const points = pixelsOf(battle, battleAt(x, y)); return points ? { points, colour: null } : null; },
+                                onHover: (x, y) => setBattleHover(x === null || y === null ? null : battleAt(x, y) || null) }} />
                 : <p className="muted small">No battle art for this group: pick from the swatches.</p>}
               <div className="se-swatches">
                 {Array.from({ length: 15 }, (_, i) => i + 1).map((i) => (
-                  <button key={i} className={`se-swatch${mapping.get(selected) === i ? " active" : ""}`} onClick={() => pick(i)}
+                  <button key={i} className={`se-swatch${mapping.get(selected) === i ? " active" : ""}${battleHover === i ? " hovered" : ""}`}
+                          onClick={() => pick(i)} onMouseEnter={() => setSwatchHover(i)} onMouseLeave={() => setSwatchHover(null)}
                           title={`Battle index ${i}: ${rgbHex(normal[i] ?? [0, 0, 0])}${shiny ? `, shiny ${rgbHex(shiny[i] ?? [0, 0, 0])}` : ""}`}>
-                    <span className="se-chip" style={chip(normal[i])} />
-                    {shiny && <span className="se-chip se-chip-small" style={chip(shiny[i])} />}
+                    <span className="se-chip" style={chip(battlePalette[i])} />
+                    {otherPalette && <span className="se-chip se-chip-small" style={chip(otherPalette[i])} />}
                     <span className="se-chip-label">{i}</span>
                   </button>
                 ))}
               </div>
-              <p className="muted small">Large chip: normal.pal{shiny ? ", small chip: shiny.pal" : ""}.</p>
+              <p className="muted small">Large chip: {showShiny ? "shiny.pal" : "normal.pal"}{otherPalette ? `, small chip: ${showShiny ? "normal.pal" : "shiny.pal"}` : ""}. The swatch under the pointer's colour is outlined, and hovering a swatch marks its pixels.</p>
             </section>
           </div>
 
@@ -179,16 +202,16 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
                 <h5>Pick a colour <span className="muted">{SHEET_FRAME_NAMES[frameIndex] ?? frameIndex + 1}; click a pixel in either to select its colour</span></h5>
                 <div className="se-row se-big-pair">
                   <figure className="se-big">
-                    <SpriteCanvas sprite={vanilla.sprite} frame={big} colours={vanillaColours} scale={bigScale} pointer={bigPointer} />
+                    <SpriteCanvas sprite={vanilla.sprite} frame={big} colours={vanillaColours} scale={bigScale} pointer={bigPointer} marks={bigMarks} />
                     <figcaption className="muted small">Vanilla</figcaption>
                   </figure>
                   <figure className="se-big">
-                    <SpriteCanvas sprite={preview} frame={big} colours={previewColours(normal)} scale={bigScale} pointer={bigPointer} />
-                    <figcaption className="muted small">Re-indexed</figcaption>
+                    <SpriteCanvas sprite={preview} frame={big} colours={previewColours(battlePalette)} scale={bigScale} pointer={bigPointer} marks={bigMarks} />
+                    <figcaption className="muted small">Re-indexed{showShiny && shiny ? " (shiny)" : ""}</figcaption>
                   </figure>
                 </div>
                 <p className="muted small">
-                  {hovered ? <>Under the pointer: <b>#{hovered}</b>{mapping.has(hovered) ? <> → #{mapping.get(hovered)}</> : " (not mapped)"}. </> : null}
+                  {rowHover ?? hovered ? <>Marked: <b>#{rowHover ?? hovered}</b>{mapping.has((rowHover ?? hovered)!) ? <> → #{mapping.get((rowHover ?? hovered)!)}</> : " (not mapped)"}. </> : null}
                   Another frame: click it in the vanilla sheet or the preview.
                 </p>
               </section>
@@ -206,7 +229,7 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
                   const was = remap.get(index) ?? [];
                   return (
                     <div key={index} className={`se-map-row${selected === index ? " selected" : ""}${dup ? " dup" : ""}${unmapped ? " unmapped" : ""}`}
-                         onClick={() => setSelected(index)}>
+                         onClick={() => setSelected(index)} onMouseEnter={() => setRowHover(index)} onMouseLeave={() => setRowHover(null)}>
                       <span className="se-chip" style={chip(vanilla.colours[index])} />
                       <span className="se-chip-label">#{index}</span>
                       <span className="muted small se-map-count">{count} px</span>

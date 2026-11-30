@@ -22,7 +22,7 @@ export interface CanvasPointer {
 
 const css = (c: Rgb) => `rgb(${c[0]},${c[1]},${c[2]})`;
 
-export function SpriteCanvas({ sprite, frame, colours, scale, grid = false, backdrop = "checker", pointer, title, onClick, className }: {
+export function SpriteCanvas({ sprite, frame, colours, scale, grid = false, backdrop = "checker", pointer, marks, title, onClick, className }: {
   sprite: Sprite;
   frame?: Frame;
   colours: (Rgb | null)[];
@@ -30,6 +30,8 @@ export function SpriteCanvas({ sprite, frame, colours, scale, grid = false, back
   grid?: boolean;
   backdrop?: Backdrop;
   pointer?: CanvasPointer;
+  /** Pixels (in the sprite's coordinates) marked as the hover preview marks them, from outside the canvas. */
+  marks?: [number, number][] | null;
   title?: string;
   onClick?(): void;
   className?: string;
@@ -63,12 +65,11 @@ export function SpriteCanvas({ sprite, frame, colours, scale, grid = false, back
             }
         }
       }
-    if (hover && pointer?.preview) {
-      const shown = pointer.preview(hover[0], hover[1]);
-      for (const [px, py] of shown?.points ?? []) {
+    const mark = (points: [number, number][], colour: Rgb | null) => {
+      for (const [px, py] of points) {
         const x = px - area.x, y = py - area.y;
         if (x < 0 || y < 0 || x >= width || y >= height) continue;
-        ctx.fillStyle = shown!.colour ? css(shown!.colour) : "rgba(255,255,255,0.7)";
+        ctx.fillStyle = colour ? css(colour) : "rgba(255,255,255,0.7)";
         ctx.globalAlpha = 0.75;
         ctx.fillRect(x * scale, y * scale, scale, scale);
         ctx.globalAlpha = 1;
@@ -76,6 +77,11 @@ export function SpriteCanvas({ sprite, frame, colours, scale, grid = false, back
         ctx.lineWidth = 1;
         ctx.strokeRect(x * scale + 0.5, y * scale + 0.5, scale - 1, scale - 1);
       }
+    };
+    if (marks) mark(marks, null);
+    if (hover && pointer?.preview) {
+      const shown = pointer.preview(hover[0], hover[1]);
+      if (shown) mark(shown.points, shown.colour);
     }
     if (grid && scale >= 4) {
       ctx.strokeStyle = "rgba(0,0,0,0.18)";

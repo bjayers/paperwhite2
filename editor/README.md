@@ -795,9 +795,13 @@ the game doesn't build from yet), or of one of its walking or follower sheets, b
   (`RevertToVanilla.tsx`; logic in `model.ts`). **Left:** the vanilla sheet's frames in their own colours (a checkbox
   fades all but the selected colour) and the battle sprite with the palette's swatches (large chip normal, small chip
   shiny); clicking a battle pixel or a swatch sets the selected row's index, then moves on to the next unmapped row.
+  The swatch of the battle pixel under the pointer is outlined (and that index's pixels marked), and hovering a swatch
+  marks its pixels on the battle sprite. **Normal / Shiny** in the header shows the battle sprite, its swatches and the
+  big re-indexed frame in shiny.pal.
   **Middle:** one frame large, vanilla beside re-indexed (Down at first; clicking a frame's thumbnail on either side
   shows it), where hovering a pixel shows every pixel of its original colour in the frame, as the Replace tool does,
-  with its index and where it maps, and a click selects its row; then a row per original colour (swatch, index, pixel count) with an arrow to its battle index; the selected
+  with its index and where it maps, and a click selects its row (hovering a row of the table marks its colour the same
+  way); then a row per original colour (swatch, index, pixel count) with an arrow to its battle index; the selected
   row shows what the current remap made of its pixels. Transparent stays 0. **Suggestions:** a row starts with the
   index the current remap gave *all* of that colour's pixels (marked "suggested" until chosen by hand; "Use
   suggestions" refills after Clear all); a colour the remap split starts unmapped. **Right:** a live preview in the
