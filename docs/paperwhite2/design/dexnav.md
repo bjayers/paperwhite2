@@ -59,12 +59,69 @@ base is Pokeweb's **Pokenav** (the user calls it Pokeweb's Dexnav, `bjayers/poke
 
 **Verified** means read in the code or data cited. **Inferred** means reasoned from it, not tested.
 
-## Still to come (the user, 2026-11-06)
+## Still to come (the user, 2026-11-06; updated 2026-11-30)
 
 - **A new UI**, drawn by the user from specs and templates the ROM session writes (screen regions, button sizes, tile
-  and palette limits, the files to draw into), as for the Pokédex (`design/pokedex.md`).
-- **Starting the searched Pokémon's battle**, perhaps with a shiny chance that grows the longer it is searched or
-  chained. The user hasn't decided how it should work, so it waits; section 3's search rows are the options.
+  and palette limits, the files to draw into), as for the Pokédex (`design/pokedex.md`). The order: the user's rough
+  layout, then that layout working in game, then the user's art in Aseprite, imported from indexed PNGs and made an
+  art target of the editor's Graphics & Palettes. The grid behind both screens scrolls diagonally, as the summary
+  screen's does (`src/ov207/p_sta_sys.c:268-277`: the lowest BG of each screen moves 1 pixel right and down every 4
+  VBlanks, a 256 by 256 BG that wraps, its pattern repeating every 16 or 32 pixels).
+- **No search** (the user, 2026-11-30): searching made one Pokémon too easy to find, and the wanderers already show
+  what is about. Section 3's search rows are dropped. **Chains** of normal encounters take their place (below), and
+  the DexNav shows the current chain.
+- **A Roamers page**, enabled by its own flag apart from the DexNav (as the Pokédex's National and Habitat Dex are):
+  `roaming-legendaries.md` section 11.
+
+## Chains (the user's decisions, 2026-11-30; built the same day)
+
+**Built:** plugins.md, Encounter chains. For the UI, `include/paperwhite2/encounter_chain.h` has
+`PaperWhite2_EncounterChain_GetSpecies`/`GetCount` and `GetShinyRolls`/`GetIVRolls`/`GetHiddenBonus(species)` (the
+hidden ability bonus in tenths of a percent). The top screen's title shows a placeholder "Chain: <species> ×<n>"
+until the redesign. As built: a double or triple is one link; running from any counting battle ends the chain;
+fishing, Sweet Scent and effect spots count as steps; IVs proposed below are as built (31 likely at high chains, never
+certain).
+
+
+- **What a chain is:** consecutive wild battles with the same species, each ended by catching or knocking it out. It
+  never makes that species more likely to appear: a common Pokémon chains easily, a rare one needs Repel (which stops
+  step encounters, not wanderers) and its wanderers.
+- **Species only:** forms aren't told apart, and a male and a female are the same species for a chain.
+- **Adds 1:** catching or knocking out the chain's species. **Starts again at 1** with another species: a wild battle
+  with any other species. **Ends:** running, the Pokémon fleeing, blacking out. A double or triple wild battle counts
+  only if every wild Pokémon is the chain's species; any other breaks it.
+- **Neither counts nor breaks:** trainer battles, roamers, static and scripted battles, and changing route or zone.
+- **Not saved:** RAM only, reset when the game is turned off.
+- **Bonuses**, rising with the chain, none guaranteed:
+  - **Shiny:** one more PID roll for every 4 of the chain, up to 40: from 1 in 1024 to about 1 in 93, the Shiny Charm's
+    rolls on top. Step encounters and wanderers both roll in `FieldEncount_RollWildPID` (`src/ov036/enc_pokeset.c`), so
+    a wanderer's chain shiny shows (and sparkles) before it is touched.
+  - **IVs:** a higher average, not a fixed minimum. Proposed: each IV is the best of 1 + chain / 10 rolls (1 roll to 4
+    at 30 and over), so the average goes from 15.5 to about 25 with 31 never certain.
+  - **Hidden ability:** its chance (the candidate's own `hiddenAbility`) raised with the chain. Proposed: +0.5 percent
+    a link, up to +20 at 40. Nothing for a species without one.
+- **Shown in the DexNav:** the chain's species icon, its count and the odds now (shiny, hidden ability); its cell is
+  marked when it can appear here. This replaces the Search button in the layout.
+- **Cost (inferred):** a few bytes of state in main, a hook where the battle's end is read (as the roamers' is,
+  `PaperWhite2_Roamers_OnBattleEnd`) and the rolls in overlay 36, a few hundred bytes of the arena.
+
+## A PokéNav-style C-Gear (later, perhaps; 2026-11-30)
+
+- **The idea:** the C-Gear's touch screen as a PokéNav: shortcuts to the menu's actions, and a screen of the present
+  (the DexNav's area list, a map, the party, weather, time, date, season), perhaps the DexNav's home instead of a key
+  item.
+- **Memory (verified in the hack build's `memory.txt` and link script):** the C-Gear is overlay 79, the largest (about
+  13 KB) of the field's touch screen modes, which share one slot after overlay 36, so its growth costs the DS arena
+  byte for byte (16 KB left). Growing it into a full PokéNav doesn't fit.
+- **What fits:** a small shell (tabs, shortcuts) plus each page as its own overlay in that slot, loaded one at a time
+  as the original's touch screen modes are, each up to the slot's 13 KB without moving the arena. The sub engine's
+  VRAM is the touch screen's own. The field heap's room for a live page (the DexNav's lists are about 6 KB) isn't
+  measured yet.
+- **Cheaper:** live widgets (the chain, time and season, weather, party HP, a roamer alert) with buttons that open the
+  full-screen apps.
+- **For the DexNav's layout:** the field uses the top screen, so a C-Gear DexNav has the bottom only; it would be its
+  own compact screen reusing the grid, with the chosen Pokémon's details on a tap. The app's two screens stay as
+  designed.
 
 ## 1. Pokenav today
 

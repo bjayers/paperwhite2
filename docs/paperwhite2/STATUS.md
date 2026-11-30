@@ -2,6 +2,59 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-11-30: Encounter chains (ROM session)
+
+- **Built** (plugins.md, Encounter chains; design/dexnav.md, Chains):
+  `src/paperwhite2/main/paperwhite2_encounter_chain.c`, `include/paperwhite2/encounter_chain.h`, 4 bytes of RAM (species,
+  count). Counting battles carry the setup flag 1 << 22, set by `FieldEncount_SetupNormal` when there is an encounter
+  type (steps, fishing, Sweet Scent, effect spots, wanderers). `PaperWhite2_EncounterChain_OnBattleEnd` runs after the
+  roamers' hook: won or caught with every foe one species, +1 or a new chain at 1; ran, fled, lost, or two species, 0.
+  A double or triple is one link. Trainers, roamers, statics, N and Entralink runs are ignored. Bonuses for the chain's
+  species: shiny rolls in `FieldEncount_RollPID`, IVs best-of in `FieldEncount_CreateWildPkm`, the hidden ability
+  chance in tenths in `SetupParam` (unchanged odds without a chain). A placeholder "Chain: <species> ×<n>" in the
+  DexNav's top title; the debug menu's Encounters... has Chain +10 and End the chain.
+- **Tested** in py-desmume on a save copy: two Pidove doubles KO'd give 1 then 2; a Patrat win gives Patrat 1; running
+  gives 0; at chain 40 a Swinub had 11 PID rolls (1 + 10), 4 IV rolls and +20 points of HA chance; a species not the
+  chain's got nothing. Trainers and wanderers not run in the emulator (same code paths, read).
+- **Cost:** arena 0x4040 → 0x3e20 (ARM9 +0x180, overlay 12 +0x80, overlay 36 +0x20).
+- **Next:** the DexNav redesign shows the chain and its bonuses through the getters.
+
+## 2026-11-30: Pokédex Info, Area→Evo icon colours fixed (ROM session)
+
+- **Cause** (proven with VBlank hooks in py-desmume): Area's icon rows (sub OBJ 14, 15, 4, 3) were put back in Area's
+  own VBlank, which ran after the panels' VBlank where Evo writes its icons' colours. Evo's 4th and 5th icons share
+  rows 14 and 15, so after Area the 4th (Dipplin in Applin's family) got the type icons' first row (a white outline)
+  and the 5th (Hydrapple) whatever row 15 held before Area (black when Area was opened before Evo). Eevee's family had
+  the same fault.
+- **Fix:** Area's rows are handled in the panels' VBlank before Evo's (`PokedexInfoArea_VBlankIconRows`), and the
+  panels' VBlank task is added after Evo and Area exist (design/icon-screens.md 4.2).
+- **Tested:** Applin's family and Eevee's 8 match a plain Evo exactly after every tab order tried; Matchups' and
+  Moves' rows unchanged.
+- **Then no flicker on sub-page or species changes:** Area's icons use the panels' type icons' palette resource (loading
+  their own wrote row 14 at once, a white outline on Dipplin for about 8 frames going Evo→Area), and Evo's icon tiles
+  wait for the VBlank with their colours, from an 8 KB buffer on the heap's tail (Ditto's blob had shown in Eevee's
+  colours for a frame). Checked frame by frame: every tab transition on Applin's and Eevee's pages and up/down species
+  changes on Evo and Area are clean. The rule is in icon-screens.md 4.2.
+- **Memory audit of the Info page:** the detail heap (704 KB) is lowest on Area with the map open (66.8 KB free,
+  largest block 46 KB); Flavour 83.6 KB; the other tabs 117-131 KB; no leak over repeated visits. Sub OBJ VRAM at most
+  53 of 128 KB (Area), main OBJ 19.5 of 64 KB. Nothing near a limit.
+
+## 2026-11-30: The DexNav's next steps designed: new UI, chains, the Roamers page (ROM session, no code)
+
+- **Decided with the user** (design/dexnav.md "Still to come", "Chains" and "A PokéNav-style C-Gear";
+  roaming-legendaries.md section 11):
+  - **The new UI:** the user draws a rough layout, it is made to work in game, then the user's art replaces it (indexed
+    PNGs, an art target of Graphics & Palettes). A diagonally scrolling grid behind both screens, as the summary's.
+  - **No search.** **Chains** of normal encounters instead: same species (forms and sexes alike) caught or knocked
+    out; another wild species starts again, running or fleeing ends it; route changes, trainers and roamers don't
+    count; RAM only. Shiny rolls +1 per 4 links up to 40 (1/1024 to about 1/93), higher average IVs, a higher hidden
+    ability chance. The DexNav shows the chain.
+  - **Roamers page:** its own flag; released roamers count as seen; HP shown; the route glows red now, yellow next
+    move, green the move after.
+  - **C-Gear as a PokéNav:** later, perhaps. Overlay 79 can't grow without costing the arena (16 KB left); a shell
+    with page overlays in its slot fits.
+- **Next:** the user's layout; then the UI in game, the chains, and the Roamers page.
+
 ## 2026-11-28: Harsh sun's night motes (ROM session)
 
 - **Changed** (plugins.md "Harsh sun and the dry thunderstorm", design/harsh-sun.md section 13): harsh sun's night

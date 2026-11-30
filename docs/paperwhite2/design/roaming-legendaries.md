@@ -387,3 +387,20 @@ thunderstorm at once; Freeze movement turned on.
 the same two routes, since a move picks the nearest free route and a slot keeps no "came from"; a leaf route (17-18,
 the 19-20 end) holds a roamer between two routes. A "not back where it came from" rule would need a few bits of the
 slot (its flags byte has 7 free). Waits for the user's playtest.
+
+## 11. The DexNav's Roamers page (the user's decisions, 2026-11-30; not built)
+
+- **Enabled apart:** a flag of its own, set by the story's first releasing event, apart from the DexNav item (as the
+  Pokédex's National and Habitat Dex are).
+- **Releases:** story events call the `Roamers` script command (0x2f9, built in phase 1), for example
+  `Roamers ROAMERS_ACTION_RELEASE, ROAMERS_TARGET_GROUP + ROAMER_GROUP_BIRDS, 0, 0x800C` after the three birds fly off.
+  A released roamer counts as seen (the release sets `ROAMER_FLAG_SEEN`, or the page lists every released one), so
+  section 9's "weather only for unseen roamers" isn't needed for released ones. How the story tells the player is
+  still the user's to design.
+- **The page:** the eight as a row to pick from; Unova's map as the Town Map draws it; the chosen roamer's name, level,
+  current HP (and status) and route.
+- **The heatmap:** the town map's route glows (the Pokédex Area page's and Habitat Dex's glow OBJs, one per place,
+  each its own palette row): **red** its route now, **yellow** where its next move can take it, **green** where the
+  move after can. A move picks at random among the nearest free routes (`Roamers_Move`), so both rings come from the
+  route links, the other roamers' routes and the player's. A route in two rings takes the nearer colour (two moves can
+  bring it back to where it is now). It is the state when the page opens.

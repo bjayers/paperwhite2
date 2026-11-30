@@ -18,7 +18,7 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
 | Ambients and wanderers (overworld wild Pokémon) | Done, small gaps |
 | Following Pokémon and their dialogue and gifts | Done as systems (loose ends below); the content is the user's to write |
 | The editor | Done for everything built so far; later pages follow their features |
-| New screens: DexNav, Pokédex pages, C-Gear | Done; two ideas not designed (berry picker, interaction menu) |
+| New screens: DexNav, Pokédex pages, C-Gear | Done; the DexNav's new UI and chains designed (the user's layout next); two ideas not designed (berry picker, interaction menu); a PokéNav-style C-Gear, later perhaps |
 | Join Avenue offline | Believed done |
 | Pokémon Center attendants | Done (Day Care, Training Services, Wonder Trade) |
 | Forms (the Spiky-eared Pichu and others), new species, new moves and abilities | Done as systems; content grows with the user's art |
@@ -54,8 +54,10 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
    ability), Rig, Trainer, Join Avenue, Pokémon Center, Weather, C-Gear Pictures, and the Flag and Var Reference
    (`editor/README.md`). Pages follow features as they settle.
 4. **Phase 3, new screens:**
-   - **DexNav: done**, a key item, Y-registrable (plugins.md, DexNav; `design/dexnav.md`). Open: starting the searched
-     Pokémon's battle, perhaps with a shiny chance that grows over time; the user hasn't decided how.
+   - **DexNav: done**, a key item, Y-registrable (plugins.md, DexNav; `design/dexnav.md`). Next (2026-11-30): the new UI
+     (the user's layout, then in game, then the user's art; a diagonally scrolling grid) and **chains** of normal
+     encounters with rising shiny, IV and hidden ability odds (**built** 2026-11-30, plugins.md), shown in the DexNav (`design/dexnav.md`, "Chains"). No
+     search: the user dropped it. A PokéNav-style C-Gear as the DexNav's later home is an idea (`design/dexnav.md`).
    - **Pokédex's new pages: done**: Stats, Data, Moves with the move panel, Evo, Area, Matchups and Flavour, the
      party's and summary's shortcuts, Unova natives, no opening (plugins.md, Pokédex; STATUS.md 2026-11-06 to
      2026-11-11; `design/pokedex*.md`). An HGSS-style grid was an idea only (not started).
@@ -70,7 +72,8 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
      plugins.md, Roaming legendaries; STATUS.md 2026-11-25): the eight roam Routes 1-23 once released (the debug
      menu's Release all for now), move on a 15-minute clock, scatter after a battle, keep their HP and status, come back
      the day after a knock-out, and bring their weather (Entei and Moltres harsh sun, Raikou and Zapdos the dry
-     thunderstorm since 2026-11-27). Left: the DexNav's Roamers page, the gates' board, the editor's page, the story's
+     thunderstorm since 2026-11-27). Left: the DexNav's Roamers page (designed 2026-11-30, section 11: its own flag, HP, a red/yellow/green heatmap of
+     the next two moves), the gates' board, the editor's page, the story's
      releases (phases 2-5).
 
 ## Beyond the original order: built since
@@ -208,7 +211,7 @@ open problem"). The Map Editor and the Overworld Editor stay separate editors on
   draws over a curb or railing in two spots of `castelia_city` (the player doesn't). Fixing it means tracing the rail
   system's fixed-point maths from rail line to world position and the rails' own collision grid
   (`following-pokemon.md` has the camera side); a large investigation, not a quick fix.
-- **Later ideas:** DexNav starting the searched Pokémon's battle, an HGSS-style Pokédex grid, a new species' real art
+- **Later ideas:** a PokéNav-style C-Gear (`design/dexnav.md`, its memory checked), an HGSS-style Pokédex grid, a new species' real art
   as the user draws it. (Roaming legendaries are being built: phase 1, above.) (Day/night encounters by season, wanderers, the party-wide Exp. Share
   and the Shiny Candy, once listed here, are built: see the table above.)
 - **The full fresh-save playtest:** after more features land. Test findings and the decisions that wait for it are in
