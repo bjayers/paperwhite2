@@ -26,6 +26,8 @@
 .se-big { margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .se-pixels { image-rendering: pixelated; display: block; border: 1px solid var(--border); touch-action: none; }
 .se-frames { gap: 6px; }
+.se-ref-active canvas { outline: 2px solid var(--accent); }
+.se-big-pair { gap: 16px; align-items: flex-start; }
 .se-frame { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border: 2px solid var(--border); border-radius: 6px; }
 .se-frame.active { border-color: var(--accent); background: var(--accent-soft); }
 .se-swatches { display: grid; grid-template-columns: repeat(9, 34px); gap: 6px; margin-bottom: 6px; }

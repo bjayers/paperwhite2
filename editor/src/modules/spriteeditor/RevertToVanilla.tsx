@@ -1,7 +1,8 @@
 // "Revert to vanilla…": a modal that re-maps the vanilla sheet (as it was before the battle-palette remap, from git)
 // onto the battle palette by hand, colour by colour, so no two original colours merge by accident. Left: the vanilla
-// sheet and the battle sprite with its swatches (clicking either picks the selected row's battle index). Middle: each
-// original colour and the battle index it becomes. Right: a live preview of the re-indexed sheet, normal and shiny.
+// sheet and the battle sprite with its swatches (clicking either picks the selected row's battle index). Middle: one
+// frame large, vanilla and re-indexed, where a click selects the colour under it (the hover shows its pixels, as the
+// Replace tool does), then each original colour and the battle index it becomes. Right: a live preview of the re-indexed sheet, normal and shiny.
 // The logic (suggestions, duplicates, applying) is model.ts's; applying is the page's (an undoable edit).
 
 import { useEffect, useMemo, useState } from "react";
@@ -37,6 +38,9 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
   const [selected, setSelected] = useState<number>(() => used.find((u) => !suggestions.has(u.index))?.index ?? used[0]?.index ?? 0);
   const [mergeOk, setMergeOk] = useState(false);
   const [isolate, setIsolate] = useState(false);
+  // The frame shown large (Down when the sheet has one), and the original colour under the pointer there
+  const [frameIndex, setFrameIndex] = useState(2);
+  const [hovered, setHovered] = useState<number | null>(null);
 
   const state = useMemo(() => mappingState(used.map((u) => u.index), mapping), [used, mapping]);
   const merged = [...state.duplicates.values()].reduce((n, froms) => n + froms.length, 0);
@@ -55,6 +59,29 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
   // The vanilla sheet, with every colour but the selected one faded when isolating
   const vanillaColours = vanilla.colours.map((c, i) => (isolate && i !== selected && c
     ? ([Math.round(c[0] * 0.25 + 150 * 0.75), Math.round(c[1] * 0.25 + 150 * 0.75), Math.round(c[2] * 0.25 + 150 * 0.75)] as Rgb) : c));
+
+  const big = vFrames[Math.min(frameIndex, vFrames.length - 1)];
+  const bigScale = big ? Math.max(3, Math.floor(224 / big.width)) : 3;
+  const originalAt = (x: number, y: number) => vanilla.sprite.pixels[y * vanilla.sprite.width + x];
+  // The big frames' pointer: the hover shows every pixel of the original colour under it in the frame, a click selects
+  // that colour's row
+  const bigPointer = {
+    cursor: "crosshair",
+    onStroke: (x: number, y: number, phase: "start" | "move" | "end") => {
+      if (phase !== "start") return;
+      const index = originalAt(x, y);
+      if (index) setSelected(index);
+    },
+    preview: (x: number, y: number) => {
+      const index = originalAt(x, y);
+      if (!index || !big) return null;
+      const points: [number, number][] = [];
+      for (let py = big.y; py < big.y + big.height; py++)
+        for (let px = big.x; px < big.x + big.width; px++) if (originalAt(px, py) === index) points.push([px, py]);
+      return { points, colour: null };
+    },
+    onHover: (x: number | null, y: number | null) => setHovered(x === null || y === null ? null : originalAt(x, y) || null),
+  };
 
   const pick = (battleIndex: number) => {
     if (!selected) return;
@@ -113,8 +140,8 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
               <h5>Vanilla sheet <span className="muted">before the remap, in its own colours</span></h5>
               <div className="se-row se-frames">
                 {vFrames.map((f, i) => (
-                  <figure key={i} className="se-ref">
-                    <SpriteCanvas sprite={vanilla.sprite} frame={f} colours={vanillaColours} scale={2} />
+                  <figure key={i} className={`se-ref${i === frameIndex ? " se-ref-active" : ""}`} title="Show this frame large">
+                    <SpriteCanvas sprite={vanilla.sprite} frame={f} colours={vanillaColours} scale={2} onClick={() => setFrameIndex(i)} />
                     <figcaption className="muted small">{SHEET_FRAME_NAMES[i] ?? i + 1}</figcaption>
                   </figure>
                 ))}
@@ -147,6 +174,25 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
           </div>
 
           <div className="se-modal-col">
+            {big && (
+              <section className="se-section">
+                <h5>Pick a colour <span className="muted">{SHEET_FRAME_NAMES[frameIndex] ?? frameIndex + 1}; click a pixel in either to select its colour</span></h5>
+                <div className="se-row se-big-pair">
+                  <figure className="se-big">
+                    <SpriteCanvas sprite={vanilla.sprite} frame={big} colours={vanillaColours} scale={bigScale} pointer={bigPointer} />
+                    <figcaption className="muted small">Vanilla</figcaption>
+                  </figure>
+                  <figure className="se-big">
+                    <SpriteCanvas sprite={preview} frame={big} colours={previewColours(normal)} scale={bigScale} pointer={bigPointer} />
+                    <figcaption className="muted small">Re-indexed</figcaption>
+                  </figure>
+                </div>
+                <p className="muted small">
+                  {hovered ? <>Under the pointer: <b>#{hovered}</b>{mapping.has(hovered) ? <> → #{mapping.get(hovered)}</> : " (not mapped)"}. </> : null}
+                  Another frame: click it in the vanilla sheet or the preview.
+                </p>
+              </section>
+            )}
             <section className="se-section">
               <h5>Colours <span className="muted">{used.length} original · {mapping.size} mapped</span></h5>
               {!sameSize && <p className="se-error small">The vanilla sheet is {vanilla.sprite.width}×{vanilla.sprite.height} and this one {current.width}×{current.height}: it can't be applied.</p>}
@@ -193,8 +239,8 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
               <h5>Preview <span className="muted">normal.pal; unmapped colours show magenta</span></h5>
               <div className="se-row se-frames">
                 {pFrames.map((f, i) => (
-                  <figure key={i} className="se-ref">
-                    <SpriteCanvas sprite={preview} frame={f} colours={previewColours(normal)} scale={2} />
+                  <figure key={i} className={`se-ref${i === frameIndex ? " se-ref-active" : ""}`} title="Show this frame large">
+                    <SpriteCanvas sprite={preview} frame={f} colours={previewColours(normal)} scale={2} onClick={() => setFrameIndex(i)} />
                     <figcaption className="muted small">{SHEET_FRAME_NAMES[i] ?? i + 1}</figcaption>
                   </figure>
                 ))}
@@ -205,8 +251,8 @@ export function RevertToVanilla({ vanilla, current, battle, normal, shiny, onApp
                 <h5>Shiny preview <span className="muted">the same indices through shiny.pal</span></h5>
                 <div className="se-row se-frames">
                   {pFrames.map((f, i) => (
-                    <figure key={i} className="se-ref">
-                      <SpriteCanvas sprite={preview} frame={f} colours={previewColours(shiny)} scale={2} />
+                    <figure key={i} className={`se-ref${i === frameIndex ? " se-ref-active" : ""}`} title="Show this frame large">
+                      <SpriteCanvas sprite={preview} frame={f} colours={previewColours(shiny)} scale={2} onClick={() => setFrameIndex(i)} />
                       <figcaption className="muted small">{SHEET_FRAME_NAMES[i] ?? i + 1}</figcaption>
                     </figure>
                   ))}
