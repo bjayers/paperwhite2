@@ -25,6 +25,7 @@
 #include "nitro/mi.h"
 #include "nnsys/g2d.h"
 #include "paperwhite2/dexnav.h"
+#include "paperwhite2/encounter_chain.h"
 #include "paperwhite2/icon_ext.h"
 #include "paperwhite2/icon_palettes.h"
 #include "paperwhite2/weather_groups.h"
@@ -73,6 +74,8 @@ enum {
 #define COLOR_CHOSEN PRINT_COLOR(5, 6, FILL_COLOR)
 #define COLOR_UNUSED PRINT_COLOR(2, FILL_COLOR, FILL_COLOR)
 #define LINE_HEIGHT 16
+// The title's width, in tiles
+#define TITLE_TILES 30
 
 // An icon: 4 by 4 tiles, the first frame of the icon's file
 #define ICON_TILES 4
@@ -218,7 +221,7 @@ static const BGSetup sDexnavIconBGSetup = {
     FALSE,
 };
 
-static const DexnavWindowSetup sTitleWindow = { BG_TOP_TEXT, 1, 1, 30, 2, PALETTE_FONT };
+static const DexnavWindowSetup sTitleWindow = { BG_TOP_TEXT, 1, 1, TITLE_TILES, 2, PALETTE_FONT };
 static const DexnavWindowSetup sBigIconWindow = { BG_TOP_TEXT, 2, 4, ICON_TILES, ICON_TILES, PALETTE_ICONS };
 static const DexnavWindowSetup sInfoWindow = { BG_TOP_TEXT, 7, 4, 24, 10, PALETTE_FONT };
 static const DexnavWindowSetup sConditionsWindow = { BG_TOP_TEXT, 1, 17, 30, 2, PALETTE_FONT };
@@ -387,10 +390,22 @@ static u8 Dexnav_FindMethod(DexnavWork *work, int direction) {
 
 // ------------------------------------------------------------------------------------------------ Drawing
 
+// The area, and the encounter chain at the right while there is one (paperwhite2/encounter_chain.h; a placeholder
+// until the DexNav's redesign shows it)
 static void Dexnav_DrawTitle(DexnavWork *work) {
+    StrBuf *text;
+    u32 width;
+
     Dexnav_Clear(work->title);
     loadLocationNameToStrbuf(work->wordSet, 0, ZoneData_GetPlaceNameID(work->param->ctx.zone));
     Dexnav_Print(work, work->title, Dexnav_Text_Title, 0, 0);
+    if (PaperWhite2_EncounterChain_GetCount() != 0) {
+        WordSet_LoadSpeciesName(work->wordSet, 0, PaperWhite2_EncounterChain_GetSpecies());
+        WordSetNumber(work->wordSet, 1, PaperWhite2_EncounterChain_GetCount(), 3, 0, TRUE);
+        text = Dexnav_Format(work, Dexnav_Text_Chain);
+        width = GFL_FontGetBlockWidth(text, work->font, 0);
+        GFL_TextRendererDrawToBitmap(BmpWin_GetBitmap(work->title), TITLE_TILES * 8 - width, 0, text, work->font);
+    }
     BmpWin_FlushChar(work->title);
 }
 

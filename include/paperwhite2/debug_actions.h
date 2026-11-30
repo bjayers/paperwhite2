@@ -207,6 +207,11 @@
 #define DEBUG_ACTION_ROAMERS_RESET 72
 #define DEBUG_ACTION_ROAMERS_EXPIRE 73
 
+// The encounter chain (paperwhite2/encounter_chain.h): adds arg1 to its count, or with 0 ends it. Without a chain, it
+// starts one of the forced species, else of the first party Pokémon's. DEBUG_ACTION_ENCOUNTER_WORDS puts its species
+// (or none) in word 8 and its count in word 9
+#define DEBUG_ACTION_CHAIN_ADD 74
+
 // The kinds of number entry: their ranges and messages are sDebugNumberKinds (paperwhite2_debug_commands.c)
 #define DEBUG_NUMBER_LEVEL 0
 #define DEBUG_NUMBER_NATURE 1

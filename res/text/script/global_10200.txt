@@ -289,3 +289,5 @@ Global10200_Text_DebugRoamer6 = {0100:6}
 Global10200_Text_DebugRoamer7 = {0100:7}
 Global10200_Text_DebugWeatherHarshSun = Harsh sun
 Global10200_Text_DebugWeatherDryThunderstorm = Dry thunderstorm
+Global10200_Text_DebugChainAdd = Chain: {0100:8} ×{0100:9} (+10)
+Global10200_Text_DebugChainEnd = End the chain

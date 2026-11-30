@@ -28,6 +28,7 @@
 #include "system/zone_weather.h"
 
 #ifdef PAPERWHITE2
+#include "paperwhite2/encounter_chain.h"
 #include "paperwhite2/encounters.h"
 #endif
 
@@ -393,6 +394,10 @@ static u32 FieldEncount_RollPID(const EncountManager *manager, PersonalData *per
     if (BagSave_CheckAmount(GameData_GetBag(manager->gameData), ITEM_SHINY_CHARM, 1, 4)) {
         rolls += 2;
     }
+    // The encounter chain's rolls for its species, for a step's or a wanderer's Pokémon (paperwhite2/encounter_chain.h)
+    if (manager->encType != ENCTYPE_NONE) {
+        rolls += PaperWhite2_EncounterChain_GetShinyRolls(param->species);
+    }
     rolls = PassPower_ApplyLuckyShiny(rolls);
 #ifdef PAPERWHITE2_DEBUG_MENU
     // The debug menu's Always shiny rolls until the PID is shiny, about 1024 rolls at 1/1024, within a bound that a
@@ -447,6 +452,13 @@ void FieldEncount_CreateWildPkm(PartyPkm *pkm, const EncountManager *manager, Wi
     }
 #endif
     PokeParty_CreatePkm(pkm, param->species, param->level, manager->trainerId, PKM_IVS_RANDOM, pid);
+#ifdef PAPERWHITE2
+    // Paper White 2: the encounter chain's IVs for a step's or a wanderer's Pokémon of its species, before the stats
+    // are recalculated below (paperwhite2/encounter_chain.h)
+    if (manager->encType != ENCTYPE_NONE) {
+        PaperWhite2_EncounterChain_RollIVs(pkm, param->species);
+    }
+#endif
     PokeParty_ChangeForme(pkm, param->form);
     PokeParty_SetDefaultMoves(pkm);
     if (param->hiddenAbility) {

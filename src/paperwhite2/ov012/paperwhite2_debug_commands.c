@@ -24,6 +24,7 @@
 #include "paperwhite2/debug.h"
 #include "paperwhite2/debug_actions.h"
 #include "paperwhite2/debug_commands.h"
+#include "paperwhite2/encounter_chain.h"
 #include "paperwhite2/entralink_buffs.h"
 #include "paperwhite2/entralink_progress.h"
 #include "paperwhite2/entralink_ranks.h"
@@ -436,6 +437,13 @@ static u32 DebugCommands_Run(FieldScriptEnv *env, u16 action, u16 arg1, u16 arg2
         } else {
             DebugCommands_SetWordNumber(env, 3, value);
         }
+        value = PaperWhite2_EncounterChain_GetSpecies();
+        if (value == 0) {
+            DebugCommands_SetWordText(env, 8, Global10200_Text_DebugNone);
+        } else {
+            WordSet_LoadSpeciesName(ScriptWork_GetWordSet(FieldScriptEnv_GetScriptWork(env)), 8, value);
+        }
+        DebugCommands_SetWordNumber(env, 9, PaperWhite2_EncounterChain_GetCount());
         return TRUE;
     case DEBUG_ACTION_SET_WILD_SPECIES:
         PaperWhite2_Debug_SetOverride(DEBUG_OVERRIDE_WILD_SPECIES,
@@ -520,6 +528,16 @@ static u32 DebugCommands_Run(FieldScriptEnv *env, u16 action, u16 arg1, u16 arg2
     case DEBUG_ACTION_ROAMERS_EXPIRE:
         Roamers_DebugExpireTimers(gameData);
         return 0;
+    case DEBUG_ACTION_CHAIN_ADD:
+        value = PaperWhite2_EncounterChain_GetSpecies();
+        if (value == 0) {
+            value = PaperWhite2_Debug_GetOverride(DEBUG_OVERRIDE_WILD_SPECIES);
+            if (value == DEBUG_OVERRIDE_OFF) {
+                value = PokeParty_GetParam(PokeParty_GetPkm(GameData_GetParty(gameData), 0), PKM_PARAM_SPECIES, NULL);
+            }
+        }
+        PaperWhite2_EncounterChain_Set(value, arg1 == 0 ? 0 : PaperWhite2_EncounterChain_GetCount() + arg1);
+        return TRUE;
     case DEBUG_ACTION_SET_WILD_LEVEL:
         PaperWhite2_Debug_SetOverride(DEBUG_OVERRIDE_WILD_LEVEL,
                                       sDebugNumber.value == 0 ? DEBUG_OVERRIDE_OFF : sDebugNumber.value);

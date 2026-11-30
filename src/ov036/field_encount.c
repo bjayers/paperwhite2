@@ -32,6 +32,7 @@
 #ifdef PAPERWHITE2
 #include "constants/items.h"
 #include "constants/pokemon.h"
+#include "paperwhite2/encounter_chain.h"
 #include "paperwhite2/encounters.h"
 #include "paperwhite2/roamers.h"
 #include "pml/personal.h"
@@ -459,6 +460,13 @@ static void FieldEncount_SetupNormal(EncountSystem *system, EncountManager *mana
     if (manager->encType == ENCTYPE_GRASS_RARE) {
         BtlSetup_SetFlag(setup, 0x20);
     }
+#ifdef PAPERWHITE2
+    // Paper White 2: a step's, a fishing rod's or a wanderer's battle counts for the encounter chain; a static one,
+    // made with no encounter type, doesn't (paperwhite2/encounter_chain.h)
+    if (manager->encType != ENCTYPE_NONE) {
+        BtlSetup_SetFlag(setup, ENCOUNTER_CHAIN_BTL_SETUP_FLAG);
+    }
+#endif
     GFL_HeapFree(pkm);
     GFL_HeapFree(party);
 }

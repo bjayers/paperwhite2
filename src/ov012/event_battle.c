@@ -55,6 +55,7 @@
 #ifdef PAPERWHITE2
 #include "paperwhite2/battle_weather.h"
 #include "paperwhite2/difficulty.h"
+#include "paperwhite2/encounter_chain.h"
 #include "paperwhite2/entralink_run_battle.h"
 #include "paperwhite2/roamers.h"
 #include "paperwhite2/shiny_candy.h"
@@ -678,6 +679,9 @@ static void EventBattleCall_SyncGameDataOnReturn(EventBattleCallWork *work, Game
     // Paper White 2: a roaming legendary keeps its HP and status, is caught or knocked out, or scatters, before the
     // zone's weather is set again without it (paperwhite2/roamers.h)
     PaperWhite2_Roamers_OnBattleEnd(gameData, work->setup);
+    // Paper White 2: a step's or a wanderer's wild battle counts, starts or ends the encounter chain
+    // (paperwhite2/encounter_chain.h)
+    PaperWhite2_EncounterChain_OnBattleEnd(work->setup);
 #endif
     ResetWeather(work->gsys, PlayerState_GetZoneID(GameData_GetPlayerState(gameData)));
 }

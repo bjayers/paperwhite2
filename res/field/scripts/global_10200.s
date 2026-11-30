@@ -646,6 +646,8 @@ L_DebugEncounters:
     ListMenuAdd Global10200_Text_DebugWildForm, 65535, 7
     ListMenuAdd Global10200_Text_DebugWildLevel, 65535, 3
     ListMenuAdd Global10200_Text_DebugRoamers, 65535, 9
+    ListMenuAdd Global10200_Text_DebugChainAdd, 65535, 10
+    ListMenuAdd Global10200_Text_DebugChainEnd, 65535, 11
     ListMenuAdd Global10200_Text_DebugBack, 65535, DEBUG_LIST_BACK
     ListMenuShow
     WorkCmpConst 0x8020, 0
@@ -668,7 +670,23 @@ L_DebugEncounters:
     VMJumpIf CMP_EQ, L_DebugToggleForceTriple
     WorkCmpConst 0x8020, 9
     VMJumpIf CMP_EQ, L_DebugRoamers
+    WorkCmpConst 0x8020, 10
+    VMJumpIf CMP_EQ, L_DebugChainAdd
+    WorkCmpConst 0x8020, 11
+    VMJumpIf CMP_EQ, L_DebugChainEnd
     VMJump L_DebugMenu
+
+// The encounter chain (paperwhite2/encounter_chain.h): ten links more (a chain of the forced species, else the first
+// party Pokémon's, when there is none), or the chain ended
+L_DebugChainAdd:
+    Debug DEBUG_ACTION_CHAIN_ADD, 10, 0, 0x8025
+    SEPlay SEQ_SE_SELECT1
+    VMJump L_DebugEncounters
+
+L_DebugChainEnd:
+    Debug DEBUG_ACTION_CHAIN_ADD, 0, 0, 0x8025
+    SEPlay SEQ_SE_SELECT1
+    VMJump L_DebugEncounters
 
 L_DebugToggleAlwaysShiny:
     Debug DEBUG_ACTION_FLAG_TOGGLE, EVENT_FLAG_DEBUG_ALWAYS_SHINY, 0, 0x8025

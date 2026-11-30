@@ -5,7 +5,9 @@
 #include "gfl/random.h"
 #include "nitro/mi.h"
 #include "paperwhite2/conditions.h"
+#include "paperwhite2/encounter_chain.h"
 #include "paperwhite2/encounters.h"
+#include "pml/personal.h"
 #include "save/encounter.h"
 #include "save/event_work.h"
 #include "save/save_control.h"
@@ -401,7 +403,13 @@ void PaperWhite2_Encounters_SetupParam(const WildEncSlot *slot, WildPkmParam *pa
     chance = sBuild.candidate[sPicked] != ENCOUNTERS_SLOT_SPECIAL
                  ? GetCandidates()[sBuild.candidate[sPicked]].hiddenAbility
                  : sHeader.hiddenAbility;
-    param->hiddenAbility = GFL_RandomLC(100) < chance;
+    // The data's chance is in percent; the encounter chain adds tenths of a percent for its species, when the species
+    // has a hidden ability (paperwhite2/encounter_chain.h)
+    chance *= 10;
+    if (PML_PersonalGetParamSingle(param->species, param->form, PERSONAL_ABILITY_HIDDEN) != 0) {
+        chance += PaperWhite2_EncounterChain_GetHiddenBonus(param->species);
+    }
+    param->hiddenAbility = GFL_RandomLC(1000) < chance;
 }
 
 void PaperWhite2_Encounters_RollPartner(EncountManager *manager, u32 able) {

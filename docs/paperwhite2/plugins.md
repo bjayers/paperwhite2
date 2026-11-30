@@ -1739,6 +1739,46 @@ The slot tables are replaced by per-species data packed by area: `docs/paperwhit
 
 Where no Pokémon can appear there is no encounter, and an original table's empty slot gives none either.
 
+### Encounter chains
+
+Consecutive wild battles with one species, each ended by catching or knocking it out, make the next Pokémon of that
+species better; the chain never makes the species more likely to appear. The user's decisions of 2026-11-30. Header
+`include/paperwhite2/encounter_chain.h`, the code in main (`src/paperwhite2/main/paperwhite2_encounter_chain.c`), so
+the field, the battle's end, the DexNav and the debug menu share one chain.
+
+- **State:** `sChain` (species, count), 4 bytes of main's BSS, RAM only: a reset or power-off ends it. Species only:
+  forms and sexes are one chain. The count stops at `ENCOUNTER_CHAIN_MAX` 999.
+- **What counts:** a battle that `FieldEncount_SetupNormal` (`src/ov036/field_encount.c`) makes with an encounter type
+  gets the setup flag `ENCOUNTER_CHAIN_BTL_SETUP_FLAG` (1 << 22, which the battle doesn't read): a step's encounter
+  (grass, dark grass, cave floors, surf, rustling spots and the other effect spots, Sweet Scent, the hack's triples),
+  a fishing rod's and a wanderer's. A static battle (`EventWildBattleCall_CreateStatic`, the scripts' wild battles,
+  made with `ENCTYPE_NONE`), a roamer's, N's Pokémon, the Entralink run's battles (their own setup) and trainers'
+  don't, and neither count nor break it; nor does changing zone.
+- **After the battle** (`EventBattleCall_SyncGameDataOnReturn`, `src/ov012/event_battle.c`, after the roamers'):
+  `PaperWhite2_EncounterChain_OnBattleEnd` reads a flagged wild battle's result. Won or caught (`BTL_RESULT_VICTORY`,
+  `BTL_RESULT_CAPTURE`: every wild Pokémon knocked out or caught) with the setup's foe party all one species: +1 when
+  it is the chain's, else a new chain at 1 of it. A double or triple of two species ends the chain, as do running,
+  the foe fleeing and a loss (any other result). A battle is one link, however many of the species it had.
+- **Bonuses**, for a Pokémon of the chain's species made by a counting encounter (the manager's encounter type isn't
+  `ENCTYPE_NONE`), with the count as it is when the Pokémon is made:
+  - **Shiny:** `FieldEncount_RollPID` (`src/ov036/enc_pokeset.c`) adds one PID roll per 4 links up to 40 (10 rolls) to
+    the base roll, the Shiny Charm's 2 and the Pass Power's. A step's Pokémon rolls when the battle is made; a
+    wanderer at its spawn (`EventWildBattleCall_PickWanderer`), so a chain's shiny wanderer shows its shiny colours.
+  - **IVs:** `FieldEncount_CreateWildPkm` makes the Pokémon with random IVs, then `PaperWhite2_EncounterChain_RollIVs`
+    keeps each IV's best of 1 + min(count, 30) / 10 rolls of 0-31 (2 from 10 links, 4 from 30), before the stats are
+    recalculated. A wanderer's IVs are made when its battle starts.
+  - **Hidden ability:** `PaperWhite2_Encounters_SetupParam` (`src/paperwhite2/main/paperwhite2_encounters.c`) rolls
+    the candidate's chance (the encounter data's `hiddenAbility`, in percent) in tenths, chance × 10 plus 5 tenths a
+    link up to 40 (+20 points), when the species (and form) has a hidden ability. A wanderer's is rolled at its spawn.
+    The debug menu's Force species replaces the species after this roll, so the forced species gets the bonus only
+    when the area's own Pokémon is the chain's.
+- **DexNav:** a placeholder "Chain: Pidove ×12" at the right of the top screen's title while a chain exists
+  (`Dexnav_DrawTitle`, `Dexnav_Text_Chain`), until the DexNav's redesign.
+- **Debug menu:** Encounters... has "Chain: <species> ×<count> (+10)", which adds 10 links (with no chain, it starts
+  one of the forced species, else of the party's first Pokémon), and "End the chain" (`DEBUG_ACTION_CHAIN_ADD`).
+- **Memory:** ARM9 main +0x180, overlay 12 +0x80 (the hook and the debug menu's action), overlay 36 +0x20; the DS arena
+  0x4040 → 0x3e20 (15.5 KB).
+
 ### Habitat Dex
 
 The Pokédex's Habitat List (overlay 303, `src/ov303/pokedex_habitat.c` and `pokedex_habitat_graphic.c`, hooks under
