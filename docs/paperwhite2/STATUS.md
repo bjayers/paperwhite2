@@ -2,6 +2,22 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-01: C-Gear pages: Party's slot frames blended over the grid (ROM session)
+
+- **Built:** Party's six slot frames are a layer of their own, `res/paperwhite2/cgear/party_panels.png` (256×192, the
+  page art's palette rules), on BG1 under the art, blended over the grid as the summary screen's panels are (BG1 the
+  first target, BG3 the second, 13/16 + 16/16: `PANEL_EVA`/`PANEL_EVB` in `paperwhite2_cgear_pages.c`). The bars
+  (`party_art.png`), the text, the icons, the HP bars and a prestige level stay solid. The text in a slot is on the
+  art's BG over cells the art leaves clear, in `party_art.png`'s palette 1's colours 1 and 2. Budgets: art 104,
+  frames 96, Party's 200 together (`cgear_pages.py tiles` gives each and the total); the placeholder hexagons moved
+  to `party_panels.png`. README, templates (copied), plugins.md, design/cgear.md.
+- **Proof (py-desmume, the save copy):** Party shows BLDCNT 0x842, BLDALPHA 13/16, the grid's lines through the frames,
+  text, icons and bars solid; swap.py Home→Party→Home→Party→DexNav→Party: the blend and BG1 change in the same frame as
+  the page, both ways, the bezel never changes; a slot to the summary and back gives 0x842 again; Lv.107 still gold;
+  `HEAPID_FIELD_MENU` on Party 25.9 KB free. Screenshots `c-gear-templates/screenshots/party_blend_13_16.png`,
+  `party_blend_10_6.png`, `party_blend_off.png`. `SEE_THROUGH_ART 1` still builds.
+- Build: no warnings, `verify_dsi_rom` intact, arena 0x3c60 left (unchanged).
+
 ## 2026-12-01: C-Gear pages: the loading screen's edges, Home's bars and the picture, a see-through prototype (ROM session)
 
 - **Loading screen's edges** (the user's screenshot: grey and black blocks at the bezel's edges while changing pages):

@@ -1867,8 +1867,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     so the pages cost the DS arena nothing up to that slot's size. `FieldSubscreen_GetCGear` is NULL on the other
     pages. A new overlay isn't possible (Memory, above).
   - **The art** (`include/paperwhite2/cgear_bars.h`, `src/paperwhite2/ov082/paperwhite2_cgear_bars.c`): one member of
-    the C-Gear's archive (`tools/paperwhite2/cgear_pages.py`, version 2): each page's whole picture (`home_art.png`,
-    `dexnav_art.png`, `party_art.png`), `loading.png`, the grid, the DexNav's marks and the game's own colours, each
+    the C-Gear's archive (`tools/paperwhite2/cgear_pages.py`, version 3): each page's whole picture (`home_art.png`,
+    `dexnav_art.png`, `party_art.png`; Party's slot frames a layer of their own, `party_panels.png`), `loading.png`, the grid, the DexNav's marks and the game's own colours, each
     up to its palettes (blocks of 16 in the PNG, each tile in one; the page arts 4, the loading screen 2) and its
     budget of different tiles (flips and the same pattern in another palette once), read one piece at a time
     (`CGearArt_Read`). Every palette's **13-15 are the theme's**: the bezel's colours 1, 2 and 8 as the skin and the
@@ -1881,7 +1881,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     BG (sub BG0, priority 0, screen 0x7000) with the bezel (the C-Gear's first 40 characters, palette row 0) and on
     the pages the icons and game colours; the art's BG (BG2, screen 0x6800) with the page's art (palette rows 4-7)
     and its text, under the picture on Home (priority 2, with the rings), priority 1 on the pages; BG1 (screen
-    0x7800) Home's picture or the DexNav's cursor; BG3 (screen 0x6000) Home's vignette or the grid. Home's art is on
+    0x7800) Home's picture, the DexNav's cursor or Party's slot frames; BG3 (screen 0x6000) Home's vignette or the grid. Home's art is on
     the rings' BG: in each cell it has, the art's tile replaces the rings', the rings' cell moves to the vignette's BG
     under it (so the rings show through the art's clear pixels) and the picture's cell points at a blank character
     after the picture's 255 (`HOME_PICTURE_BLANK_TILE`, written with each picture; `CGearSw_CreateBars`,
@@ -1930,7 +1930,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     saved at one moves to a free place; the yellow marker's first place is the middle. Home's palettes go through its
     palette fade, which the VBlank that shows it sends whole (the art's rows 4-7 with the C-Gear's, `startColours`); an
     event darkens the art with the rings (rows 1-7).
-  - **Party** (`paperwhite2_cgear_party.c`): six slots (the frames the art's), each the Pokémon's icon (its own
+  - **Party** (`paperwhite2_cgear_party.c`): six slots (the frames `party_panels.png`'s, below), each the Pokémon's icon (its own
     colours, both frames, animated, its art centred), nickname, level, HP bar and HP after the mockup in the small font;
     the nickname and the line (level, HP) printed into the art, the HP bar and a prestige level on the bezel's BG in
     the game's colours; a slot whose Pokémon changed hides its icon and loads the new one in the next update; touching
@@ -1940,6 +1940,19 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     bag opened on a pocket needs a new app param. The level is the party list's (`PaperWhite2_GetShownLevel`): a
     prestige level in the plates' gold and black (`CGEAR_GAME_PRESTIGE_COLOR`, `game_colours.png`'s 5 and 6, archive
     75's palette 0's 13 and 7).
+  - **Party's blended slot frames (2026-12-01):** the frames are `party_panels.png`, on BG1 (free on Party) under the
+    art, blended over the grid as the summary screen's panels are (`p_sta_sys.c`: the panels' BG the first target
+    over the grid, 13/16 plus 16/16, which adds them): BG1 the first target, BG3 the second, `PANEL_EVA`/`PANEL_EVB`
+    (13, 16) in `paperwhite2_cgear_pages.c`. The bars (`party_art.png`) and the text printed into it (BG2), the HP
+    bars and a prestige level (BG0) and the icons (OBJs) aren't first targets, so they stay solid. The slots' text is
+    printed on the art's BG over cells where `party_art.png` is clear, so it takes the art's palette 1's colours 1
+    and 2 (`CGearCanvas`'s own row, `CGEAR_ROW_ART`). The frames' characters follow the art's
+    (`CGearPages_LoadPanels`, at the page's start, where nothing shown reads them) and their colours go in BG rows
+    8-11 (`CGEAR_PAGE_ROW_PANELS`: the status icons' on DexNav, OBJs on Party); the art and the frames share Party's
+    200 tiles, 104 and 96 (`CGEAR_PARTY_ART_TILES_MAX`, `CGEAR_PARTY_PANELS_TILES_MAX`). The blend is set with the
+    rest in the VBlank that shows the page (`CGearPages_SetBlend`), given back after the event darkening, and turned
+    off by the loading screen's VBlank, which also hides BG1 (swap.py: the blend and the layers change in the same
+    frame, both ways); Home sets its picture's own, DexNav none.
   - **DexNav** (`paperwhite2_cgear_dexnav.c`): the info bar (its text printed into the art; the area; on the right
     the chosen Pokémon's caught, seen or not seen ball (on the bezel's BG), name, share and levels, or with none chosen the chain, "Chain: Caterpie ×12", nothing at 0;
     the area's name left out while it would come within 8 pixels of the right-hand text, both measured), a 6 by 3 grid

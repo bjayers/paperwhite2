@@ -59,6 +59,8 @@ enum {
     CGEAR_ART_GRID,
     CGEAR_ART_DEXNAV_MARKS,
     CGEAR_ART_GAME_COLOURS,
+    // Party's slot frames, under its art and blended over the grid (after the others, so that their numbers stay)
+    CGEAR_ART_PARTY_PANELS,
     CGEAR_ART_COUNT,
 };
 
@@ -91,7 +93,8 @@ enum {
 //   and the game's own colours (HP bars, a prestige level); the loading screen while the pages change;
 // - the art's BG (BG2, screen 0x6800): the page's art with its text drawn in; on Home under the picture (priority 2),
 //   with the C-Gear's rings, on the pages priority 1;
-// - BG1 (screen 0x7800): Home's background picture (its characters from 0x4000), the DexNav's cursor;
+// - BG1 (screen 0x7800): Home's background picture (its characters from 0x4000), the DexNav's cursor, Party's slot
+//   frames (party_panels.png, blended over the grid);
 // - BG3 (screen 0x6000): Home's vignette, the pages' grid.
 #define CGEAR_BG_BEZEL 4
 #define CGEAR_BG_LAYER 5
@@ -103,7 +106,8 @@ enum {
 // The BG characters (32 KB of BG VRAM, 768 tiles before the four screens). The bezel's are the C-Gear's first, on
 // every page. The loading screen takes CGEAR_LOADING_TILES_MAX from CGEAR_LOADING_FIRST_CHAR while the pages change.
 // Home has the C-Gear's characters (CGEAR_HOME_SHEET_TILES), its art and its canvases up to 512, the picture from 512.
-// The pages have their art from the bezel's end and their own characters around the loading screen's
+// The pages have their art from the bezel's end and their own characters around the loading screen's. Party's art
+// and its slot frames share Party's budget (200)
 #define CGEAR_BEZEL_TILES 40
 #define CGEAR_CHARS_MAX 768
 #define CGEAR_LOADING_FIRST_CHAR 512
@@ -113,7 +117,8 @@ enum {
 #define CGEAR_HOME_ART_TILES_MAX 181
 #define CGEAR_PAGE_ART_FIRST_CHAR CGEAR_BEZEL_TILES
 #define CGEAR_DEXNAV_ART_TILES_MAX 296
-#define CGEAR_PARTY_ART_TILES_MAX 200
+#define CGEAR_PARTY_ART_TILES_MAX 104
+#define CGEAR_PARTY_PANELS_TILES_MAX 96
 
 // The BG palette rows every page keeps the same: the bezel's, the art's (CGEAR_ART_PALETTES_MAX), the loading
 // screen's (while the pages change)

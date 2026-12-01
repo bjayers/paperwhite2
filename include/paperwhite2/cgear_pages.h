@@ -42,11 +42,16 @@ enum {
     CGEAR_PAGE_ROW_MARKS,
     CGEAR_PAGE_ROW_BALLS,
     CGEAR_PAGE_ROW_ICONS = CGEAR_ROW_ART + CGEAR_ART_PALETTES_MAX,
+    // Party's slot frames (party_panels.png, up to CGEAR_PANELS_PALETTES_MAX), in the rows of the status icons, which
+    // are OBJs there
+    CGEAR_PAGE_ROW_PANELS = CGEAR_PAGE_ROW_ICONS,
     // The game's own colours on Party (the HP bars, a prestige level), the Pokémon icons past the OBJs' on DexNav
     CGEAR_PAGE_ROW_GAME = CGEAR_PAGE_ROW_ICONS + CGEAR_STATUS_ICON_ROWS,
     CGEAR_PAGE_ROW_POKEMON = CGEAR_PAGE_ROW_GAME,
     CGEAR_PAGE_ROW_POKEMON_END = CGEAR_ROW_LOADING,
 };
+
+#define CGEAR_PANELS_PALETTES_MAX CGEAR_STATUS_ICON_ROWS
 
 // The status icons' OBJ rows on Party, after the Pokémon icons'
 #define CGEAR_PARTY_OBJ_ROW_ICONS 8

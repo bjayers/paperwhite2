@@ -141,13 +141,13 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
 | | Home | DexNav | Party |
 | --- | --- | --- | --- |
 | Overlay | 79 (the C-Gear), 0x4080 | 82, 0x3780 with Party | 82 |
-| BG layers | BG0 bezel; BG1 picture; BG2 rings + art (text in it); BG3 vignette | BG0 bezel, icons; BG2 art (text in it); BG1 cursor; BG3 grid | the same; BG0 the HP bars and a prestige level |
-| BG characters (768) | C-Gear 0-306 (bezel 0-39), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 296 at most from 40, the rest 345 at most (the loading screen's 512-559 skipped) | bezel 40, art 200 at most, the rest 454 at most |
-| BG palette rows | C-Gear 0-3, art 4-7, picture 13 | 0 bezel, 1 grid, 2 marks, 3 balls, 4-7 art, 8-11 icons, 12-13 Pokémon past the OBJs | 0, 1, 4-7, 12 the game's colours |
+| BG layers | BG0 bezel; BG1 picture; BG2 rings + art (text in it); BG3 vignette | BG0 bezel, icons; BG2 art (text in it); BG1 cursor; BG3 grid | the same, BG1 the slot frames (blended over BG3); BG0 the HP bars and a prestige level |
+| BG characters (768) | C-Gear 0-306 (bezel 0-39), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 296 at most from 40, the rest 345 at most (the loading screen's 512-559 skipped) | bezel 40, art 104 and slot frames 96 at most, the rest 454 at most |
+| BG palette rows | C-Gear 0-3, art 4-7, picture 13 | 0 bezel, 1 grid, 2 marks, 3 balls, 4-7 art, 8-11 icons, 12-13 Pokémon past the OBJs | 0, 1, 4-7, 8-11 slot frames, 12 the game's colours |
 | While changing to it | the loading screen's characters 512-559 and rows 14-15, the next art's characters and rows 4-7 | the same | the same |
 | OBJ VRAM (16 KB) | 15.1 KB | 9.7 KB | 6.8 KB (the status icons now sprites) |
 | OBJ palette rows | the C-Gear's 0-8, status icons 10-13 | 16 icon rows | 6 icon rows, status icons 8-11 |
-| `HEAPID_FIELD_MENU` free (placeholders; at the budgets) | 18.8 KB; 13.3 KB | 24.4 KB; 14.8 KB | 25.2 KB; 19.3 KB |
+| `HEAPID_FIELD_MENU` free (placeholders; at the budgets) | 18.8 KB; 13.3 KB | 24.4 KB; 14.8 KB | 25.9 KB (2026-12-01, with the frames' layer); 19.3 KB |
 
 - **Why overlay 82:** a new overlay isn't possible in this build, and the field's touch screen modes share one slot
   after overlay 36 whose top is the beacon view's end (overlay 84, wireless only too). The Union Room's touch screen
@@ -252,6 +252,14 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     blending the art would make BG2 a first target too, so the rings themselves would turn see-through over the
     vignette's BG (the rings moved under the art are there), and the picture can't be a first and a second target with
     different weights. Feasible only as the same EVA/EVB as the picture, with the rings blended too; not worth it.
+- **Party's slot frames blended (2026-12-01):** the user asked for the summary screen's look: its panels' BG is the
+  sub screen's blend's first target over the grid (`p_sta_sys.c`, 13 + 16 sixteenths, so the grid adds to them).
+  On Party BG1 was free, so the frames moved out of the art into `party_panels.png` on BG1 under the art, BG1 the
+  first target and BG3 the second: the bars and text (BG2), the HP bars and prestige (BG0) and the icons stay solid
+  with no window. Screenshots (1:1, `c-gear-templates/screenshots/`): `party_blend_13_16.png` (the default),
+  `party_blend_10_6.png` (a true mix, BLDALPHA written in py-desmume), `party_blend_off.png`. The registers (swap.py):
+  Party's BLDCNT 0x842 and BG1 come on in the same frame as the page, and the loading screen's frame has BLDCNT 0
+  and BG1 off, both ways; the summary and back give 0x842 again.
 - **Left for later:** the user's art and pixel tweaks; the customizable shortcuts; the fourth tab's page; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
   season).

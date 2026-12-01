@@ -90,7 +90,7 @@ for i, (sx, sy) in enumerate((x, y) for y in SLOT_Y for x in SLOT_X):
     first = i == 0
     PARTY += [
         (12 if first else 0, FRAME, sx, sy, 104, 40, "a slot (104 by 40, at x 24 and 128, y 32, 72 and 112): its "
-         "frame is the art's; the whole slot is its touch area"),
+         "frame is party_panels.png's, blended over the grid; the whole slot is its touch area"),
         (13 if first else 0, OBJ, sx + 6, sy - 3, 32, 32, "the Pokemon's icon, its art centred at the slot's (22, 13)"),
         (14 if first else 0, TEXT, sx + 40, sy, 64, 24, "the nickname's canvas: from the slot's (41, 7)"),
         (15 if first else 0, TEXT, sx + 16, sy + 24, 80, 16, "the line's canvas: Lv. from the slot's (16, 27), the HP "
@@ -198,18 +198,22 @@ def page_art(page):
         for y in range(144, 168):
             for x in range(WIDTH):
                 pixels[y * WIDTH + x] = 10 if y == 144 else 9
-    elif page == 2:
-        # The slots: a dark hexagon with a teal outline, 100 by 36 inside each 104 by 40 slot
-        own += [(80, 168, 184), (28, 32, 40)]
-        for sy in SLOT_Y:
-            for sx in SLOT_X:
-                for y in range(2, 38):
-                    inset = 2 + abs(y - 19.5) // 2
-                    for x in range(104):
-                        if inset <= x < 104 - inset:
-                            edge = x < inset + 1 or x >= 103 - inset or y in (2, 37)
-                            pixels[(sy + y) * WIDTH + sx + x] = 9 if edge else 10
     return pixels, page_palette(own)
+
+
+def party_panels():
+    """Party's slot frames, the layer blended over the grid: a dark hexagon with a teal outline, 100 by 36 inside
+    each 104 by 40 slot, transparent elsewhere (party_art.png has the bars)."""
+    pixels = bytearray(WIDTH * HEIGHT)
+    for sy in SLOT_Y:
+        for sx in SLOT_X:
+            for y in range(2, 38):
+                inset = 2 + abs(y - 19.5) // 2
+                for x in range(104):
+                    if inset <= x < 104 - inset:
+                        edge = x < inset + 1 or x >= 103 - inset or y in (2, 37)
+                        pixels[(sy + y) * WIDTH + sx + x] = 3 if edge else 4
+    return pixels, page_palette([(80, 168, 184), (28, 32, 40)])
 
 
 def loading_art():
@@ -238,9 +242,11 @@ def loading_art():
 
 
 def placeholders():
-    """The placeholder art: each page's whole art, the loading screen, the grid, the marks and the game's colors."""
+    """The placeholder art: each page's whole art, Party's slot frames, the loading screen, the grid, the marks and the
+    game's colors."""
     for page, name in enumerate(("home_art.png", "dexnav_art.png", "party_art.png")):
         save(name, WIDTH, HEIGHT, *page_art(page))
+    save("party_panels.png", WIDTH, HEIGHT, *party_panels())
     save("loading.png", WIDTH, HEIGHT, *loading_art())
     # The grid: the summary screen's (ARCID_P_STATUS screen 73 over characters 12, sub palette 2's row 2)
     save("grid.png", WIDTH, 256, *summary_grid())

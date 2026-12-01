@@ -14,7 +14,8 @@ with a message naming the problem (and where) when one breaks them.
 | --- | --- | --- | --- | --- |
 | `home_art.png` | 256×192 | Home: the bars (or whatever frame you like), Home's tab lit; transparent where the C-Gear's rings and background picture show | 181 | 4 |
 | `dexnav_art.png` | 256×192 | DexNav, its tab lit: the bars, the info bar, the method bar; transparent where the grid shows | 296 | 4 |
-| `party_art.png` | 256×192 | Party, its tab lit: the bars and the six slots' frames; transparent where the grid shows | 200 | 4 |
+| `party_art.png` | 256×192 | Party, its tab lit: the solid parts (the bars); transparent where the slots' frames and the grid show | 104 | 4 |
+| `party_panels.png` | 256×192 | Party's six slots' frames, **blended over the grid** (below); transparent elsewhere | 96 | 4 |
 | `loading.png` | 256×192 | Shown while the pages change, over the next page's art (below) | 48 | 2 |
 | `grid.png` | 256×256 | DexNav's and Party's scrolling background (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
@@ -28,6 +29,15 @@ don't draw it (use `templates/bezel.png` as a guide layer and hide it when expor
 under the art. The cursor, arrows and star change state and move. The icons, the HP bars and a prestige level need
 colours your art palette shouldn't have to give up (next section).
 
+**Party's two layers:** `party_art.png` is drawn solid, `party_panels.png` under it is blended over the scrolling grid
+the way the summary screen's panels are: 13/16 of the panel plus all of the grid, so the grid's lines show through
+the frames and brighten them (dark panels look lit, light ones go to white). The text, the Pokémon icons, the HP bars
+and a prestige level over the frames stay solid, and so does whatever `party_art.png` has (where both are opaque,
+the art covers the panel). They share Party's **200** tiles: 104 for the art, 96 for the panels (`cgear_pages.py
+tiles` gives each and the two together). The blend's weights are `PANEL_EVA` and `PANEL_EVB` in
+`src/paperwhite2/ov082/paperwhite2_cgear_pages.c` (13 and 16, the summary's; 10 and 6 is a true mix):
+`c-gear-templates/screenshots/party_blend_13_16.png`, `party_blend_10_6.png` and `party_blend_off.png` show them.
+
 ## Palettes
 
 The plan: **one palette of 16 colours per page** works for everything; more are allowed when a page needs them.
@@ -38,10 +48,13 @@ The plan: **one palette of 16 colours per page** works for everything; more are 
   show it (Home's customize changes them at once): **13 the bezel's highlight** (its colour 1; the male default blue
   is (32, 115, 180)), **14 its main tone** (colour 2, (16, 98, 164)), **15 its shade** (colour 8, (8, 74, 148)).
   Draw with them for anything that should follow the C-Gear's colour; the values you put there are only for your
-  preview. Every palette of the page arts, `loading.png`, `grid.png` and `dexnav_marks.png` has them.
+  preview. Every palette of the page arts, `party_panels.png`, `loading.png`, `grid.png` and `dexnav_marks.png` has
+  them.
 - **1 and 2 are the text's letters and shadow** in the page arts: the game prints the text into your art with
   colours 1 and 2 of the palette under it (text where the art is transparent takes palette 1's). Choose any colours;
-  they are your own art colours too.
+  they are your own art colours too. On Party the slots' text is over `party_panels.png`, where `party_art.png` is
+  normally transparent, so it is printed in **`party_art.png`'s palette 1's colours 1 and 2** (the art's BG holds the
+  text, over the panels); `party_panels.png`'s 1 and 2 are plain colours of its own.
 - **3 to 12 are yours** (and 1 and 2, used as you like elsewhere): ten more colours.
 - **Several palettes** (up to the table's number): the PNG's palette laid out in **blocks of 16** (indices 0-15
   palette 1, 16-31 palette 2, ...), each with the same slots (16, 32 and 48 transparent; 29-31, 45-47, 61-63 the
@@ -106,11 +119,12 @@ markers can't be dragged under the bars' rows.
 20. The star, 16×16 at y 148 after the last method (x 56, 96, 136 or 176). The touch areas are the icons (32 wide,
     y 144-167) and the star (24 wide from 4 left of it); touching the chosen Pokémon's name opens its Pokédex page.
 
-**Party** (`party_art.png`)
+**Party** (`party_art.png`, the frames in `party_panels.png`)
 
 9-11. The status icons, sprites, as on Home.
-12. A slot, 104×40, at x 24 and 128, y 32, 72 and 112 (only as many as the party has): draw its frame; the whole slot
-    is its touch area (the summary).
+12. A slot, 104×40, at x 24 and 128, y 32, 72 and 112 (only as many as the party has): draw its frame in
+    `party_panels.png` (blended over the grid; anything solid in `party_art.png`); the whole slot is its touch area
+    (the summary). The frames show for every slot, also past the party's end.
 13. The Pokémon's icon, a sprite 32×32, its art centred at the slot's (22, 13).
 14. The nickname, a canvas at the slot's (40, 0), 64×24: letters from the slot's (41, 7).
 15. The line, a canvas at the slot's (16, 24), 80×16: "Lv.22" from the slot's (16, 27), the HP ("53/77")
@@ -162,7 +176,7 @@ across and down. Keep it low in contrast under the icons.
 - `home.png`, `dexnav.png`, `party.png`: each page at 1:1 on the 8×8 grid, the bezel's opaque area in dark grey, and
   every place boxed with its number: **red** the bars and frames the art is expected to have, **blue** the text the game
   prints into the art (its canvas), **orange** what the game draws over the art in its own colours, **green** sprites,
-  **yellow** touch areas.
+  **yellow** touch areas; on `party.png` the slots' red frames are `party_panels.png`'s.
 - `loading.png`: the bars every page's art has (they show where the loading screen is clear), its middle, the
   bezel's opaque pixels in dark grey and in pink the bezel's cells' clear pixels, which the loading screen covers from
   under the bezel; everything but the dark grey is yours.
@@ -186,6 +200,6 @@ across and down. Keep it low in contrast under the icons.
 The bezel's BG (top) holds the bezel, and on DexNav and Party the icons and the game's colours; it also shows the
 loading screen while the pages change (in the bezel's own cells the loading screen is on the art's BG, under the
 bezel). The art's BG holds your page art with the text drawn into it (on Home under the
-picture's layer, with the rings). Under them: Home's background picture and the vignette, or the DexNav's cursor and
-the grid. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
+picture's layer, with the rings). Under them: Home's background picture and the vignette, the DexNav's cursor and
+the grid, or Party's `party_panels.png` (blended) and the grid. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
 are 40 apart so that each has whole cells, and the chosen Pokémon's ball has cells of its own.

@@ -50,6 +50,13 @@
 // How much the screen darkens while an event runs
 #define DARK_BRIGHTNESS (-6)
 
+// Party's slot frames (party_panels.png, on CGEAR_BG_LAYER) blended over the grid as the summary screen's panels are
+// (p_sta_sys.c): PANEL_EVA sixteenths of the frames plus PANEL_EVB of the grid, 13 and 16 there, which adds the two
+// (the sum is held at white). The bars, the text and the HP bars (the art's and the bezel's BGs) and the icons (OBJs)
+// aren't the blend's first target, so they stay solid. 10 and 6 make it a true mix
+#define PANEL_EVA 13
+#define PANEL_EVB 16
+
 #define SCREEN_SIZE 0x800
 #define ACTOR_MAX 32
 
@@ -209,6 +216,21 @@ static void CGearPages_LoadBezelColours(CGearPages *pages, ArcTool *arc) {
                               CGEAR_ROW_BEZEL * CGEAR_PALETTE_SIZE);
 }
 
+// Party's slot frames on CGEAR_BG_LAYER, under the art: their characters after the art's and their colours in rows
+// nothing shows while the page loads (CGEAR_PAGE_ROW_PANELS)
+static void CGearPages_LoadPanels(CGearPageContext *context) {
+    CGearArtPiece *panels = CGearArt_Read(context->arc, CGEAR_ART_PARTY_PANELS, HEAPID_TAIL(context->heapId));
+    u32 firstChar = CGearPage_AllocChars(context, panels->tileCount - 1);
+
+    CGearArt_LoadTiles(panels, CGEAR_BG_LAYER, firstChar);
+    // From the piece, in main RAM: a DMA can't read the stack (DTCM)
+    CGearTheme_Apply(panels->colours, panels->paletteCount, context->theme);
+    GFL_BGSysUploadStdPalette(CGEAR_BG_LAYER, panels->colours, panels->paletteCount * CGEAR_PALETTE_SIZE,
+                              CGEAR_PAGE_ROW_PANELS * CGEAR_PALETTE_SIZE);
+    CGearArt_Put(panels, CGEAR_BG_LAYER, firstChar, CGEAR_PAGE_ROW_PANELS, 0, 0, 0, 0, panels->width, panels->height);
+    GFL_HeapFree(panels);
+}
+
 // The BGs, the bezel, the page's art and the grid
 static void CGearPages_InitBG(CGearPages *pages) {
     CGearPageContext *context = &pages->context;
@@ -240,6 +262,9 @@ static void CGearPages_InitBG(CGearPages *pages) {
     CGearArt_Put(pages->art, CGEAR_BG_ART, CGEAR_PAGE_ART_FIRST_CHAR, CGEAR_ROW_ART, 0, 0, 0, 0, pages->art->width,
                  pages->art->height);
     context->nextChar = CGEAR_PAGE_ART_FIRST_CHAR + pages->art->tileCount - 1;
+    if (pages->shown == CGEAR_PAGE_PARTY) {
+        CGearPages_LoadPanels(context);
+    }
 
     // The grid, the whole BG
     grid = CGearArt_Read(arc, CGEAR_ART_GRID, HEAPID_TAIL(context->heapId));
@@ -273,10 +298,14 @@ static void CGearPages_InitActors(CGearPages *pages) {
     GFL_ArcToolFree(arc);
 }
 
-// The page's blend: none, or with SEE_THROUGH_ART the DexNav's art seen through, and the windows that keep its text
-// solid
+// The page's blend: Party's slot frames over the grid; none on DexNav, or with SEE_THROUGH_ART its art seen through,
+// and the windows that keep its text solid. Set when the page shows and again after an event's darkening
 static void CGearPages_SetBlend(CGearPages *pages) {
-    if (!SEE_THROUGH_ART || pages->shown != CGEAR_PAGE_DEXNAV) {
+    if (pages->shown == CGEAR_PAGE_PARTY) {
+        G2x_SetBlendAlpha_(REG_DB_BLDCNT_ADDR, GX_BLEND_PLANEMASK_BG1, GX_BLEND_PLANEMASK_BG3, PANEL_EVA, PANEL_EVB);
+        return;
+    }
+    if (!SEE_THROUGH_ART) {
         G2S_BlendNone();
         return;
     }

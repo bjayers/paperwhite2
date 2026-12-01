@@ -3,10 +3,11 @@
 
 The C-Gear's touch screen has pages (Home, DexNav, Party; src/ov079/c_gear_sw.c and src/paperwhite2/ov082/). Each
 page's static art is one whole 256 by 192 picture (home_art.png, dexnav_art.png, party_art.png) with its own tab lit,
-shown under the bezel; loading.png shows while the touch screen changes pages. res/paperwhite2/cgear/README.md has the
+shown under the bezel; Party's slot frames are a second layer, party_panels.png, blended over the grid; loading.png
+shows while the touch screen changes pages. res/paperwhite2/cgear/README.md has the
 rules: the palette laid out in blocks of 16 colors (one block a tile, index 0 of a block transparent), the theme
 slots 13-15 the game fills from the bezel's colors, the text's colors 1 (letters) and 2 (shadow), and each piece's
-budget of different tiles. cgear_pictures.py's archive puts the member at PAGES_MEMBER (31), before the pictures. The
+budget of different tiles (Party's two layers share one budget, PARTY_BUDGET). cgear_pictures.py's archive puts the member at PAGES_MEMBER (31), before the pictures. The
 editor's Graphics & Palettes lists the pieces on its Sprite sheets page (`list`, `check`).
 
     cgear_pages.py member OUT     # the packed member, for checking
@@ -14,7 +15,7 @@ editor's Graphics & Palettes lists the pieces on its Sprite sheets page (`list`,
     cgear_pages.py list           # the pieces as the editor's Sprite sheets page lists them (JSON)
     cgear_pages.py check PNG --piece NAME [--preview OUT]   # whether a PNG can be the piece (the editor's check)
 
-The member: "CGPG", the version (2), the piece count, then each piece's offset; a piece is its width and height in
+The member: "CGPG", the version (3: party_panels.png added), the piece count, then each piece's offset; a piece is its width and height in
 tiles, its tile count (with the blank tile 0), its palette count, its palettes (16 colors each), its map (a u16 a cell:
 the tile, 0 for none, with the screen's flip bits 10 and 11 and the palette in bits 12-15), padded to 4 bytes, and its
 tiles (32 bytes each, tile 0 blank), each tile and its flips stored once.
@@ -33,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 2
+VERSION = 3
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -51,9 +52,9 @@ PIECES = [
      "where it is transparent (in an 8 by 8 cell the art touches, the picture is hidden and the rings show under it)."),
     ("dexnav_art.png", 256, 192, 296, 4, "DexNav art",
      "The DexNav page, DexNav's tab lit, under the bezel; the grid shows where it is transparent."),
-    ("party_art.png", 256, 192, 200, 4, "Party art",
-     "The Party page with its six slots' frames, Party's tab lit, under the bezel; the grid shows where it is "
-     "transparent."),
+    ("party_art.png", 256, 192, 104, 4, "Party art",
+     "The Party page's solid parts, Party's tab lit, under the bezel: the bars (the slots' frames are "
+     "party_panels.png); the slot frames and then the grid show where it is transparent."),
     ("loading.png", 256, 192, 48, 2, "Loading",
      "Shown over the page art while the touch screen changes pages: transparent where the page's art (its frame) "
      "should show."),
@@ -66,7 +67,14 @@ PIECES = [
     ("game_colours.png", 8, 8, 0, 1, "Game colors",
      "Only its palette counts: the game's own colors, drawn over the art in a palette row of their own: 1-4 the "
      "Party HP bar's green, yellow, red and empty part, 5 and 6 a prestige level's gold letters and black shadow."),
+    ("party_panels.png", 256, 192, 96, 4, "Party panels",
+     "The Party page's six slot frames, under party_art.png and blended over the grid as the summary screen's panels "
+     "are (the grid adds to them); the text, icons and HP bars over them stay solid. Transparent elsewhere."),
 ]
+# Party's two layers share the touch screen's characters that Party's art had alone (CGEAR_PARTY_ART_TILES_MAX plus
+# CGEAR_PARTY_PANELS_TILES_MAX)
+PARTY_PIECES = ("party_art.png", "party_panels.png")
+PARTY_BUDGET = 200
 
 
 class ArtError(Exception):
@@ -174,10 +182,12 @@ def sheets():
     for name, width, height, limit, palettes, title, about in PIECES:
         rules = (f" At most {limit} different tiles (a tile and its flips count once) and {palettes} palette"
                  f"{'s' if palettes > 1 else ''} of 16 colors (index 0 of each transparent, each tile in one palette)")
-        if name.endswith("_art.png") or name in ("loading.png", "grid.png", "dexnav_marks.png"):
+        if name.endswith("_art.png") or name in ("loading.png", "grid.png", "dexnav_marks.png", "party_panels.png"):
             rules += "; colors 13-15 of each palette are the theme's, filled from the bezel's colors"
         if name.endswith("_art.png"):
             rules += "; colors 1 and 2 are the text's letters and shadow"
+        if name in PARTY_PIECES:
+            rules += f"; party_art.png and party_panels.png share Party's {PARTY_BUDGET} tiles"
         out.append({"name": f"cgear_{name[:-4]}", "title": f"C-Gear: {title}", "path": f"res/paperwhite2/cgear/{name}",
                     "tool": TOOL, "toolArgs": ["--piece", name[:-4]], "width": width, "height": height,
                     "description": about + (rules + "." if limit else "")})
@@ -194,6 +204,18 @@ def check(png, piece_name, preview):
         preview.write_bytes(write_indexed_png(width, height, bytes(pixels),
                                               (list(colors) + [(0, 0, 0)] * 256)[:max(16, palettes * 16)]))
     print(f"{piece[5]}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes; it packs")
+    if piece[0] in PARTY_PIECES:
+        print(party_total({piece[0]: tiles}))
+
+
+def party_total(known=None):
+    """Party's two layers' tiles together against their shared budget, the pieces not in known read from ART."""
+    counts = dict(known or {})
+    for piece in PIECES:
+        if piece[0] in PARTY_PIECES and piece[0] not in counts:
+            counts[piece[0]] = pack_piece(piece)[1]
+    shown = " + ".join(f"{counts[name]} ({name})" for name in PARTY_PIECES)
+    return f"Party together: {shown} = {sum(counts.values())} of {PARTY_BUDGET} tiles"
 
 
 def main():
@@ -218,6 +240,7 @@ def main():
             for piece in PIECES:
                 _, tiles, palettes = pack_piece(piece)
                 print(f"{piece[0]}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes")
+            print(party_total())
     except (ArtError, ValueError) as error:
         sys.exit(f"cgear_pages.py: {error}")
 
