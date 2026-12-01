@@ -132,33 +132,106 @@ def band(mask, top, height, color_of):
     return pixels
 
 
-def placeholders():
-    """Flat colors and shapes after the user's mockup of 2026-11-30. The bars go under the bezel, which stays on top
-    of them on every page, so they fill the screen's width: their pixels under the bezel's opaque ones don't show."""
-    mask = bytearray(WIDTH * HEIGHT)
-    # The status bar: dark grey, a lighter line under it; 14 and 15 the text's shadow and letters
-    colors = [(0, 0, 0), (43, 47, 58), (90, 96, 112)] + [(0, 0, 0)] * 11 + [(16, 16, 24), (248, 248, 248)]
-    save("status_bar.png", WIDTH, 24, band(mask, 0, 24, lambda x, y: 2 if y == 23 else 1), colors)
-    # The tabs: magenta, cyan, green, yellow, the first and the last to the screen's edges; the top half dimmer (not
-    # shown), the bottom half as the mockup
-    tones = [(232, 104, 240), (104, 212, 248), (104, 240, 88), (248, 216, 72)]
-    colors = [(0, 0, 0)] + [tuple(c * 5 // 8 for c in t) for t in tones] + tones + [(250, 250, 250)]
-    edges = [0, 72, 128, 184, 256]
+# The default skin's theme colors (the bezel's 1, 2 and 8: 04.pal's row 0), which the placeholders' slots 13-15 show
+THEME = [(32, 115, 180), (16, 98, 164), (8, 74, 148)]
+# The text's letters and shadow, colors 1 and 2 of every page's palette
+TEXT = [(248, 248, 248), (16, 16, 24)]
+# The tabs' tones: magenta, cyan, green, yellow, the not-shown tabs at 5/8 of them
+TAB_TONES = [(232, 104, 240), (104, 212, 248), (104, 240, 88), (248, 216, 72)]
+TAB_EDGES = [0, 72, 128, 184, 256]
+SLOT_X = [24, 128]
+SLOT_Y = [32, 72, 112]
 
-    def tab(x, y):
-        for i in range(4):
-            if edges[i] <= x < edges[i + 1]:
-                return 1 + i + (4 if y >= 24 else 0)
-        return 0
-    top = band(mask, 168, 24, lambda x, y: tab(x, y))
-    bottom = band(mask, 168, 24, lambda x, y: tab(x, y + 24))
-    save("tab_bar.png", WIDTH, 48, top + bottom, colors)
+# A 5 by 7 font for the loading placeholder's "Loading..."
+LETTERS = {
+    "L": ["1....", "1....", "1....", "1....", "1....", "1....", "11111"],
+    "o": [".....", ".....", ".111.", "1...1", "1...1", "1...1", ".111."],
+    "a": [".....", ".....", ".111.", "....1", ".1111", "1...1", ".1111"],
+    "d": ["....1", "....1", ".1111", "1...1", "1...1", "1...1", ".1111"],
+    "i": ["..1..", ".....", ".11..", "..1..", "..1..", "..1..", ".111."],
+    "n": [".....", ".....", "1111.", "1...1", "1...1", "1...1", "1...1"],
+    "g": [".....", ".1111", "1...1", "1...1", ".1111", "....1", ".111."],
+    ".": [".....", ".....", ".....", ".....", ".....", ".11..", ".11.."],
+}
+
+
+def page_palette(own):
+    """A page's one palette: 0 transparent, 1 and 2 the text's, the page's own colors from 3, 13-15 the theme's."""
+    colors = [(0, 0, 0)] + TEXT + list(own)
+    assert len(colors) <= 13
+    return colors + [(0, 0, 0)] * (13 - len(colors)) + THEME
+
+
+def page_art(page):
+    """A page's whole art after the mockup of 2026-11-30, its tab lit: the status bar at the top (dark grey, a line of
+    the theme's main tone under it), the tab bar at the bottom, and the page's own bars or slots; each page one
+    palette (the user's plan: index 0 transparent, 13-15 the theme, the rest the art's own)."""
+    own = [(43, 47, 58)] + [tuple(c * 5 // 8 for c in t) for t in TAB_TONES] + [TAB_TONES[page]]
+    status, dim, lit = 3, 4, 8
+    pixels = bytearray(WIDTH * HEIGHT)
+    for y in range(24):
+        for x in range(WIDTH):
+            pixels[y * WIDTH + x] = 14 if y == 23 else status
+    for y in range(168, 192):
+        for x in range(WIDTH):
+            for i in range(4):
+                if TAB_EDGES[i] <= x < TAB_EDGES[i + 1]:
+                    pixels[y * WIDTH + x] = lit if i == page else dim + i
+    if page == 1:
+        # The DexNav's info bar and method bar: light grey, a darker line on the grid's side
+        own += [(152, 148, 164), (120, 116, 132)]
+        for y in range(24, 48):
+            for x in range(WIDTH):
+                pixels[y * WIDTH + x] = 10 if y == 47 else 9
+        for y in range(144, 168):
+            for x in range(WIDTH):
+                pixels[y * WIDTH + x] = 10 if y == 144 else 9
+    elif page == 2:
+        # The slots: a dark hexagon with a teal outline, 100 by 36 inside each 104 by 40 slot
+        own += [(80, 168, 184), (28, 32, 40)]
+        for sy in SLOT_Y:
+            for sx in SLOT_X:
+                for y in range(2, 38):
+                    inset = 2 + abs(y - 19.5) // 2
+                    for x in range(104):
+                        if inset <= x < 104 - inset:
+                            edge = x < inset + 1 or x >= 103 - inset or y in (2, 37)
+                            pixels[(sy + y) * WIDTH + sx + x] = 9 if edge else 10
+    return pixels, page_palette(own)
+
+
+def loading_art():
+    """The loading placeholder: the page's middle (between the bars) in the grid's dark blue-grey, with a box in the
+    theme's colors and "Loading..." in the text's white in the middle."""
+    colors = [(0, 0, 0), (248, 248, 248), (16, 16, 24), (32, 40, 52), (24, 30, 40)] + [(0, 0, 0)] * 8 + THEME
+    pixels = bytearray(WIDTH * HEIGHT)
+    for y in range(24, 168):
+        for x in range(WIDTH):
+            pixels[y * WIDTH + x] = 3
+    left, top, width, height = 72, 80, 112, 32
+    for y in range(top, top + height):
+        for x in range(left, left + width):
+            edge = x in (left, left + width - 1) or y in (top, top + height - 1)
+            pixels[y * WIDTH + x] = 14 if edge else 4
+    text = "Loading..."
+    across = len(text) * 6 - 1
+    x0, y0 = left + (width - across) // 2, top + (height - 7) // 2
+    for k, ch in enumerate(text):
+        for j, row in enumerate(LETTERS[ch]):
+            for i, bit in enumerate(row):
+                if bit == "1":
+                    pixels[(y0 + j + 1) * WIDTH + x0 + k * 6 + i + 1] = 2
+                    pixels[(y0 + j) * WIDTH + x0 + k * 6 + i] = 1
+    return pixels, colors
+
+
+def placeholders():
+    """The placeholder art: each page's whole art, the loading screen, the grid, the marks and the game's colors."""
+    for page, name in enumerate(("home_art.png", "dexnav_art.png", "party_art.png")):
+        save(name, WIDTH, HEIGHT, *page_art(page))
+    save("loading.png", WIDTH, HEIGHT, *loading_art())
     # The grid: the summary screen's (ARCID_P_STATUS screen 73 over characters 12, sub palette 2's row 2)
     save("grid.png", WIDTH, 256, *summary_grid())
-    # The DexNav's info bar and method bar: light grey, with the text's 14 and 15
-    colors = [(0, 0, 0), (152, 148, 164), (120, 116, 132)] + [(0, 0, 0)] * 11 + [(64, 60, 72), (248, 248, 248)]
-    save("dexnav_bar.png", WIDTH, 24, band(mask, 24, 24, lambda x, y: 2 if y == 23 else 1), colors)
-    save("dexnav_methods.png", WIDTH, 24, band(mask, 144, 24, lambda x, y: 2 if y == 0 else 1), colors)
     # The marks: the cursor (32 by 32), the arrows (8 by 16), the star off, on and disabled (16 by 16)
     marks = bytearray(64 * 32)
 
@@ -166,10 +239,7 @@ def placeholders():
         marks[y * 64 + x] = index
     for i in range(32):
         for j in range(32):
-            if i in (0, 1, 30, 31) or j in (0, 1, 30, 31):
-                put(i, j, 1)
-            else:
-                put(i, j, 2)
+            put(i, j, 1 if i in (0, 1, 30, 31) or j in (0, 1, 30, 31) else 2)
     for y in range(16):
         width = 4 - abs(y - 7) // 2 if 2 <= y <= 13 else 0
         for x in range(width):
@@ -187,23 +257,11 @@ def placeholders():
                 put(32 + x, 16 + y, 6)
     save("dexnav_marks.png", 64, 32, marks,
          [(0, 0, 0), (248, 248, 248), (60, 72, 104), (240, 240, 240), (150, 150, 160), (255, 255, 255),
-          (80, 80, 88)])
-    # A party slot: a dark hexagon with a teal outline, 100 by 36 in the middle of the piece, so that 4 pixels part
-    # the slots across and down
-    slot = bytearray(104 * 40)
-    for y in range(2, 38):
-        inset = 2 + abs(y - 19.5) // 2
-        for x in range(104):
-            if inset <= x < 104 - inset:
-                edge = x < inset + 1 or x >= 103 - inset or y in (2, 37)
-                slot[y * 104 + x] = 1 if edge else 2
-    save("party_slot.png", 104, 40, slot, [(0, 0, 0), (80, 168, 184), (28, 32, 40)])
-    # The text's palette: 1 letters, 2 shadow, 3 dim letters, 4-6 the HP bar green, yellow and red, 7 its empty part,
-    # 8 and 9 a prestige level's letters and shadow (the party list's plates' gold and black, archive 75's palette 0's
-    # 13 and 7)
-    save("text.png", 8, 8, bytearray(64), [(0, 0, 0), (248, 248, 248), (40, 40, 48), (160, 160, 168),
-                                           (88, 232, 96), (248, 208, 48), (240, 72, 64), (56, 56, 64),
-                                           (238, 172, 0), (0, 0, 0)])
+          (80, 80, 88)] + [(0, 0, 0)] * 6 + THEME)
+    # The game's colors: 1-4 the HP bar's green, yellow, red and empty part, 5 and 6 a prestige level's letters and
+    # shadow (the party list's plates' gold and black, archive 75's palette 0's 13 and 7)
+    save("game_colours.png", 8, 8, bytearray(64), [(0, 0, 0), (88, 232, 96), (248, 208, 48), (240, 72, 64),
+                                                   (56, 56, 64), (238, 172, 0), (0, 0, 0)])
 
 
 def summary_grid():

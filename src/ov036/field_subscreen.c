@@ -52,6 +52,7 @@ enum FieldSubscreenState {
     FLD_SUBSCREEN_STATE_IDLE,
     FLD_SUBSCREEN_STATE_FADE_OUT_SET,
     FLD_SUBSCREEN_STATE_SWAP,
+    // Paper White 2: the C-Gear's page changes without a wipe (FieldSubscreen_ChangeCGearPage); unused before
     FLD_SUBSCREEN_STATE_UNUSED,
     FLD_SUBSCREEN_STATE_FADE_IN_SET,
     FLD_SUBSCREEN_STATE_NEW_ENTER_WAIT,
@@ -73,7 +74,9 @@ struct FieldSubscreen {
     // Paper White 2: the C-Gear's page shown while the screen is the C-Gear (paperwhite2/cgear_pages.h), whose work is
     // a CGearPages but on Home
     u32 cgearPage;
-    u32 unused;
+    // Paper White 2: whether the C-Gear's page that ends or starts now does so in FieldSubscreen_ChangeCGearPage's
+    // change, without a wipe
+    u32 cgearPageChange;
 #else
     // Allocated but never used
     u32 unused[2];
@@ -230,6 +233,18 @@ void FieldSubscreen_Update(FieldSubscreen *subscreen) {
             subscreen->state = FLD_SUBSCREEN_STATE_FADE_IN_SET;
         }
         break;
+#ifdef PAPERWHITE2
+    case FLD_SUBSCREEN_STATE_UNUSED:
+        // Paper White 2: the C-Gear's page changes with no wipe: the page that ends leaves its loading screen, and the
+        // next one replaces it once it has loaded
+        subscreen->cgearPageChange = TRUE;
+        sFieldSubscreenDefs[subscreen->screenId].terminate(subscreen);
+        sFieldSubscreenDefs[subscreen->nextScreenId].init(subscreen, subscreen->screenId);
+        subscreen->screenId = subscreen->nextScreenId;
+        subscreen->cgearPageChange = FALSE;
+        subscreen->state = FLD_SUBSCREEN_STATE_IDLE;
+        break;
+#endif
     case FLD_SUBSCREEN_STATE_FADE_IN_SET:
         GFL_WipeSet(WIPE_MODE_SUB, WIPE_TYPE_FADE_IN, WIPE_TYPE_FADE_IN, WIPE_COLOR_BLACK, 1, 1, subscreen->heapId);
         subscreen->state = FLD_SUBSCREEN_STATE_NEW_ENTER_WAIT;
@@ -317,6 +332,18 @@ void FieldSubscreen_ReqChange(FieldSubscreen *subscreen, u32 mode) {
     subscreen->state = FLD_SUBSCREEN_STATE_FADE_OUT_SET;
 }
 
+#ifdef PAPERWHITE2
+void FieldSubscreen_ChangeCGearPage(FieldSubscreen *subscreen) {
+    subscreen->nextScreenId = FieldSubscreen_GetIDForChange(subscreen, FLD_SUBSCREEN_ID_DEFAULT);
+    subscreen->state = subscreen->nextScreenId == FLD_SUBSCREEN_ID_DEFAULT ? FLD_SUBSCREEN_STATE_UNUSED
+                                                                           : FLD_SUBSCREEN_STATE_FADE_OUT_SET;
+}
+
+BOOL FieldSubscreen_IsCGearPageChange(FieldSubscreen *subscreen) {
+    return subscreen->cgearPageChange;
+}
+
+#endif
 void FieldSubscreen_ChangeImm(FieldSubscreen *subscreen, u32 mode) {
     u32 screenId = FieldSubscreen_GetIDForChange(subscreen, mode);
 

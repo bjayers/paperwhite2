@@ -13,8 +13,9 @@
 // overlay 82, the Union Room's touch screen's, which the hack never shows (docs/paperwhite2/design/wireless-shells.md);
 // it loads in the C-Gear's place, so a page costs the DS arena nothing up to that place's size. The field's touch
 // screen (src/ov036/field_subscreen.c) shows the C-Gear's mode, FLD_SUBSCREEN_ID_DEFAULT, as the page the C-Gear's
-// settings keep: Home is the C-Gear itself (overlay 79), the others these. Tapping a tab saves the page and changes
-// the touch screen to it, behind the sub screen's fade, while the field runs
+// settings keep: Home is the C-Gear itself (overlay 79), the others these. Tapping a tab saves the page, shows the
+// loading screen over the next page's art (CGearSwap, paperwhite2/cgear_bars.h) and changes the touch screen to it
+// without a wipe (FieldSubscreen_ChangeCGearPage), while the field runs
 
 #define OVERLAY_CGEAR_PAGES OVERLAY_ID(82)
 
@@ -31,50 +32,44 @@ void CGearPages_Free(CGearPages *pages);
 void CGearPages_Update(CGearPages *pages, BOOL active);
 GameEvent *CGearPages_CheckEvent(CGearPages *pages, BOOL enabled);
 
-// What the pages' own parts share: the BGs, palette rows and characters, and the text's tools
+// What the pages' own parts share: the BGs, palette rows and characters, and the text's tools. The BGs are
+// paperwhite2/cgear_bars.h's: the bezel's (with the icons and the game's colours over the art), the art's (with the
+// text drawn in), the DexNav's cursor on CGEAR_BG_LAYER and the grid on CGEAR_BG_BACK
 
-// The BGs (the sub engine's 0 to 3): text and icons over the art, the art (the bezel, the bars and the page's), the
-// DexNav's cursor, and the grid, all with their characters from 0
+// The BG palette rows: the bezel's, the art's and the loading screen's are every page's (paperwhite2/cgear_bars.h)
 enum {
-    CGEAR_PAGE_BG_TEXT = 4,
-    CGEAR_PAGE_BG_ART,
-    CGEAR_PAGE_BG_CURSOR,
-    CGEAR_PAGE_BG_GRID,
-};
-#define CGEAR_PAGE_CHARS_MAX 768
-
-// The BG palette rows
-enum {
-    CGEAR_PAGE_ROW_BEZEL,
-    CGEAR_PAGE_ROW_GRID,
-    CGEAR_PAGE_ROW_STATUS,
-    CGEAR_PAGE_ROW_TABS,
-    CGEAR_PAGE_ROW_TEXT,
-    CGEAR_PAGE_ROW_ART,
-    CGEAR_PAGE_ROW_ART_2,
+    CGEAR_PAGE_ROW_GRID = 1,
     CGEAR_PAGE_ROW_MARKS,
-    CGEAR_PAGE_ROW_ICONS,
-    CGEAR_PAGE_ROW_BALLS = CGEAR_PAGE_ROW_ICONS + CGEAR_STATUS_ICON_ROWS,
-    CGEAR_PAGE_ROW_POKEMON,
-    CGEAR_PAGE_ROW_COUNT = 16,
+    CGEAR_PAGE_ROW_BALLS,
+    CGEAR_PAGE_ROW_ICONS = CGEAR_ROW_ART + CGEAR_ART_PALETTES_MAX,
+    // The game's own colours on Party (the HP bars, a prestige level), the Pokémon icons past the OBJs' on DexNav
+    CGEAR_PAGE_ROW_GAME = CGEAR_PAGE_ROW_ICONS + CGEAR_STATUS_ICON_ROWS,
+    CGEAR_PAGE_ROW_POKEMON = CGEAR_PAGE_ROW_GAME,
+    CGEAR_PAGE_ROW_POKEMON_END = CGEAR_ROW_LOADING,
 };
 
-// The text's colours (the text piece's palette): letters, shadow, dim letters, the HP bar's green, yellow, red and
-// empty part, and a prestige level's gold letters and black shadow (8 and 9: the party list's plates' gold and black,
-// PRESTIGE_PLATE_PRINT_COLOR's colours, paperwhite2/prestige.h)
-#define CGEAR_TEXT_COLOR PRINT_COLOR(1, 2, 0)
-#define CGEAR_TEXT_DIM_COLOR PRINT_COLOR(3, 2, 0)
-#define CGEAR_TEXT_PRESTIGE_COLOR PRINT_COLOR(8, 9, 0)
-#define CGEAR_TEXT_HP_GREEN 4
-#define CGEAR_TEXT_HP_YELLOW 5
-#define CGEAR_TEXT_HP_RED 6
-#define CGEAR_TEXT_HP_EMPTY 7
+// The status icons' OBJ rows on Party, after the Pokémon icons'
+#define CGEAR_PARTY_OBJ_ROW_ICONS 8
+
+// The text's colours in the art (CGEAR_TEXT_LETTER and CGEAR_TEXT_SHADOW), and the game's colours
+// (game_colours.png, in CGEAR_PAGE_ROW_GAME): the HP bar's green, yellow, red and empty part, and a prestige level's
+// gold letters and black shadow (the party list's plates' gold and black, PRESTIGE_PLATE_PRINT_COLOR's colours,
+// paperwhite2/prestige.h)
+#define CGEAR_TEXT_COLOR PRINT_COLOR(CGEAR_TEXT_LETTER, CGEAR_TEXT_SHADOW, 0)
+#define CGEAR_GAME_HP_GREEN 1
+#define CGEAR_GAME_HP_YELLOW 2
+#define CGEAR_GAME_HP_RED 3
+#define CGEAR_GAME_HP_EMPTY 4
+#define CGEAR_GAME_PRESTIGE_COLOR PRINT_COLOR(5, 6, 0)
 
 typedef struct {
     GameSystem *gsys;
     GameData *gameData;
     HeapID heapId;
-    const void *art;
+    // The page's art, under its text
+    const CGearArtPiece *art;
+    // The theme's colours (paperwhite2/cgear_bars.h)
+    u16 theme[CGEAR_THEME_COUNT];
     ClActUnit *unit;
     // A palette resource for the actors, whose rows each actor's proxy moves to its own
     u32 palette;
@@ -83,11 +78,12 @@ typedef struct {
     WordSet *wordSet;
     StrBuf *format;
     StrBuf *text;
-    // The next free character of the BGs
+    // The next free character of the BGs, which skip the loading screen's
     u16 nextChar;
 } CGearPageContext;
 
-// Takes count characters of the BGs, the first's index
+// Takes count characters of the BGs, the first's index; never the loading screen's, which shows while the page
+// loads
 u32 CGearPage_AllocChars(CGearPageContext *context, u32 count);
 // Formats a message of the text bank with the word set into context->text
 const StrBuf *CGearPage_Format(CGearPageContext *context, u32 message);
@@ -108,8 +104,10 @@ typedef struct {
 typedef struct CGearParty CGearParty;
 CGearParty *CGearParty_Create(CGearPageContext *context);
 void CGearParty_Free(CGearParty *party);
-// Returns TRUE with a request when a touch opens an app
+// Returns TRUE with a request when a touch opens an app. Its first updates draw the slots, one each
 BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request);
+// Whether every slot is drawn
+BOOL CGearParty_IsReady(CGearParty *party);
 
 // The DexNav page (paperwhite2_cgear_dexnav.c)
 typedef struct CGearDexnav CGearDexnav;

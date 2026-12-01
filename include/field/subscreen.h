@@ -56,5 +56,13 @@ void FieldSubscreen_UpdateAltFrame(FieldSubscreen *subscreen);
 GameEvent *FieldSubscreen_CheckGameEvents(FieldSubscreen *subscreen, BOOL enabled);
 // The C-Gear while it is the current screen, or NULL
 CGearSw *FieldSubscreen_GetCGear(FieldSubscreen *subscreen);
+#ifdef PAPERWHITE2
+// Paper White 2: changes the C-Gear's page (paperwhite2/cgear_pages.h) without a wipe, in the next update: the page
+// shown has put up the loading screen, which the page that ends leaves on the screen and the next one replaces.
+// Anything that forces another screen changes to it as FieldSubscreen_ReqChange does
+void FieldSubscreen_ChangeCGearPage(FieldSubscreen *subscreen);
+// Whether the C-Gear's page that ends or starts now does so in such a change
+BOOL FieldSubscreen_IsCGearPageChange(FieldSubscreen *subscreen);
+#endif
 
 #endif // POKEBW2_FIELD_SUBSCREEN_H
