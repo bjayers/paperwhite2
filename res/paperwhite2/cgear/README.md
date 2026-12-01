@@ -1,165 +1,179 @@
 # The C-Gear's pages: art
 
-The C-Gear's touch screen is a watch of pages (Home, DexNav, Party; `docs/paperwhite2/plugins.md`, C-Gear). Every
-page has the status bar at the top and the tab bar at the bottom; DexNav and Party draw over a drifting grid. The art
-here is placeholder art after the mockup of 2026-11-30: replace the PNGs, keeping their sizes, and build. The
-editor's **Graphics & Palettes → Sprite sheets** lists every piece ("C-Gear: ..."), checks a replacement and writes it
-here.
+The C-Gear's touch screen is a watch of pages (Home, DexNav, Party; `docs/paperwhite2/plugins.md`, C-Gear). Each
+page's look is **one picture of the whole screen** that you draw, with its own tab lit; the game draws the moving
+parts (text, icons, the cursor, HP bars) over it, and the C-Gear's bezel always on top. The art here is placeholder art
+after the mockup of 2026-11-30: replace the PNGs, keeping their sizes, and build. The editor's **Graphics & Palettes →
+Sprite sheets** lists every file ("C-Gear: ..."), checks a replacement against the rules below and writes it here;
+`tools/paperwhite2/cgear_pages.py tiles` prints every file's tiles and palettes against its limits, and the build stops
+with a message naming the problem (and where) when one breaks them.
 
-## Rules for every piece
+## The files
 
-- **Format:** an indexed PNG with a palette of **16 colors**. **Index 0 is transparent** (its color value is ignored):
-  where a piece has index 0 the layer under it shows (the grid on DexNav and Party; on Home the C-Gear's own
-  layers). Indices 1-15 are the piece's colors; they become one BG palette row of the touch screen.
-- **Tiles:** the piece is cut into 8 by 8 tiles, and every tile may use all 15 colors. Identical tiles are stored once,
-  and so are a tile's horizontal, vertical and both-way flips; a fully transparent tile costs nothing. The **tile
-  budget** is the number of *different* tiles after that, so flat areas, repeats and mirrored halves are cheap.
-  `tools/paperwhite2/cgear_pages.py tiles` prints each piece's count against its budget, and the build stops on one
-  over it.
-- **Sizes are fixed:** the code places each piece by its tiles, so a piece keeps its width and height.
-- **The bezel** (the C-Gear's frame, `templates/bezel.png`) is always drawn **on top**: draw bars as full-width
-  rectangles; their pixels under the bezel's opaque pixels never show (`templates/bezel_cells.png` outlines the cells
-  where they meet). On the bars' rows the bezel's curve covers, for the status bar, x 0-32 at y 0 narrowing to x 0-13 at
-  y 23 (and the mirror on the right, x 223-255 at y 0 to x 242-255 at y 23); for the tab bar the same upside down (x
-  0-13 and 242-255 at y 168, x 0-32 and 223-255 at y 191); on the DexNav bars at most x 0-12 and 243-255. It takes the
-  customized C-Gear color for the player's gender, so the bars need no colors of the bezel's.
-- **Leave plain** what the game draws on top (listed per piece): text needs a calm, fairly even background in contrast
-  with the text's letters and shadow; icons and the cursor sit on top of the piece.
-- **The small font:** all the pages' text is the game's small font, lines 10 pixels apart. Its letters stand in the
-  10-pixel line from the y given below (each place is already 2 pixels lower than the text's box, the small font's
-  rule, `CGEAR_FONT_DROP`).
+| File | Size | What it is | Tiles | Palettes |
+| --- | --- | --- | --- | --- |
+| `home_art.png` | 256×192 | Home: the bars (or whatever frame you like), Home's tab lit; transparent where the C-Gear's rings and background picture show | 181 | 4 |
+| `dexnav_art.png` | 256×192 | DexNav, its tab lit: the bars, the info bar, the method bar; transparent where the grid shows | 296 | 4 |
+| `party_art.png` | 256×192 | Party, its tab lit: the bars and the six slots' frames; transparent where the grid shows | 200 | 4 |
+| `loading.png` | 256×192 | Shown while the pages change, over the next page's art (below) | 48 | 2 |
+| `grid.png` | 256×256 | DexNav's and Party's scrolling background (below) | 64 | 1 |
+| `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
+| `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
 
-## The pieces, one by one
+The method and condition icons are the Pokédex Area sheet's (`res/paperwhite2/pokedex_art/area_icons.png`), the
+Pokémon icons and balls the game's: they are not drawn here.
 
-### `status_bar.png`: the status bar
+**Why some things stay separate:** the bezel is the C-Gear's own layer, above everything, in the skin's colours, so you
+don't draw it (use `templates/bezel.png` as a guide layer and hide it when exporting). The grid scrolls on its own layer
+under the art. The cursor, arrows and star change state and move. The icons, the HP bars and a prestige level need
+colours your art palette shouldn't have to give up (next section).
 
-- **Size** 256×24; **budget** 60 tiles; **palette row** 11 on Home, 2 on the pages.
-- **Where:** y 0-23 of every page, under the bezel (its top corners).
-- **Reserved colors:** **15 is the time's and date's letters, 14 their shadow**: the time and date are drawn into the
-  art itself in these two indices, so set them to legible colors and don't use them for art that the text crosses.
-- **Drawn on top (leave plain):** the time, letters x 40-67, y 9-18; the date ("Nov 30"), x 190-225, y 9-18; three
-  status icons of 32×16 at (80, 4), (113, 4) and (146, 4) (season, time of day, weather; sprites on Home, BG tiles on
-  the pages; their art is the Pokédex Area sheet's).
-- **States:** none.
+## Palettes
 
-### `tab_bar.png`: the tab bar
+The plan: **one palette of 16 colours per page** works for everything; more are allowed when a page needs them.
 
-- **Size** 256×48: two 256×24 halves; **budget** 96 tiles; **palette row** 12 on Home, 3 on the pages.
-- **Where:** y 168-191 of every page, under the bezel (its bottom corners).
-- **States:** the **top half** is every tab as it looks when its page isn't shown; the **bottom half** is the shown
-  (active) tab's look. When a page is shown, the bottom half's columns of its tab replace the top half's: Home x 16-71,
-  DexNav x 72-127, Party x 128-183 (the fourth tab, x 184-239, has no page yet, so it never lights). x 0-15 and 240-255
-  always come from the top half (mostly under the bezel).
-- **Touch areas:** x 16-71, 72-127, 128-183, 184-239, y 168-191.
-- **Drawn on top:** nothing: draw the tabs' labels or icons into the art.
+- **Index 0 is transparent** (its colour is ignored): the layer below shows (the grid on DexNav and Party, the rings
+  and the picture on Home, the next page's art under `loading.png`).
+- **13, 14, 15 are the theme's colours**, filled by the game from the bezel's colours as the player's skin and gender
+  show it (Home's customize changes them at once): **13 the bezel's highlight** (its colour 1; the male default blue
+  is (32, 115, 180)), **14 its main tone** (colour 2, (16, 98, 164)), **15 its shade** (colour 8, (8, 74, 148)).
+  Draw with them for anything that should follow the C-Gear's colour; the values you put there are only for your
+  preview. Every palette of the page arts, `loading.png`, `grid.png` and `dexnav_marks.png` has them.
+- **1 and 2 are the text's letters and shadow** in the page arts: the game prints the text into your art with
+  colours 1 and 2 of the palette under it (text where the art is transparent takes palette 1's). Choose any colours;
+  they are your own art colours too.
+- **3 to 12 are yours** (and 1 and 2, used as you like elsewhere): ten more colours.
+- **Several palettes** (up to the table's number): the PNG's palette laid out in **blocks of 16** (indices 0-15
+  palette 1, 16-31 palette 2, ...), each with the same slots (16, 32 and 48 transparent; 29-31, 45-47, 61-63 the
+  theme's; 17-18, 33-34, 49-50 the text's). **Every 8×8 tile must use one block** (and transparent); the check names
+  each tile that mixes two.
+- **The game's own colours** never take your slots: the HP bars' green, yellow, red and empty part and a prestige
+  level's gold letters and black shadow are drawn **over** the art in a palette of their own (`game_colours.png`: 1-4
+  the HP bar's, 5 and 6 the prestige level's, the party list's (238, 172, 0) and (0, 0, 0)), as are the icons, the ball,
+  the arrows and the star. Their places are on the templates in orange: leave them plain or draw what may show around
+  them.
 
-### `grid.png`: the pages' background
+## Tiles
 
-- **Size** 256×256; **budget** 64 tiles; **palette row** 1.
-- **Where:** the lowest BG of DexNav and Party, under everything (seen between the bars, y 24-167 on Party and y 48-143
-  on DexNav).
-- **It scrolls** 1 pixel right and down every 4 frames and wraps, so it must **tile seamlessly** with a period that
-  divides 256 (8, 16, 32, 64, 128 or 256) across and down.
-- **Drawn on top:** the DexNav icons, the cursor and the arrows; the Party slots. Keep it low in contrast.
-- **States:** none.
+The art is cut into 8×8 tiles. Identical tiles are stored once, and so are a tile's horizontal, vertical and both-way
+flips and the same pattern in another palette; a fully transparent tile costs nothing. The **budget** is the number of
+different tiles after that, so flat areas, repeats and mirrored halves are cheap. The budgets are what the touch
+screen's 768 BG tiles leave each page after the bezel, the loading screen and the page's own text and icons (Home's
+are smallest: the rings and the background picture keep their own). Over a budget, the check gives the count and where
+the tiles past it first appear.
 
-### `dexnav_bar.png`: DexNav's info bar
+## The pages
 
-- **Size** 256×24; **budget** 64 tiles; **palette row** 5.
-- **Where:** y 24-47 of the DexNav page (the bezel's side covers x 0-12 and 243-255 at most).
-- **Drawn on top (leave plain), text letters at y 33-42:**
-  - on the left, the **area's name** from x 19;
-  - on the right, ending at x 236: **with a Pokémon chosen**, its ball (16×16, y 27-42, in its own cells left of the
-    name), name, share ("27.7%") and levels ("Lv. 11 - 17"); **with none chosen**, the chain ("Chain: Caterpie ×12",
-    nothing with no chain). The area's name is left out while it would meet the right-hand text.
-- **States:** none (the text changes, not the art).
+The templates (`templates/`, below) show every place at 1:1; the numbers here are theirs. Text is the game's small
+font, lines 10 pixels apart; each text place is its canvas (the cells the game redraws) with where the letters go.
 
-### `dexnav_methods.png`: DexNav's method bar
+**Every page**
 
-- **Size** 256×24; **budget** 64 tiles; **palette row** 6.
-- **Where:** y 144-167 of the DexNav page (the bezel's side covers x 0-12 and 243-255 at most).
-- **Drawn on top (leave plain):** the area's method icons, 32×16 at y 148-163, only the methods the area has, from x 16
-  with no gaps, 40 apart (x 16, 56, 96, 136 with all four; the icons are the Pokédex Area sheet's,
-  `res/paperwhite2/pokedex_art/area_icons.png`, in color for the method shown and grey for the others); then the star
-  (16×16, y 148-163) after the last: x 56, 96, 136 or 176.
-- **Touch areas:** each method icon (32 wide, y 144-167) and the star (24 wide from 4 left of it).
-- **States:** none in this piece (the icons' and the star's states are theirs).
+1. The status bar's place, y 0-23 (the art's own; draw any shape).
+2. The time, a canvas x 32-79, y 8-23: letters from x 40, y 9-18.
+3. The date ("Nov 30"), a canvas x 184-231, y 8-23: letters from x 190, y 9-18.
+4. The tab bar's place, y 168-191: draw this page's tab lit and the others not.
+5-8. The tabs' touch areas, y 168-191: Home x 16-71, DexNav x 72-127, Party x 128-183, the fourth x 184-239 (no page
+   yet).
 
-### `dexnav_marks.png`: the cursor, arrows and star
+The bezel covers the corners (x 0-32 at y 0 narrowing to x 0-13 at y 23, the same mirrored on the right and upside
+down at the bottom) and the screen's edge at y 40-55 and 136-151 (`templates/bezel.png`); your art under its opaque
+pixels never shows.
 
-- **Size** 64×32; **budget** 32 tiles; **palette row** 7.
-- **Layout in the PNG:**
-  - **cursor** 32×32 at (0, 0): drawn on its own BG behind the chosen Pokémon's icon, on the grid's 32×32 cell
-    (x 20 + 36 × column, y 48 + 32 × row). The icon (a sprite, its art centred in the square) is drawn over its middle,
-    so keep the middle calm; shown only while a Pokémon is chosen (the page opens with none).
-  - **arrows** 8×16: left at (32, 0), right at (40, 0); shown at x 0 and x 248, y 80-95, only when the method has more
-    than 18 Pokémon.
-  - **star** 16×16, three states: **off** at (48, 0) (the area has the special method, not shown), **on** at (48, 16)
-    (the special method shown), **disabled** at (32, 16) (no special method here, or Dark Grass).
-- The rest of the PNG (x 40-47 of the bottom half, x 56-63 nowhere) is unused: leave it transparent.
+**Home** (`home_art.png`)
 
-### `party_slot.png`: a Party slot
+9-11. The season, time of day and weather icons, sprites 32×16 at (80, 4), (113, 4) and (146, 4).
+12-14. The edit, help (pictures) and save buttons, round, centred at (239, 70), (242, 96) and (239, 121).
 
-- **Size** 104×40; **budget** 65 tiles; **palette row** 5.
-- **Where:** six slots, at x 24 and 128, y 32, 72 and 112 (only as many as the party has).
-- **Keep 2 pixels transparent at every edge**, so that neighbouring slots part by 4 (the placeholder's hexagon is
-  100×36 at its (2, 2)).
-- **Drawn on top (leave plain), in the slot's own pixels:** the Pokémon's icon (a sprite 32×32, its art centred at
-  (22, 13)); the nickname, letters from (41, 7), about 56 wide; the HP bar at (41, 19), 48×3, in the text's colors
-  4-7; the level ("Lv.22", a prestige level such as "Lv.107" in gold) from (16, 27) and the HP ("53/77")
-  right-aligned to x 89, at y 27-36.
-- **Touch area:** the whole 104×40 opens the Pokémon's summary.
-- **States:** none.
+Home's art goes over the C-Gear's rings and under the background picture's layer: in an 8×8 cell your art touches,
+the picture is hidden and the rings show through your transparent pixels; elsewhere the picture and rings show as
+before. The markers can't be dragged under the bars' rows.
 
-### `text.png`: the pages' text colors
+**DexNav** (`dexnav_art.png`)
 
-- **Size** 8×8, only its **palette** counts (budget 0); it is the text's **palette row** 4 on DexNav and Party.
-- **Indices:** 1 letters, 2 shadow, 3 dim letters, 4-6 the HP bar's green, yellow and red, 7 its empty part, **8 a
-  prestige level's letters and 9 their shadow** (keep the party list's gold and black, (238, 172, 0) and (0, 0, 0),
-  so it matches the party screen and the summary), 10-15 free.
+9. The status icons, drawn over the art (orange, x 80-183, y 0-23).
+12. The info bar's place, y 24-47.
+13. Its text, a canvas x 16-239, y 32-47, letters y 33-42: the area's name from x 19; on the right, ending at x 236,
+    the chosen Pokémon's name, share ("27.7%") and levels ("Lv. 11 - 17"), or with none chosen the chain ("Chain:
+    Caterpie ×12"). The area's name is left out while it would meet the right-hand text.
+14. The chosen Pokémon's ball, 16×16 at y 27, in whole cells left of its name (its x follows the name).
+15. The 6×3 icons, 32×32 each, 36 apart across and 32 down from (20, 48), sprites; the cursor (`dexnav_marks.png`)
+    behind the chosen one.
+16-17. The arrows, 8×16 at (0, 80) and (248, 80), when the method has more than 18 Pokémon.
+18. The method bar's place, y 144-167.
+19. The area's method icons, 32×16 at y 148, from x 16, 40 apart (x 16, 56, 96, 136 with all four).
+20. The star, 16×16 at y 148 after the last method (x 56, 96, 136 or 176). The touch areas are the icons (32 wide,
+    y 144-167) and the star (24 wide from 4 left of it); touching the chosen Pokémon's name opens its Pokédex page.
+
+**Party** (`party_art.png`)
+
+9-11. The status icons, sprites, as on Home.
+12. A slot, 104×40, at x 24 and 128, y 32, 72 and 112 (only as many as the party has): draw its frame; the whole slot
+    is its touch area (the summary).
+13. The Pokémon's icon, a sprite 32×32, its art centred at the slot's (22, 13).
+14. The nickname, a canvas at the slot's (40, 0), 64×24: letters from the slot's (41, 7).
+15. The line, a canvas at the slot's (16, 24), 80×16: "Lv.22" from the slot's (16, 27), the HP ("53/77")
+    right-aligned to its x 89.
+16. The HP bar, 48×3 at the slot's (41, 19), in the game's colours.
+17. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 16-55, y 24-39); the line
+    leaves that place empty then.
+
+**Loading** (`loading.png`)
+
+When a tab is touched, the page left hides its moving parts and shows `loading.png` **over the next page's art** in
+one frame; the next page loads behind it (the top screen pauses a few frames while it loads, as before) and replaces
+it, whole, in one frame. The bezel never leaves the screen. Draw "Loading..." (or anything) in the middle; where
+`loading.png` is transparent the next page's art shows (its bars, with its tab lit), and where both are transparent the
+backdrop (dark grey). In the bezel's cells (pink on `templates/loading.png`) the loading screen can't show: the next
+page's art shows through the bezel's clear pixels there. Two palettes, the theme's slots as above, no text slots.
+
+## The other pieces
+
+### `grid.png`
+
+The lowest layer of DexNav and Party, seen wherever their art is transparent. It **scrolls** 1 pixel right and down
+every 4 frames and wraps, so it must **tile seamlessly** with a period that divides 256 (8, 16, 32, 64, 128 or 256)
+across and down. Keep it low in contrast under the icons.
+
+### `dexnav_marks.png`
+
+- **cursor** 32×32 at (0, 0): behind the chosen Pokémon's icon on the grid's cell; the icon is drawn over its middle,
+  so keep the middle calm.
+- **arrows** 8×16: left at (32, 0), right at (40, 0).
+- **star** 16×16: **off** at (48, 0) (the area has the special method, not shown), **on** at (48, 16) (shown),
+  **disabled** at (32, 16) (no special method here, or Dark Grass).
+- x 40-47 of the bottom half is unused: leave it transparent.
 
 ## Templates
 
 `templates/` (from `tools/paperwhite2/cgear_templates.py templates`, which also copies them with this README into
 `c-gear-templates` in the folder the hack's build copies `paperwhite2.nds` to):
 
-- `home.png`, `dexnav.png`, `party.png`: each page at 1:1 on the 8 by 8 grid, the bezel's opaque area in dark grey,
-  and every region boxed in its layer's color with a number: red the art (these PNGs), blue the text and icons the
-  code draws over it, green sprites, yellow touch areas.
-- `bezel.png`: the bezel itself (`res/graphics/c_gear/08.png` through `09.nscr`), indexed in its own palette (the
-  default blue skin's row; it uses indices 1-10 and 12-14, 0 where it is clear).
-- `bezel_cells.png`: the bezel over the bars' rows (light blue), with the cells where a bar is under some of the
-  bezel's pixels outlined in red.
+- `home.png`, `dexnav.png`, `party.png`: each page at 1:1 on the 8×8 grid, the bezel's opaque area in dark grey, and
+  every place boxed with its number: **red** the bars and frames the art is expected to have, **blue** the text the game
+  prints into the art (its canvas), **orange** what the game draws over the art in its own colours, **green** sprites,
+  **yellow** touch areas.
+- `loading.png`: the bars every page's art has (they show under the loading screen), its middle, and in pink the
+  bezel's cells where it can't show.
+- `bezel.png`: the bezel itself, indexed in its own palette (the default blue skin's row; it uses indices 1-10 and
+  12-14, 0 where it is clear). Put it on a layer of its own above your art as a guide.
+- `bezel_cells.png`: the bezel over the bars' rows, the cells your art shares with it outlined in red.
 
 `cgear_templates.py placeholders` writes the placeholders again (over the art here).
 
-The region numbers on the templates: 1-8 every page's (status bar, time, date, tab bar, the four tabs' touch areas);
-Home 9-11 the status icons (sprites) and 12-14 the edit, help and save buttons; DexNav 9-11 the status icons, 12 the
-info bar, 13 the area's name, 14 the chosen Pokémon's line or the chain, 15 the 6×3 icons (32×32, 36 apart across, 32
-down from 20, 48), 16-17 the arrows, 18 the method bar, 19 the method icons, 20 the star; Party 9-11 the status
-icons, 12 a slot, 13 its icon, 14 nickname, 15 HP bar, 16 level and HP.
+## Exporting from Aseprite
 
-**Pokémon icons** are placed by their art, not their frame: each icon's opaque pixels (both frames together, so it
-doesn't jump as it animates) are centred in its 32 by 32 square, on the DexNav grid's cells (the cursor's square) and
-in the Party slots, as sprites and as the grid's icons drawn on the BG alike.
+1. **Sprite → Color Mode → Indexed**, with the palette laid out as above (one block of 16, or several).
+2. Keep palette entry 0 as the transparent colour (Sprite → Properties: transparent colour index 0).
+3. Hide the bezel guide layer (and any template layer), then **File → Export As...** a PNG of the exact size
+   (256×192 for the pages and the loading screen). Aseprite writes an indexed PNG with its palette, which is what the
+   check reads; only the indices matter, and each colour is rounded to the DS's 5 bits a channel.
+4. Check it on the editor's Sprite sheets page (or `cgear_pages.py check FILE --piece home_art`), then build.
 
-## How it is layered
+## How it is layered (every page the same)
 
-On Home the bars are on the rings' BG, under the bezel's BG (and the background picture has no cells under the bars,
-so it never tints them); on DexNav and Party the bezel is on the text BG, the top one, over the art BG with the bars,
-so the pages' text keeps off the bezel's cells (columns 0-1 and 30-31 of rows 3-4 and 19-20, columns 0 and 31 of rows
-5-6 and 17-18). A BG cell (8 by 8) has one palette row, so two things in different rows never share a cell: the method
-icons are 40 apart so that each has whole cells, and the chosen Pokémon's ball has cells of its own.
-
-## The limits (measured 2026-11-30)
-
-- **BG characters:** the touch screen's BG VRAM is 32 KB with four 2 KB screens, so 768 tiles for every layer. Home
-  keeps the C-Gear's own 320 and the picture's 255 and has 192 for the bars (the time's and date's 36 among them). On
-  DexNav and Party the bezel takes 40, the bars 192, the status icons 39, and each page's text its own (DexNav 228,
-  Party 330); with every piece at its budget DexNav needs 723 and Party 730.
-- **Palette rows (BG):** pages 0 bezel, 1 grid, 2 status bar, 3 tab bar, 4 text, 5-6 the page's bars or slot, 7 marks,
-  8-11 the status and method icons (the Area tab's sheet, `res/paperwhite2/pokedex_art/area_icons.png`), 12 the
-  balls (the Evo page's), 13-15 Pokémon icons past the sprites' 16 rows. Home: 11 and 12, which the C-Gear leaves
-  free.
-- **Sprites:** 16 KB of OBJ VRAM. Home uses 15.1 KB (the C-Gear's 14.7 and the status icons'); DexNav's 18 icons a
-  frame each and the chosen one's second frame 9.7 KB; Party's 6 icons with both frames 6 KB.
+The bezel's BG (top) holds the bezel, and on DexNav and Party the icons and the game's colours; it also shows the
+loading screen while the pages change. The art's BG holds your page art with the text drawn into it (on Home under the
+picture's layer, with the rings). Under them: Home's background picture and the vignette, or the DexNav's cursor and
+the grid. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
+are 40 apart so that each has whole cells, and the chosen Pokémon's ball has cells of its own.

@@ -51,7 +51,7 @@ PIECES = [
      "where it is transparent (in an 8 by 8 cell the art touches, the picture is hidden and the rings show under it)."),
     ("dexnav_art.png", 256, 192, 296, 4, "DexNav art",
      "The DexNav page, DexNav's tab lit, under the bezel; the grid shows where it is transparent."),
-    ("party_art.png", 256, 192, 212, 4, "Party art",
+    ("party_art.png", 256, 192, 200, 4, "Party art",
      "The Party page with its six slots' frames, Party's tab lit, under the bezel; the grid shows where it is "
      "transparent."),
     ("loading.png", 256, 192, 48, 2, "Loading",
@@ -109,6 +109,8 @@ def analyse(piece, path=None):
     tiles = [blank]
     cells = []
     mixed = []
+    # Where each different tile is first, for the message over the budget
+    places = [None]
     for ty in range(height // 8):
         for tx in range(width // 8):
             raw = [pixels[(ty * 8 + y) * width + tx * 8 + x] for y in range(8) for x in range(8)]
@@ -127,14 +129,18 @@ def analyse(piece, path=None):
             else:
                 found[tile] = len(tiles)
                 tiles.append(tile)
+                places.append(f"({tx * 8}, {ty * 8})")
                 cells.append(len(tiles) - 1 | block << 12)
     if mixed:
         shown = ", ".join(mixed[:12]) + (f" and {len(mixed) - 12} more" if len(mixed) > 12 else "")
         raise ArtError(f"{path.name}: {len(mixed)} tiles (8 by 8) mix colors of different palettes; each tile must "
                        f"use one palette's colors (a block of 16 indices): the tiles at {shown}")
     if len(tiles) - 1 > max_tiles:
+        extra = places[max_tiles + 1:]
+        shown = ", ".join(extra[:12]) + (f" and {len(extra) - 12} more" if len(extra) > 12 else "")
         raise ArtError(f"{path.name}: {len(tiles) - 1} different tiles, {max_tiles} at most (a tile and its flips "
-                       f"count once, a transparent tile not at all)")
+                       f"count once, a transparent tile not at all); the tiles past the budget, reading across from "
+                       f"the top left, first appear at {shown}")
     return tiles, cells, palette, palettes
 
 

@@ -113,7 +113,7 @@ enum {
 #define CGEAR_HOME_ART_TILES_MAX 181
 #define CGEAR_PAGE_ART_FIRST_CHAR CGEAR_BEZEL_TILES
 #define CGEAR_DEXNAV_ART_TILES_MAX 296
-#define CGEAR_PARTY_ART_TILES_MAX 212
+#define CGEAR_PARTY_ART_TILES_MAX 200
 
 // The BG palette rows every page keeps the same: the bezel's, the art's (CGEAR_ART_PALETTES_MAX), the loading
 // screen's (while the pages change)
@@ -157,8 +157,8 @@ enum {
 void CGearScreens_Queue(u32 bg);
 void CGearScreens_Hold(BOOL held);
 
-// Reads a piece of the art into the heap
-CGearArtPiece *CGearArt_Read(u32 piece, HeapID heapId);
+// Reads a piece of the art into the heap, from the C-Gear's archive
+CGearArtPiece *CGearArt_Read(ArcTool *arc, u32 piece, HeapID heapId);
 const u16 *CGearArt_GetMap(const CGearArtPiece *piece);
 // Sends a piece's tiles to a BG from firstChar (its tile 1 at firstChar)
 void CGearArt_LoadTiles(const CGearArtPiece *piece, u8 bg, u32 firstChar);
@@ -171,7 +171,7 @@ void CGearArt_Put(const CGearArtPiece *piece, u8 bg, u32 firstChar, u32 row, u32
                   u32 width, u32 height);
 
 // The bezel's screen into the bezel's BG's screen buffer
-void CGearArt_BufferBezel(HeapID heapId);
+void CGearArt_BufferBezel(ArcTool *arc, HeapID heapId);
 
 // The theme's colours from the bezel's palette row as the skin and the gender show it
 void CGearTheme_Read(const u16 *bezelColours, u16 *theme);
@@ -264,7 +264,8 @@ void CGearBars_GetConditions(GameData *gameData, u8 *season, u8 *period, u8 *wea
 // it starts. The theme's colours are the bezel's as the skin and the gender show it
 typedef struct CGearSwap CGearSwap;
 
-CGearSwap *CGearSwap_Create(u32 nextPage, const u16 *bezelColours, HeapID heapId);
+// arc is the C-Gear's archive
+CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours, HeapID heapId);
 // Whether the VBlank has shown it
 BOOL CGearSwap_IsShown(CGearSwap *swap);
 void CGearSwap_Free(CGearSwap *swap);

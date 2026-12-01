@@ -18,7 +18,7 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
 | Ambients and wanderers (overworld wild Pokémon) | Done, small gaps |
 | Following Pokémon and their dialogue and gifts | Done as systems (loose ends below); the content is the user's to write |
 | The editor | Done for everything built so far; later pages follow their features |
-| New screens: DexNav, Pokédex pages, C-Gear | Done; the DexNav's new UI and chains designed (the user's layout next); the C-Gear's pages (Home, DexNav, Party) built and polished with placeholder art (layout settled for the user's art); two ideas not designed (berry picker, interaction menu) |
+| New screens: DexNav, Pokédex pages, C-Gear | Done; the DexNav's new UI and chains designed (the user's layout next); the C-Gear's pages (Home, DexNav, Party) built and polished, whole-page art with a loading screen between pages and the bezel always shown, placeholder art (specs and templates ready for the user's); two ideas not designed (berry picker, interaction menu) |
 | Join Avenue offline | Believed done |
 | Pokémon Center attendants | Done (Day Care, Training Services, Wonder Trade) |
 | Forms (the Spiky-eared Pichu and others), new species, new moves and abilities | Done as systems; content grows with the user's art |
@@ -67,8 +67,9 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
      `res/paperwhite2/cgear/`; polished the same day (the small font, the bezel over the bars, the customized bezel
      colour on every page, centred icons, the condensed method bar, no icon in another's colours), and again (the small
      font 2 px lower, the method bar's colour bleed, no Pokémon chosen by default with the chain in its place,
-     prestige levels in gold on Party, the art's per-piece specs); the user's art and tweaks, customizable shortcuts and
-     the fourth tab next.
+     prestige levels in gold on Party, the art's per-piece specs); on 2026-12-01 whole-page art (one picture a page,
+     its tab lit, theme colours from the bezel, text drawn into it) and a loading screen between pages with the bezel
+     always on the screen (no black wipe); the user's art and tweaks, customizable shortcuts and the fourth tab next.
    - **Season globe: the Season app is done** (plugins.md, Season app; STATUS.md 2026-10-28). The map per Pokémon
      Center and the art for the dynamic options were not checked in this audit.
    - **Berry picker and the wild-Pokémon interaction menu: wanted, not designed yet** (no design doc, no code).

@@ -220,7 +220,7 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
     GFL_ArcToolFree(arc);
     party->iconChars = ClActSys_AllocChars(SLOT_COUNT * ICON_SIZE, CLACT_VRAM_SUB, context->heapId);
 
-    gameColours = CGearArt_Read(CGEAR_ART_GAME_COLOURS, HEAPID_TAIL(context->heapId));
+    gameColours = CGearArt_Read(context->arc, CGEAR_ART_GAME_COLOURS, HEAPID_TAIL(context->heapId));
     GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, gameColours->colours, CGEAR_PALETTE_SIZE,
                               CGEAR_PAGE_ROW_GAME * CGEAR_PALETTE_SIZE);
     GFL_HeapFree(gameColours);

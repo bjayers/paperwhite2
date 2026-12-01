@@ -140,13 +140,14 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
 
 | | Home | DexNav | Party |
 | --- | --- | --- | --- |
-| Overlay | 79 (the C-Gear), 0x3d00 (+2.2 KB) | 82, 0x3060 with Party | 82 |
-| BG layers | bezel (BG0), picture, rings + bars, vignette | bezel, text and icons; art (bars); cursor; grid | the same, no cursor |
-| BG tiles | the bars 192 of the 512 the bezel's and rings' BGs share | of 768: bezel 40, bars 192, status icons 39, art, text 228 | the same, text 330 |
-| BG palette rows | the C-Gear's, bars 11 and 12 | 0-12 fixed (README), 13-15 icons past the sprites' | 0-5, 8-11 |
-| OBJ VRAM (16 KB) | 15.1 KB | 9.7 KB | 6 KB |
-| OBJ palette rows | the C-Gear's 0-8, status icons 10-13 | 16 icon rows | 6 icon rows |
-| `HEAPID_FIELD_MENU` free | 16.1 KB | 21.0 KB | 25.8 KB |
+| Overlay | 79 (the C-Gear), 0x4080 | 82, 0x3780 with Party | 82 |
+| BG layers | BG0 bezel; BG1 picture; BG2 rings + art (text in it); BG3 vignette | BG0 bezel, icons; BG2 art (text in it); BG1 cursor; BG3 grid | the same; BG0 the HP bars and a prestige level |
+| BG characters (768) | C-Gear 0-306 (bezel 0-39), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 296 at most from 40, the rest 345 at most (the loading screen's 512-559 skipped) | bezel 40, art 200 at most, the rest 454 at most |
+| BG palette rows | C-Gear 0-3, art 4-7, picture 13 | 0 bezel, 1 grid, 2 marks, 3 balls, 4-7 art, 8-11 icons, 12-13 Pokémon past the OBJs | 0, 1, 4-7, 12 the game's colours |
+| While changing to it | the loading screen's characters 512-559 and rows 14-15, the next art's characters and rows 4-7 | the same | the same |
+| OBJ VRAM (16 KB) | 15.1 KB | 9.7 KB | 6.8 KB (the status icons now sprites) |
+| OBJ palette rows | the C-Gear's 0-8, status icons 10-13 | 16 icon rows | 6 icon rows, status icons 8-11 |
+| `HEAPID_FIELD_MENU` free (placeholders; at the budgets) | 18.8 KB; 13.3 KB | 24.4 KB; 14.8 KB | 25.2 KB; 19.3 KB |
 
 - **Why overlay 82:** a new overlay isn't possible in this build, and the field's touch screen modes share one slot
   after overlay 36 whose top is the beacon view's end (overlay 84, wireless only too). The Union Room's touch screen
@@ -174,9 +175,26 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   Sandile's colours). Now a choice points every icon at its own first frame and the next update writes the frame,
   so nothing writes characters an OBJ on screen shows (design/icon-screens.md 4.2). Party loads a changed slot's icon
   the update after hiding it.
-- **Swapping pages:** the field's touch screen ends one mode and starts the next in one frame, as the original's
-  modes do: measured in py-desmume while walking, the top screen holds 9 to 12 frames for DexNav or Party and 7 for
-  Home (the C-Gear's own start, as before).
+- **Changing pages (2026-12-01):** the user wanted the bezel and the page's frame never to disappear (before, a tab
+  faded the whole touch screen to black and back). The field's touch screen ends one mode and starts the next in one
+  frame, and while it does nothing reaches the screen but what the code writes there itself (the VBlank's tasks and
+  screen transfers run in the main loop, which is busy): so the page left puts up the loading screen and the next
+  page's art in one VBlank (`CGearSwap`), the change runs with no wipe and touches none of what shows, and the next page
+  shows whole in its first VBlank once ready. The constraint is VRAM: Home leaves 205 of the 768 BG characters free
+  (the C-Gear's 307 and the picture's 255), so Home's art, its clock and the loading screen can't all stay resident
+  beside another page's; instead the page left writes the loading screen's and the next art's characters in the VBlank
+  that shows them (up to 344 tiles, 11 KB, with two screens and six palette rows: well inside a VBlank), over its own,
+  which that VBlank stops showing. Every page keeps its art at its own fixed place (Home 307, the pages 40) and the
+  loading screen at 512-559, which Home's picture (loaded with Home's show, in its VBlank) and the pages' own
+  characters (`CGearPage_AllocChars` skips them) leave alone while they load. The budgets (Home 181, DexNav 296, Party
+  200) are what that leaves each page; py-desmume ran every page at its budget (random tiles, the grid and marks full):
+  every page's characters end at or below 746 of 768, nothing overlaps.
+- **The top screen's pause** (main loop beats per VBlank in py-desmume while standing, a tab touched; the most frames
+  in a row with no beat): before (the black wipe) Home 9, DexNav 8-9, Party 14-15; now Home 7-9, DexNav 8-10, Party
+  9-10. Party printed its six slots in the change's frame (the small font reads each letter from the file, 1.4 frames a
+  slot); now it prints one a frame behind the loading screen, holding its screens (`CGearScreens_Hold`), so the
+  loading screen shows about 40 frames while the top screen keeps running. The art pieces are read through one open
+  archive handle (`CGearArt_Read`), which took a frame off every change.
 - **Grid:** 6 by 3 (the user changed it from 7 by 3), the six columns 36 apart from x 20, so no two icons share a
   tile column and a BG icon's row never colors its neighbour.
 - **Method bar:** only the methods the area has, from the left with no gaps (x 16, 40 apart), the star after the last.
@@ -191,6 +209,11 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
 - **The small font's place:** its letters sit 2 pixels high next to the large font's, so every small-font y is 2
   lower than its box (`CGEAR_FONT_DROP`).
 - **Prestige levels on Party:** the level the party list shows, in its gold and black (text colors 8 and 9).
+- **Whole-page art (2026-12-01):** the user draws each page as one picture (README), the theme's colours in 13-15
+  (the bezel's 1, 2 and 8: their highlight, main and shade tones in every skin), the text's in 1 and 2, the game's own
+  colours (HP bars, prestige gold) in a palette of the game's over the art. Home's art shares the rings' BG (Home has
+  no fifth BG): in a cell the art touches, the rings' cell moves under it to the vignette's BG and the picture's cell
+  is cleared, so the art may have any shape and the rings still show through its clear pixels.
 - **Left for later:** the user's art and pixel tweaks; the customizable shortcuts; the fourth tab's page; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
   season).

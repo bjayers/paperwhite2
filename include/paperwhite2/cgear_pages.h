@@ -66,7 +66,8 @@ typedef struct {
     GameSystem *gsys;
     GameData *gameData;
     HeapID heapId;
-    // The page's art, under its text
+    // The C-Gear's archive, open while the page shows, and the page's art, under its text
+    ArcTool *arc;
     const CGearArtPiece *art;
     // The theme's colours (paperwhite2/cgear_bars.h)
     u16 theme[CGEAR_THEME_COUNT];

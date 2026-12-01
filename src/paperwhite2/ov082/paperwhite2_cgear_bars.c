@@ -165,13 +165,15 @@ void CGearScreens_Hold(BOOL held) {
 
 // ------------------------------------------------------------------------------------------------ The art
 
-CGearArtPiece *CGearArt_Read(u32 piece, HeapID heapId) {
+CGearArtPiece *CGearArt_Read(ArcTool *arc, u32 piece, HeapID heapId) {
     u32 offsets[CGEAR_ART_COUNT + 1];
+    CGearArtPiece *data;
 
-    GFL_ArcSysReadRange(offsets, ARCID_C_GEAR, CGEAR_ART_MEMBER, ART_HEADER_SIZE, sizeof(u32) * CGEAR_ART_COUNT);
-    offsets[CGEAR_ART_COUNT] = GFL_ArcSysGetDataLength(ARCID_C_GEAR, CGEAR_ART_MEMBER);
-    return GFL_ArcSysReadHeapNewRange(ARCID_C_GEAR, CGEAR_ART_MEMBER, heapId, offsets[piece],
-                                      offsets[piece + 1] - offsets[piece]);
+    GFL_ArcToolReadRange(arc, CGEAR_ART_MEMBER, ART_HEADER_SIZE, sizeof(u32) * CGEAR_ART_COUNT, offsets);
+    offsets[CGEAR_ART_COUNT] = GFL_ArcToolGetDataLength(arc, CGEAR_ART_MEMBER);
+    data = GFL_HeapAllocate(heapId, offsets[piece + 1] - offsets[piece], FALSE, "paperwhite2_cgear_bars.c", __LINE__);
+    GFL_ArcToolReadRange(arc, CGEAR_ART_MEMBER, offsets[piece], offsets[piece + 1] - offsets[piece], data);
+    return data;
 }
 
 const u16 *CGearArt_GetMap(const CGearArtPiece *piece) {
@@ -223,8 +225,8 @@ void CGearArt_Put(const CGearArtPiece *piece, u8 bg, u32 firstChar, u32 row, u32
     }
 }
 
-void CGearArt_BufferBezel(HeapID heapId) {
-    void *file = GFL_ArcSysReadHeapNew(ARCID_C_GEAR, C_GEAR_BEZEL_SCREEN, HEAPID_TAIL(heapId));
+void CGearArt_BufferBezel(ArcTool *arc, HeapID heapId) {
+    void *file = GFL_ArcToolReadHeapNew(arc, C_GEAR_BEZEL_SCREEN, HEAPID_TAIL(heapId));
     NNSG2dScreenData *bezel;
 
     NNS_G2dGetUnpackedScreenData(file, &bezel);
@@ -615,22 +617,22 @@ static void CGearSwap_VBlank(TCB *tcb, void *data) {
     swap->shown = TRUE;
 }
 
-CGearSwap *CGearSwap_Create(u32 nextPage, const u16 *bezelColours, HeapID heapId) {
+CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours, HeapID heapId) {
     CGearSwap *swap = GFL_HeapAllocate(heapId, sizeof(CGearSwap), TRUE, "paperwhite2_cgear_bars.c", __LINE__);
     u16 theme[CGEAR_THEME_COUNT];
     const u16 *map;
     u16 *screen;
     u32 i;
 
-    swap->loading = CGearArt_Read(CGEAR_ART_LOADING, heapId);
-    swap->art = CGearArt_Read(CGEAR_ART_HOME + nextPage, heapId);
+    swap->loading = CGearArt_Read(arc, CGEAR_ART_LOADING, heapId);
+    swap->art = CGearArt_Read(arc, CGEAR_ART_HOME + nextPage, heapId);
     swap->artFirstChar = nextPage == CGEAR_PAGE_HOME ? CGEAR_HOME_ART_FIRST_CHAR : CGEAR_PAGE_ART_FIRST_CHAR;
     CGearTheme_Read(bezelColours, theme);
     CGearArt_GetColours(swap->art, swap->artColours, theme);
     CGearArt_GetColours(swap->loading, swap->loadingColours, theme);
 
     // The bezel's BG: the bezel, and the loading screen in every cell the bezel leaves clear
-    CGearArt_BufferBezel(heapId);
+    CGearArt_BufferBezel(arc, heapId);
     screen = GFL_BGSysIsScrHeapExists(CGEAR_BG_BEZEL);
     map = CGearArt_GetMap(swap->loading);
     for (i = 0; i < swap->loading->width * swap->loading->height; i++) {

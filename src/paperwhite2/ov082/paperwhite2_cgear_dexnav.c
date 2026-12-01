@@ -749,7 +749,7 @@ CGearDexnav *CGearDexnav_Create(CGearPageContext *context, CGearSettings *settin
     dexnav->settings = settings;
 
     // The marks: the cursor on its BG, the arrows and the star's three states on the bezel's BG
-    dexnav->marks = CGearArt_Read(CGEAR_ART_DEXNAV_MARKS, context->heapId);
+    dexnav->marks = CGearArt_Read(context->arc, CGEAR_ART_DEXNAV_MARKS, context->heapId);
     dexnav->marksChar = CGearPage_AllocChars(context, dexnav->marks->tileCount - 1);
     CGearArt_LoadTiles(dexnav->marks, CGEAR_BG_LAYER, dexnav->marksChar);
     // Its colours from the piece, in main RAM: a DMA can't read the stack (DTCM)

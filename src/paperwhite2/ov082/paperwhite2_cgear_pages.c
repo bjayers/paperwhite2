@@ -201,7 +201,7 @@ static void CGearPages_LoadBezelColours(CGearPages *pages, ArcTool *arc) {
 // The BGs, the bezel, the page's art and the grid
 static void CGearPages_InitBG(CGearPages *pages) {
     CGearPageContext *context = &pages->context;
-    ArcTool *arc = GFL_ArcSysCreateFileHandle(ARCID_C_GEAR, context->heapId);
+    ArcTool *arc = context->arc;
     u16 *theme = context->theme;
     CGearArtPiece *grid;
     u32 gridChar;
@@ -216,13 +216,12 @@ static void CGearPages_InitBG(CGearPages *pages) {
     // bezel's BG, above the art, so that its curve stays whole over the art
     GFL_BGSysLoadArcNCGRStatic(arc, C_GEAR_BG_CHARS, CGEAR_BG_BEZEL, 0, CGEAR_BEZEL_TILES * CGEAR_TILE_SIZE, FALSE,
                                HEAPID_TAIL(context->heapId));
-    CGearArt_BufferBezel(context->heapId);
+    CGearArt_BufferBezel(arc, context->heapId);
     CGearPages_LoadBezelColours(pages, arc);
-    GFL_ArcToolFree(arc);
     CGearTheme_Read(pages->bezelColours, theme);
 
     // The page's art: its characters are where the page before put them for its loading screen
-    pages->art = CGearArt_Read(CGEAR_ART_HOME + pages->shown, context->heapId);
+    pages->art = CGearArt_Read(arc, CGEAR_ART_HOME + pages->shown, context->heapId);
     context->art = pages->art;
     CGearArt_LoadTiles(pages->art, CGEAR_BG_ART, CGEAR_PAGE_ART_FIRST_CHAR);
     CGearArt_GetColours(pages->art, pages->artColours, theme);
@@ -232,7 +231,7 @@ static void CGearPages_InitBG(CGearPages *pages) {
     context->nextChar = CGEAR_PAGE_ART_FIRST_CHAR + pages->art->tileCount - 1;
 
     // The grid, the whole BG
-    grid = CGearArt_Read(CGEAR_ART_GRID, HEAPID_TAIL(context->heapId));
+    grid = CGearArt_Read(arc, CGEAR_ART_GRID, HEAPID_TAIL(context->heapId));
     gridChar = CGearPage_AllocChars(context, grid->tileCount - 1);
     CGearArt_LoadTiles(grid, CGEAR_BG_BACK, gridChar);
     // Its colours from the piece, in main RAM: a DMA can't read the stack (DTCM)
@@ -305,6 +304,7 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
     context->heapId = HEAPID_FIELD_MENU;
     pages->settings = CGearSettings_GetFromGameData(context->gameData);
     pages->lastVBlank = OS_GetVBlankCount();
+    context->arc = GFL_ArcSysCreateFileHandle(ARCID_C_GEAR, context->heapId);
     // The screens wait for the page to be ready, so that the loading screen stays until then
     CGearScreens_Hold(TRUE);
     CGearPages_InitBG(pages);
@@ -368,7 +368,10 @@ void CGearPages_Free(CGearPages *pages) {
     GFL_StrBufFree(context->format);
     GFL_WordSetSystemFree(context->wordSet);
     GFL_MsgDataFree(context->msgData);
-    GFL_HeapFree(pages->art);
+    if (pages->art != NULL) {
+        GFL_HeapFree(pages->art);
+    }
+    GFL_ArcToolFree(context->arc);
     // Changing pages, the bezel and the loading screen stay on the screen for the next page
     if (!change) {
         G2S_BlendNone();
@@ -443,7 +446,10 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
     if (tab >= 0 && tab != pages->shown) {
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
         pages->settings->page = tab;
-        pages->swap = CGearSwap_Create(tab, pages->bezelColours, pages->context.heapId);
+        // The page's art makes room for the next page's: nothing draws on it any more
+        GFL_HeapFree(pages->art);
+        pages->art = NULL;
+        pages->swap = CGearSwap_Create(pages->context.arc, tab, pages->bezelColours, pages->context.heapId);
     }
 }
 

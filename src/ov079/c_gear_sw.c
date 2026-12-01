@@ -1461,7 +1461,10 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
     if (touched > CGEAR_PAGE_HOME && !work->editing && work->visible && FieldSubscreen_IsReady(work->subscreen)) {
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
         work->settings->page = touched;
-        work->swap = CGearSwap_Create(touched, work->skinColors[work->panels[PANEL_COUNT]], work->heapId);
+        // Home's art makes room for the next page's: nothing draws on it any more
+        GFL_HeapFree(work->art);
+        work->art = NULL;
+        work->swap = CGearSwap_Create(work->arc, touched, work->skinColors[work->panels[PANEL_COUNT]], work->heapId);
         return;
     }
 #endif
@@ -2692,7 +2695,7 @@ static void CGearSw_CreateBars(CGearSw *work) {
     const u16 *map;
     int i;
 
-    work->art = CGearArt_Read(CGEAR_ART_HOME, work->heapId);
+    work->art = CGearArt_Read(work->arc, CGEAR_ART_HOME, work->heapId);
     CGearArt_LoadTiles(work->art, CGEAR_BG_ART, CGEAR_HOME_ART_FIRST_CHAR);
     map = CGearArt_GetMap(work->art);
     for (i = 0; i < HOME_SCREEN_CELLS; i++) {
@@ -2898,7 +2901,9 @@ static void CGearSw_Exit(CGearSw *work) {
         CGearSwap_Free(work->swap);
     }
     CGearBars_Free(work->bars);
-    GFL_HeapFree(work->art);
+    if (work->art != NULL) {
+        GFL_HeapFree(work->art);
+    }
 #endif
     GFL_TCBMgrDelete(work->tcbMgr);
     GFL_HeapFree(work->tcbMgrBuffer);

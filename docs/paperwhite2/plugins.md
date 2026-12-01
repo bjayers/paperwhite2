@@ -1853,58 +1853,92 @@ docs/paperwhite2/design/dexnav.md ("As built").
 
 The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so far:
 
-- **Pages (2026-11-30):** the touch screen is a watch of pages, Home, DexNav and Party, under a **status bar** (the
-  time, the season, time of day and weather icons of the Area tab's sheet, the date "Nov 30") and over a **tab bar**
-  (Home, DexNav, Party and a fourth with no page yet; the shown one lit). Tapping a tab saves the page in
-  `CGearSettings`' unused bytes (`page`; the DexNav page's method in `dexnavMethod`) and changes the touch screen with
-  `FieldSubscreen_ReqChange(FLD_SUBSCREEN_ID_DEFAULT)`, behind the sub screen's fade while the field runs; the page
-  comes back after battles, menus and saving, as the C-Gear did. The C-Gear's own startup (the power-on event) is
-  always Home. Before the C-Gear is had the touch screen stays NoGear's. Design and limits: design/cgear.md, "The
-  pages"; art: `res/paperwhite2/cgear/README.md`.
+- **Pages (2026-11-30; whole-page art and the loading screen 2026-12-01):** the touch screen is a watch of pages,
+  Home, DexNav and Party, each one picture of the whole screen drawn by the user with its own tab lit (the time, the
+  date and the season, time of day and weather icons of the Area tab's sheet over it; the tabs Home, DexNav, Party and a
+  fourth with no page yet). Tapping a tab saves the page in `CGearSettings`' unused bytes (`page`; the DexNav page's
+  method in `dexnavMethod`), shows the loading screen over the next page's art and changes the touch screen to it
+  without a wipe; the page comes back after battles, menus and saving, as the C-Gear did. The C-Gear's own startup (the
+  power-on event) is always Home. Before the C-Gear is had the touch screen stays NoGear's. Design and limits:
+  design/cgear.md, "The pages"; art: `res/paperwhite2/cgear/README.md`.
   - **How:** the C-Gear's mode (`FLD_SUBSCREEN_ID_DEFAULT`, `src/ov036/field_subscreen.c`) shows the saved page:
     Home is the C-Gear (overlay 79); DexNav and Party are `CGearPages` in overlay 82, the Union Room's touch screen's
     (a shell now, `src/ov082/union_subdisp.c`; the Union Room can't be reached), which loads at the C-Gear's address,
     so the pages cost the DS arena nothing up to that slot's size. `FieldSubscreen_GetCGear` is NULL on the other
     pages. A new overlay isn't possible (Memory, above).
-  - **The bars** (`include/paperwhite2/cgear_bars.h`, `src/paperwhite2/ov082/paperwhite2_cgear_bars.c`): the art,
-    canvases of BG tiles drawn in RAM (text and icons at any pixel, over a piece's art or clear), and the bars. Home's
-    copy is the same file compiled into overlay 79 (`src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c`) under the
-    names `CGEAR_BARS_HOME` gives it: two overlays at one address never load together, and a file that includes the
-    bars' header must name them the same way, or the link resolves a call to the other overlay's copy (found as a jump
-    into the wrong overlay on the first try). The text is the game's small font (`ARCID_FONT` 1, lines 10 pixels apart),
+  - **The art** (`include/paperwhite2/cgear_bars.h`, `src/paperwhite2/ov082/paperwhite2_cgear_bars.c`): one member of
+    the C-Gear's archive (`tools/paperwhite2/cgear_pages.py`, version 2): each page's whole picture (`home_art.png`,
+    `dexnav_art.png`, `party_art.png`), `loading.png`, the grid, the DexNav's marks and the game's own colours, each
+    up to its palettes (blocks of 16 in the PNG, each tile in one; the page arts 4, the loading screen 2) and its
+    budget of different tiles (flips and the same pattern in another palette once), read one piece at a time
+    (`CGearArt_Read`). Every palette's **13-15 are the theme's**: the bezel's colours 1, 2 and 8 as the skin and the
+    gender show it (`CGearTheme_Read`; the pages from the C-Gear archive's palette 7 by gender and the settings' sixth
+    panel, Home from its `skinColors`, also when its customize changes the colour, `CGearSw_LoadSkinColors`). The text
+    is printed **into the art**, on canvases over its cells, in the art's colours **1 (letters) and 2 (shadow)**; what
+    needs colours the art shouldn't give up is drawn over the art on the bezel's BG in palettes of its own (the HP
+    bars and a prestige level in `game_colours.png`'s, the icons, the ball, the arrows and the star).
+  - **One layout on every page** (`CGEAR_BG_*`, `CGEAR_ROW_*`, the characters' ranges in `cgear_bars.h`): the bezel's
+    BG (sub BG0, priority 0, screen 0x7000) with the bezel (the C-Gear's first 40 characters, palette row 0) and on
+    the pages the icons and game colours; the art's BG (BG2, screen 0x6800) with the page's art (palette rows 4-7)
+    and its text, under the picture on Home (priority 2, with the rings), priority 1 on the pages; BG1 (screen
+    0x7800) Home's picture or the DexNav's cursor; BG3 (screen 0x6000) Home's vignette or the grid. Home's art is on
+    the rings' BG: in each cell it has, the art's tile replaces the rings', the rings' cell moves to the vignette's BG
+    under it (so the rings show through the art's clear pixels) and the picture's cell is cleared
+    (`CGearSw_CreateBars`, `CGearSw_ClearUnderArt`).
+  - **Changing pages** (`CGearSwap`, `FieldSubscreen_ChangeCGearPage`): the page left reads the loading screen and the
+    next page's art and, in one VBlank (a task), sends their characters (the loading screen's to 512-559, the art's
+    where the next page keeps it) and colours (rows 14-15, 4-7), puts the bezel and the loading screen on the bezel's
+    BG and the next page's art alone on the art's BG, and leaves only those two BGs on (no grid, cursor, picture,
+    rings or OBJs). In its next update it asks the field's touch screen to change pages without the sub screen's wipe
+    (the state swan had no use for, `FLD_SUBSCREEN_STATE_UNUSED`): the page left ends and the next starts in one frame,
+    as before, but `FieldSubscreen_IsCGearPageChange` tells both to leave those BGs, their registers and the loading
+    screen's characters and colours alone. The next page loads around them: its own characters and screens where
+    nothing shown reads them, its art's identical characters, its BGs' screens into their buffers, and **shows in one
+    VBlank** once it is ready (`CGearPages_Show`, `CGearSw_Show`: the art's colours, the BGs and OBJs, the queued
+    screens, Home's palette fade and picture). Party prints its slots over its first updates behind the loading
+    screen, one a frame, holding its screens until the last (`CGearScreens_Hold`), so the top screen pauses less. The
+    bezel never leaves the screen, and no frame shows a half-loaded layer (design/cgear.md, "Changing pages"). A
+    change the field forces meanwhile (the menu, an event's screen) wipes as before. The VBlank tasks set the whole
+    plane mask (`GFL_BGSysSetEnabledBGsB`): the system's copy of it can be out of date (the field clears it without
+    the register), and toggling planes from it turned every BG off on the first try. A DMA can't read the stack
+    (DTCM): colours sent with `GFL_BGSysUploadStdPalette` must be in main RAM (the grid's and the marks' are sent from
+    their pieces; from a stack array they arrived as zeros).
+  - **The bars' code** (`paperwhite2_cgear_bars.c`): the art, canvases of BG tiles drawn in RAM (text and icons at any
+    pixel, over the art's cells or clear), the clock, the date, the status icons and the tabs' touch areas. Home's copy
+    is the same file compiled into overlay 79 (`src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c`) under the names
+    `CGEAR_BARS_HOME` gives it: two overlays at one address never load together, and a file that includes the bars'
+    header must name them the same way, or the link resolves a call to the other overlay's copy (found as a jump into
+    the wrong overlay on the first try). The text is the game's small font (`ARCID_FONT` 1, lines 10 pixels apart),
     which the bars make with `GFL_FontCreateWithMaps` (`src/system/gf_font.c`, the hack's): fonts 0 to 2 have the same
     18 KB character maps, so it reads its glyphs from the file and shares the field's font's maps
     (`MsgBGPrinter_GetFont`), 1.5 KB in all; a font with its own maps takes 21 KB of `HEAPID_FIELD_MENU`, and Home has
     17 KB. Its letters sit 2 pixels higher in their line than the large font's, so every place it is printed is 2 lower
     than the text's box (`CGEAR_FONT_DROP`, the rule for each layout's y). The Pokémon and type icons' cells put their
     OBJ 11 pixels left of the actor (`CGEAR_ICON_OBJ_LEFT`, as the sub OAM shows), which had Home's status icons and
-    every page's Pokémon icons 5 pixels right.
-  - **The bezel over the bars:** the bezel stays on top of the bars, in its own colours, so its curve meets them
-    whole and the bars' art is plain full-width art. Home's bars are on the rings' BG (6, under the bezel's 4; the
-    characters 320-511 are both BGs'), and the picture's BG (5, above the rings' and blended over them) has no cells
-    under the bars (`CGearSw_ClearUnderBars`, at each picture). The pages' bezel is on their text BG, over the art BG
-    with the bars, so their text keeps off its cells. The pages load the bezel's colours as Home does
-    (`CGearPages_LoadBezelColours`: the C-Gear archive's palette 7, the colour the settings' sixth panel keeps, by
-    gender).
-  - **Home** (`src/ov079/c_gear_sw.c`): the picture and rings as before; the bars on the rings' BG under the bezel
-    (characters 320-511, palette rows 11 and 12), the status icons as sprites in OBJ rows 10-13; no clock, date, battery or title
-    strip (their actors are kept off the screen, their touch areas skipped); the save, help and edit buttons up the
-    right side of the circle (239, 121), (242, 96), (239, 70). Marker places under the bars or at those buttons
-    can't be taken (`CGearSw_IsPlaceCovered`), and a marker saved at one moves to a free place; the yellow marker's
-    first place is the middle.
-  - **Party** (`paperwhite2_cgear_party.c`): six slots 4 pixels apart, each the Pokémon's icon (its own colours,
-    both frames, animated, its art centred), nickname, level, HP bar and HP after the mockup in the small font; a slot
-    whose Pokémon changed hides its icon and loads the new one in the next update; touching one opens its summary (`FIELD_APP_POKESTATUS` with
-    `CGEAR_SUMMARY_SLOT_PARAM` plus the slot, `FieldAppCall_CreatePStatusParam`). The slots check the party every
-    30 frames (poison while walking). The real party screen's and the bag's Medicine buttons are left out: the
-    party screen is the blue marker on Home already, and the bag opened on a pocket needs a new app param. The
-    level is the party list's (`PaperWhite2_GetShownLevel`): a prestige level in the plates' gold and black
-    (`CGEAR_TEXT_PRESTIGE_COLOR`, the text piece's colors 8 and 9, archive 75's palette 0's 13 and 7).
-  - **DexNav** (`paperwhite2_cgear_dexnav.c`): the info bar (the area; on the right the chosen Pokémon's caught,
-    seen or not seen ball, name, share and levels, or with none chosen the chain, "Chain: Caterpie ×12", nothing at 0;
+    every page's Pokémon icons 5 pixels right. The status icons are sprites on Home and Party (OBJ rows 10-13 and
+    8-11), BG tiles on the bezel's BG on DexNav (whose OBJ rows its icons take).
+  - **Home** (`src/ov079/c_gear_sw.c`): the picture and rings as before, with Home's art (above); the status icons as
+    sprites in OBJ rows 10-13; no clock, date, battery or title strip (their actors are kept off the screen, their
+    touch areas skipped); the save, help and edit buttons up the right side of the circle (239, 121), (242, 96),
+    (239, 70). Marker places under the bars or at those buttons can't be taken (`CGearSw_IsPlaceCovered`), and a marker
+    saved at one moves to a free place; the yellow marker's first place is the middle. Home's palettes go through its
+    palette fade, which the VBlank that shows it sends whole (the art's rows 4-7 with the C-Gear's, `startColours`); an
+    event darkens the art with the rings (rows 1-7).
+  - **Party** (`paperwhite2_cgear_party.c`): six slots (the frames the art's), each the Pokémon's icon (its own
+    colours, both frames, animated, its art centred), nickname, level, HP bar and HP after the mockup in the small font;
+    the nickname and the line (level, HP) printed into the art, the HP bar and a prestige level on the bezel's BG in
+    the game's colours; a slot whose Pokémon changed hides its icon and loads the new one in the next update; touching
+    one opens its summary (`FIELD_APP_POKESTATUS` with `CGEAR_SUMMARY_SLOT_PARAM` plus the slot,
+    `FieldAppCall_CreatePStatusParam`). The slots check the party every 30 frames (poison while walking). The real party
+    screen's and the bag's Medicine buttons are left out: the party screen is the blue marker on Home already, and the
+    bag opened on a pocket needs a new app param. The level is the party list's (`PaperWhite2_GetShownLevel`): a
+    prestige level in the plates' gold and black (`CGEAR_GAME_PRESTIGE_COLOR`, `game_colours.png`'s 5 and 6, archive
+    75's palette 0's 13 and 7).
+  - **DexNav** (`paperwhite2_cgear_dexnav.c`): the info bar (its text printed into the art; the area; on the right
+    the chosen Pokémon's caught, seen or not seen ball (on the bezel's BG), name, share and levels, or with none chosen the chain, "Chain: Caterpie ×12", nothing at 0;
     the area's name left out while it would come within 8 pixels of the right-hand text, both measured), a 6 by 3 grid
     of the method's icons (sprites in their own OBJ rows, the "?"
-    icon sharing one, then BG rows 13-15 on canvases for any past 16; each icon's art centred in its cell, both frames
+    icon sharing one, then BG rows 12-13 on canvases for any past 16; each icon's art centred in its cell, both frames
     together, by `CGearPage_CentreIcon`; only the chosen one moves, over the cursor BG, which scrolls under it; arrows
     page through more than 18), and the method bar: of Grass, Dark Grass, Surf and Fishing the ones the area has
     (colour shown, grey otherwise), from the left with no gaps, 40 pixels apart so that each icon has whole BG cells
