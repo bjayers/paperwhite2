@@ -40,22 +40,27 @@ PAGES_MEMBER = 31
 PIECES = [
     ("status_bar.png", 256, 24, 60, "Status bar",
      "Every page's top bar, under the time (x 40), the season, time of day and weather icons (x 80, 113, 146) and the "
-     "date (x 190). Colors 15 and 14 are the time's and the date's letters and shadow."),
+     "date (x 190), and under the bezel, which covers its ends: draw it to the screen's edges. Colors 15 and 14 are "
+     "the time's and the date's letters and shadow."),
     ("tab_bar.png", 256, 48, 96, "Tab bar",
      "Every page's bottom bar at y 168: the top half the tabs as they look when not shown, the bottom half the shown "
-     "tab's look. Tabs: Home x 16-71, DexNav 72-127, Party 128-183, a fourth (no page yet) 184-239."),
+     "tab's look, under the bezel, which covers its ends. Tabs: Home x 0-71, DexNav 72-127, Party 128-183, a fourth "
+     "(no page yet) 184-255; their touch areas are x 16-239."),
     ("grid.png", 256, 256, 64, "Pages' grid",
      "The DexNav and Party pages' background, which drifts a pixel right and down every 4 frames and wraps: it must "
      "repeat across and down with a period that divides 256."),
     ("dexnav_bar.png", 256, 24, 64, "DexNav info bar",
-     "The DexNav page's bar at y 24, under the area's name and the chosen Pokémon's ball, name, share and levels."),
+     "The DexNav page's bar at y 24, under the area's name (from x 19) and the chosen Pokémon's ball, name, share "
+     "and levels (right-aligned to x 236)."),
     ("dexnav_methods.png", 256, 24, 64, "DexNav method bar",
-     "The DexNav page's bar at y 144, under the method icons (x 12, 48, 84, 120), the star (x 156) and the chain."),
+     "The DexNav page's bar at y 144, under the area's method icons (from x 16, 35 apart, with no gaps), the star "
+     "after the last and the chain (right-aligned to x 236)."),
     ("dexnav_marks.png", 64, 32, 32, "DexNav marks",
      "The cursor behind the chosen icon (32 by 32 at 0, 0), the arrows (8 by 16 at 32, 0 and 40, 0), the star "
      "disabled (16 by 16 at 32, 16), off (48, 0) and on (48, 16)."),
     ("party_slot.png", 104, 40, 65, "Party slot",
-     "A Party page slot, at x 24 and 128, y 32, 72 and 112, under the icon (its 4, 0), nickname, HP bar and numbers."),
+     "A Party page slot, at x 24 and 128, y 32, 72 and 112, under the icon (its art centred at the slot's 22, 13), "
+     "nickname (41, 5), HP bar (41, 19) and numbers (y 25). Keep 2 pixels clear at its edges, so that the slots part."),
     ("text.png", 8, 8, 0, "Pages' text colors",
      "Only its palette counts: 1 letters, 2 shadow, 3 dim letters, 4-6 the HP bar's green, yellow and red, 7 its "
      "empty part."),
