@@ -53,6 +53,17 @@
 #define SCREEN_SIZE 0x800
 #define ACTOR_MAX 32
 
+// A prototype for the user to judge, off (0): 1 shows the DexNav page's art seen through, blended over the cursor and
+// the grid (EVA sixteenths of the art, EVB of what is under it), with its text kept solid by the two windows, blending
+// off inside them: WIN0 over the status bar's time-to-date strip, WIN1 over the info bar's text. The bezel, the icons
+// (BG0) and the OBJs aren't the blend's first target, so they stay solid. docs/paperwhite2/design/cgear.md,
+// "See-through bars (prototype)"
+#define SEE_THROUGH_ART 0
+#define SEE_THROUGH_EVA 12
+#define SEE_THROUGH_EVB 4
+#define SEE_THROUGH_PLANES                                                                                             \
+    (GX_WND_PLANEMASK_BG0 | GX_WND_PLANEMASK_BG1 | GX_WND_PLANEMASK_BG2 | GX_WND_PLANEMASK_BG3 | GX_WND_PLANEMASK_OBJ)
+
 struct CGearPages {
     FieldSubscreen *subscreen;
     CGearSettings *settings;
@@ -262,6 +273,23 @@ static void CGearPages_InitActors(CGearPages *pages) {
     GFL_ArcToolFree(arc);
 }
 
+// The page's blend: none, or with SEE_THROUGH_ART the DexNav's art seen through, and the windows that keep its text
+// solid
+static void CGearPages_SetBlend(CGearPages *pages) {
+    if (!SEE_THROUGH_ART || pages->shown != CGEAR_PAGE_DEXNAV) {
+        G2S_BlendNone();
+        return;
+    }
+    G2x_SetBlendAlpha_(REG_DB_BLDCNT_ADDR, GX_BLEND_PLANEMASK_BG2, GX_BLEND_PLANEMASK_BG1 | GX_BLEND_PLANEMASK_BG3,
+                       SEE_THROUGH_EVA, SEE_THROUGH_EVB);
+    G2S_SetWnd0Position(32, 8, 232, 24);
+    G2S_SetWnd1Position(16, 32, 240, 48);
+    G2S_SetWnd0InsidePlane(SEE_THROUGH_PLANES, FALSE);
+    G2S_SetWnd1InsidePlane(SEE_THROUGH_PLANES, FALSE);
+    G2S_SetWndOutsidePlane(SEE_THROUGH_PLANES, TRUE);
+    GXS_SetVisibleWnd(GX_WNDMASK_W0 | GX_WNDMASK_W1);
+}
+
 // Once the page has drawn everything, its screens go in the next VBlank, which shows it (CGearPages_Show)
 static void CGearPages_CheckReady(CGearPages *pages) {
     if (pages->ready) {
@@ -284,7 +312,7 @@ static void CGearPages_Show(TCB *tcb, void *data) {
     }
     GXS_LoadBGPltt(pages->artColours, CGEAR_ROW_ART * CGEAR_PALETTE_SIZE,
                    pages->art->paletteCount * CGEAR_PALETTE_SIZE);
-    G2S_BlendNone();
+    CGearPages_SetBlend(pages);
     GFL_BGSysSetBGPriority(CGEAR_BG_ART, CGEAR_ART_PRIORITY_PAGE);
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG0 | GX_PLANEMASK_BG1 | GX_PLANEMASK_BG2 | GX_PLANEMASK_BG3 |
                             GX_PLANEMASK_OBJ);
@@ -375,6 +403,7 @@ void CGearPages_Free(CGearPages *pages) {
     // Changing pages, the bezel and the loading screen stay on the screen for the next page
     if (!change) {
         G2S_BlendNone();
+        GXS_SetVisibleWnd(GX_WNDMASK_NONE);
     }
     for (bg = CGEAR_BG_BEZEL; bg <= CGEAR_BG_BACK; bg++) {
         if (!change) {
@@ -410,7 +439,7 @@ static void CGearPages_SetDark(CGearPages *pages, BOOL dark) {
                                     GX_BLEND_PLANEMASK_BG3 | GX_BLEND_PLANEMASK_OBJ,
                                 DARK_BRIGHTNESS);
     } else {
-        G2S_BlendNone();
+        CGearPages_SetBlend(pages);
     }
 }
 

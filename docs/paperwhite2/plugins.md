@@ -1883,12 +1883,18 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     and its text, under the picture on Home (priority 2, with the rings), priority 1 on the pages; BG1 (screen
     0x7800) Home's picture or the DexNav's cursor; BG3 (screen 0x6000) Home's vignette or the grid. Home's art is on
     the rings' BG: in each cell it has, the art's tile replaces the rings', the rings' cell moves to the vignette's BG
-    under it (so the rings show through the art's clear pixels) and the picture's cell is cleared
-    (`CGearSw_CreateBars`, `CGearSw_ClearUnderArt`).
+    under it (so the rings show through the art's clear pixels) and the picture's cell points at a blank character
+    after the picture's 255 (`HOME_PICTURE_BLANK_TILE`, written with each picture; `CGearSw_CreateBars`,
+    `CGearSw_ClearUnderArt`). Cleared to character 0, those cells showed the picture's first tile (the Litwick
+    picture's is opaque) in palette row 0, blended over the art as the picture's first target, so the bars changed
+    colour with the picture.
   - **Changing pages** (`CGearSwap`, `FieldSubscreen_ChangeCGearPage`): the page left reads the loading screen and the
     next page's art and, in one VBlank (a task), sends their characters (the loading screen's to 512-559, the art's
     where the next page keeps it) and colours (rows 14-15, 4-7), puts the bezel and the loading screen on the bezel's
-    BG and the next page's art alone on the art's BG, and leaves only those two BGs on (no grid, cursor, picture,
+    BG and the next page's art on the art's BG, with the loading screen's cells in the bezel's own cells there instead
+    (under the bezel, so that it shows through the bezel's clear pixels: before, the next art's bars and the backdrop
+    showed through them, 72 cells at the screen's corners and edges, read from VRAM in py-desmume), and leaves only
+    those two BGs on (no grid, cursor, picture,
     rings or OBJs). In its next update it asks the field's touch screen to change pages without the sub screen's wipe
     (the state swan had no use for, `FLD_SUBSCREEN_STATE_UNUSED`): the page left ends and the next starts in one frame,
     as before, but `FieldSubscreen_IsCGearPageChange` tells both to leave those BGs, their registers and the loading

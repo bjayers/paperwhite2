@@ -2593,6 +2593,11 @@ static void CGearSw_StateWake(CGearSw *work) {
 #define PICTURE_FIRST_MEMBER (CGEAR_ART_MEMBER + 1)
 // The pictures' BG
 #define HOME_PICTURE_BG 5
+// A blank character of the pictures' BG, after a picture's 255: the cells under the art point at it
+// (CGearSw_ClearUnderArt). A picture's character 0 is its first distinct tile, often not blank, and those cells showed
+// it in the bezel's colours, blended over the art
+#define HOME_PICTURE_BLANK_TILE 255
+static const u8 sBlankTile[0x20] = { 0 };
 
 static int CGearSw_GetPictureCount(CGearSw *work) {
     return GFL_ArcToolGetDataMax(work->arc) - PICTURE_FIRST_MEMBER;
@@ -2637,6 +2642,7 @@ static void CGearSw_LoadQueuedPicture(CGearSw *work) {
         G2S_BlendNone();
     } else {
         GFL_BGSysLoadChar(5, picture, 0x1fe0, 0);
+        GFL_BGSysLoadChar(HOME_PICTURE_BG, sBlankTile, sizeof(sBlankTile), HOME_PICTURE_BLANK_TILE);
         // The palette fade's buffer holds the screen's colors once the C-Gear runs, and CGearSw_VBlankTask sends it
         // after this
         if (work->fade != NULL) {
@@ -2728,7 +2734,7 @@ static void CGearSw_LoadArtColours(CGearSw *work) {
                          work->art->paletteCount * 0x20);
 }
 
-// Clears a BG's cells where the art has cells
+// Clears a BG's cells where the art has cells: each points at the pictures' blank character
 static void CGearSw_ClearUnderArt(CGearSw *work, int bg) {
     u16 *screen = GFL_BGSysIsScrHeapExists(bg);
     const u16 *map = CGearArt_GetMap(work->art);
@@ -2736,7 +2742,7 @@ static void CGearSw_ClearUnderArt(CGearSw *work, int bg) {
 
     for (i = 0; i < HOME_SCREEN_CELLS; i++) {
         if ((map[i] & 0x3ff) != 0) {
-            screen[i] = 0;
+            screen[i] = HOME_PICTURE_BLANK_TILE;
         }
     }
 }

@@ -214,6 +214,44 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   colours (HP bars, prestige gold) in a palette of the game's over the art. Home's art shares the rings' BG (Home has
   no fifth BG): in a cell the art touches, the rings' cell moves under it to the vignette's BG and the picture's cell
   is cleared, so the art may have any shape and the rings still show through its clear pixels.
+- **Home's bars and the picture (2026-12-01, fix):** the bars changed colour with the background picture (the user's
+  screenshots with the Reshiram and Litwick pictures). Proved in py-desmume from VRAM and the registers: the picture's
+  cleared cells were screen entry 0, the picture BG's character 0 (512), which is the picture's first distinct tile;
+  the Litwick picture's is opaque (64 of 64 pixels), so in every art cell it showed in palette row 0 over the art, and
+  the blend (BG1 first target, BG2 among the second, 16 + 10 sixteenths) mixed the two: the status bar's (40, 40, 56)
+  showed as (40, 88, 168). Pictures 1-5 have a clear first tile and left the bars as they are. Now the cleared cells
+  point at character 767, after the picture's 255, which the picture's load clears (`HOME_PICTURE_BLANK_TILE`): with
+  every picture the bars are the art's own colours, pixel for pixel, and outside the art's cells the picture is
+  unchanged.
+- **The loading screen in the bezel's cells (2026-12-01, fix):** the loading screen was on the bezel's BG only where
+  the bezel has no tile, so in the bezel's 72 cells (the corners, and the screen's edge at y 24-55 and 136-167) the
+  next page's art (row 4, its bars) and in four cells the backdrop showed through the bezel's clear pixels (the
+  user's screenshot: grey and black blocks at the edges). Now in those cells the loading screen's tile goes on the
+  art's BG, under the bezel, in place of the art's (`CGearSwap_Create`): the user's `loading.png` controls every pixel
+  the bezel doesn't cover (`templates/loading.png`); where it has a cell there, its clear pixels show the backdrop.
+  The next page's BGs are rebuilt when it shows, so nothing of it stays (swap.py, every direction).
+- **See-through bars (prototype, 2026-12-01, off):** `SEE_THROUGH_ART` in `paperwhite2_cgear_pages.c` (0; 1 turns
+  it on, `SEE_THROUGH_EVA`/`EVB` the look) blends the DexNav's art (BG2, the first target) over the cursor and the grid
+  (BG1, BG3), and keeps its text solid with the two windows: WIN0 over the status bar's time-to-date strip (x 32-231,
+  y 8-23), WIN1 over the info bar's text (x 16-239, y 32-47), blending off inside, every layer shown in and out.
+  Screenshots (1:1, `c-gear-templates/screenshots/`): `blend_off.png`, `blend_12_4.png`, `blend_10_6.png`. What it
+  showed and the limits:
+  - it works on the hardware's terms: the bezel, the icons and arrows on BG0 and every OBJ (Pokémon icons, status
+    icons) aren't first targets, so they stay solid without any rule; where the art is clear nothing changes;
+  - the windows are rectangles, and the solid text box shows as one: the grid stops at its edges (visible in both
+    screenshots), so the art should give the text a plate of its own there or the box looks pasted on;
+  - two rectangles only: the time and the date share one strip (the status icons between them solid too), and the
+    info bar has the other; a page with more text boxes (Party: 12, a name and a line per slot) can't keep them all
+    solid. The OBJ window could take arbitrary shapes, but only from OBJs drawn as masks (OBJ VRAM and rows the pages
+    are short of); the alternative for Party is its text on its own layer, which costs the BG the cursor or grid has;
+  - the blend register is the screen's one: the event darkening (`CGearPages_SetDark`, a brightness blend) replaces
+    it while it runs and restores it; the loading screen turns it off;
+  - a softer look needs art drawn for it: on the dark placeholders, 12/4 shows the grid faintly and 10/6
+    clearly; light, flat bar colours show it most.
+  - **Home:** the picture already uses the one alpha blend (BG1 first target), and the art shares the rings' BG (BG2):
+    blending the art would make BG2 a first target too, so the rings themselves would turn see-through over the
+    vignette's BG (the rings moved under the art are there), and the picture can't be a first and a second target with
+    different weights. Feasible only as the same EVA/EVB as the picture, with the rings blended too; not worth it.
 - **Left for later:** the user's art and pixel tweaks; the customizable shortcuts; the fourth tab's page; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
   season).

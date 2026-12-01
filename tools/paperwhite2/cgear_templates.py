@@ -13,7 +13,8 @@ A page's template is 256 by 192, the page as the touch screen shows it: the 8 by
 color with its number, which the README gives with its exact rect: red the bars and frames the page's art is expected
 to have, blue the text the game prints into the art (in its colors 1 and 2), orange what the game draws over the art in
 colors of its own (icons, the HP bars, a prestige level, the DexNav's ball, arrows and star), green the sprites (OBJs),
-yellow the touch areas. loading.png's template marks in pink the bezel's cells, where the loading screen can't show.
+yellow the touch areas. loading.png's template marks in pink the clear pixels of the bezel's cells, which the loading
+screen covers from under the bezel (where it has a cell there, its own clear pixels show the backdrop, not the art).
 bezel.png is the bezel itself, indexed in its own (default, blue) palette, and bezel_cells.png the bezel over the bars'
 rows with the cells the art shares with it outlined.
 
@@ -305,8 +306,9 @@ LAYERS = (FRAME, TEXT, GAME, OBJ, TOUCH)
 
 def template(name, regions, loading=False):
     """A page's template: the 8 by 8 grid, the bezel's opaque area in dark grey, and each region boxed in its layer's
-    color with its number. The loading template marks instead the bezel's cells, where the loading screen can't show
-    (the bezel's tile is there, and the page's art shows through its clear pixels), and the bars."""
+    color with its number. The loading template also marks the clear pixels of the bezel's cells: the loading screen
+    is under the bezel there (on the art's BG, in place of the next page's art), so it shows through them, and where
+    its cell is clear the backdrop does, not the art."""
     mask = bezel_mask()
     colors = [(255, 255, 255), (216, 216, 216), (64, 64, 64)] + [LAYER_COLORS[layer] for layer in LAYERS] + \
         [(0, 0, 0), (255, 200, 200)]
@@ -344,10 +346,10 @@ def template(name, regions, loading=False):
 
 
 # The loading screen's template: the bars every page's art is expected to have (the loading screen shows over the next
-# page's art), and its middle
+# page's art, which shows where it is clear), and its middle
 LOADING = [
     (1, FRAME, 0, 0, 256, 24, "the status bar's place: the next page's art shows here where loading.png is clear"),
-    (2, FRAME, 0, 168, 256, 24, "the tab bar's place, the next page's tab lit"),
+    (2, FRAME, 0, 168, 256, 24, "the tab bar's place, the next page's tab lit, where loading.png is clear"),
     (3, TEXT, 64, 72, 128, 48, "the middle: Loading... (the placeholder's box is 112 by 32 at 72, 80)"),
 ]
 

@@ -87,7 +87,8 @@ pixels never shows.
 
 Home's art goes over the C-Gear's rings and under the background picture's layer: in an 8×8 cell your art touches,
 the picture is hidden and the rings show through your transparent pixels; elsewhere the picture and rings show as
-before. The markers can't be dragged under the bars' rows.
+before. Your art shows in its own colours whatever the picture (the picture's blend never reaches those cells). The
+markers can't be dragged under the bars' rows.
 
 **DexNav** (`dexnav_art.png`)
 
@@ -122,10 +123,19 @@ before. The markers can't be dragged under the bars' rows.
 
 When a tab is touched, the page left hides its moving parts and shows `loading.png` **over the next page's art** in
 one frame; the next page loads behind it (the top screen pauses a few frames while it loads, as before) and replaces
-it, whole, in one frame. The bezel never leaves the screen. Draw "Loading..." (or anything) in the middle; where
-`loading.png` is transparent the next page's art shows (its bars, with its tab lit), and where both are transparent the
-backdrop (dark grey). In the bezel's cells (pink on `templates/loading.png`) the loading screen can't show: the next
-page's art shows through the bezel's clear pixels there. Two palettes, the theme's slots as above, no text slots.
+it, whole, in one frame. The bezel never leaves the screen. Draw "Loading..." (or anything) in the middle.
+
+**What you control** (`templates/loading.png`): every pixel the bezel doesn't cover. Dark grey is the bezel's (yours
+never shows there); white and pink are yours. In the pink pixels, the clear pixels of the cells the bezel shares
+with the screen, your art is drawn **under** the bezel and shows through it. Where `loading.png` is transparent:
+
+- in a white cell, the next page's art shows (its bars, with its tab lit), and where that is clear too the backdrop
+  (dark grey, (16, 16, 16));
+- in a pink cell where `loading.png` has any opaque pixel, its transparent pixels show the backdrop, not the art
+  (the cell holds your tile in place of the art's); where the whole cell is transparent, the art shows as elsewhere.
+
+So to hide what's behind completely, make `loading.png` opaque everywhere outside the bezel (a flat colour costs one
+tile). Two palettes, the theme's slots as above, no text slots.
 
 ## The other pieces
 
@@ -153,8 +163,9 @@ across and down. Keep it low in contrast under the icons.
   every place boxed with its number: **red** the bars and frames the art is expected to have, **blue** the text the game
   prints into the art (its canvas), **orange** what the game draws over the art in its own colours, **green** sprites,
   **yellow** touch areas.
-- `loading.png`: the bars every page's art has (they show under the loading screen), its middle, and in pink the
-  bezel's cells where it can't show.
+- `loading.png`: the bars every page's art has (they show where the loading screen is clear), its middle, the
+  bezel's opaque pixels in dark grey and in pink the bezel's cells' clear pixels, which the loading screen covers from
+  under the bezel; everything but the dark grey is yours.
 - `bezel.png`: the bezel itself, indexed in its own palette (the default blue skin's row; it uses indices 1-10 and
   12-14, 0 where it is clear). Put it on a layer of its own above your art as a guide.
 - `bezel_cells.png`: the bezel over the bars' rows, the cells your art shares with it outlined in red.
@@ -173,7 +184,8 @@ across and down. Keep it low in contrast under the icons.
 ## How it is layered (every page the same)
 
 The bezel's BG (top) holds the bezel, and on DexNav and Party the icons and the game's colours; it also shows the
-loading screen while the pages change. The art's BG holds your page art with the text drawn into it (on Home under the
+loading screen while the pages change (in the bezel's own cells the loading screen is on the art's BG, under the
+bezel). The art's BG holds your page art with the text drawn into it (on Home under the
 picture's layer, with the rings). Under them: Home's background picture and the vignette, or the DexNav's cursor and
 the grid. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
 are 40 apart so that each has whole cells, and the chosen Pokémon's ball has cells of its own.

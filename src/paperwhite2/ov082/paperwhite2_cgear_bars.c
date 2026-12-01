@@ -622,6 +622,8 @@ CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours,
     u16 theme[CGEAR_THEME_COUNT];
     const u16 *map;
     u16 *screen;
+    u16 *artScreen;
+    u16 entry;
     u32 i;
 
     swap->loading = CGearArt_Read(arc, CGEAR_ART_LOADING, heapId);
@@ -631,20 +633,28 @@ CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours,
     CGearArt_GetColours(swap->art, swap->artColours, theme);
     CGearArt_GetColours(swap->loading, swap->loadingColours, theme);
 
-    // The bezel's BG: the bezel, and the loading screen in every cell the bezel leaves clear
+    // The bezel's BG: the bezel, and the loading screen in every cell the bezel leaves clear. The art's BG: the next
+    // page's art, and the loading screen in the bezel's cells, under the bezel, so that it shows through the bezel's
+    // clear pixels there too and nothing of the art does where the loading screen has a cell
     CGearArt_BufferBezel(arc, heapId);
-    screen = GFL_BGSysIsScrHeapExists(CGEAR_BG_BEZEL);
-    map = CGearArt_GetMap(swap->loading);
-    for (i = 0; i < swap->loading->width * swap->loading->height; i++) {
-        if ((screen[i] & SCREEN_TILE) == 0 && (map[i] & SCREEN_TILE) != 0) {
-            screen[i] = ((map[i] & SCREEN_TILE) - 1 + CGEAR_LOADING_FIRST_CHAR) | (map[i] & SCREEN_FLIPS) |
-                        (CGEAR_ROW_LOADING + (map[i] >> SCREEN_PALETTE_SHIFT)) << SCREEN_PALETTE_SHIFT;
-        }
-    }
-    // The art's BG: the next page's art alone
     GFL_BGSysFillScrArea(CGEAR_BG_ART, 0, 0, 0, 32, 32, 0);
     CGearArt_Put(swap->art, CGEAR_BG_ART, swap->artFirstChar, CGEAR_ROW_ART, 0, 0, 0, 0, swap->art->width,
                  swap->art->height);
+    screen = GFL_BGSysIsScrHeapExists(CGEAR_BG_BEZEL);
+    artScreen = GFL_BGSysIsScrHeapExists(CGEAR_BG_ART);
+    map = CGearArt_GetMap(swap->loading);
+    for (i = 0; i < swap->loading->width * swap->loading->height; i++) {
+        if ((map[i] & SCREEN_TILE) == 0) {
+            continue;
+        }
+        entry = ((map[i] & SCREEN_TILE) - 1 + CGEAR_LOADING_FIRST_CHAR) | (map[i] & SCREEN_FLIPS) |
+                (CGEAR_ROW_LOADING + (map[i] >> SCREEN_PALETTE_SHIFT)) << SCREEN_PALETTE_SHIFT;
+        if ((screen[i] & SCREEN_TILE) == 0) {
+            screen[i] = entry;
+        } else {
+            artScreen[i] = entry;
+        }
+    }
 
     DC_FlushRange(swap->loading, CGearArt_GetSize(swap->loading));
     DC_FlushRange(swap->art, CGearArt_GetSize(swap->art));

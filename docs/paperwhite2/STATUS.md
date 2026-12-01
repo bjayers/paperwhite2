@@ -2,6 +2,28 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-01: C-Gear pages: the loading screen's edges, Home's bars and the picture, a see-through prototype (ROM session)
+
+- **Loading screen's edges** (the user's screenshot: grey and black blocks at the bezel's edges while changing pages):
+  in the bezel's 72 cells the loading screen wasn't drawn (it shared the bezel's BG), so the next page's art (row 4)
+  and in four cells the backdrop showed through the bezel's clear pixels (read from VRAM on the loading frame). Now
+  `CGearSwap_Create` puts the loading screen's tiles for those cells on the art's BG, under the bezel: `loading.png`
+  controls every pixel the bezel doesn't cover. `templates/loading.png` (dark grey the bezel's, pink the clear pixels
+  under it, now yours) and the README say so. swap.py in every direction (Home, DexNav, Party, both ways): the bezel's
+  pixels never change, every loading frame is whole, the next page shows with nothing of the loading screen left.
+- **Home's bars changed colour with the picture** (the user's screenshots): the picture's cleared cells pointed at
+  its character 0, its first distinct tile, which for the Litwick picture is opaque, so it showed in palette row 0 over
+  the art and blended with it (the picture is the blend's first target; the status bar's (40, 40, 56) showed as
+  (40, 88, 168)). The cells now point at a blank character after the picture's (`HOME_PICTURE_BLANK_TILE`, 767,
+  cleared with each picture): pictures 0-6 give the same bar pixels, and the picture is pixel-identical outside the
+  art's cells. Pictures 1-5 have a clear first tile, so only Litwick showed it in py-desmume.
+- **Prototype, off: see-through bars on DexNav** (`SEE_THROUGH_ART` in `paperwhite2_cgear_pages.c`): the art blended
+  over the cursor and grid, its text kept solid by WIN0 and WIN1. Screenshots in `c-gear-templates/screenshots/`
+  (`blend_off`, `blend_12_4`, `blend_10_6`); findings and limits (two rectangles, boxy solid text plates, Party's 12
+  text boxes, the darkening shares the register, Home not worth it) in design/cgear.md, "See-through bars". **For the
+  user to decide.**
+- Build: no warnings, `verify_dsi_rom` intact, arena 0x3c60 left (unchanged). Templates regenerated and copied.
+
 ## 2026-12-01: C-Gear pages: whole-page art and a persistent bezel (ROM session)
 
 - **Built** (plugins.md, C-Gear, "Pages"; design/cgear.md, "The pages"; `res/paperwhite2/cgear/README.md`):
