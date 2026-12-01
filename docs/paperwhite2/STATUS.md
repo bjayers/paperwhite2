@@ -2,6 +2,37 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-11-30: C-Gear pages polished (ROM session)
+
+- **Built** (plugins.md, C-Gear, "Pages"; design/cgear.md, "The pages"; `res/paperwhite2/cgear/README.md`), the
+  layout settled before the user's art:
+  - **Small font** (font 1) on every page, the text re-laid to the mockup: `GFL_FontCreateWithMaps` in
+    `src/system/gf_font.c` shares the field font's 18 KB character maps (fonts 0-2 have the same), so it costs 1.5 KB
+    of `HEAPID_FIELD_MENU`. Free now: Home 16.1 KB, DexNav 21.0 KB, Party 25.8 KB.
+  - **The bezel over the bars:** Home's bars moved to the rings' BG under the bezel (the picture's cells cleared under
+    them); the pages' bezel moved to their text BG, over the bars. The curve is whole in its own colours, and the bars'
+    art is plain full-width art (no reserved colours). `templates/bezel.png` (the bezel, indexed) and
+    `bezel_cells.png` (the cells where the bars go under it) are new.
+  - **The customized bezel colour** (and the gender's) on DexNav and Party, from the settings as Home loads it.
+  - **DexNav's method bar** shows only the area's methods, from the left with no gaps, the star after the last.
+  - **Icons:** Home's status icons and every Pokémon icon were 5 px right (the icons' cells put the OBJ 11 px left of
+    the actor, not 16); each Pokémon icon's art (both frames) is centred in its square, OBJ and BG icons alike.
+  - **Flicker proved and fixed:** fast taps on the grid made the last chosen icon show the new one's second frame in
+    its own colours (old ROM, py-desmume, OAM and VRAM read each frame: 55 wrong frames, a "?" frame in Sandile's
+    colours). The second frame's shared characters are now written an update after every icon was pointed off them.
+  - **Party:** slots 4 px apart (the placeholder hexagon 100×36 inside the 104×40 piece), the mockup's layout.
+  - `cgear_templates.py templates` also copies the templates and the README to `c-gear-templates` beside the
+    installed ROM (paperwhite2.local's folder, also found from a worktree); done.
+- **Tested** (py-desmume, a copy of the user's save): each page's layout; Home's icons at x 80/113/146 as the pages';
+  every icon's art centred (the OAM and VRAM: middles within half a pixel of the cell's); the pink bezel colour set in
+  RAM shows on Home, DexNav and Party; pictures don't cover the bars; the flicker check (every frame, an icon's
+  characters with any palette but their usual one) finds 0 wrong frames for taps every 6 and every 4 frames, method
+  taps, 30 entries forced in RAM paged with the arrows while tapping cells, and 18 different Pokémon (the last two on
+  the BG). Not tested: switching between two methods with Pokémon (Route 4 has Grass only; the reset is the one paging
+  uses), a battle.
+- Arena 0x3d60 → 0x3cc0 (the font function in ARM9 main); overlay 79 0x3d00, 82 0x3060.
+- **Next:** the user's art; customizable shortcuts; the fourth tab (the user is deciding).
+
 ## 2026-11-30: C-Gear pages (ROM session)
 
 - **Built** (plugins.md, C-Gear, "Pages"; design/cgear.md, "The pages"): the C-Gear's touch screen as Home, DexNav and

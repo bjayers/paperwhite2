@@ -18,7 +18,7 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
 | Ambients and wanderers (overworld wild Pokémon) | Done, small gaps |
 | Following Pokémon and their dialogue and gifts | Done as systems (loose ends below); the content is the user's to write |
 | The editor | Done for everything built so far; later pages follow their features |
-| New screens: DexNav, Pokédex pages, C-Gear | Done; the DexNav's new UI and chains designed (the user's layout next); the C-Gear's pages (Home, DexNav, Party) built with placeholder art; two ideas not designed (berry picker, interaction menu) |
+| New screens: DexNav, Pokédex pages, C-Gear | Done; the DexNav's new UI and chains designed (the user's layout next); the C-Gear's pages (Home, DexNav, Party) built and polished with placeholder art (layout settled for the user's art); two ideas not designed (berry picker, interaction menu) |
 | Join Avenue offline | Believed done |
 | Pokémon Center attendants | Done (Day Care, Training Services, Wonder Trade) |
 | Forms (the Spiky-eared Pichu and others), new species, new moves and abilities | Done as systems; content grows with the user's art |
@@ -64,7 +64,9 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
    - **C-Gear overhaul: done** (plugins.md, C-Gear; STATUS.md 2026-11-05/06; the editor's C-Gear Pictures page): no
      wireless, the markers as app shortcuts, skins, power saves, the date. **Pages: built** 2026-11-30 (plugins.md,
      C-Gear, Pages; design/cgear.md): Home, DexNav and Party under a status bar and tab bar, placeholder art in
-     `res/paperwhite2/cgear/`; the user's art and tweaks, customizable shortcuts and the fourth tab next.
+     `res/paperwhite2/cgear/`; polished the same day (the small font, the bezel over the bars, the customized bezel
+     colour on every page, centred icons, the condensed method bar, no icon in another's colours); the user's art and
+     tweaks, customizable shortcuts and the fourth tab next.
    - **Season globe: the Season app is done** (plugins.md, Season app; STATUS.md 2026-10-28). The map per Pokémon
      Center and the art for the dynamic options were not checked in this audit.
    - **Berry picker and the wild-Pokémon interaction menu: wanted, not designed yet** (no design doc, no code).

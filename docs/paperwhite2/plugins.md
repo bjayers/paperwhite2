@@ -1871,25 +1871,42 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     copy is the same file compiled into overlay 79 (`src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c`) under the
     names `CGEAR_BARS_HOME` gives it: two overlays at one address never load together, and a file that includes the
     bars' header must name them the same way, or the link resolves a call to the other overlay's copy (found as a
-    jump into the wrong overlay on the first try). The text borrows the field's font
-    (`MsgBGPrinter_GetFont`): a font of its own took 21 KB of `HEAPID_FIELD_MENU` and Home ran out.
-  - **Home** (`src/ov079/c_gear_sw.c`): the picture and rings as before; the bars on the bezel's BG (characters
-    320-511, palette rows 11 and 12), the status icons as sprites in OBJ rows 10-13; no clock, date, battery or title
+    jump into the wrong overlay on the first try). The text is the game's small font (`ARCID_FONT` 1, lines 10
+    pixels apart), which the bars make with `GFL_FontCreateWithMaps` (`src/system/gf_font.c`, the hack's): fonts 0 to 2
+    have the same 18 KB character maps, so it reads its glyphs from the file and shares the field's font's maps
+    (`MsgBGPrinter_GetFont`), 1.5 KB in all; a font with its own maps takes 21 KB of `HEAPID_FIELD_MENU`, and Home has
+    17 KB. The Pokémon and type icons' cells put their OBJ 11 pixels left of the actor (`CGEAR_ICON_OBJ_LEFT`, as the
+    sub OAM shows), which had Home's status icons and every page's Pokémon icons 5 pixels right.
+  - **The bezel over the bars:** the bezel stays on top of the bars, in its own colours, so its curve meets them
+    whole and the bars' art is plain full-width art. Home's bars are on the rings' BG (6, under the bezel's 4; the
+    characters 320-511 are both BGs'), and the picture's BG (5, above the rings' and blended over them) has no cells
+    under the bars (`CGearSw_ClearUnderBars`, at each picture). The pages' bezel is on their text BG, over the art BG
+    with the bars, so their text keeps off its cells. The pages load the bezel's colours as Home does
+    (`CGearPages_LoadBezelColours`: the C-Gear archive's palette 7, the colour the settings' sixth panel keeps, by
+    gender).
+  - **Home** (`src/ov079/c_gear_sw.c`): the picture and rings as before; the bars on the rings' BG under the bezel
+    (characters 320-511, palette rows 11 and 12), the status icons as sprites in OBJ rows 10-13; no clock, date, battery or title
     strip (their actors are kept off the screen, their touch areas skipped); the save, help and edit buttons up the
     right side of the circle (239, 121), (242, 96), (239, 70). Marker places under the bars or at those buttons
     can't be taken (`CGearSw_IsPlaceCovered`), and a marker saved at one moves to a free place; the yellow marker's
     first place is the middle.
-  - **Party** (`paperwhite2_cgear_party.c`): six slots, each the Pokémon's icon (its own colours, both frames,
-    animated), nickname, level, HP bar and HP; touching one opens its summary (`FIELD_APP_POKESTATUS` with
+  - **Party** (`paperwhite2_cgear_party.c`): six slots 4 pixels apart, each the Pokémon's icon (its own colours,
+    both frames, animated, its art centred), nickname, level, HP bar and HP after the mockup in the small font; a slot
+    whose Pokémon changed hides its icon and loads the new one in the next update; touching one opens its summary (`FIELD_APP_POKESTATUS` with
     `CGEAR_SUMMARY_SLOT_PARAM` plus the slot, `FieldAppCall_CreatePStatusParam`). The slots check the party every
     30 frames (poison while walking). The real party screen's and the bag's Medicine buttons are left out: the
     party screen is the blue marker on Home already, and the bag opened on a pocket needs a new app param.
   - **DexNav** (`paperwhite2_cgear_dexnav.c`): the info bar (the area, and the chosen Pokémon's caught, seen or not
     seen ball, name, share and levels), a 6 by 3 grid of the method's icons (sprites in their own OBJ rows, the "?"
-    icon sharing one, then BG rows 13-15 on canvases for any past 16; only the chosen one moves, over the cursor BG,
-    which scrolls under it; arrows page through more than 18), and the method bar: Grass, Dark Grass, Surf and
-    Fishing (colour shown, grey otherwise, absent where the area has none), the star for the special method
-    (Rustling, Surf Ripple, Rod Ripple; disabled for Dark Grass or when it has none here) and "Chain ×N". Touching the
+    icon sharing one, then BG rows 13-15 on canvases for any past 16; each icon's art centred in its cell, both frames
+    together, by `CGearPage_CentreIcon`; only the chosen one moves, over the cursor BG, which scrolls under it; arrows
+    page through more than 18), and the method bar: of Grass, Dark Grass, Surf and Fishing the ones the area has
+    (colour shown, grey otherwise), from the left with no gaps, then the star for the special method (Rustling, Surf
+    Ripple, Rod Ripple; disabled for Dark Grass or when it has none here) and "Chain ×N". The chosen icon's second
+    frame has one set of characters for whichever is chosen: a new choice points every icon at its first frame, and
+    the next update writes the new one's second frame (`chosenPending`), so no icon shows another's frame in its
+    colours (design/icon-screens.md 4.2's rule; writing it at once had the last chosen icon show the new one's frame
+    in its own colours until its next frame step). Touching the
     name of a seen Pokémon opens its Pokédex page (`FIELD_APP_POKEDEX_INFO` from the field, appParam the species,
     back to the field after). The lists are the DexNav app's (`Dexnav_Build`), compiled into overlay 82 too
     (`paperwhite2_cgear_dexnav_data.c`, `cgear_dexnav_names.h`), built again when the zone, the area, the season,
