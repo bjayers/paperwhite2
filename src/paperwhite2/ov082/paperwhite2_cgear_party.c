@@ -26,27 +26,30 @@
 #define SLOT_COUNT 6
 #define SLOT_WIDTH_TILES 13
 #define SLOT_HEIGHT_TILES 5
-// Each slot's top left corner (pixels): two columns, three rows
+// Each slot's top left corner (pixels): two columns, three rows, its art 104 by 40 (the placeholder's hexagon 100 by 36
+// inside it, so that 4 pixels part the slots each way)
 static const u8 sSlotX[SLOT_COUNT] = { 24, 128, 24, 128, 24, 128 };
 static const u8 sSlotY[SLOT_COUNT] = { 32, 32, 72, 72, 112, 112 };
-// The text's canvas from the slot's fourth column to its end, and the places in it (pixels)
-#define TEXT_COLUMN 4
+// The text's canvas from the slot's third column to its end, and the places in it (pixels; the slot's are 16 more
+// across), after the mockup in the small font: the nickname right of the icon, the HP bar under it, and the level
+// under the icon with the HP right-aligned under the bar
+#define TEXT_COLUMN 2
 #define TEXT_WIDTH_TILES (SLOT_WIDTH_TILES - TEXT_COLUMN)
-#define NAME_X 6
-#define NAME_Y 2
-#define HP_BAR_X 6
-#define HP_BAR_Y 17
-#define HP_BAR_WIDTH 60
+#define NAME_X 25
+#define NAME_Y 5
+#define HP_BAR_X 25
+#define HP_BAR_Y 19
+#define HP_BAR_WIDTH 48
 #define HP_BAR_HEIGHT 3
-#define LEVEL_X 6
-#define LEVEL_Y 22
-#define HP_RIGHT_X 68
-// The icon's center, from the slot's corner
-#define ICON_CENTER_X 20
-#define ICON_CENTER_Y 16
+#define LEVEL_X 0
+#define LEVEL_Y 25
+#define HP_RIGHT_X 73
+// The icon's center, from the slot's corner: its art centred there (CGearPage_CentreIcon)
+#define ICON_CENTER_X 22
+#define ICON_CENTER_Y 13
 
 // An icon's two frames, 32 by 32 each; the shown frame changes every ICON_FRAME_TIME frames, as the party list's
-#define ICON_FRAME_SIZE 0x200
+#define ICON_FRAME_SIZE CGEAR_ICON_FRAME_SIZE
 #define ICON_SIZE (ICON_FRAME_SIZE * 2)
 #define ICON_FRAME_TIME 16
 // How often the slots check the party for changes (HP lost to poison while walking)
@@ -76,10 +79,13 @@ struct CGearParty {
     u8 frame;
     u8 frameWait;
     u8 refreshWait;
+    // The slots whose Pokémon changed, their icons hidden in the last update, to load in this one: never into the
+    // characters or palette row of an icon on the screen
+    u8 reloads;
 };
 
-// The slot's icon: its two frames into its place of the icons' characters, its colours (normal or shiny) into the
-// OBJ row of its slot
+// The slot's icon, while its OBJ is hidden: its two frames, centred by their art, into its place of the icons'
+// characters, its colours (normal or shiny) into the OBJ row of its slot
 static void CGearParty_LoadIcon(CGearParty *party, u32 slot, PartyPkm *pkm) {
     BoxPkm *boxPkm = PokeParty_ToBoxPkm(pkm);
     void *file =
@@ -88,6 +94,7 @@ static void CGearParty_LoadIcon(CGearParty *party, u32 slot, PartyPkm *pkm) {
     NNSG2dImagePaletteProxy proxy;
 
     NNS_G2dGetUnpackedCharacterData(file, &chars);
+    CGearPage_CentreIcon(chars->pRawData, 2, party->context->heapId);
     ClActSys_WriteCharData(party->iconChars, chars->pRawData, ICON_SIZE, slot * ICON_SIZE, CLACT_VRAM_SUB);
     GFL_HeapFree(file);
     PaperWhite2_ReadIconColoursOfPkm(party->iconColours[slot], boxPkm);
@@ -188,8 +195,8 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
                          TEXT_WIDTH_TILES, SLOT_HEIGHT_TILES,
                          CGearPage_AllocChars(context, TEXT_WIDTH_TILES * SLOT_HEIGHT_TILES), CGEAR_PAGE_ROW_TEXT,
                          context->heapId);
-        setup.x = sSlotX[i] + ICON_CENTER_X;
-        setup.y = sSlotY[i] + ICON_CENTER_Y;
+        setup.x = sSlotX[i] + ICON_CENTER_X - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_LEFT;
+        setup.y = sSlotY[i] + ICON_CENTER_Y - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_TOP;
         party->icons[i] = ClActor_Create(context->unit, party->iconChars, context->palette, party->iconCells, &setup,
                                          CLACT_SURFACE_SUB, context->heapId);
         ClActor_SetAutoAnim(party->icons[i], FALSE);
@@ -218,6 +225,12 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
     int touched;
     u32 i;
 
+    for (i = 0; i < party->count; i++) {
+        if (party->reloads & 1 << i) {
+            CGearParty_LoadIcon(party, i, PokeParty_GetPkm(party->party, i));
+        }
+    }
+    party->reloads = 0;
     if (party->nextIcon < party->count) {
         CGearParty_LoadIcon(party, party->nextIcon, PokeParty_GetPkm(party->party, party->nextIcon));
         party->nextIcon++;
@@ -239,7 +252,8 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
             if (CGearParty_ReadSlot(party, i, pkm)) {
                 if (i < party->nextIcon &&
                     (species != party->shown[i].species || personality != party->shown[i].personality)) {
-                    CGearParty_LoadIcon(party, i, pkm);
+                    ClActor_SetVisible(party->icons[i], FALSE);
+                    party->reloads |= 1 << i;
                 }
                 CGearParty_DrawSlot(party, i, pkm);
                 changed = TRUE;

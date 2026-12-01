@@ -140,6 +140,10 @@ Font *GFL_FontCreate(u32 arcId, u32 fileId, u32 loadType, BOOL fixedWidth, HeapI
     if (font != NULL) {
         font->handle = GFL_ArcSysCreateFileHandle(arcId, heapId);
         font->fileId = fileId;
+#ifdef PAPERWHITE2
+        // Paper White 2: no maps yet, for GFL_FontLoad (GFL_FontCreateWithMaps gives a font another's)
+        font->maps = NULL;
+#endif
         GFL_FontLoad(font, fileId, fixedWidth, heapId);
         GFL_FontInit(font, loadType, heapId);
     }
@@ -179,12 +183,48 @@ static void GFL_FontLoad(Font *font, u32 fileId, BOOL fixedWidth, HeapID heapId)
     }
     font->glyphsOffset = font->info.glyphOffset + sizeof(FontGlyphInfo);
     font->cell = GFL_HeapAllocate(heapId, font->glyphInfo.cellSize, FALSE, "gf_font.c", 275);
+#ifdef PAPERWHITE2
+    // Paper White 2: a font of GFL_FontCreateWithMaps has another font's maps
+    if (font->maps == NULL) {
+        size = GFL_ArcToolGetDataLength(font->handle, fileId) - font->info.mapOffset;
+        font->maps = GFL_HeapAllocate(heapId, size, FALSE, "gf_font.c", 280);
+        GFL_ArcToolReadRange(font->handle, fileId, font->info.mapOffset, size, font->maps);
+    }
+#else
     size = GFL_ArcToolGetDataLength(font->handle, fileId) - font->info.mapOffset;
     font->maps = GFL_HeapAllocate(heapId, size, FALSE, "gf_font.c", 280);
     GFL_ArcToolReadRange(font->handle, fileId, font->info.mapOffset, size, font->maps);
+#endif
     font->unknownIndex = 0;
     font->unknownIndex = GFL_FontGetCharIndex(font, '?');
 }
+
+#ifdef PAPERWHITE2
+// Paper White 2: a font read from its file a glyph at a time (as loadType 0) whose character maps are another
+// font's: fonts 0 to 2 have the same maps (18 KB each), which differ only in where they are in their files, so this
+// one costs its widths (2 KB) and not a copy of them. The C-Gear's pages draw with font 1, the small one, on the
+// field's font 0's maps (paperwhite2/cgear_bars.h). The other font must outlive it
+Font *GFL_FontCreateWithMaps(u32 arcId, u32 fileId, const Font *mapsOf, HeapID heapId) {
+    Font *font = GFL_HeapAllocate(heapId, sizeof(Font), FALSE, "gf_font.c", __LINE__);
+
+    font->handle = GFL_ArcSysCreateFileHandle(arcId, heapId);
+    font->fileId = fileId;
+    font->maps = mapsOf->maps;
+    GFL_FontLoad(font, fileId, FALSE, heapId);
+    // The maps' next offsets are from the start of the other font's file
+    font->info.mapOffset = mapsOf->info.mapOffset;
+    font->unknownIndex = 0;
+    font->unknownIndex = GFL_FontGetCharIndex(font, '?');
+    GFL_FontInit(font, 0, heapId);
+    return font;
+}
+
+// Paper White 2: frees a font of GFL_FontCreateWithMaps, leaving the maps to their font
+void GFL_FontFreeWithMaps(Font *font) {
+    font->maps = NULL;
+    GFL_FontFree(font);
+}
+#endif
 
 static void GFL_FontFreeBuffers(Font *font) {
     if (font->cell != NULL) {

@@ -20,6 +20,7 @@
 #include "nitro/hw.h"
 #include "nitro/mi.h"
 #include "nitro/os.h"
+#include "nnsys/g2d.h"
 #include "paperwhite2/cgear_event.h"
 #include "paperwhite2/cgear_pages.h"
 #include "save/c_gear_savedata.h"
@@ -35,10 +36,13 @@
 // Paper White 2: the C-Gear's DexNav and Party pages, on the summary screen's diagonally scrolling grid under the
 // bezel and the bars. See include/paperwhite2/cgear_pages.h
 
-// The C-Gear's art: the BG characters whose first tiles are the bezel's, its screen, and its palette (by gender)
+// The C-Gear's art: the BG characters whose first tiles are the bezel's, its screen, and the bezel's colours, six for
+// each gender (c_gear_sw.c's skinColors), of which the settings' sixth panel is the chosen one (CGearSw_LoadColors)
 #define C_GEAR_BG_CHARS 8
 #define C_GEAR_BEZEL_SCREEN 9
-#define C_GEAR_BG_PALETTE 4
+#define C_GEAR_BEZEL_COLOURS 7
+#define BEZEL_COLOURS_PER_GENDER 6
+#define BEZEL_COLOUR_PANEL 5
 #define BEZEL_TILES 40
 
 // The grid moves a pixel right and down every this many VBlanks, as the summary screen's does (p_sta_sys.c)
@@ -83,6 +87,61 @@ const StrBuf *CGearPage_Format(CGearPageContext *context, u32 message) {
     return context->text;
 }
 
+// A pixel of an icon's frame, and setting one
+static u32 CGearPage_GetIconPixel(const u8 *frame, u32 x, u32 y) {
+    u8 pair = frame[((y / 8) * (CGEAR_ICON_SIZE / 8) + x / 8) * CGEAR_TILE_SIZE + (y % 8) * 4 + (x % 8) / 2];
+
+    return x & 1 ? pair >> 4 : pair & 0xf;
+}
+
+static void CGearPage_SetIconPixel(u8 *frame, u32 x, u32 y, u32 colour) {
+    u8 *pair = &frame[((y / 8) * (CGEAR_ICON_SIZE / 8) + x / 8) * CGEAR_TILE_SIZE + (y % 8) * 4 + (x % 8) / 2];
+
+    *pair = x & 1 ? (*pair & 0xf) | colour << 4 : (*pair & 0xf0) | colour;
+}
+
+void CGearPage_CentreIcon(u8 *pixels, u32 frames, HeapID heapId) {
+    int left = CGEAR_ICON_SIZE, right = -1, top = CGEAR_ICON_SIZE, bottom = -1;
+    int moveX, moveY;
+    u8 *copy;
+    u32 frame, x, y;
+
+    for (frame = 0; frame < frames; frame++) {
+        for (y = 0; y < CGEAR_ICON_SIZE; y++) {
+            for (x = 0; x < CGEAR_ICON_SIZE; x++) {
+                if (CGearPage_GetIconPixel(&pixels[frame * CGEAR_ICON_FRAME_SIZE], x, y) == 0) {
+                    continue;
+                }
+                left = (int)x < left ? (int)x : left;
+                right = (int)x > right ? (int)x : right;
+                top = (int)y < top ? (int)y : top;
+                bottom = (int)y > bottom ? (int)y : bottom;
+            }
+        }
+    }
+    if (right < 0) {
+        return;
+    }
+    moveX = (CGEAR_ICON_SIZE - (right - left + 1)) / 2 - left;
+    moveY = (CGEAR_ICON_SIZE - (bottom - top + 1)) / 2 - top;
+    if (moveX == 0 && moveY == 0) {
+        return;
+    }
+    copy = GFL_HeapAllocate(HEAPID_TAIL(heapId), CGEAR_ICON_FRAME_SIZE, FALSE, "paperwhite2_cgear_pages.c", __LINE__);
+    for (frame = 0; frame < frames; frame++) {
+        u8 *dest = &pixels[frame * CGEAR_ICON_FRAME_SIZE];
+
+        MI_CpuCopy8(dest, copy, CGEAR_ICON_FRAME_SIZE);
+        MI_CpuFill8(dest, 0, CGEAR_ICON_FRAME_SIZE);
+        for (y = top; y <= (u32)bottom; y++) {
+            for (x = left; x <= (u32)right; x++) {
+                CGearPage_SetIconPixel(dest, x + moveX, y + moveY, CGearPage_GetIconPixel(copy, x, y));
+            }
+        }
+    }
+    GFL_HeapFree(copy);
+}
+
 static void CGearPages_CreateBG(u8 bg, u32 screenBase, u8 priority) {
     BGSetup setup = {
         0,
@@ -107,11 +166,27 @@ static void CGearPages_CreateBG(u8 bg, u32 screenBase, u8 priority) {
     GFL_BGSysSetBGEnabled(bg, TRUE);
 }
 
+// The bezel's colours as Home shows them: the colour the settings keep (Home's customize), for the player's gender
+static void CGearPages_LoadBezelColours(CGearPages *pages, ArcTool *arc) {
+    CGearPageContext *context = &pages->context;
+    u32 gender = getTrainerGender(GetGameDataPlayerInfo(context->gameData)) & 1;
+    u32 colour = CGearSettings_GetPanel(pages->settings, BEZEL_COLOUR_PANEL);
+    NNSG2dPaletteData *palette;
+    void *file = GFL_G2DIOReadNCLRArc(arc, C_GEAR_BEZEL_COLOURS, &palette, HEAPID_TAIL(context->heapId));
+
+    if (colour >= BEZEL_COLOURS_PER_GENDER) {
+        colour = 0;
+    }
+    GFL_BGSysUploadStdPalette(CGEAR_PAGE_BG_TEXT,
+                              &((u16 *)palette->pRawData)[(gender * BEZEL_COLOURS_PER_GENDER + colour) * 16],
+                              CGEAR_PALETTE_SIZE, CGEAR_PAGE_ROW_BEZEL * CGEAR_PALETTE_SIZE);
+    GFL_HeapFree(file);
+}
+
 // The BGs, the bezel and the grid, which every page has
 static void CGearPages_InitBG(CGearPages *pages) {
     CGearPageContext *context = &pages->context;
     ArcTool *arc = GFL_ArcSysCreateFileHandle(ARCID_C_GEAR, context->heapId);
-    u32 gender = getTrainerGender(GetGameDataPlayerInfo(context->gameData)) & 1;
     u32 grid;
     int bg;
 
@@ -125,13 +200,14 @@ static void CGearPages_InitBG(CGearPages *pages) {
     G2S_BlendNone();
     GXS_SetVisibleWnd(0);
 
-    // The bezel: the C-Gear's first characters (all that its screen uses) and its screen, in the player's colors
-    GFL_BGSysLoadArcNCGRStatic(arc, C_GEAR_BG_CHARS, CGEAR_PAGE_BG_ART, 0, BEZEL_TILES * CGEAR_TILE_SIZE, FALSE,
+    // The bezel: the C-Gear's first characters (all that its screen uses) and its screen, in Home's colours. It is on
+    // the text BG, above the bars on the art BG, so that its curve stays whole where the bars go under it; the text
+    // keeps off its cells (res/paperwhite2/cgear/README.md)
+    GFL_BGSysLoadArcNCGRStatic(arc, C_GEAR_BG_CHARS, CGEAR_PAGE_BG_TEXT, 0, BEZEL_TILES * CGEAR_TILE_SIZE, FALSE,
                                HEAPID_TAIL(context->heapId));
-    loadBGScrToVramByFileNoReserveNegAlign(arc, C_GEAR_BEZEL_SCREEN, CGEAR_PAGE_BG_ART, 0, SCREEN_SIZE, FALSE,
+    loadBGScrToVramByFileNoReserveNegAlign(arc, C_GEAR_BEZEL_SCREEN, CGEAR_PAGE_BG_TEXT, 0, SCREEN_SIZE, FALSE,
                                            HEAPID_TAIL(context->heapId));
-    GFL_G2DIOLoadArcNCLRDefault(arc, C_GEAR_BG_PALETTE + gender, PALTYPE_SUB_BG, 0, CGEAR_PALETTE_SIZE,
-                                HEAPID_TAIL(context->heapId));
+    CGearPages_LoadBezelColours(pages, arc);
     pages->art = CGearArt_Load(arc, context->heapId);
     context->art = pages->art;
     GFL_ArcToolFree(arc);
@@ -147,8 +223,6 @@ static void CGearPages_InitBG(CGearPages *pages) {
 }
 
 static void CGearPages_InitText(CGearPageContext *context) {
-    // The field's font, as the bars take it
-    context->font = MsgBGPrinter_GetFont(Field_GetMsgBGSys(GSYS_GetField(context->gsys)));
     context->msgData = GFL_MsgSysLoadData(FALSE, ARCID_SYSTEM_MESSAGE, TEXT_BANK_DEXNAV, context->heapId);
     context->wordSet = GFL_WordSetSystemCreateDefault(context->heapId);
     context->format = GFL_StrBufCreate(128, context->heapId);
@@ -188,7 +262,7 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
 
     MI_CpuFill8(&setup, 0, sizeof(CGearBarsSetup));
     setup.gameData = context->gameData;
-    setup.font = context->font;
+    setup.font = MsgBGPrinter_GetFont(Field_GetMsgBGSys(GSYS_GetField(context->gsys)));
     setup.art = context->art;
     setup.bg = CGEAR_PAGE_BG_ART;
     setup.statusRow = CGEAR_PAGE_ROW_STATUS;
@@ -199,6 +273,8 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
     setup.iconFirstChar = CGearPage_AllocChars(context, CGEAR_BARS_ICON_CHARS);
     setup.page = page;
     pages->bars = CGearBars_Create(&setup, context->heapId);
+    // The bars' small font, for the page's text too
+    context->font = CGearBars_GetFont(pages->bars);
 
     if (page == CGEAR_PAGE_DEXNAV) {
         pages->page = CGearDexnav_Create(context, pages->settings);

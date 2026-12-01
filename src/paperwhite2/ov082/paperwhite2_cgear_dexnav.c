@@ -47,8 +47,8 @@
 #define GRID_Y 48
 #define GRID_STEP_X 36
 #define GRID_STEP_Y 32
-#define ICON_SIZE_PIXELS 32
-#define ICON_FRAME_SIZE 0x200
+#define ICON_SIZE_PIXELS CGEAR_ICON_SIZE
+#define ICON_FRAME_SIZE CGEAR_ICON_FRAME_SIZE
 #define ICON_TILES 4
 // The chosen icon's second frame shows every other ICON_FRAME_TIME frames
 #define ICON_FRAME_TIME 16
@@ -60,20 +60,24 @@
 #define ICON_CANVAS_WIDTH 5
 #define ICON_ROW_NONE 0xff
 
-// The bars (tiles), and the canvases over them on the text BG
+// The bars (tiles), and the canvases over them on the text BG, between the bezel's cells (columns 0-1 and 30-31 of
+// rows 3-4 and 19-20 are the bezel's, on the same BG)
 #define INFO_BAR_Y 3
 #define METHOD_BAR_Y 18
-#define BAR_CANVAS_X 1
-#define BAR_CANVAS_WIDTH 30
-// In the bars' canvases (pixels from their left): the area's name, and the chosen Pokémon's right-aligned parts
-#define AREA_NAME_X 4
-#define BAR_TEXT_Y 4
-#define BAR_RIGHT_X 236
+#define BAR_CANVAS_X 2
+#define BAR_CANVAS_WIDTH 28
+// In the bars' canvases (pixels from their left, x 16 on the screen), in the small font: the area's name, and the
+// chosen Pokémon's right-aligned parts, ending at the screen's x 236; the text's middle at the bar's (y 35 and 155)
+#define AREA_NAME_X 3
+#define BAR_TEXT_Y 7
+#define BAR_RIGHT_X 220
 #define BAR_GAP 8
 #define BALL_SIZE_TILES 2
-// The method icons and the star, in the method bar's canvas
-static const u8 sMethodIconX[] = { 4, 40, 76, 112 };
-#define STAR_X 148
+#define BALL_Y 3
+// The method bar: the icons of the methods the area has, from its left with no gaps, then the star (the screen's x 16,
+// 51, 86, 121 and 156 for all four), METHOD_STEP apart
+#define METHOD_FIRST_X 0
+#define METHOD_STEP 35
 #define METHOD_ICON_WIDTH 4
 #define METHOD_ICON_HEIGHT 2
 #define METHOD_ICON_Y 4
@@ -147,12 +151,18 @@ struct CGearDexnav {
     u8 weatherGroup;
     u8 checkWait;
     u16 chainCount;
-    // The cells: each one's row (ICON_ROW_NONE while not loaded), the next to load, the chosen frame and its timer
+    // The methods the bar shows, in its order, and how many
+    u8 shownMethods[METHOD_COUNT];
+    u8 shownMethodCount;
+    // The cells: each one's row (ICON_ROW_NONE while not loaded), the next to load, the chosen frame and its timer.
+    // The chosen one's second frame has its own characters, which no OBJ may show while they are written: a new one
+    // is written (chosenPending) in the update after every OBJ was moved off them, and shown from then (chosenLoaded)
     u8 cellRows[GRID_CELLS];
     u8 nextCell;
     u8 frame;
     u8 frameWait;
     u8 chosenLoaded;
+    u8 chosenPending;
     // The name's touch area, from its left to its right (pixels)
     u16 nameLeft;
     u16 nameRight;
@@ -305,21 +315,28 @@ static void CGearDexnav_DrawInfo(CGearDexnav *dexnav) {
         // The ball in whole cells of its own left of the name, so that its row doesn't take the text's
         ball = entry->caught ? BALL_CAUGHT : (entry->seen ? BALL_SEEN : BALL_UNSEEN);
         CGearCanvas_DrawImage(canvas, &dexnav->balls[BALLS_TILES_OFFSET + ball * BALL_SIZE], BALL_SIZE_TILES,
-                              BALL_SIZE_TILES, (right - 4) / 8 * 8 - BALL_SIZE_TILES * 8, BAR_TEXT_Y,
-                              CGEAR_PAGE_ROW_BALLS, context->heapId);
+                              BALL_SIZE_TILES, (right - 4) / 8 * 8 - BALL_SIZE_TILES * 8, BALL_Y, CGEAR_PAGE_ROW_BALLS,
+                              context->heapId);
     }
     CGearCanvas_Flush(canvas);
 }
 
-// The method bar: each method's icon in colour if shown, grey otherwise, none where the area has no Pokémon by it;
-// the star; and the chain
+// The method bar's place of the k-th icon shown, or of the star after the last (pixels in its canvas)
+static int CGearDexnav_GetMethodX(u32 k) {
+    return METHOD_FIRST_X + k * METHOD_STEP;
+}
+
+// The method bar: the icons of the methods the area has Pokémon by (or by their special method), from the left with no
+// gaps, the shown one in colour and the others grey; the star after them; and the chain
 static void CGearDexnav_DrawMethods(CGearDexnav *dexnav) {
     CGearPageContext *context = dexnav->context;
     CGearCanvas *canvas = &dexnav->methods;
     const u8 *rows = &dexnav->areaIconHeader[AREA_ICON_ROWS_OFFSET];
+    int starX;
     u32 i;
 
     CGearCanvas_Clear(canvas);
+    dexnav->shownMethodCount = 0;
     for (i = 0; i < METHOD_COUNT; i++) {
         BOOL shown = i == dexnav->method;
         u32 icon = sMethodIcons[i] + (shown ? 0 : AREA_ICON_GREY);
@@ -328,21 +345,24 @@ static void CGearDexnav_DrawMethods(CGearDexnav *dexnav) {
             !CGearDexnav_HasPokemon(CGearDexnav_GetMethod(dexnav, i, TRUE))) {
             continue;
         }
-        CGearCanvas_DrawImage(canvas, dexnav->methodIcons[i], METHOD_ICON_WIDTH, METHOD_ICON_HEIGHT, sMethodIconX[i],
-                              METHOD_ICON_Y, CGEAR_PAGE_ROW_ICONS + rows[icon], context->heapId);
+        CGearCanvas_DrawImage(canvas, dexnav->methodIcons[i], METHOD_ICON_WIDTH, METHOD_ICON_HEIGHT,
+                              CGearDexnav_GetMethodX(dexnav->shownMethodCount), METHOD_ICON_Y,
+                              CGEAR_PAGE_ROW_ICONS + rows[icon], context->heapId);
+        dexnav->shownMethods[dexnav->shownMethodCount++] = i;
     }
+    starX = CGearDexnav_GetMethodX(dexnav->shownMethodCount);
     if (!CGearDexnav_HasPokemon(CGearDexnav_GetMethod(dexnav, dexnav->method, TRUE))) {
-        CGearCanvas_DrawPiece(canvas, CGEAR_ART_DEXNAV_MARKS, MARK_STAR_DISABLED_X, 2, 2, 2, STAR_X, METHOD_ICON_Y,
+        CGearCanvas_DrawPiece(canvas, CGEAR_ART_DEXNAV_MARKS, MARK_STAR_DISABLED_X, 2, 2, 2, starX, METHOD_ICON_Y,
                               CGEAR_PAGE_ROW_MARKS, context->heapId);
     } else {
-        CGearCanvas_DrawPiece(canvas, CGEAR_ART_DEXNAV_MARKS, MARK_STAR_X, dexnav->special ? 2 : 0, 2, 2, STAR_X,
+        CGearCanvas_DrawPiece(canvas, CGEAR_ART_DEXNAV_MARKS, MARK_STAR_X, dexnav->special ? 2 : 0, 2, 2, starX,
                               METHOD_ICON_Y, CGEAR_PAGE_ROW_MARKS, context->heapId);
     }
     dexnav->chainCount = PaperWhite2_EncounterChain_GetCount();
     if (dexnav->chainCount != 0) {
         WordSetNumber(context->wordSet, 0, dexnav->chainCount, 3, NUM_PAD_NONE, TRUE);
         CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_CGearChain), BAR_RIGHT_X,
-                          METHOD_ICON_Y, CGEAR_TEXT_COLOR, TRUE);
+                          BAR_TEXT_Y, CGEAR_TEXT_COLOR, TRUE);
     }
     CGearCanvas_Flush(canvas);
 }
@@ -399,6 +419,7 @@ static void CGearDexnav_ResetGrid(CGearDexnav *dexnav) {
     GFL_BGSysQueueScrLoad(CGEAR_PAGE_BG_TEXT);
     dexnav->nextCell = 0;
     dexnav->chosenLoaded = FALSE;
+    dexnav->chosenPending = FALSE;
 }
 
 static void CGearDexnav_DrawAll(CGearDexnav *dexnav) {
@@ -435,30 +456,40 @@ static u32 CGearDexnav_FindRow(CGearDexnav *dexnav, u32 cell, BOOL unseen) {
     return ICON_ROW_NONE;
 }
 
-// Loads one cell's icon: its first frame and colours, and for the chosen one its second frame. Done a cell a frame,
-// so that a page never reads every icon in one
+// Reads an entry's icon, both frames, into iconPixels, centred in its frame by its art (CGearPage_CentreIcon)
+static void CGearDexnav_ReadIcon(CGearDexnav *dexnav, const DexnavEntry *entry) {
+    CGearPageContext *context = dexnav->context;
+    u32 species = entry->seen ? entry->species : 0;
+    u32 form = entry->seen ? entry->form : 0;
+    void *file =
+        GFL_ArcSysReadHeapNew(ARCID_POKEICON, PaperWhite2_GetIconBattleFile(species, form, 0, FALSE), context->heapId);
+    NNSG2dCharacterData *chars;
+
+    NNS_G2dGetUnpackedCharacterData(file, &chars);
+    MI_CpuCopy8(chars->pRawData, dexnav->iconPixels, ICON_FRAME_SIZE * 2);
+    GFL_HeapFree(file);
+    CGearPage_CentreIcon(dexnav->iconPixels, 2, context->heapId);
+}
+
+// Loads one cell's icon: its first frame and colours. Done a cell a frame, so that a page never reads every icon in
+// one, and only into a palette row and characters that no OBJ shows: the cell's own characters, and a row that the
+// grid's reset or the cell's own reload freed, while its OBJ is hidden. The chosen one's second frame follows in the
+// next update (CGearDexnav_LoadChosenFrame)
 static void CGearDexnav_LoadCell(CGearDexnav *dexnav, u32 cell) {
     CGearPageContext *context = dexnav->context;
     const DexnavEntry *entry = CGearDexnav_GetEntry(dexnav, dexnav->page * GRID_CELLS + cell);
-    u32 species, form, row;
-    void *file;
-    NNSG2dCharacterData *chars;
+    u32 row;
 
     if (entry == NULL) {
         return;
     }
-    species = entry->seen ? entry->species : 0;
-    form = entry->seen ? entry->form : 0;
     row = CGearDexnav_FindRow(dexnav, cell, !entry->seen);
     if (row == ICON_ROW_NONE) {
         return;
     }
-    file =
-        GFL_ArcSysReadHeapNew(ARCID_POKEICON, PaperWhite2_GetIconBattleFile(species, form, 0, FALSE), context->heapId);
-    NNS_G2dGetUnpackedCharacterData(file, &chars);
-    MI_CpuCopy8(chars->pRawData, dexnav->iconPixels, ICON_FRAME_SIZE * 2);
-    GFL_HeapFree(file);
-    PaperWhite2_ReadIconColours(dexnav->iconColours, species, form, 0, FALSE, FALSE);
+    CGearDexnav_ReadIcon(dexnav, entry);
+    PaperWhite2_ReadIconColours(dexnav->iconColours, entry->seen ? entry->species : 0, entry->seen ? entry->form : 0, 0,
+                                FALSE, FALSE);
     dexnav->cellRows[cell] = row;
     if (row < OBJ_ICON_ROWS) {
         NNSG2dImagePaletteProxy proxy;
@@ -472,11 +503,15 @@ static void CGearDexnav_LoadCell(CGearDexnav *dexnav, u32 cell) {
         ClActor_SetPlttProxy(dexnav->icons[cell], &proxy);
         ClActor_SetPalette(dexnav->icons[cell], 0, TRUE);
         ClActor_SetVisible(dexnav->icons[cell], TRUE);
+        if (cell == dexnav->chosen % GRID_CELLS) {
+            dexnav->chosenPending = TRUE;
+        }
     } else {
         u32 slot = row - OBJ_ICON_ROWS;
         CGearCanvas *canvas = &dexnav->iconCanvases[slot];
         int x = CGearDexnav_GetCellX(cell);
 
+        // On the BG the icon is its first frame, centred as the OBJs are, its 32 by 32 square at the cell's
         GFL_BGSysUploadStdPalette(CGEAR_PAGE_BG_TEXT, dexnav->iconColours, CGEAR_PALETTE_SIZE,
                                   (CGEAR_PAGE_ROW_POKEMON + slot) * CGEAR_PALETTE_SIZE);
         canvas->x = x / 8;
@@ -488,49 +523,30 @@ static void CGearDexnav_LoadCell(CGearDexnav *dexnav, u32 cell) {
         dexnav->iconCanvasCells[slot] = cell;
         GFL_BGSysQueueScrLoad(CGEAR_PAGE_BG_TEXT);
     }
-    if (cell == dexnav->chosen % GRID_CELLS && row < OBJ_ICON_ROWS) {
-        ClActSys_WriteCharData(dexnav->iconChars, &dexnav->iconPixels[ICON_FRAME_SIZE], ICON_FRAME_SIZE,
-                               GRID_CELLS * ICON_FRAME_SIZE, CLACT_VRAM_SUB);
-        dexnav->chosenLoaded = TRUE;
-    }
 }
 
-// The chosen icon's second frame, after the cells' first frames, which an OBJ icon shows every other step
+// The chosen icon's second frame, into its characters, which no OBJ shows since the update that chose it or loaded it
+// (CGearDexnav_PointIcons); an OBJ icon shows it every other step from now
 static void CGearDexnav_LoadChosenFrame(CGearDexnav *dexnav) {
     u32 cell = dexnav->chosen % GRID_CELLS;
     const DexnavEntry *entry = CGearDexnav_GetEntry(dexnav, dexnav->chosen);
-    NNSG2dCharacterData *chars;
-    void *file;
 
-    dexnav->chosenLoaded = FALSE;
+    dexnav->chosenPending = FALSE;
     if (entry == NULL || dexnav->cellRows[cell] >= OBJ_ICON_ROWS) {
         return;
     }
-    file = GFL_ArcSysReadHeapNew(
-        ARCID_POKEICON,
-        PaperWhite2_GetIconBattleFile(entry->seen ? entry->species : 0, entry->seen ? entry->form : 0, 0, FALSE),
-        dexnav->context->heapId);
-    NNS_G2dGetUnpackedCharacterData(file, &chars);
-    MI_CpuCopy8((u8 *)chars->pRawData + ICON_FRAME_SIZE, &dexnav->iconPixels[ICON_FRAME_SIZE], ICON_FRAME_SIZE);
-    GFL_HeapFree(file);
+    CGearDexnav_ReadIcon(dexnav, entry);
     ClActSys_WriteCharData(dexnav->iconChars, &dexnav->iconPixels[ICON_FRAME_SIZE], ICON_FRAME_SIZE,
                            GRID_CELLS * ICON_FRAME_SIZE, CLACT_VRAM_SUB);
     dexnav->chosenLoaded = TRUE;
 }
 
-// Points the chosen icon at its frame; the others always show their first
-static void CGearDexnav_Animate(CGearDexnav *dexnav, BOOL changed) {
+// Points each OBJ icon at its frame: the chosen one at its second frame every other step once that is loaded, every
+// other at its first
+static void CGearDexnav_PointIcons(CGearDexnav *dexnav) {
     u32 chosen = dexnav->chosen % GRID_CELLS;
     u32 i;
 
-    if (++dexnav->frameWait >= ICON_FRAME_TIME) {
-        dexnav->frameWait = 0;
-        dexnav->frame ^= 1;
-        changed = TRUE;
-    }
-    if (!changed) {
-        return;
-    }
     for (i = 0; i < GRID_CELLS; i++) {
         NNSG2dImageProxy proxy;
         u32 slot = i == chosen && dexnav->frame && dexnav->chosenLoaded ? GRID_CELLS : i;
@@ -538,6 +554,18 @@ static void CGearDexnav_Animate(CGearDexnav *dexnav, BOOL changed) {
         ClActSys_GetCharProxy(dexnav->iconChars, &proxy);
         proxy.vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DSUB] += slot * ICON_FRAME_SIZE;
         ClActor_SetImageProxy(dexnav->icons[i], &proxy);
+    }
+}
+
+// Steps the chosen icon's frame, pointing the icons again when it or what is loaded changed
+static void CGearDexnav_Animate(CGearDexnav *dexnav, BOOL changed) {
+    if (++dexnav->frameWait >= ICON_FRAME_TIME) {
+        dexnav->frameWait = 0;
+        dexnav->frame ^= 1;
+        changed = TRUE;
+    }
+    if (changed) {
+        CGearDexnav_PointIcons(dexnav);
     }
 }
 
@@ -555,10 +583,15 @@ static int CGearDexnav_GetTouched(CGearDexnav *dexnav) {
     u32 i;
 
     for (i = 0; i < METHOD_COUNT; i++) {
-        CGearDexnav_SetTouchRect(&rects[TOUCH_METHOD + i], BAR_CANVAS_X * 8 + sMethodIconX[i], METHOD_BAR_Y * 8,
-                                 METHOD_ICON_WIDTH * 8, 24);
+        CGearDexnav_SetTouchRect(&rects[TOUCH_METHOD + i], BAR_CANVAS_X * 8 + CGearDexnav_GetMethodX(i),
+                                 METHOD_BAR_Y * 8, METHOD_ICON_WIDTH * 8, 24);
+        if (i >= dexnav->shownMethodCount) {
+            rects[TOUCH_METHOD + i].top = TOUCH_RECT_SKIP;
+        }
     }
-    CGearDexnav_SetTouchRect(&rects[TOUCH_STAR], BAR_CANVAS_X * 8 + STAR_X - 4, METHOD_BAR_Y * 8, 24, 24);
+    CGearDexnav_SetTouchRect(&rects[TOUCH_STAR],
+                             BAR_CANVAS_X * 8 + CGearDexnav_GetMethodX(dexnav->shownMethodCount) - 4, METHOD_BAR_Y * 8,
+                             24, 24);
     CGearDexnav_SetTouchRect(&rects[TOUCH_ARROW_LEFT], 0, GRID_Y + 16, 18, 64);
     CGearDexnav_SetTouchRect(&rects[TOUCH_ARROW_RIGHT], 238, GRID_Y + 16, 18, 64);
     CGearDexnav_SetTouchRect(&rects[TOUCH_NAME], dexnav->nameLeft, INFO_BAR_Y * 8,
@@ -588,7 +621,8 @@ static void CGearDexnav_ShowMethod(CGearDexnav *dexnav, u32 method, BOOL special
     CGearDexnav_DrawAll(dexnav);
 }
 
-// Chooses another entry, turning the page if it is on another
+// Chooses another entry, turning the page if it is on another. Every icon shows its first frame from this update, so
+// that the next one can write the new chosen one's second frame where the last one's was (CGearDexnav_LoadChosenFrame)
 static void CGearDexnav_Choose(CGearDexnav *dexnav, u32 index) {
     u32 page = index / GRID_CELLS;
 
@@ -599,10 +633,10 @@ static void CGearDexnav_Choose(CGearDexnav *dexnav, u32 index) {
     if (page != dexnav->page) {
         dexnav->page = page;
         CGearDexnav_ResetGrid(dexnav);
-    } else if (dexnav->cellRows[index % GRID_CELLS] != ICON_ROW_NONE) {
-        CGearDexnav_LoadChosenFrame(dexnav);
     } else {
         dexnav->chosenLoaded = FALSE;
+        dexnav->chosenPending = dexnav->cellRows[index % GRID_CELLS] < OBJ_ICON_ROWS;
+        CGearDexnav_PointIcons(dexnav);
     }
     GFL_BGSysQueueScrLoad(CGEAR_PAGE_BG_TEXT);
 }
@@ -615,8 +649,10 @@ static BOOL CGearDexnav_Touch(CGearDexnav *dexnav, CGearPageRequest *request) {
         return FALSE;
     }
     if (touched < TOUCH_STAR) {
-        if (touched != dexnav->method || dexnav->special) {
-            CGearDexnav_ShowMethod(dexnav, touched, FALSE);
+        u32 method = dexnav->shownMethods[touched - TOUCH_METHOD];
+
+        if (method != dexnav->method || dexnav->special) {
+            CGearDexnav_ShowMethod(dexnav, method, FALSE);
         }
     } else if (touched == TOUCH_STAR) {
         CGearDexnav_ShowMethod(dexnav, dexnav->method, !dexnav->special);
@@ -701,8 +737,8 @@ CGearDexnav *CGearDexnav_Create(CGearPageContext *context, CGearSettings *settin
     MI_CpuFill8(&setup, 0, sizeof(ClActorSetup));
     setup.bgPriority = 1;
     for (i = 0; i < GRID_CELLS; i++) {
-        setup.x = CGearDexnav_GetCellX(i) + ICON_SIZE_PIXELS / 2;
-        setup.y = CGearDexnav_GetCellY(i) + ICON_SIZE_PIXELS / 2;
+        setup.x = CGearDexnav_GetCellX(i) + CGEAR_ICON_OBJ_LEFT;
+        setup.y = CGearDexnav_GetCellY(i) + CGEAR_ICON_OBJ_TOP;
         dexnav->icons[i] = ClActor_Create(context->unit, dexnav->iconChars, context->palette, dexnav->iconCells, &setup,
                                           CLACT_SURFACE_SUB, context->heapId);
         ClActor_SetAutoAnim(dexnav->icons[i], FALSE);
@@ -746,6 +782,11 @@ static BOOL CGearDexnav_HasChanged(CGearDexnav *dexnav) {
 BOOL CGearDexnav_Update(CGearDexnav *dexnav, BOOL active, CGearPageRequest *request) {
     BOOL loaded = FALSE;
 
+    // The chosen icon's second frame, an update after no OBJ shows its characters
+    if (dexnav->chosenPending) {
+        CGearDexnav_LoadChosenFrame(dexnav);
+        loaded = TRUE;
+    }
     if (++dexnav->checkWait >= CHECK_FRAMES) {
         dexnav->checkWait = 0;
         if (CGearDexnav_HasChanged(dexnav)) {

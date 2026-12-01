@@ -33,6 +33,7 @@
 #define CGearBars_Update CGearHomeBars_Update
 #define CGearBars_GetTouchedTab CGearHomeBars_GetTouchedTab
 #define CGearBars_GetConditions CGearHomeBars_GetConditions
+#define CGearBars_GetFont CGearHomeBars_GetFont
 #endif
 
 // The C-Gear's archive's member with the pages' art, before the background pictures
@@ -76,11 +77,20 @@ enum {
 #define CGEAR_TAB_BAR_Y 21
 #define CGEAR_BAR_HEIGHT 3
 
+// Where the icons' OBJs land from their actors: the Pokémon icons' cells (32 by 32) and the type icons' (32 by 16,
+// the status icons on Home) both put the OBJ 11 pixels left of the actor's x, not 16 (as the sub OAM shows them);
+// a Pokémon icon's is 16 above its y
+#define CGEAR_ICON_OBJ_LEFT 11
+#define CGEAR_ICON_OBJ_TOP 16
+
 // The tiles a canvas can have: the whole touch screen
 #define CGEAR_CANVAS_CELLS_MAX (32 * 24)
 
 #define CGEAR_TILE_SIZE 0x20
 #define CGEAR_PALETTE_SIZE 0x20
+
+// The pages' font: ARCID_FONT's small font, with lines 10 pixels apart, as the Pokédex's Info panels use
+#define CGEAR_FONT_FILE 1
 
 // The text's colours: in the text piece's palette on the pages' text BG, and the same indices in the status bar's
 // palette, whose time and date are drawn on its art
@@ -143,8 +153,8 @@ typedef struct CGearBars CGearBars;
 // Where a page puts the bars
 typedef struct {
     GameData *gameData;
-    // The field's font (its message system's), which the bars borrow: a font of their own took 21 KB of the touch
-    // screen's heap
+    // The field's font (its message system's), whose character maps the pages' small font shares: a font of their own
+    // with its own maps takes 21 KB of the touch screen's heap, and Home has 17 KB free
     Font *font;
     // The art (CGearArt_Load), the BG of the bars' art, the first character of theirs, and their palette rows
     const void *art;
@@ -175,6 +185,9 @@ CGearBars *CGearBars_Create(const CGearBarsSetup *setup, HeapID heapId);
 void CGearBars_Free(CGearBars *bars);
 // Keeps the clock, the date and the icons current; sends what changed
 void CGearBars_Update(CGearBars *bars);
+// The pages' font: the game's small font (CGEAR_FONT_FILE), on the field font's maps (GFL_FontCreateWithMaps), which
+// the bars make and free
+Font *CGearBars_GetFont(CGearBars *bars);
 // The tab touched this frame, or -1
 int CGearBars_GetTouchedTab(void);
 // The season, the time of day and the weather group shown now

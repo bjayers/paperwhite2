@@ -19,6 +19,12 @@ typedef struct {
 // advances by the default width
 Font *GFL_FontCreate(u32 arcId, u32 fileId, u32 loadType, BOOL fixedWidth, HeapID heapId);
 void GFL_FontFree(Font *font);
+#ifdef PAPERWHITE2
+// Paper White 2: a font read a glyph at a time that uses another font's character maps (fonts 0 to 2 share them),
+// and its free, which leaves the maps (gf_font.c)
+Font *GFL_FontCreateWithMaps(u32 arcId, u32 fileId, const Font *mapsOf, HeapID heapId);
+void GFL_FontFreeWithMaps(Font *font);
+#endif
 
 // Draws a character's glyph into dest, a 2x2-tile bitmap's pixels
 void GFL_FontGetGlyph(Font *font, u16 c, void *dest, GlyphInfo *info);

@@ -453,6 +453,7 @@ static void CGearSw_SleepCallback(void *data);
 #endif
 #ifdef PAPERWHITE2
 static void CGearSw_CreateBars(CGearSw *work);
+static void CGearSw_ClearUnderBars(int bg);
 #endif
 #ifndef PAPERWHITE2
 static void CGearSw_WakeCallback(void *data);
@@ -2511,6 +2512,8 @@ static void CGearSw_StateWake(CGearSw *work) {
 // downloaded skin's picture (CGearPictureSave), packed from res/paperwhite2/cgear_pictures/ by
 // tools/paperwhite2/cgear_pictures.py
 #define PICTURE_FIRST_MEMBER (CGEAR_ART_MEMBER + 1)
+// The pictures' BG
+#define HOME_PICTURE_BG 5
 
 static int CGearSw_GetPictureCount(CGearSw *work) {
     return GFL_ArcToolGetDataMax(work->arc) - PICTURE_FIRST_MEMBER;
@@ -2567,6 +2570,8 @@ static void CGearSw_LoadQueuedPicture(CGearSw *work) {
         }
         GFL_BGSysBufferScrDefault(5, picture->unk2000, sizeof(picture->unk2000));
         GFL_BGSysSetScrPaletteNo(5, 0, 0, 32, 24, 13);
+        // None of it under the bars, which are below it (CGearSw_CreateBars), where it would blend over them
+        CGearSw_ClearUnderBars(HOME_PICTURE_BG);
         GFL_BGSysLoadScr(5);
         CGearSw_SetSkinBlend(work);
     }
@@ -2600,9 +2605,11 @@ static BOOL CGearSw_LoadSkin(CGearSw *work, GameSystem *gsys) {
 }
 
 #ifdef PAPERWHITE2
-// Paper White 2: the bars over Home, on the bezel's BG after the C-Gear's characters, in palette rows the C-Gear
-// doesn't use; the status icons are OBJs, above the bars, in OBJ rows 10 to 13
-#define HOME_BARS_BG 4
+// Paper White 2: the bars over Home, under the bezel: on the rings' BG (characters 320-511, which the bezel's BG
+// shares, after the C-Gear's), in palette rows the C-Gear doesn't use, so that the bezel's curve stays whole over them
+// in its own colours; the picture's BG, above the rings', has none of its cells under them. The status icons are OBJs,
+// above the bars, in OBJ rows 10 to 13
+#define HOME_BARS_BG 6
 #define HOME_BARS_FIRST_CHAR 320
 #define HOME_STATUS_ROW 11
 #define HOME_TAB_ROW 12
@@ -2626,6 +2633,14 @@ static void CGearSw_CreateBars(CGearSw *work) {
     setup.palette = work->objRes[0];
     setup.page = CGEAR_PAGE_HOME;
     work->bars = CGearBars_Create(&setup, work->heapId);
+    CGearSw_ClearUnderBars(HOME_PICTURE_BG);
+    GFL_BGSysLoadScr(HOME_PICTURE_BG);
+}
+
+// Clears a BG's cells under the status and tab bars
+static void CGearSw_ClearUnderBars(int bg) {
+    GFL_BGSysFillScrArea(bg, 0, 0, CGEAR_STATUS_BAR_Y, 32, CGEAR_BAR_HEIGHT, 0);
+    GFL_BGSysFillScrArea(bg, 0, 0, CGEAR_TAB_BAR_Y, 32, CGEAR_BAR_HEIGHT, 0);
 }
 
 #endif

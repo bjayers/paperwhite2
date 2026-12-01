@@ -55,8 +55,10 @@ static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 80, 113, 146 };
 // The icons' canvas on the pages, columns 10 to 22 of the bar
 #define ICON_CANVAS_X 10
 #define ICON_CANVAS_WIDTH 13
-// The type icons' cells for the sub engine's 32 KB 1D mapping: a 32 by 16 OBJ centered on its place
+// The type icons' cells for the sub engine's 32 KB 1D mapping: a 32 by 16 OBJ CGEAR_ICON_OBJ_LEFT left of its actor
+// and 8 above it
 #define TYPE_ICON_MAPPING_32K 0
+#define TYPE_ICON_CELL_TOP 8
 
 // The time and the date: their canvases over the status bar's art (columns), and the text's place in them (pixels)
 #define TIME_CANVAS_X 4
@@ -65,7 +67,7 @@ static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 80, 113, 146 };
 #define DATE_CANVAS_X 23
 #define DATE_CANVAS_WIDTH 6
 #define DATE_TEXT_X 6
-#define STATUS_TEXT_Y 4
+#define STATUS_TEXT_Y 7
 #define STATUS_TEXT_COLOR PRINT_COLOR(CGEAR_TEXT_LETTER, CGEAR_TEXT_SHADOW, 0)
 // The words the time and the date fill in
 #define BARS_WORDS 2
@@ -355,8 +357,8 @@ static void CGearBars_CreateIconActors(CGearBars *bars) {
     for (i = 0; i < STATUS_ICON_COUNT; i++) {
         NNSG2dImageProxy proxy;
 
-        setup.x = sStatusIconX[i] + AREA_ICON_WIDTH * 4;
-        setup.y = STATUS_ICON_Y + AREA_ICON_HEIGHT * 4;
+        setup.x = sStatusIconX[i] + CGEAR_ICON_OBJ_LEFT;
+        setup.y = STATUS_ICON_Y + TYPE_ICON_CELL_TOP;
         bars->iconActors[i] = ClActor_Create(bars->setup.unit, bars->iconChars, bars->setup.palette, bars->iconCells,
                                              &setup, CLACT_SURFACE_SUB, bars->heapId);
         ClActSys_GetCharProxy(bars->iconChars, &proxy);
@@ -436,7 +438,7 @@ CGearBars *CGearBars_Create(const CGearBarsSetup *setup, HeapID heapId) {
 
     bars->setup = *setup;
     bars->heapId = heapId;
-    bars->font = setup->font;
+    bars->font = GFL_FontCreateWithMaps(ARCID_FONT, CGEAR_FONT_FILE, setup->font, heapId);
     bars->msgData = GFL_MsgSysLoadData(FALSE, ARCID_SYSTEM_MESSAGE, TEXT_BANK_DEXNAV, heapId);
     bars->wordSet = GFL_WordSetSystemCreate(BARS_WORDS, BARS_WORD_LENGTH, heapId);
     bars->format = GFL_StrBufCreate(64, heapId);
@@ -498,7 +500,12 @@ void CGearBars_Free(CGearBars *bars) {
     GFL_StrBufFree(bars->format);
     GFL_WordSetSystemFree(bars->wordSet);
     GFL_MsgDataFree(bars->msgData);
+    GFL_FontFreeWithMaps(bars->font);
     GFL_HeapFree(bars);
+}
+
+Font *CGearBars_GetFont(CGearBars *bars) {
+    return bars->font;
 }
 
 void CGearBars_Update(CGearBars *bars) {

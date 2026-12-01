@@ -89,6 +89,13 @@ typedef struct {
 u32 CGearPage_AllocChars(CGearPageContext *context, u32 count);
 // Formats a message of the text bank with the word set into context->text
 const StrBuf *CGearPage_Format(CGearPageContext *context, u32 message);
+// A Pokémon icon's frame: 32 by 32 pixels, 4 by 4 tiles in rows
+#define CGEAR_ICON_SIZE 32
+#define CGEAR_ICON_FRAME_SIZE 0x200
+// Moves the pixels of an icon's frames so that their art, the frames' opaque pixels together, is centred in the frame:
+// its box's middle at the frame's, an odd pixel left or up, the same move for every frame so that it doesn't jump
+// as it animates (the icons' art sits low and to one side in their frames)
+void CGearPage_CentreIcon(u8 *pixels, u32 frames, HeapID heapId);
 // A field app to open: the C-Gear's event opens it once no event runs
 typedef struct {
     s32 appId;
