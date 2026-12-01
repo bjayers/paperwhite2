@@ -9,6 +9,7 @@
 #include "gfl/arc_util.h"
 #include "gfl/bg_sys.h"
 #include "gfl/clact.h"
+#include "gfl/gx_layers.h"
 #include "gfl/heap.h"
 #include "gfl/msg.h"
 #include "gfl/sound.h"
@@ -34,16 +35,15 @@
 #include "system/wordset.h"
 
 // Paper White 2: the C-Gear's DexNav and Party pages, on the summary screen's diagonally scrolling grid under the
-// bezel and the bars. See include/paperwhite2/cgear_pages.h
+// page's art and the bezel. See include/paperwhite2/cgear_pages.h
 
-// The C-Gear's art: the BG characters whose first tiles are the bezel's, its screen, and the bezel's colours, six for
-// each gender (c_gear_sw.c's skinColors), of which the settings' sixth panel is the chosen one (CGearSw_LoadColors)
+// The C-Gear's archive: the bezel's colours, six for each gender (c_gear_sw.c's skinColors),
+// of which the settings' sixth panel is the chosen one (CGearSw_LoadColors). The bezel's characters are the C-Gear's
+// first (all that its screen uses)
 #define C_GEAR_BG_CHARS 8
-#define C_GEAR_BEZEL_SCREEN 9
 #define C_GEAR_BEZEL_COLOURS 7
 #define BEZEL_COLOURS_PER_GENDER 6
 #define BEZEL_COLOUR_PANEL 5
-#define BEZEL_TILES 40
 
 // The grid moves a pixel right and down every this many VBlanks, as the summary screen's does (p_sta_sys.c)
 #define GRID_SCROLL_FRAMES 4
@@ -58,12 +58,21 @@ struct CGearPages {
     CGearSettings *settings;
     CGearPageContext context;
     CGearBars *bars;
-    void *art;
+    CGearArtPiece *art;
     ClActRenderer *renderer;
     void *page;
+    // The page's art's colours with the theme's, which the first VBlank shows with everything else (CGearPages_Show)
+    u16 artColours[CGEAR_ART_PALETTES_MAX * 16];
+    u16 bezelColours[16];
+    TCB *showTcb;
+    // The loading screen while the next page loads (paperwhite2/cgear_bars.h), NULL before a tab is touched
+    CGearSwap *swap;
     u8 shown;
     u8 dark;
     u8 scrollFrames;
+    u8 visible;
+    // Whether the page has drawn everything, which it may do over its first updates behind the loading screen
+    u8 ready;
     u32 lastVBlank;
     CGearPageRequest request;
     BOOL requested;
@@ -73,10 +82,13 @@ struct CGearPages {
 static const ClActSurfaceSetup sSurfaceSetup = { 0, 0, 256, 192, 1, 2 };
 // clang-format on
 
-// Characters for the BGs, from what the bezel and the bars leave
 u32 CGearPage_AllocChars(CGearPageContext *context, u32 count) {
-    u32 first = context->nextChar;
+    u32 first;
 
+    if (context->nextChar < CGEAR_LOADING_FIRST_CHAR && context->nextChar + count > CGEAR_LOADING_FIRST_CHAR) {
+        context->nextChar = CGEAR_LOADING_FIRST_CHAR + CGEAR_LOADING_TILES_MAX;
+    }
+    first = context->nextChar;
     context->nextChar += count;
     return first;
 }
@@ -142,6 +154,9 @@ void CGearPage_CentreIcon(u8 *pixels, u32 frames, HeapID heapId) {
     GFL_HeapFree(copy);
 }
 
+// A BG of the page, its characters from 0. Only its registers and its screen's buffer: what the screen shows changes
+// in the VBlank that shows the page (CGearPages_Show), so that the bezel and the loading screen stay while the page
+// loads
 static void CGearPages_CreateBG(u8 bg, u32 screenBase, u8 priority) {
     BGSetup setup = {
         0,
@@ -152,7 +167,7 @@ static void CGearPages_CreateBG(u8 bg, u32 screenBase, u8 priority) {
         GX_BG_COLORMODE_16,
         GX_BG_SCRBASE(0x6000),
         GX_BG_CHARBASE(0x00000),
-        CGEAR_PAGE_CHARS_MAX * CGEAR_TILE_SIZE,
+        CGEAR_CHARS_MAX * CGEAR_TILE_SIZE,
         GX_BG_EXTPLTT_01,
         0,
         GX_BG_AREAOVER_XLU,
@@ -162,8 +177,6 @@ static void CGearPages_CreateBG(u8 bg, u32 screenBase, u8 priority) {
     setup.screenBase = screenBase;
     setup.priority = priority;
     GFL_BGSysCreateBG(bg, &setup, BGMODE_TEXT);
-    GFL_BGSysClearScr(bg);
-    GFL_BGSysSetBGEnabled(bg, TRUE);
 }
 
 // The bezel's colours as Home shows them: the colour the settings keep (Home's customize), for the player's gender
@@ -177,49 +190,56 @@ static void CGearPages_LoadBezelColours(CGearPages *pages, ArcTool *arc) {
     if (colour >= BEZEL_COLOURS_PER_GENDER) {
         colour = 0;
     }
-    GFL_BGSysUploadStdPalette(CGEAR_PAGE_BG_TEXT,
-                              &((u16 *)palette->pRawData)[(gender * BEZEL_COLOURS_PER_GENDER + colour) * 16],
-                              CGEAR_PALETTE_SIZE, CGEAR_PAGE_ROW_BEZEL * CGEAR_PALETTE_SIZE);
+    MI_CpuCopy16(&((u16 *)palette->pRawData)[(gender * BEZEL_COLOURS_PER_GENDER + colour) * 16], pages->bezelColours,
+                 CGEAR_PALETTE_SIZE);
     GFL_HeapFree(file);
+    // The same colours as the page before showed, so sent at once
+    GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, pages->bezelColours, CGEAR_PALETTE_SIZE,
+                              CGEAR_ROW_BEZEL * CGEAR_PALETTE_SIZE);
 }
 
-// The BGs, the bezel and the grid, which every page has
+// The BGs, the bezel, the page's art and the grid
 static void CGearPages_InitBG(CGearPages *pages) {
     CGearPageContext *context = &pages->context;
-    ArcTool *arc = GFL_ArcSysCreateFileHandle(ARCID_C_GEAR, context->heapId);
-    u32 grid;
-    int bg;
+    ArcTool *arc = context->arc;
+    u16 *theme = context->theme;
+    CGearArtPiece *grid;
+    u32 gridChar;
 
-    for (bg = CGEAR_PAGE_BG_TEXT; bg <= CGEAR_PAGE_BG_GRID; bg++) {
-        GFL_BGSysSetBGEnabled(bg, FALSE);
-    }
-    CGearPages_CreateBG(CGEAR_PAGE_BG_GRID, GX_BG_SCRBASE(0x6000), 3);
-    CGearPages_CreateBG(CGEAR_PAGE_BG_CURSOR, GX_BG_SCRBASE(0x6800), 2);
-    CGearPages_CreateBG(CGEAR_PAGE_BG_TEXT, GX_BG_SCRBASE(0x7000), 0);
-    CGearPages_CreateBG(CGEAR_PAGE_BG_ART, GX_BG_SCRBASE(0x7800), 1);
-    G2S_BlendNone();
+    CGearPages_CreateBG(CGEAR_BG_BACK, GX_BG_SCRBASE(0x6000), 3);
+    CGearPages_CreateBG(CGEAR_BG_LAYER, GX_BG_SCRBASE(0x7800), 2);
+    CGearPages_CreateBG(CGEAR_BG_BEZEL, GX_BG_SCRBASE(0x7000), 0);
+    CGearPages_CreateBG(CGEAR_BG_ART, GX_BG_SCRBASE(0x6800), CGEAR_ART_PRIORITY_PAGE);
     GXS_SetVisibleWnd(0);
 
-    // The bezel: the C-Gear's first characters (all that its screen uses) and its screen, in Home's colours. It is on
-    // the text BG, above the bars on the art BG, so that its curve stays whole where the bars go under it; the text
-    // keeps off its cells (res/paperwhite2/cgear/README.md)
-    GFL_BGSysLoadArcNCGRStatic(arc, C_GEAR_BG_CHARS, CGEAR_PAGE_BG_TEXT, 0, BEZEL_TILES * CGEAR_TILE_SIZE, FALSE,
+    // The bezel: the C-Gear's first characters (the same as every page's) and its screen, in Home's colours. On the
+    // bezel's BG, above the art, so that its curve stays whole over the art
+    GFL_BGSysLoadArcNCGRStatic(arc, C_GEAR_BG_CHARS, CGEAR_BG_BEZEL, 0, CGEAR_BEZEL_TILES * CGEAR_TILE_SIZE, FALSE,
                                HEAPID_TAIL(context->heapId));
-    loadBGScrToVramByFileNoReserveNegAlign(arc, C_GEAR_BEZEL_SCREEN, CGEAR_PAGE_BG_TEXT, 0, SCREEN_SIZE, FALSE,
-                                           HEAPID_TAIL(context->heapId));
+    CGearArt_BufferBezel(arc, context->heapId);
     CGearPages_LoadBezelColours(pages, arc);
-    pages->art = CGearArt_Load(arc, context->heapId);
+    CGearTheme_Read(pages->bezelColours, theme);
+
+    // The page's art: its characters are where the page before put them for its loading screen
+    pages->art = CGearArt_Read(arc, CGEAR_ART_HOME + pages->shown, context->heapId);
     context->art = pages->art;
-    GFL_ArcToolFree(arc);
-    context->nextChar = BEZEL_TILES;
+    CGearArt_LoadTiles(pages->art, CGEAR_BG_ART, CGEAR_PAGE_ART_FIRST_CHAR);
+    CGearArt_GetColours(pages->art, pages->artColours, theme);
+    DC_FlushRange(pages->artColours, sizeof(pages->artColours));
+    CGearArt_Put(pages->art, CGEAR_BG_ART, CGEAR_PAGE_ART_FIRST_CHAR, CGEAR_ROW_ART, 0, 0, 0, 0, pages->art->width,
+                 pages->art->height);
+    context->nextChar = CGEAR_PAGE_ART_FIRST_CHAR + pages->art->tileCount - 1;
 
     // The grid, the whole BG
-    grid = CGearPage_AllocChars(context, CGearArt_GetPiece(context->art, CGEAR_ART_GRID)->tileCount);
-    CGearArt_LoadTiles(context->art, CGEAR_ART_GRID, CGEAR_PAGE_BG_GRID, grid);
-    CGearArt_LoadPalette(context->art, CGEAR_ART_GRID, CGEAR_PAGE_BG_GRID, CGEAR_PAGE_ROW_GRID);
-    CGearArt_Put(context->art, CGEAR_ART_GRID, CGEAR_PAGE_BG_GRID, grid, CGEAR_PAGE_ROW_GRID, 0, 0, 0, 0, 32, 32);
-    GFL_BGSysLoadScr(CGEAR_PAGE_BG_GRID);
-    CGearArt_LoadPalette(context->art, CGEAR_ART_TEXT, CGEAR_PAGE_BG_TEXT, CGEAR_PAGE_ROW_TEXT);
+    grid = CGearArt_Read(arc, CGEAR_ART_GRID, HEAPID_TAIL(context->heapId));
+    gridChar = CGearPage_AllocChars(context, grid->tileCount - 1);
+    CGearArt_LoadTiles(grid, CGEAR_BG_BACK, gridChar);
+    // Its colours from the piece, in main RAM: a DMA can't read the stack (DTCM)
+    CGearTheme_Apply(grid->colours, grid->paletteCount, theme);
+    GFL_BGSysUploadStdPalette(CGEAR_BG_BACK, grid->colours, CGEAR_PALETTE_SIZE,
+                              CGEAR_PAGE_ROW_GRID * CGEAR_PALETTE_SIZE);
+    CGearArt_Put(grid, CGEAR_BG_BACK, gridChar, CGEAR_PAGE_ROW_GRID, 0, 0, 0, 0, 32, 32);
+    GFL_HeapFree(grid);
 }
 
 static void CGearPages_InitText(CGearPageContext *context) {
@@ -230,7 +250,7 @@ static void CGearPages_InitText(CGearPageContext *context) {
 }
 
 // The actors: a unit drawn on the touch screen, and a palette resource (the icons' banks, rows 0 to 2) that each
-// actor's proxy moves to its own row
+// actor's proxy moves to its own row. The OBJs show from the VBlank that shows the page
 static void CGearPages_InitActors(CGearPages *pages) {
     CGearPageContext *context = &pages->context;
     ArcTool *arc = GFL_ArcSysCreateFileHandle(ARCID_POKEICON, context->heapId);
@@ -240,7 +260,35 @@ static void CGearPages_InitActors(CGearPages *pages) {
     ClActUnit_SetRenderer(context->unit, pages->renderer);
     context->palette = ClActSys_LoadPlttEx(arc, PokeIcon_GetPaletteFile(), CLACT_VRAM_SUB, 0, context->heapId);
     GFL_ArcToolFree(arc);
-    GFL_BGSysSetBGEnabledB(GX_PLANEMASK_OBJ, TRUE);
+}
+
+// Once the page has drawn everything, its screens go in the next VBlank, which shows it (CGearPages_Show)
+static void CGearPages_CheckReady(CGearPages *pages) {
+    if (pages->ready) {
+        return;
+    }
+    if (pages->shown == CGEAR_PAGE_PARTY && !CGearParty_IsReady(pages->page)) {
+        return;
+    }
+    pages->ready = TRUE;
+    CGearScreens_Hold(FALSE);
+}
+
+// Shows the page, in the first VBlank after it loaded: the art's colours, the BGs and OBJs; its screens, queued while
+// it loaded, follow in the same VBlank. Until then the bezel and the loading screen stay as the page before left them
+static void CGearPages_Show(TCB *tcb, void *data) {
+    CGearPages *pages = data;
+
+    if (pages->visible || !pages->ready) {
+        return;
+    }
+    GXS_LoadBGPltt(pages->artColours, CGEAR_ROW_ART * CGEAR_PALETTE_SIZE,
+                   pages->art->paletteCount * CGEAR_PALETTE_SIZE);
+    G2S_BlendNone();
+    GFL_BGSysSetBGPriority(CGEAR_BG_ART, CGEAR_ART_PRIORITY_PAGE);
+    GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG0 | GX_PLANEMASK_BG1 | GX_PLANEMASK_BG2 | GX_PLANEMASK_BG3 |
+                            GX_PLANEMASK_OBJ);
+    pages->visible = TRUE;
 }
 
 CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 page) {
@@ -256,22 +304,29 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
     context->heapId = HEAPID_FIELD_MENU;
     pages->settings = CGearSettings_GetFromGameData(context->gameData);
     pages->lastVBlank = OS_GetVBlankCount();
+    context->arc = GFL_ArcSysCreateFileHandle(ARCID_C_GEAR, context->heapId);
+    // The screens wait for the page to be ready, so that the loading screen stays until then
+    CGearScreens_Hold(TRUE);
     CGearPages_InitBG(pages);
     CGearPages_InitText(context);
     CGearPages_InitActors(pages);
 
+    // The clock and the date over the art; the status icons on the bezel's BG on DexNav, whose OBJ rows its icons
+    // take, OBJs on Party
     MI_CpuFill8(&setup, 0, sizeof(CGearBarsSetup));
     setup.gameData = context->gameData;
     setup.font = MsgBGPrinter_GetFont(Field_GetMsgBGSys(GSYS_GetField(context->gsys)));
     setup.art = context->art;
-    setup.bg = CGEAR_PAGE_BG_ART;
-    setup.statusRow = CGEAR_PAGE_ROW_STATUS;
-    setup.tabRow = CGEAR_PAGE_ROW_TABS;
-    setup.iconBg = CGEAR_PAGE_BG_TEXT;
+    setup.firstChar = CGearPage_AllocChars(context, CGEAR_BARS_CHARS);
     setup.iconRow = CGEAR_PAGE_ROW_ICONS;
-    setup.firstChar = CGearPage_AllocChars(context, CGEAR_BARS_CHARS_MAX);
-    setup.iconFirstChar = CGearPage_AllocChars(context, CGEAR_BARS_ICON_CHARS);
-    setup.page = page;
+    if (page == CGEAR_PAGE_DEXNAV) {
+        setup.iconFirstChar = CGearPage_AllocChars(context, CGEAR_BARS_ICON_CHARS);
+    } else {
+        setup.iconsOnObj = TRUE;
+        setup.iconRow = CGEAR_PARTY_OBJ_ROW_ICONS;
+        setup.unit = context->unit;
+        setup.palette = context->palette;
+    }
     pages->bars = CGearBars_Create(&setup, context->heapId);
     // The bars' small font, for the page's text too
     context->font = CGearBars_GetFont(pages->bars);
@@ -281,16 +336,25 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
     } else {
         pages->page = CGearParty_Create(context);
     }
-    GFL_BGSysLoadScr(CGEAR_PAGE_BG_TEXT);
-    GFL_BGSysLoadScr(CGEAR_PAGE_BG_ART);
-    GFL_BGSysLoadScr(CGEAR_PAGE_BG_CURSOR);
+
+    CGearScreens_Queue(CGEAR_BG_BEZEL);
+    CGearScreens_Queue(CGEAR_BG_LAYER);
+    CGearScreens_Queue(CGEAR_BG_ART);
+    CGearScreens_Queue(CGEAR_BG_BACK);
+    pages->showTcb = GFL_VBlankTCBAdd(CGearPages_Show, pages, 0);
+    CGearPages_CheckReady(pages);
     return pages;
 }
 
 void CGearPages_Free(CGearPages *pages) {
     CGearPageContext *context = &pages->context;
+    BOOL change = FieldSubscreen_IsCGearPageChange(pages->subscreen);
     int bg;
 
+    GFL_TCBRemove(pages->showTcb);
+    if (pages->swap != NULL) {
+        CGearSwap_Free(pages->swap);
+    }
     if (pages->shown == CGEAR_PAGE_DEXNAV) {
         CGearDexnav_Free(pages->page);
     } else {
@@ -304,10 +368,18 @@ void CGearPages_Free(CGearPages *pages) {
     GFL_StrBufFree(context->format);
     GFL_WordSetSystemFree(context->wordSet);
     GFL_MsgDataFree(context->msgData);
-    GFL_HeapFree(pages->art);
-    G2S_BlendNone();
-    for (bg = CGEAR_PAGE_BG_TEXT; bg <= CGEAR_PAGE_BG_GRID; bg++) {
-        GFL_BGSysSetBGEnabled(bg, FALSE);
+    if (pages->art != NULL) {
+        GFL_HeapFree(pages->art);
+    }
+    GFL_ArcToolFree(context->arc);
+    // Changing pages, the bezel and the loading screen stay on the screen for the next page
+    if (!change) {
+        G2S_BlendNone();
+    }
+    for (bg = CGEAR_BG_BEZEL; bg <= CGEAR_BG_BACK; bg++) {
+        if (!change) {
+            GFL_BGSysSetBGEnabled(bg, FALSE);
+        }
         GFL_BGSysReleaseBG(bg);
     }
     GFL_HeapFree(pages);
@@ -320,8 +392,8 @@ static void CGearPages_ScrollGrid(CGearPages *pages) {
     pages->scrollFrames += (u8)(vblank - pages->lastVBlank);
     pages->lastVBlank = vblank;
     while (pages->scrollFrames >= GRID_SCROLL_FRAMES) {
-        GFL_BGSysMoveBGReq(CGEAR_PAGE_BG_GRID, BG_MOVE_RIGHT, 1);
-        GFL_BGSysMoveBGReq(CGEAR_PAGE_BG_GRID, BG_MOVE_DOWN, 1);
+        GFL_BGSysMoveBGReq(CGEAR_BG_BACK, BG_MOVE_RIGHT, 1);
+        GFL_BGSysMoveBGReq(CGEAR_BG_BACK, BG_MOVE_DOWN, 1);
         pages->scrollFrames -= GRID_SCROLL_FRAMES;
     }
 }
@@ -345,7 +417,20 @@ static void CGearPages_SetDark(CGearPages *pages, BOOL dark) {
 void CGearPages_Update(CGearPages *pages, BOOL active) {
     int tab;
 
-    CGearPages_SetDark(pages, !active);
+    // Leaving for another page: nothing changes on the screen once the loading screen is asked for, and once it
+    // shows the field's touch screen changes the page
+    if (pages->swap != NULL) {
+        if (CGearSwap_IsShown(pages->swap) && FieldSubscreen_IsReady(pages->subscreen)) {
+            FieldSubscreen_ChangeCGearPage(pages->subscreen);
+        }
+        return;
+    }
+    if (!pages->ready) {
+        // Still drawing behind the loading screen: no touches yet
+        active = FALSE;
+    } else if (pages->visible) {
+        CGearPages_SetDark(pages, !active);
+    }
     CGearPages_ScrollGrid(pages);
     CGearBars_Update(pages->bars);
     if (pages->shown == CGEAR_PAGE_DEXNAV) {
@@ -353,14 +438,18 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
     } else {
         pages->requested = CGearParty_Update(pages->page, active && !pages->requested, &pages->request);
     }
-    if (!active || pages->requested || !FieldSubscreen_IsReady(pages->subscreen)) {
+    CGearPages_CheckReady(pages);
+    if (!active || pages->requested || !pages->visible || !FieldSubscreen_IsReady(pages->subscreen)) {
         return;
     }
     tab = CGearBars_GetTouchedTab();
     if (tab >= 0 && tab != pages->shown) {
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
         pages->settings->page = tab;
-        FieldSubscreen_ReqChange(pages->subscreen, FLD_SUBSCREEN_ID_DEFAULT);
+        // The page's art makes room for the next page's: nothing draws on it any more
+        GFL_HeapFree(pages->art);
+        pages->art = NULL;
+        pages->swap = CGearSwap_Create(pages->context.arc, tab, pages->bezelColours, pages->context.heapId);
     }
 }
 
@@ -373,7 +462,7 @@ GameEvent *CGearPages_CheckEvent(CGearPages *pages, BOOL enabled) {
     }
     pages->requested = FALSE;
     field = GSYS_GetField(pages->context.gsys);
-    if (!enabled || field == NULL) {
+    if (!enabled || field == NULL || pages->swap != NULL) {
         return NULL;
     }
     if (PaperWhite2_CGearEvent_CanOpen(pages->context.gsys, pages->request.appId)) {

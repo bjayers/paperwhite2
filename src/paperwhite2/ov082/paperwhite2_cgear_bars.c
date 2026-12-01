@@ -5,15 +5,18 @@
 #include "gfl/bg_sys.h"
 #include "gfl/bmp.h"
 #include "gfl/clact.h"
+#include "gfl/gx_layers.h"
 #include "gfl/heap.h"
 #include "gfl/msg.h"
 #include "gfl/rtc_cache.h"
 #include "gfl/str.h"
+#include "gfl/tcb.h"
 #include "gfl/touchpanel.h"
 #include "nitro/gx.h"
 #include "nitro/mi.h"
 #include "nitro/os.h"
 #include "nitro/rtc.h"
+#include "nnsys/g2d.h"
 #include "paperwhite2/cgear_bars.h"
 #include "paperwhite2/weather_groups.h"
 #include "system/app_menu_common.h"
@@ -25,14 +28,20 @@
 #include "system/wordset.h"
 #include "text/system/dexnav.h"
 
-// Paper White 2: the C-Gear's art, canvases and bars, which every page shows. See include/paperwhite2/cgear_bars.h
+// Paper White 2: the C-Gear's art, canvases, bars and page changes, which every page shares. See
+// include/paperwhite2/cgear_bars.h
 
 // The art member's header: its magic, version and piece count, then each piece's offset
 #define ART_HEADER_SIZE 8
-#define PIECE_HEADER_SIZE (4 + 16 * 2)
+#define PIECE_HEADER_SIZE 8
 
 #define SCREEN_FLIPS 0xc00
 #define SCREEN_TILE 0x3ff
+#define SCREEN_PALETTE_SHIFT 12
+
+// The C-Gear's bezel's screen, and its colours' indices that the theme copies: its highlight, main and shade tones
+#define C_GEAR_BEZEL_SCREEN 9
+static const u8 sThemeIndices[CGEAR_THEME_COUNT] = { 1, 2, 8 };
 
 // The Area tab's icons (tools/paperwhite2/pokedex_area.py, paperwhite2_pokedex_info_area.c): ARCID_POKEDEX_GRA's
 // member, its rows' colours, each icon's row and the icons' tiles (32 by 16 each, a 32 by 16 OBJ's order), the
@@ -52,7 +61,7 @@
 #define STATUS_ICON_COUNT 3
 static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 80, 113, 146 };
 #define STATUS_ICON_Y 4
-// The icons' canvas on the pages, columns 10 to 22 of the bar
+// The icons' canvas on the bezel's BG, columns 10 to 22 of the bar
 #define ICON_CANVAS_X 10
 #define ICON_CANVAS_WIDTH 13
 // The type icons' cells for the sub engine's 32 KB 1D mapping: a 32 by 16 OBJ CGEAR_ICON_OBJ_LEFT left of its actor
@@ -60,22 +69,23 @@ static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 80, 113, 146 };
 #define TYPE_ICON_MAPPING_32K 0
 #define TYPE_ICON_CELL_TOP 8
 
-// The time and the date: their canvases over the status bar's art (columns), and the text's place in them (pixels;
-// its box from y 7, the small font CGEAR_FONT_DROP lower)
+// The time and the date: their canvases over the art, rows 1 and 2 (columns), and the text's place in them (pixels;
+// its box from the screen's y 7, the small font CGEAR_FONT_DROP lower)
+#define CLOCK_CANVAS_Y 1
+#define CLOCK_CANVAS_HEIGHT 2
 #define TIME_CANVAS_X 4
 #define TIME_CANVAS_WIDTH 6
 #define TIME_TEXT_X 8
 #define DATE_CANVAS_X 23
 #define DATE_CANVAS_WIDTH 6
 #define DATE_TEXT_X 6
-#define STATUS_TEXT_Y (7 + CGEAR_FONT_DROP)
+#define STATUS_TEXT_Y (7 + CGEAR_FONT_DROP - CLOCK_CANVAS_Y * 8)
 #define STATUS_TEXT_COLOR PRINT_COLOR(CGEAR_TEXT_LETTER, CGEAR_TEXT_SHADOW, 0)
 // The words the time and the date fill in
 #define BARS_WORDS 2
 #define BARS_WORD_LENGTH 16
 
-// The tab bar's tabs, their columns, the last one's end the next's start; and their touch areas
-static const u8 sTabColumns[CGEAR_TAB_COUNT + 1] = { 2, 9, 16, 23, 30 };
+// The tab bar's touch areas
 // clang-format off
 static const TouchRect sTabRects[] = {
     { 168, 191, 16, 71 }, { 168, 191, 72, 127 }, { 168, 191, 128, 183 }, { 168, 191, 184, 239 },
@@ -114,50 +124,132 @@ struct CGearBars {
     u8 shownDay;
 };
 
-// ------------------------------------------------------------------------------------------------ The art
+struct CGearSwap {
+    CGearArtPiece *loading;
+    CGearArtPiece *art;
+    u32 artFirstChar;
+    u16 artColours[CGEAR_ART_PALETTES_MAX * 16];
+    u16 loadingColours[CGEAR_LOADING_PALETTES_MAX * 16];
+    TCB *tcb;
+    BOOL shown;
+};
 
-void *CGearArt_Load(ArcTool *arc, HeapID heapId) {
-    return GFL_ArcToolReadHeapNew(arc, CGEAR_ART_MEMBER, heapId);
-}
+// The screens held back while a page loads behind the loading screen (CGearScreens_Hold), BGs 4 to 7
+static u8 sScreensHeld;
+static u8 sScreensPending;
 
-const CGearArtPiece *CGearArt_GetPiece(const void *art, u32 piece) {
-    const u32 *offsets = (const u32 *)((const u8 *)art + ART_HEADER_SIZE);
+// ------------------------------------------------------------------------------------------------ Screens
 
-    return (const CGearArtPiece *)((const u8 *)art + offsets[piece]);
-}
-
-// A piece's tile 1, after its map
-static const u8 *CGearArt_GetTiles(const CGearArtPiece *piece) {
-    u32 offset = (PIECE_HEADER_SIZE + piece->width * piece->height * 2 + 3) & ~3;
-
-    return (const u8 *)piece + offset + CGEAR_TILE_SIZE;
-}
-
-void CGearArt_LoadTiles(const void *art, u32 piece, u8 bg, u32 firstChar) {
-    const CGearArtPiece *data = CGearArt_GetPiece(art, piece);
-
-    if (data->tileCount != 0) {
-        GFL_BGSysLoadChar(bg, CGearArt_GetTiles(data), data->tileCount * CGEAR_TILE_SIZE, firstChar);
+void CGearScreens_Queue(u32 bg) {
+    if (sScreensHeld) {
+        sScreensPending |= 1 << (bg - CGEAR_BG_BEZEL);
+    } else {
+        GFL_BGSysQueueScrLoad(bg);
     }
 }
 
-void CGearArt_LoadPalette(const void *art, u32 piece, u8 bg, u32 row) {
-    GFL_BGSysUploadStdPalette(bg, CGearArt_GetPiece(art, piece)->colours, CGEAR_PALETTE_SIZE, row * CGEAR_PALETTE_SIZE);
+void CGearScreens_Hold(BOOL held) {
+    u32 bg;
+
+    sScreensHeld = held;
+    if (held) {
+        return;
+    }
+    for (bg = CGEAR_BG_BEZEL; bg <= CGEAR_BG_BACK; bg++) {
+        if (sScreensPending & 1 << (bg - CGEAR_BG_BEZEL)) {
+            GFL_BGSysQueueScrLoad(bg);
+        }
+    }
+    sScreensPending = 0;
 }
 
-void CGearArt_Put(const void *art, u32 piece, u8 bg, u32 firstChar, u32 row, u32 x, u32 y, u32 srcX, u32 srcY,
+// ------------------------------------------------------------------------------------------------ The art
+
+CGearArtPiece *CGearArt_Read(ArcTool *arc, u32 piece, HeapID heapId) {
+    u32 offsets[CGEAR_ART_COUNT + 1];
+    CGearArtPiece *data;
+
+    GFL_ArcToolReadRange(arc, CGEAR_ART_MEMBER, ART_HEADER_SIZE, sizeof(u32) * CGEAR_ART_COUNT, offsets);
+    offsets[CGEAR_ART_COUNT] = GFL_ArcToolGetDataLength(arc, CGEAR_ART_MEMBER);
+    data = GFL_HeapAllocate(heapId, offsets[piece + 1] - offsets[piece], FALSE, "paperwhite2_cgear_bars.c", __LINE__);
+    GFL_ArcToolReadRange(arc, CGEAR_ART_MEMBER, offsets[piece], offsets[piece + 1] - offsets[piece], data);
+    return data;
+}
+
+const u16 *CGearArt_GetMap(const CGearArtPiece *piece) {
+    return &piece->colours[piece->paletteCount * 16];
+}
+
+// A piece's tile 0, after its map
+static const u8 *CGearArt_GetTiles(const CGearArtPiece *piece) {
+    u32 offset =
+        (PIECE_HEADER_SIZE + piece->paletteCount * CGEAR_PALETTE_SIZE + piece->width * piece->height * 2 + 3) & ~3;
+
+    return (const u8 *)piece + offset;
+}
+
+// A piece's size in bytes
+static u32 CGearArt_GetSize(const CGearArtPiece *piece) {
+    return CGearArt_GetTiles(piece) - (const u8 *)piece + piece->tileCount * CGEAR_TILE_SIZE;
+}
+
+void CGearArt_LoadTiles(const CGearArtPiece *piece, u8 bg, u32 firstChar) {
+    if (piece->tileCount > 1) {
+        GFL_BGSysLoadChar(bg, CGearArt_GetTiles(piece) + CGEAR_TILE_SIZE, (piece->tileCount - 1) * CGEAR_TILE_SIZE,
+                          firstChar);
+    }
+}
+
+void CGearArt_GetColours(const CGearArtPiece *piece, u16 *colours, const u16 *theme) {
+    MI_CpuCopy16(piece->colours, colours, piece->paletteCount * CGEAR_PALETTE_SIZE);
+    if (theme != NULL) {
+        CGearTheme_Apply(colours, piece->paletteCount, theme);
+    }
+}
+
+void CGearArt_Put(const CGearArtPiece *piece, u8 bg, u32 firstChar, u32 row, u32 x, u32 y, u32 srcX, u32 srcY,
                   u32 width, u32 height) {
-    const CGearArtPiece *data = CGearArt_GetPiece(art, piece);
+    const u16 *map = CGearArt_GetMap(piece);
     u32 i, j;
 
     for (j = 0; j < height; j++) {
         for (i = 0; i < width; i++) {
-            u16 cell = data->map[(srcY + j) * data->width + srcX + i];
+            u16 cell = map[(srcY + j) * piece->width + srcX + i];
 
             if ((cell & SCREEN_TILE) != 0) {
                 GFL_BGSysSetScrTile(bg, x + i, y + j,
-                                    ((cell & SCREEN_TILE) - 1 + firstChar) | (cell & SCREEN_FLIPS) | row << 12);
+                                    ((cell & SCREEN_TILE) - 1 + firstChar) | (cell & SCREEN_FLIPS) |
+                                        (row + (cell >> SCREEN_PALETTE_SHIFT)) << SCREEN_PALETTE_SHIFT);
             }
+        }
+    }
+}
+
+void CGearArt_BufferBezel(ArcTool *arc, HeapID heapId) {
+    void *file = GFL_ArcToolReadHeapNew(arc, C_GEAR_BEZEL_SCREEN, HEAPID_TAIL(heapId));
+    NNSG2dScreenData *bezel;
+
+    NNS_G2dGetUnpackedScreenData(file, &bezel);
+    GFL_BGSysBufferScrDefault(CGEAR_BG_BEZEL, bezel->rawData, bezel->szByte);
+    GFL_HeapFree(file);
+}
+
+// ------------------------------------------------------------------------------------------------ The theme
+
+void CGearTheme_Read(const u16 *bezelColours, u16 *theme) {
+    u32 i;
+
+    for (i = 0; i < CGEAR_THEME_COUNT; i++) {
+        theme[i] = bezelColours[sThemeIndices[i]];
+    }
+}
+
+void CGearTheme_Apply(u16 *colours, u32 count, const u16 *theme) {
+    u32 i, j;
+
+    for (i = 0; i < count; i++) {
+        for (j = 0; j < CGEAR_THEME_COUNT; j++) {
+            colours[i * 16 + CGEAR_THEME_FIRST + j] = theme[j];
         }
     }
 }
@@ -183,9 +275,8 @@ void CGearCanvas_Free(CGearCanvas *canvas) {
     GFL_BitmapFree(canvas->bitmap);
 }
 
-void CGearCanvas_SetArt(CGearCanvas *canvas, const void *art, u32 piece, u32 artX, u32 artY, u32 row) {
+void CGearCanvas_SetArt(CGearCanvas *canvas, const CGearArtPiece *art, u32 artX, u32 artY, u32 row) {
     canvas->art = art;
-    canvas->artPiece = piece;
     canvas->artX = artX;
     canvas->artY = artY;
     canvas->row = row;
@@ -211,15 +302,16 @@ static void CGearCanvas_CopyTile(u8 *dest, const u8 *src, u16 cell) {
     }
 }
 
-// A piece's cell into a tile of a bitmap's pixels, blank where the piece is clear
-static void CGearCanvas_CopyCell(u8 *dest, const CGearArtPiece *piece, u32 x, u32 y) {
-    u16 cell = piece->map[y * piece->width + x];
+// A piece's cell into a tile of a bitmap's pixels, blank where the piece is clear; returns the cell's palette
+static u32 CGearCanvas_CopyCell(u8 *dest, const CGearArtPiece *piece, u32 x, u32 y) {
+    u16 cell = CGearArt_GetMap(piece)[y * piece->width + x];
 
     if ((cell & SCREEN_TILE) == 0) {
         MI_CpuFill8(dest, 0, CGEAR_TILE_SIZE);
-    } else {
-        CGearCanvas_CopyTile(dest, CGearArt_GetTiles(piece) + ((cell & SCREEN_TILE) - 1) * CGEAR_TILE_SIZE, cell);
+        return 0;
     }
+    CGearCanvas_CopyTile(dest, CGearArt_GetTiles(piece) + (cell & SCREEN_TILE) * CGEAR_TILE_SIZE, cell);
+    return cell >> SCREEN_PALETTE_SHIFT;
 }
 
 void CGearCanvas_Clear(CGearCanvas *canvas) {
@@ -233,8 +325,10 @@ void CGearCanvas_Clear(CGearCanvas *canvas) {
     }
     for (j = 0; j < canvas->height; j++) {
         for (i = 0; i < canvas->width; i++) {
-            CGearCanvas_CopyCell(&pixels[(j * canvas->width + i) * CGEAR_TILE_SIZE],
-                                 CGearArt_GetPiece(canvas->art, canvas->artPiece), canvas->artX + i, canvas->artY + j);
+            u32 index = j * canvas->width + i;
+
+            canvas->cellRows[index] +=
+                CGearCanvas_CopyCell(&pixels[index * CGEAR_TILE_SIZE], canvas->art, canvas->artX + i, canvas->artY + j);
         }
     }
 }
@@ -264,15 +358,15 @@ void CGearCanvas_DrawImage(CGearCanvas *canvas, const void *tiles, u32 widthTile
     }
 }
 
-void CGearCanvas_DrawPiece(CGearCanvas *canvas, u32 piece, u32 srcX, u32 srcY, u32 width, u32 height, int x, int y,
-                           u32 row, HeapID heapId) {
-    const CGearArtPiece *data = CGearArt_GetPiece(canvas->art, piece);
-    u8 *tiles = GFL_HeapAllocate(heapId, width * height * CGEAR_TILE_SIZE, FALSE, "paperwhite2_cgear_bars.c", __LINE__);
+void CGearCanvas_DrawPiece(CGearCanvas *canvas, const CGearArtPiece *piece, u32 srcX, u32 srcY, u32 width, u32 height,
+                           int x, int y, u32 row, HeapID heapId) {
+    u8 *tiles = GFL_HeapAllocate(HEAPID_TAIL(heapId), width * height * CGEAR_TILE_SIZE, FALSE,
+                                 "paperwhite2_cgear_bars.c", __LINE__);
     u32 i, j;
 
     for (j = 0; j < height; j++) {
         for (i = 0; i < width; i++) {
-            CGearCanvas_CopyCell(&tiles[(j * width + i) * CGEAR_TILE_SIZE], data, srcX + i, srcY + j);
+            CGearCanvas_CopyCell(&tiles[(j * width + i) * CGEAR_TILE_SIZE], piece, srcX + i, srcY + j);
         }
     }
     CGearCanvas_DrawImage(canvas, tiles, width, height, x, y, row, heapId);
@@ -293,7 +387,7 @@ void CGearCanvas_Flush(CGearCanvas *canvas) {
             u32 index = j * canvas->width + i;
 
             GFL_BGSysSetScrTile(canvas->bg, canvas->x + i, canvas->y + j,
-                                (canvas->firstChar + index) | canvas->cellRows[index] << 12);
+                                (canvas->firstChar + index) | canvas->cellRows[index] << SCREEN_PALETTE_SHIFT);
         }
     }
 }
@@ -311,34 +405,6 @@ void CGearBars_GetConditions(GameData *gameData, u8 *season, u8 *period, u8 *wea
         if (sWeatherGroupWeathers[i] & WEATHER_BIT(weather)) {
             *weatherGroup = i;
             break;
-        }
-    }
-}
-
-// The tab bar with the page's tab lit: each tab's columns from the art's bottom half where it is the page's
-static void CGearBars_PutTabs(CGearBars *bars) {
-    const CGearBarsSetup *setup = &bars->setup;
-    u32 tab;
-
-    CGearArt_Put(setup->art, CGEAR_ART_TAB_BAR, setup->bg, setup->firstChar + CGEAR_BARS_CHARS_MAX / 2, setup->tabRow,
-                 0, CGEAR_TAB_BAR_Y, 0, 0, 32, CGEAR_BAR_HEIGHT);
-    for (tab = 0; tab < CGEAR_TAB_COUNT; tab++) {
-        const CGearArtPiece *piece = CGearArt_GetPiece(setup->art, CGEAR_ART_TAB_BAR);
-        u32 x, y;
-
-        if (tab != setup->page) {
-            continue;
-        }
-        for (y = 0; y < CGEAR_BAR_HEIGHT; y++) {
-            for (x = sTabColumns[tab]; x < sTabColumns[tab + 1]; x++) {
-                u16 cell = piece->map[(CGEAR_BAR_HEIGHT + y) * piece->width + x];
-
-                if ((cell & SCREEN_TILE) != 0) {
-                    GFL_BGSysSetScrTile(setup->bg, x, CGEAR_TAB_BAR_Y + y,
-                                        ((cell & SCREEN_TILE) - 1 + setup->firstChar + CGEAR_BARS_CHARS_MAX / 2) |
-                                            (cell & SCREEN_FLIPS) | setup->tabRow << 12);
-                }
-            }
         }
     }
 }
@@ -410,7 +476,7 @@ static void CGearBars_UpdateIcons(CGearBars *bars, GameData *gameData, BOOL forc
                                   bars->setup.iconRow + rows[icons[i]], bars->heapId);
         }
         CGearCanvas_Flush(&bars->icons);
-        GFL_BGSysQueueScrLoad(bars->setup.iconBg);
+        CGearScreens_Queue(CGEAR_BG_BEZEL);
     }
 }
 
@@ -435,7 +501,6 @@ static void CGearBars_DrawClock(CGearBars *bars, const RTCDate *date, const RTCT
 
 CGearBars *CGearBars_Create(const CGearBarsSetup *setup, HeapID heapId) {
     CGearBars *bars = GFL_HeapAllocate(heapId, sizeof(CGearBars), TRUE, "paperwhite2_cgear_bars.c", __LINE__);
-    u32 iconChar;
 
     bars->setup = *setup;
     bars->heapId = heapId;
@@ -448,23 +513,13 @@ CGearBars *CGearBars_Create(const CGearBarsSetup *setup, HeapID heapId) {
     bars->shownMinute = 0xff;
     bars->shownDay = 0xff;
 
-    // The art: the status bar's tiles first, then the time's and the date's canvases over it, and the tab bar's tiles
-    // from the second half
-    CGearArt_LoadTiles(setup->art, CGEAR_ART_STATUS_BAR, setup->bg, setup->firstChar);
-    CGearArt_LoadPalette(setup->art, CGEAR_ART_STATUS_BAR, setup->bg, setup->statusRow);
-    CGearArt_Put(setup->art, CGEAR_ART_STATUS_BAR, setup->bg, setup->firstChar, setup->statusRow, 0, CGEAR_STATUS_BAR_Y,
-                 0, 0, 32, CGEAR_BAR_HEIGHT);
-    iconChar = setup->firstChar + CGearArt_GetPiece(setup->art, CGEAR_ART_STATUS_BAR)->tileCount;
-    CGearCanvas_Init(&bars->time, setup->bg, TIME_CANVAS_X, CGEAR_STATUS_BAR_Y, TIME_CANVAS_WIDTH, CGEAR_BAR_HEIGHT,
-                     iconChar, setup->statusRow, heapId);
-    CGearCanvas_SetArt(&bars->time, setup->art, CGEAR_ART_STATUS_BAR, TIME_CANVAS_X, 0, setup->statusRow);
-    iconChar += TIME_CANVAS_WIDTH * CGEAR_BAR_HEIGHT;
-    CGearCanvas_Init(&bars->date, setup->bg, DATE_CANVAS_X, CGEAR_STATUS_BAR_Y, DATE_CANVAS_WIDTH, CGEAR_BAR_HEIGHT,
-                     iconChar, setup->statusRow, heapId);
-    CGearCanvas_SetArt(&bars->date, setup->art, CGEAR_ART_STATUS_BAR, DATE_CANVAS_X, 0, setup->statusRow);
-    CGearArt_LoadTiles(setup->art, CGEAR_ART_TAB_BAR, setup->bg, setup->firstChar + CGEAR_BARS_CHARS_MAX / 2);
-    CGearArt_LoadPalette(setup->art, CGEAR_ART_TAB_BAR, setup->bg, setup->tabRow);
-    CGearBars_PutTabs(bars);
+    // The time's and the date's canvases over the art
+    CGearCanvas_Init(&bars->time, CGEAR_BG_ART, TIME_CANVAS_X, CLOCK_CANVAS_Y, TIME_CANVAS_WIDTH, CLOCK_CANVAS_HEIGHT,
+                     setup->firstChar, CGEAR_ROW_ART, heapId);
+    CGearCanvas_SetArt(&bars->time, setup->art, TIME_CANVAS_X, CLOCK_CANVAS_Y, CGEAR_ROW_ART);
+    CGearCanvas_Init(&bars->date, CGEAR_BG_ART, DATE_CANVAS_X, CLOCK_CANVAS_Y, DATE_CANVAS_WIDTH, CLOCK_CANVAS_HEIGHT,
+                     setup->firstChar + TIME_CANVAS_WIDTH * CLOCK_CANVAS_HEIGHT, CGEAR_ROW_ART, heapId);
+    CGearCanvas_SetArt(&bars->date, setup->art, DATE_CANVAS_X, CLOCK_CANVAS_Y, CGEAR_ROW_ART);
 
     // The icons: their rows' colours, and their OBJs or canvas
     GFL_ArcSysReadRange(bars->iconHeader, ARCID_POKEDEX_GRA, AREA_ICONS_FILE, 0, AREA_ICON_TILES_OFFSET);
@@ -473,13 +528,12 @@ CGearBars *CGearBars_Create(const CGearBarsSetup *setup, HeapID heapId) {
         GXS_LoadOBJPltt(bars->iconHeader, setup->iconRow * CGEAR_PALETTE_SIZE, AREA_ICON_ROWS_OFFSET);
         CGearBars_CreateIconActors(bars);
     } else {
-        GFL_BGSysUploadStdPalette(setup->iconBg, bars->iconHeader, AREA_ICON_ROWS_OFFSET,
+        GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, bars->iconHeader, AREA_ICON_ROWS_OFFSET,
                                   setup->iconRow * CGEAR_PALETTE_SIZE);
-        CGearCanvas_Init(&bars->icons, setup->iconBg, ICON_CANVAS_X, CGEAR_STATUS_BAR_Y, ICON_CANVAS_WIDTH,
+        CGearCanvas_Init(&bars->icons, CGEAR_BG_BEZEL, ICON_CANVAS_X, CGEAR_STATUS_BAR_Y, ICON_CANVAS_WIDTH,
                          CGEAR_BAR_HEIGHT, setup->iconFirstChar, setup->iconRow, heapId);
     }
     CGearBars_Update(bars);
-    GFL_BGSysLoadScr(setup->bg);
     return bars;
 }
 
@@ -518,7 +572,7 @@ void CGearBars_Update(CGearBars *bars) {
         bars->shownMinute = time.minute;
         bars->shownDay = date.day;
         CGearBars_DrawClock(bars, &date, &time);
-        GFL_BGSysQueueScrLoad(bars->setup.bg);
+        CGearScreens_Queue(CGEAR_BG_ART);
     }
     CGearBars_UpdateIcons(bars, bars->setup.gameData, bars->shownIcons[0] == 0xff);
 }
@@ -530,4 +584,82 @@ int CGearBars_GetTouchedTab(void) {
         return -1;
     }
     return tab;
+}
+
+// ------------------------------------------------------------------------------------------------ Changing pages
+
+// Shows the loading screen and the next page's art, in one VBlank: their characters and colours, the screens, and
+// only the bezel's and the art's BGs
+static void CGearSwap_VBlank(TCB *tcb, void *data) {
+    CGearSwap *swap = data;
+
+    if (swap->shown) {
+        return;
+    }
+    if (swap->loading->tileCount > 1) {
+        GXS_LoadBG0Char(CGearArt_GetTiles(swap->loading) + CGEAR_TILE_SIZE, CGEAR_LOADING_FIRST_CHAR * CGEAR_TILE_SIZE,
+                        (swap->loading->tileCount - 1) * CGEAR_TILE_SIZE);
+    }
+    if (swap->art->tileCount > 1) {
+        GXS_LoadBG0Char(CGearArt_GetTiles(swap->art) + CGEAR_TILE_SIZE, swap->artFirstChar * CGEAR_TILE_SIZE,
+                        (swap->art->tileCount - 1) * CGEAR_TILE_SIZE);
+    }
+    GXS_LoadBGPltt(swap->artColours, CGEAR_ROW_ART * CGEAR_PALETTE_SIZE, swap->art->paletteCount * CGEAR_PALETTE_SIZE);
+    GXS_LoadBGPltt(swap->loadingColours, CGEAR_ROW_LOADING * CGEAR_PALETTE_SIZE,
+                   swap->loading->paletteCount * CGEAR_PALETTE_SIZE);
+    // The whole mask: what the system keeps of it can be out of date (the field clears it without the register)
+    GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG0 | GX_PLANEMASK_BG2);
+    G2S_BlendNone();
+    GFL_BGSysSetBGPriority(CGEAR_BG_ART, CGEAR_ART_PRIORITY_PAGE);
+    // The screens follow in this VBlank (GFL_BGSysUpdate, after the VBlank's tasks)
+    GFL_BGSysQueueScrLoad(CGEAR_BG_BEZEL);
+    GFL_BGSysQueueScrLoad(CGEAR_BG_ART);
+    swap->shown = TRUE;
+}
+
+CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours, HeapID heapId) {
+    CGearSwap *swap = GFL_HeapAllocate(heapId, sizeof(CGearSwap), TRUE, "paperwhite2_cgear_bars.c", __LINE__);
+    u16 theme[CGEAR_THEME_COUNT];
+    const u16 *map;
+    u16 *screen;
+    u32 i;
+
+    swap->loading = CGearArt_Read(arc, CGEAR_ART_LOADING, heapId);
+    swap->art = CGearArt_Read(arc, CGEAR_ART_HOME + nextPage, heapId);
+    swap->artFirstChar = nextPage == CGEAR_PAGE_HOME ? CGEAR_HOME_ART_FIRST_CHAR : CGEAR_PAGE_ART_FIRST_CHAR;
+    CGearTheme_Read(bezelColours, theme);
+    CGearArt_GetColours(swap->art, swap->artColours, theme);
+    CGearArt_GetColours(swap->loading, swap->loadingColours, theme);
+
+    // The bezel's BG: the bezel, and the loading screen in every cell the bezel leaves clear
+    CGearArt_BufferBezel(arc, heapId);
+    screen = GFL_BGSysIsScrHeapExists(CGEAR_BG_BEZEL);
+    map = CGearArt_GetMap(swap->loading);
+    for (i = 0; i < swap->loading->width * swap->loading->height; i++) {
+        if ((screen[i] & SCREEN_TILE) == 0 && (map[i] & SCREEN_TILE) != 0) {
+            screen[i] = ((map[i] & SCREEN_TILE) - 1 + CGEAR_LOADING_FIRST_CHAR) | (map[i] & SCREEN_FLIPS) |
+                        (CGEAR_ROW_LOADING + (map[i] >> SCREEN_PALETTE_SHIFT)) << SCREEN_PALETTE_SHIFT;
+        }
+    }
+    // The art's BG: the next page's art alone
+    GFL_BGSysFillScrArea(CGEAR_BG_ART, 0, 0, 0, 32, 32, 0);
+    CGearArt_Put(swap->art, CGEAR_BG_ART, swap->artFirstChar, CGEAR_ROW_ART, 0, 0, 0, 0, swap->art->width,
+                 swap->art->height);
+
+    DC_FlushRange(swap->loading, CGearArt_GetSize(swap->loading));
+    DC_FlushRange(swap->art, CGearArt_GetSize(swap->art));
+    DC_FlushRange(swap->artColours, sizeof(swap->artColours) + sizeof(swap->loadingColours));
+    swap->tcb = GFL_VBlankTCBAdd(CGearSwap_VBlank, swap, 0);
+    return swap;
+}
+
+BOOL CGearSwap_IsShown(CGearSwap *swap) {
+    return swap->shown;
+}
+
+void CGearSwap_Free(CGearSwap *swap) {
+    GFL_TCBRemove(swap->tcb);
+    GFL_HeapFree(swap->art);
+    GFL_HeapFree(swap->loading);
+    GFL_HeapFree(swap);
 }

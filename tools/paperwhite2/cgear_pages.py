@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 """The C-Gear's pages' art: packs res/paperwhite2/cgear/'s indexed PNGs into one member of the C-Gear's archive.
 
-The C-Gear's touch screen has pages (Home, DexNav, Party; src/ov079/c_gear_sw.c and src/paperwhite2/ov082/), each
-with a status bar at the top and a tab bar at the bottom. Their art is a piece per PNG, each one 16-color palette
-(color 0 transparent) drawn as 8 by 8 tiles: res/paperwhite2/cgear/README.md lists each piece with its size, its
-palette row and its tile budget. cgear_pictures.py's archive puts the member at PAGES_MEMBER (31), before the
-pictures. The editor's Graphics & Palettes lists the pieces on its Sprite sheets page (`list`, `check`).
+The C-Gear's touch screen has pages (Home, DexNav, Party; src/ov079/c_gear_sw.c and src/paperwhite2/ov082/). Each
+page's static art is one whole 256 by 192 picture (home_art.png, dexnav_art.png, party_art.png) with its own tab lit,
+shown under the bezel; loading.png shows while the touch screen changes pages. res/paperwhite2/cgear/README.md has the
+rules: the palette laid out in blocks of 16 colors (one block a tile, index 0 of a block transparent), the theme
+slots 13-15 the game fills from the bezel's colors, the text's colors 1 (letters) and 2 (shadow), and each piece's
+budget of different tiles. cgear_pictures.py's archive puts the member at PAGES_MEMBER (31), before the pictures. The
+editor's Graphics & Palettes lists the pieces on its Sprite sheets page (`list`, `check`).
 
     cgear_pages.py member OUT     # the packed member, for checking
-    cgear_pages.py tiles          # reads every piece and prints its tiles against its budget
+    cgear_pages.py tiles          # reads every piece and prints its tiles and palettes against its limits
     cgear_pages.py list           # the pieces as the editor's Sprite sheets page lists them (JSON)
     cgear_pages.py check PNG --piece NAME [--preview OUT]   # whether a PNG can be the piece (the editor's check)
 
-The member: "CGPG", the version, the piece count, then each piece's offset; a piece is its width and height in
-tiles, its tile count, its 16 colors, its map (a u16 a cell: the tile, 0 for none, with the screen's flip bits 10 and
-11), padded to 4 bytes, and its tiles (32 bytes each, tile 0 blank), each tile and its flips stored once.
+The member: "CGPG", the version (2), the piece count, then each piece's offset; a piece is its width and height in
+tiles, its tile count (with the blank tile 0), its palette count, its palettes (16 colors each), its map (a u16 a cell:
+the tile, 0 for none, with the screen's flip bits 10 and 11 and the palette in bits 12-15), padded to 4 bytes, and its
+tiles (32 bytes each, tile 0 blank), each tile and its flips stored once.
 """
 
 import argparse
@@ -30,40 +33,39 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 1
+VERSION = 2
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
+# The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
+# bezel's colors (CGEAR_THEME_FIRST); the text's letters and shadow (CGEAR_TEXT_LETTER, CGEAR_TEXT_SHADOW)
+THEME_SLOTS = (13, 14, 15)
+TEXT_SLOTS = (1, 2)
 
 # The pieces in the member's order (CGEAR_ART_* in include/paperwhite2/cgear_bars.h): file, width, height, the most
-# different tiles (a tile and its flips count once, the clear tile not at all), title and what it is. The sizes are
-# fixed: the code places each piece by its tiles. The budgets share the touch screen's BG characters (the README)
+# different tiles (a tile and its flips count once, the clear tile not at all), the most palettes, title and what it
+# is. The tile budgets are what the touch screen's BG characters leave each page (CGEAR_*_ART_TILES_MAX in
+# include/paperwhite2/cgear_bars.h; the README's "The limits")
 PIECES = [
-    ("status_bar.png", 256, 24, 60, "Status bar",
-     "Every page's top bar, under the time (x 40), the season, time of day and weather icons (x 80, 113, 146) and the "
-     "date (x 190), and under the bezel, which covers its ends: draw it to the screen's edges. Colors 15 and 14 are "
-     "the time's and the date's letters and shadow."),
-    ("tab_bar.png", 256, 48, 96, "Tab bar",
-     "Every page's bottom bar at y 168: the top half the tabs as they look when not shown, the bottom half the shown "
-     "tab's look, under the bezel, which covers its ends. Tabs: Home x 0-71, DexNav 72-127, Party 128-183, a fourth "
-     "(no page yet) 184-255; their touch areas are x 16-239."),
-    ("grid.png", 256, 256, 64, "Pages' grid",
+    ("home_art.png", 256, 192, 181, 4, "Home art",
+     "Home's whole page, Home's tab lit, under the bezel, over the C-Gear's rings and background picture, which show "
+     "where it is transparent (in an 8 by 8 cell the art touches, the picture is hidden and the rings show under it)."),
+    ("dexnav_art.png", 256, 192, 296, 4, "DexNav art",
+     "The DexNav page, DexNav's tab lit, under the bezel; the grid shows where it is transparent."),
+    ("party_art.png", 256, 192, 200, 4, "Party art",
+     "The Party page with its six slots' frames, Party's tab lit, under the bezel; the grid shows where it is "
+     "transparent."),
+    ("loading.png", 256, 192, 48, 2, "Loading",
+     "Shown over the page art while the touch screen changes pages: transparent where the page's art (its frame) "
+     "should show."),
+    ("grid.png", 256, 256, 64, 1, "Pages' grid",
      "The DexNav and Party pages' background, which drifts a pixel right and down every 4 frames and wraps: it must "
      "repeat across and down with a period that divides 256."),
-    ("dexnav_bar.png", 256, 24, 64, "DexNav info bar",
-     "The DexNav page's bar at y 24, under the area's name (from x 19) and the chosen Pokémon's ball, name, share "
-     "and levels, or with none chosen the chain (right-aligned to x 236); the text's letters at y 33-42."),
-    ("dexnav_methods.png", 256, 24, 64, "DexNav method bar",
-     "The DexNav page's bar at y 144, under the area's method icons (32 by 16 at y 148, from x 16, 40 apart, with "
-     "no gaps) and the star after the last (16 by 16)."),
-    ("dexnav_marks.png", 64, 32, 32, "DexNav marks",
+    ("dexnav_marks.png", 64, 32, 32, 1, "DexNav marks",
      "The cursor behind the chosen icon (32 by 32 at 0, 0), the arrows (8 by 16 at 32, 0 and 40, 0), the star "
      "disabled (16 by 16 at 32, 16), off (48, 0) and on (48, 16)."),
-    ("party_slot.png", 104, 40, 65, "Party slot",
-     "A Party page slot, at x 24 and 128, y 32, 72 and 112, under the icon (its art centred at the slot's 22, 13), "
-     "nickname (41, 7), HP bar (41, 19) and numbers (y 27). Keep 2 pixels clear at its edges, so that the slots part."),
-    ("text.png", 8, 8, 0, "Pages' text colors",
-     "Only its palette counts: 1 letters, 2 shadow, 3 dim letters, 4-6 the HP bar's green, yellow and red, 7 its "
-     "empty part, 8 and 9 a prestige level's gold and its shadow (the party list's)."),
+    ("game_colours.png", 8, 8, 0, 1, "Game colors",
+     "Only its palette counts: the game's own colors, drawn over the art in a palette row of their own: 1-4 the "
+     "Party HP bar's green, yellow, red and empty part, 5 and 6 a prestige level's gold letters and black shadow."),
 ]
 
 
@@ -84,39 +86,75 @@ def flips(tile):
     return [(tile, 0), (across, 0x400), (down, 0x800), (both, 0xC00)]
 
 
-def pack_piece(piece, path=None):
-    """A piece's bytes in the member, and its tile count."""
-    name, width, height, max_tiles = piece[:4]
-    path = path or ART / name
-    png_width, png_height, pixels, colors = read_indexed_png(path)
+def analyse(piece, path=None):
+    """A piece's tiles, map and palettes, or an ArtError naming what breaks a rule (with the cells' places)."""
+    name, width, height, max_tiles, max_palettes = piece[:5]
+    path = Path(path or ART / name)
+    try:
+        png_width, png_height, pixels, colors = read_indexed_png(path)
+    except ValueError:
+        raise ArtError(f"{path.name}: must be an indexed PNG") from None
     if (png_width, png_height) != (width, height):
         raise ArtError(f"{path.name}: must be {width} by {height}, not {png_width} by {png_height}")
-    if max(pixels) >= 16:
-        raise ArtError(f"{path.name}: must use palette indices 0-15 only (16 colors, 0 transparent)")
-    palette = [to_555(c) for c in (list(colors) + [(0, 0, 0)] * 16)[:16]]
+    used_palettes = (max(pixels) // 16 + 1) if pixels else 1
+    if used_palettes > max_palettes:
+        raise ArtError(f"{path.name}: uses palette index {max(pixels)}, in palette {used_palettes} (indices "
+                       f"{(used_palettes - 1) * 16}-{used_palettes * 16 - 1}); {max_palettes} palette"
+                       f"{'s' if max_palettes > 1 else ''} of 16 at most (indices 0-{max_palettes * 16 - 1})")
+    palettes = max(used_palettes, 1)
+    colors = list(colors) + [(0, 0, 0)] * (palettes * 16)
+    palette = [to_555(c) for c in colors[:palettes * 16]]
     blank = (0,) * 64
     found = {blank: 0}
     tiles = [blank]
     cells = []
+    mixed = []
+    # Where each different tile is first, for the message over the budget
+    places = [None]
     for ty in range(height // 8):
         for tx in range(width // 8):
-            tile = tuple(pixels[(ty * 8 + y) * width + tx * 8 + x] for y in range(8) for x in range(8))
+            raw = [pixels[(ty * 8 + y) * width + tx * 8 + x] for y in range(8) for x in range(8)]
+            blocks = {v // 16 for v in raw if v % 16}
+            if len(blocks) > 1:
+                mixed.append(f"({tx * 8}, {ty * 8}) palettes {sorted(b + 1 for b in blocks)}")
+                cells.append(0)
+                continue
+            block = blocks.pop() if blocks else 0
+            tile = tuple(v % 16 for v in raw)
             for oriented, flip in flips(tile):
                 if oriented in found:
-                    cells.append(found[oriented] | (flip if found[oriented] else 0))
+                    cells.append(found[oriented] | (flip if found[oriented] else 0) |
+                                 (block << 12 if found[oriented] else 0))
                     break
             else:
                 found[tile] = len(tiles)
                 tiles.append(tile)
-                cells.append(len(tiles) - 1)
+                places.append(f"({tx * 8}, {ty * 8})")
+                cells.append(len(tiles) - 1 | block << 12)
+    if mixed:
+        shown = ", ".join(mixed[:12]) + (f" and {len(mixed) - 12} more" if len(mixed) > 12 else "")
+        raise ArtError(f"{path.name}: {len(mixed)} tiles (8 by 8) mix colors of different palettes; each tile must "
+                       f"use one palette's colors (a block of 16 indices): the tiles at {shown}")
     if len(tiles) - 1 > max_tiles:
-        raise ArtError(f"{path.name}: {len(tiles) - 1} different tiles, {max_tiles} at most")
-    data = struct.pack("<BBH16H", width // 8, height // 8, len(tiles), *palette)
+        extra = places[max_tiles + 1:]
+        shown = ", ".join(extra[:12]) + (f" and {len(extra) - 12} more" if len(extra) > 12 else "")
+        raise ArtError(f"{path.name}: {len(tiles) - 1} different tiles, {max_tiles} at most (a tile and its flips "
+                       f"count once, a transparent tile not at all); the tiles past the budget, reading across from "
+                       f"the top left, first appear at {shown}")
+    return tiles, cells, palette, palettes
+
+
+def pack_piece(piece, path=None):
+    """A piece's bytes in the member, its tile count and its palette count."""
+    width, height = piece[1], piece[2]
+    tiles, cells, palette, palettes = analyse(piece, path)
+    data = struct.pack("<BBHBBH", width // 8, height // 8, len(tiles), palettes, 0, 0)
+    data += struct.pack(f"<{len(palette)}H", *palette)
     data += struct.pack(f"<{len(cells)}H", *cells)
     data += b"\0" * (-len(data) % 4)
     for tile in tiles:
         data += bytes(tile[i] | tile[i + 1] << 4 for i in range(0, 64, 2))
-    return data, len(tiles) - 1
+    return data, len(tiles) - 1, palettes
 
 
 def member():
@@ -132,24 +170,30 @@ def member():
 
 def sheets():
     """The pieces as the editor's Sprite sheets page lists them."""
-    return [{"name": f"cgear_{name[:-4]}", "title": f"C-Gear: {title}", "path": f"res/paperwhite2/cgear/{name}",
-             "tool": TOOL, "toolArgs": ["--piece", name[:-4]], "width": width, "height": height,
-             "description": f"{about} At most {limit} different tiles (a tile and its flips count once)."}
-            for name, width, height, limit, title, about in PIECES]
+    out = []
+    for name, width, height, limit, palettes, title, about in PIECES:
+        rules = (f" At most {limit} different tiles (a tile and its flips count once) and {palettes} palette"
+                 f"{'s' if palettes > 1 else ''} of 16 colors (index 0 of each transparent, each tile in one palette)")
+        if name.endswith("_art.png") or name in ("loading.png", "grid.png", "dexnav_marks.png"):
+            rules += "; colors 13-15 of each palette are the theme's, filled from the bezel's colors"
+        if name.endswith("_art.png"):
+            rules += "; colors 1 and 2 are the text's letters and shadow"
+        out.append({"name": f"cgear_{name[:-4]}", "title": f"C-Gear: {title}", "path": f"res/paperwhite2/cgear/{name}",
+                    "tool": TOOL, "toolArgs": ["--piece", name[:-4]], "width": width, "height": height,
+                    "description": about + (rules + "." if limit else "")})
+    return out
 
 
 def check(png, piece_name, preview):
     piece = next((p for p in PIECES if p[0] == f"{piece_name}.png"), None)
     if piece is None:
         raise ArtError(f"no piece {piece_name}")
-    try:
-        _, tiles = pack_piece(piece, png)
-    except ValueError:
-        raise ArtError("the PNG must be indexed, colors 0-15 with 0 transparent") from None
+    _, tiles, palettes = pack_piece(piece, png)
     if preview is not None:
         width, height, pixels, colors = read_indexed_png(png)
-        preview.write_bytes(write_indexed_png(width, height, bytes(pixels), (list(colors) + [(0, 0, 0)] * 16)[:16]))
-    print(f"{piece[4]}: {tiles} of {piece[3]} tiles; it packs")
+        preview.write_bytes(write_indexed_png(width, height, bytes(pixels),
+                                              (list(colors) + [(0, 0, 0)] * 256)[:max(16, palettes * 16)]))
+    print(f"{piece[5]}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes; it packs")
 
 
 def main():
@@ -172,7 +216,8 @@ def main():
             check(args.png, args.piece, args.preview)
         else:
             for piece in PIECES:
-                print(f"{piece[0]}: {pack_piece(piece)[1]} of {piece[3]} tiles")
+                _, tiles, palettes = pack_piece(piece)
+                print(f"{piece[0]}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes")
     except (ArtError, ValueError) as error:
         sys.exit(f"cgear_pages.py: {error}")
 

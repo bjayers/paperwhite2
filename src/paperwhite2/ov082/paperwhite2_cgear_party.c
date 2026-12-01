@@ -22,31 +22,43 @@
 #include "text/system/dexnav.h"
 
 // Paper White 2: the C-Gear's Party page: a slot for each party Pokémon with its icon, nickname, level, HP bar and HP;
-// touching one opens its summary. The level is the one the party list shows, a prestige level in its gold and black
-// (paperwhite2/prestige.h). See include/paperwhite2/cgear_pages.h
+// touching one opens its summary. The slots' frames are the page's art; the nickname, level and HP are drawn into the
+// art in its text colours, the HP bar and a prestige level (the party list's gold and black, paperwhite2/prestige.h)
+// over it on the bezel's BG in the game's colours. See include/paperwhite2/cgear_pages.h
 
 #define SLOT_COUNT 6
 #define SLOT_WIDTH_TILES 13
 #define SLOT_HEIGHT_TILES 5
-// Each slot's top left corner (pixels): two columns, three rows, its art 104 by 40 (the placeholder's hexagon 100 by 36
-// inside it, so that 4 pixels part the slots each way)
+// Each slot's top left corner (pixels): two columns, three rows, 104 by 40 (the art's frame inside it)
 static const u8 sSlotX[SLOT_COUNT] = { 24, 128, 24, 128, 24, 128 };
 static const u8 sSlotY[SLOT_COUNT] = { 32, 32, 72, 72, 112, 112 };
-// The text's canvas from the slot's third column to its end, and the places in it (pixels; the slot's are 16 more
-// across), after the mockup in the small font: the nickname right of the icon, the HP bar under it, and the level
-// under the icon with the HP right-aligned under the bar. The text's y is its box's, the small font CGEAR_FONT_DROP
-// lower
-#define TEXT_COLUMN 2
-#define TEXT_WIDTH_TILES (SLOT_WIDTH_TILES - TEXT_COLUMN)
-#define NAME_X 25
+// The canvases of a slot (tiles from its corner) and the places in them (pixels), after the mockup in the small font:
+// the nickname right of the icon, the HP bar under it, and the level under the icon with the HP right-aligned under the
+// bar. The text's y is its box's, the small font CGEAR_FONT_DROP lower. Over the art: the nickname's canvas, columns
+// 5-12 of rows 0-2 (the name from the slot's 41, 7), and the line's, columns 2-11 of rows 3-4 (the level from 16, 27,
+// the HP right-aligned to 89). On the bezel's BG in the game's colours: the HP bar's, columns 5-11 of row 2 (the bar
+// at 41, 19, 48 by 3), and a prestige level's, columns 2-6 of rows 3-4
+#define NAME_COLUMN 5
+#define NAME_WIDTH 8
+#define NAME_HEIGHT 3
+#define NAME_X 1
 #define NAME_Y (5 + CGEAR_FONT_DROP)
-#define HP_BAR_X 25
-#define HP_BAR_Y 19
+#define LINE_COLUMN 2
+#define LINE_ROW 3
+#define LINE_WIDTH 10
+#define LINE_HEIGHT 2
+#define LEVEL_X 0
+#define LEVEL_Y (25 + CGEAR_FONT_DROP - LINE_ROW * 8)
+#define HP_RIGHT_X 73
+#define HP_COLUMN 5
+#define HP_ROW 2
+#define HP_WIDTH 7
+#define HP_BAR_X 1
+#define HP_BAR_Y 3
 #define HP_BAR_WIDTH 48
 #define HP_BAR_HEIGHT 3
-#define LEVEL_X 0
-#define LEVEL_Y (25 + CGEAR_FONT_DROP)
-#define HP_RIGHT_X 73
+#define PRESTIGE_WIDTH 5
+#define SLOT_CHARS (NAME_WIDTH * NAME_HEIGHT + LINE_WIDTH * LINE_HEIGHT + HP_WIDTH + PRESTIGE_WIDTH * LINE_HEIGHT)
 // The icon's center, from the slot's corner: its art centred there (CGearPage_CentreIcon)
 #define ICON_CENTER_X 22
 #define ICON_CENTER_Y 13
@@ -72,15 +84,20 @@ typedef struct {
 struct CGearParty {
     CGearPageContext *context;
     PokeParty *party;
-    CGearCanvas canvases[SLOT_COUNT];
+    CGearCanvas names[SLOT_COUNT];
+    CGearCanvas lines[SLOT_COUNT];
+    CGearCanvas hpBars[SLOT_COUNT];
+    CGearCanvas prestige[SLOT_COUNT];
     CGearPartyShown shown[SLOT_COUNT];
     ClActor *icons[SLOT_COUNT];
     u32 iconChars;
     u32 iconCells;
     u16 iconColours[SLOT_COUNT][ICON_BATTLE_COLOURS];
     u8 count;
-    // The next slot whose icon to load, one a frame so that the page's first frame doesn't read every icon
+    // The next slot whose icon to load and the next to draw, one a frame each so that no frame reads every icon or
+    // prints every slot's text (the small font reads its letters from the file)
     u8 nextIcon;
+    u8 nextDraw;
     u8 frame;
     u8 frameWait;
     u8 refreshWait;
@@ -127,30 +144,44 @@ static void CGearParty_ShowFrame(CGearParty *party) {
 
 static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
     CGearPageContext *context = party->context;
-    CGearCanvas *canvas = &party->canvases[slot];
+    CGearCanvas *name = &party->names[slot];
+    CGearCanvas *line = &party->lines[slot];
+    CGearCanvas *hpBar = &party->hpBars[slot];
+    CGearCanvas *prestige = &party->prestige[slot];
     CGearPartyShown *shown = &party->shown[slot];
 
-    CGearCanvas_Clear(canvas);
+    CGearCanvas_Clear(name);
+    CGearCanvas_Clear(line);
+    CGearCanvas_Clear(hpBar);
+    CGearCanvas_Clear(prestige);
     loadPokemonNicknameToStrbuf(context->wordSet, 0, pkm);
-    CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_Name), NAME_X, NAME_Y,
+    CGearCanvas_Print(name, context->font, CGearPage_Format(context, Dexnav_Text_Name), NAME_X, NAME_Y,
                       CGEAR_TEXT_COLOR, FALSE);
     if (!shown->egg) {
         u32 filled = shown->maxHp != 0 ? (shown->hp * HP_BAR_WIDTH + shown->maxHp - 1) / shown->maxHp : 0;
-        u8 colour = shown->hp * 2 > shown->maxHp   ? CGEAR_TEXT_HP_GREEN
-                    : shown->hp * 5 > shown->maxHp ? CGEAR_TEXT_HP_YELLOW
-                                                   : CGEAR_TEXT_HP_RED;
+        u8 colour = shown->hp * 2 > shown->maxHp   ? CGEAR_GAME_HP_GREEN
+                    : shown->hp * 5 > shown->maxHp ? CGEAR_GAME_HP_YELLOW
+                                                   : CGEAR_GAME_HP_RED;
 
-        CGearCanvas_Fill(canvas, HP_BAR_X, HP_BAR_Y, HP_BAR_WIDTH, HP_BAR_HEIGHT, CGEAR_TEXT_HP_EMPTY);
-        CGearCanvas_Fill(canvas, HP_BAR_X, HP_BAR_Y, filled, HP_BAR_HEIGHT, colour);
+        CGearCanvas_Fill(hpBar, HP_BAR_X, HP_BAR_Y, HP_BAR_WIDTH, HP_BAR_HEIGHT, CGEAR_GAME_HP_EMPTY);
+        CGearCanvas_Fill(hpBar, HP_BAR_X, HP_BAR_Y, filled, HP_BAR_HEIGHT, colour);
         WordSetNumber(context->wordSet, 0, shown->level, 3, NUM_PAD_NONE, TRUE);
-        CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_CGearPartyLevel), LEVEL_X,
-                          LEVEL_Y, shown->prestige ? CGEAR_TEXT_PRESTIGE_COLOR : CGEAR_TEXT_COLOR, FALSE);
+        if (shown->prestige) {
+            CGearCanvas_Print(prestige, context->font, CGearPage_Format(context, Dexnav_Text_CGearPartyLevel), LEVEL_X,
+                              LEVEL_Y, CGEAR_GAME_PRESTIGE_COLOR, FALSE);
+        } else {
+            CGearCanvas_Print(line, context->font, CGearPage_Format(context, Dexnav_Text_CGearPartyLevel), LEVEL_X,
+                              LEVEL_Y, CGEAR_TEXT_COLOR, FALSE);
+        }
         WordSetNumber(context->wordSet, 0, shown->hp, 3, NUM_PAD_NONE, TRUE);
         WordSetNumber(context->wordSet, 1, shown->maxHp, 3, NUM_PAD_NONE, TRUE);
-        CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_CGearHp), HP_RIGHT_X, LEVEL_Y,
+        CGearCanvas_Print(line, context->font, CGearPage_Format(context, Dexnav_Text_CGearHp), HP_RIGHT_X, LEVEL_Y,
                           CGEAR_TEXT_COLOR, TRUE);
     }
-    CGearCanvas_Flush(canvas);
+    CGearCanvas_Flush(name);
+    CGearCanvas_Flush(line);
+    CGearCanvas_Flush(hpBar);
+    CGearCanvas_Flush(prestige);
 }
 
 // Reads what a slot shows; TRUE if it changed since it was drawn
@@ -178,7 +209,7 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
         GFL_HeapAllocate(context->heapId, sizeof(CGearParty), TRUE, "paperwhite2_cgear_party.c", __LINE__);
     ArcTool *arc = GFL_ArcSysCreateFileHandle(ARCID_POKEICON, context->heapId);
     ClActorSetup setup;
-    u32 slotChar;
+    CGearArtPiece *gameColours;
     u32 i;
 
     party->context = context;
@@ -189,20 +220,31 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
     GFL_ArcToolFree(arc);
     party->iconChars = ClActSys_AllocChars(SLOT_COUNT * ICON_SIZE, CLACT_VRAM_SUB, context->heapId);
 
-    slotChar = CGearPage_AllocChars(context, CGearArt_GetPiece(context->art, CGEAR_ART_PARTY_SLOT)->tileCount);
-    CGearArt_LoadTiles(context->art, CGEAR_ART_PARTY_SLOT, CGEAR_PAGE_BG_ART, slotChar);
-    CGearArt_LoadPalette(context->art, CGEAR_ART_PARTY_SLOT, CGEAR_PAGE_BG_ART, CGEAR_PAGE_ROW_ART);
+    gameColours = CGearArt_Read(context->arc, CGEAR_ART_GAME_COLOURS, HEAPID_TAIL(context->heapId));
+    GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, gameColours->colours, CGEAR_PALETTE_SIZE,
+                              CGEAR_PAGE_ROW_GAME * CGEAR_PALETTE_SIZE);
+    GFL_HeapFree(gameColours);
     MI_CpuFill8(&setup, 0, sizeof(ClActorSetup));
     setup.bgPriority = 1;
     for (i = 0; i < party->count; i++) {
         PartyPkm *pkm = PokeParty_GetPkm(party->party, i);
+        u32 x = sSlotX[i] / 8;
+        u32 y = sSlotY[i] / 8;
+        u32 slotChar = CGearPage_AllocChars(context, SLOT_CHARS);
 
-        CGearArt_Put(context->art, CGEAR_ART_PARTY_SLOT, CGEAR_PAGE_BG_ART, slotChar, CGEAR_PAGE_ROW_ART, sSlotX[i] / 8,
-                     sSlotY[i] / 8, 0, 0, SLOT_WIDTH_TILES, SLOT_HEIGHT_TILES);
-        CGearCanvas_Init(&party->canvases[i], CGEAR_PAGE_BG_TEXT, sSlotX[i] / 8 + TEXT_COLUMN, sSlotY[i] / 8,
-                         TEXT_WIDTH_TILES, SLOT_HEIGHT_TILES,
-                         CGearPage_AllocChars(context, TEXT_WIDTH_TILES * SLOT_HEIGHT_TILES), CGEAR_PAGE_ROW_TEXT,
-                         context->heapId);
+        CGearCanvas_Init(&party->names[i], CGEAR_BG_ART, x + NAME_COLUMN, y, NAME_WIDTH, NAME_HEIGHT, slotChar,
+                         CGEAR_ROW_ART, context->heapId);
+        CGearCanvas_SetArt(&party->names[i], context->art, x + NAME_COLUMN, y, CGEAR_ROW_ART);
+        slotChar += NAME_WIDTH * NAME_HEIGHT;
+        CGearCanvas_Init(&party->lines[i], CGEAR_BG_ART, x + LINE_COLUMN, y + LINE_ROW, LINE_WIDTH, LINE_HEIGHT,
+                         slotChar, CGEAR_ROW_ART, context->heapId);
+        CGearCanvas_SetArt(&party->lines[i], context->art, x + LINE_COLUMN, y + LINE_ROW, CGEAR_ROW_ART);
+        slotChar += LINE_WIDTH * LINE_HEIGHT;
+        CGearCanvas_Init(&party->hpBars[i], CGEAR_BG_BEZEL, x + HP_COLUMN, y + HP_ROW, HP_WIDTH, 1, slotChar,
+                         CGEAR_PAGE_ROW_GAME, context->heapId);
+        slotChar += HP_WIDTH;
+        CGearCanvas_Init(&party->prestige[i], CGEAR_BG_BEZEL, x + LINE_COLUMN, y + LINE_ROW, PRESTIGE_WIDTH,
+                         LINE_HEIGHT, slotChar, CGEAR_PAGE_ROW_GAME, context->heapId);
         setup.x = sSlotX[i] + ICON_CENTER_X - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_LEFT;
         setup.y = sSlotY[i] + ICON_CENTER_Y - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_TOP;
         party->icons[i] = ClActor_Create(context->unit, party->iconChars, context->palette, party->iconCells, &setup,
@@ -210,7 +252,6 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
         ClActor_SetAutoAnim(party->icons[i], FALSE);
         ClActor_SetVisible(party->icons[i], FALSE);
         CGearParty_ReadSlot(party, i, pkm);
-        CGearParty_DrawSlot(party, i, pkm);
     }
     CGearParty_ShowFrame(party);
     return party;
@@ -221,11 +262,18 @@ void CGearParty_Free(CGearParty *party) {
 
     for (i = 0; i < party->count; i++) {
         ClActor_Delete(party->icons[i]);
-        CGearCanvas_Free(&party->canvases[i]);
+        CGearCanvas_Free(&party->prestige[i]);
+        CGearCanvas_Free(&party->hpBars[i]);
+        CGearCanvas_Free(&party->lines[i]);
+        CGearCanvas_Free(&party->names[i]);
     }
     ClActSys_FreeChars(party->iconChars);
     ClActSys_FreeCellAnims(party->iconCells);
     GFL_HeapFree(party);
+}
+
+BOOL CGearParty_IsReady(CGearParty *party) {
+    return party->nextDraw >= party->count;
 }
 
 BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request) {
@@ -242,6 +290,13 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
     if (party->nextIcon < party->count) {
         CGearParty_LoadIcon(party, party->nextIcon, PokeParty_GetPkm(party->party, party->nextIcon));
         party->nextIcon++;
+    }
+    if (party->nextDraw < party->count) {
+        CGearParty_DrawSlot(party, party->nextDraw, PokeParty_GetPkm(party->party, party->nextDraw));
+        party->nextDraw++;
+        CGearScreens_Queue(CGEAR_BG_ART);
+        CGearScreens_Queue(CGEAR_BG_BEZEL);
+        return FALSE;
     }
     if (++party->frameWait >= ICON_FRAME_TIME) {
         party->frameWait = 0;
@@ -268,7 +323,8 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
             }
         }
         if (changed) {
-            GFL_BGSysQueueScrLoad(CGEAR_PAGE_BG_TEXT);
+            CGearScreens_Queue(CGEAR_BG_ART);
+            CGearScreens_Queue(CGEAR_BG_BEZEL);
         }
     }
     if (!active) {

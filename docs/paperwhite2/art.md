@@ -30,8 +30,9 @@ scrolls up while it shows the screen (below).
 | `pokedex_info_moves` | `pokedex_gra/140.pal`, `141.png`/`142.nscr` (new members) | The same on Moves (palette row 8): the tab strip and the sets' bar only, the rows and track drawn by the page over it; the source is `res/paperwhite2/pokedex_art/info_moves.png` |
 | `pokedex_move_panel` | `pokedex_gra/143.pal`, `144.png`/`145.nscr` (new members) | The top screen's move panel, opened from Moves (`paperwhite2_pokedex_move_panel.c`): main BG 1 in palette row 6, beside the head bar's and the text's tiles, so only about 65 different tiles fit (45 used); the art behind the text is copied into the text's windows. The source is `res/paperwhite2/pokedex_art/move_panel.png` |
 
-The C-Gear's pages' art (`res/paperwhite2/cgear/`, README there) is not a target: its pieces are small indexed PNGs
-that the build packs whole (`tools/paperwhite2/cgear_pages.py`), listed on the editor's Sprite sheets page.
+The C-Gear's pages' art (`res/paperwhite2/cgear/`, README there) is not a target: each page is one whole indexed
+PNG with its palettes laid out in blocks of 16 (fixed theme and text slots), which the build packs as it is
+(`tools/paperwhite2/cgear_pages.py`), listed on the editor's Sprite sheets page.
 
 Another screen is a new entry: its palette, its sheet and screen files, the depth and the limits, all from the code
 that loads it.

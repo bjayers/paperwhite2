@@ -6,19 +6,23 @@
 #include "gfl/clact.h"
 #include "struct_decls.h"
 
-// Paper White 2: what every page of the C-Gear shares (docs/paperwhite2/plugins.md, C-Gear): its art, canvases of
-// BG tiles to draw text and icons on, and the bars, the status bar at the top (the time, the season, time of day and
-// weather icons, the date) and the tab bar at the bottom. The code is src/paperwhite2/ov082/paperwhite2_cgear_bars.c,
-// compiled into the pages' overlay (82) and, for Home, into the C-Gear's own (79) by
-// src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c: the two overlays share one place in memory and never load
-// together, so each has its copy, Home's under the names CGEAR_BARS_HOME gives it, so that the link has each name once
+// Paper White 2: what every page of the C-Gear shares (docs/paperwhite2/plugins.md, C-Gear): the touch screen's
+// layout, the art (each page's whole picture, res/paperwhite2/cgear/), canvases of BG tiles to draw text and icons on,
+// the status bar's clock, date and icons and the tabs, and the loading screen that shows while the pages change. The
+// code is src/paperwhite2/ov082/paperwhite2_cgear_bars.c, compiled into the pages' overlay (82) and, for Home, into the
+// C-Gear's own (79) by src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c: the two overlays share one place in memory
+// and never load together, so each has its copy, Home's under the names CGEAR_BARS_HOME gives it, so that the link has
+// each name once
 
 #ifdef CGEAR_BARS_HOME
-#define CGearArt_Load CGearHomeArt_Load
-#define CGearArt_GetPiece CGearHomeArt_GetPiece
+#define CGearArt_Read CGearHomeArt_Read
+#define CGearArt_GetMap CGearHomeArt_GetMap
 #define CGearArt_LoadTiles CGearHomeArt_LoadTiles
-#define CGearArt_LoadPalette CGearHomeArt_LoadPalette
+#define CGearArt_GetColours CGearHomeArt_GetColours
 #define CGearArt_Put CGearHomeArt_Put
+#define CGearArt_BufferBezel CGearHomeArt_BufferBezel
+#define CGearTheme_Read CGearHomeTheme_Read
+#define CGearTheme_Apply CGearHomeTheme_Apply
 #define CGearCanvas_Init CGearHomeCanvas_Init
 #define CGearCanvas_Free CGearHomeCanvas_Free
 #define CGearCanvas_SetArt CGearHomeCanvas_SetArt
@@ -34,33 +38,41 @@
 #define CGearBars_GetTouchedTab CGearHomeBars_GetTouchedTab
 #define CGearBars_GetConditions CGearHomeBars_GetConditions
 #define CGearBars_GetFont CGearHomeBars_GetFont
+#define CGearScreens_Queue CGearHomeScreens_Queue
+#define CGearScreens_Hold CGearHomeScreens_Hold
+#define CGearSwap_Create CGearHomeSwap_Create
+#define CGearSwap_IsShown CGearHomeSwap_IsShown
+#define CGearSwap_Free CGearHomeSwap_Free
 #endif
 
 // The C-Gear's archive's member with the pages' art, before the background pictures
 // (tools/paperwhite2/cgear_pages.py)
 #define CGEAR_ART_MEMBER 31
 
-// The art's pieces, each a PNG of res/paperwhite2/cgear/ (its README has each one's place, palette and limits)
+// The art's pieces, each a PNG of res/paperwhite2/cgear/ (its README has each one's place, palettes and limits): the
+// pages' whole pictures first, in the pages' order
 enum {
-    CGEAR_ART_STATUS_BAR,
-    CGEAR_ART_TAB_BAR,
+    CGEAR_ART_HOME,
+    CGEAR_ART_DEXNAV,
+    CGEAR_ART_PARTY,
+    CGEAR_ART_LOADING,
     CGEAR_ART_GRID,
-    CGEAR_ART_DEXNAV_BAR,
-    CGEAR_ART_DEXNAV_METHODS,
     CGEAR_ART_DEXNAV_MARKS,
-    CGEAR_ART_PARTY_SLOT,
-    CGEAR_ART_TEXT,
+    CGEAR_ART_GAME_COLOURS,
     CGEAR_ART_COUNT,
 };
 
-// A piece: its size in tiles, its tile count without the blank tile 0, its colours, then its map, a cell's tile with
-// the screen's flip bits (0 where the piece is clear); its tiles follow, from tile 1, after the map padded to 4 bytes
+// A piece: its size in tiles, its tile count with the blank tile 0, its palettes (16 colours each), then its map, a
+// cell's tile with the screen's flip bits and its palette (0 where the piece is clear); its tiles follow, from the
+// blank tile 0, after the map padded to 4 bytes
 typedef struct {
     u8 width;
     u8 height;
     u16 tileCount;
-    u16 colours[16];
-    u16 map[];
+    u8 paletteCount;
+    u8 unused;
+    u16 unused2;
+    u16 colours[];
 } CGearArtPiece;
 
 // The pages, in the tabs' order, and the tab bar's tabs (the last one has no page yet)
@@ -71,6 +83,54 @@ enum {
     CGEAR_PAGE_COUNT,
 };
 #define CGEAR_TAB_COUNT 4
+
+// ------------------------------------------------------------------------------------------------ The layout
+// Every page has the same layers (res/paperwhite2/cgear/README.md, "How it is layered"), so that the bezel and the
+// art stay on the screen while the pages change:
+// - the bezel's BG (the sub engine's BG0, priority 0, screen 0x7000): the bezel, and on DexNav and Party the icons
+//   and the game's own colours (HP bars, a prestige level); the loading screen while the pages change;
+// - the art's BG (BG2, screen 0x6800): the page's art with its text drawn in; on Home under the picture (priority 2),
+//   with the C-Gear's rings, on the pages priority 1;
+// - BG1 (screen 0x7800): Home's background picture (its characters from 0x4000), the DexNav's cursor;
+// - BG3 (screen 0x6000): Home's vignette, the pages' grid.
+#define CGEAR_BG_BEZEL 4
+#define CGEAR_BG_LAYER 5
+#define CGEAR_BG_ART 6
+#define CGEAR_BG_BACK 7
+#define CGEAR_ART_PRIORITY_HOME 2
+#define CGEAR_ART_PRIORITY_PAGE 1
+
+// The BG characters (32 KB of BG VRAM, 768 tiles before the four screens). The bezel's are the C-Gear's first, on
+// every page. The loading screen takes CGEAR_LOADING_TILES_MAX from CGEAR_LOADING_FIRST_CHAR while the pages change.
+// Home has the C-Gear's characters (CGEAR_HOME_SHEET_TILES), its art and its canvases up to 512, the picture from 512.
+// The pages have their art from the bezel's end and their own characters around the loading screen's
+#define CGEAR_BEZEL_TILES 40
+#define CGEAR_CHARS_MAX 768
+#define CGEAR_LOADING_FIRST_CHAR 512
+#define CGEAR_LOADING_TILES_MAX 48
+#define CGEAR_HOME_SHEET_TILES 307
+#define CGEAR_HOME_ART_FIRST_CHAR CGEAR_HOME_SHEET_TILES
+#define CGEAR_HOME_ART_TILES_MAX 181
+#define CGEAR_PAGE_ART_FIRST_CHAR CGEAR_BEZEL_TILES
+#define CGEAR_DEXNAV_ART_TILES_MAX 296
+#define CGEAR_PARTY_ART_TILES_MAX 200
+
+// The BG palette rows every page keeps the same: the bezel's, the art's (CGEAR_ART_PALETTES_MAX), the loading
+// screen's (while the pages change)
+#define CGEAR_ROW_BEZEL 0
+#define CGEAR_ROW_ART 4
+#define CGEAR_ART_PALETTES_MAX 4
+#define CGEAR_ROW_LOADING 14
+#define CGEAR_LOADING_PALETTES_MAX 2
+
+// The theme's colours: in every palette of the art, the loading screen, the grid and the marks, colours 13 to 15 are
+// the bezel's 1, 2 and 8 as the skin and the gender show it (its highlight, main and shade tones)
+#define CGEAR_THEME_FIRST 13
+#define CGEAR_THEME_COUNT 3
+
+// The text's colours, the art's own: colour 1 is the letters' and 2 their shadow, in every palette of the art
+#define CGEAR_TEXT_LETTER 1
+#define CGEAR_TEXT_SHADOW 2
 
 // The bars, in tiles
 #define CGEAR_STATUS_BAR_Y 0
@@ -83,9 +143,6 @@ enum {
 #define CGEAR_ICON_OBJ_LEFT 11
 #define CGEAR_ICON_OBJ_TOP 16
 
-// The tiles a canvas can have: the whole touch screen
-#define CGEAR_CANVAS_CELLS_MAX (32 * 24)
-
 #define CGEAR_TILE_SIZE 0x20
 #define CGEAR_PALETTE_SIZE 0x20
 
@@ -95,39 +152,50 @@ enum {
 // y it is printed at is 2 lower than the text's box (each layout's *_TEXT_Y, NAME_Y and LEVEL_Y add this)
 #define CGEAR_FONT_DROP 2
 
-// The text's colours: in the text piece's palette on the pages' text BG, and the same indices in the status bar's
-// palette, whose time and date are drawn on its art
-#define CGEAR_TEXT_LETTER 15
-#define CGEAR_TEXT_SHADOW 14
+// Queues a BG's screen for the next VBlank, or while the screens are held (a page loading behind the loading screen)
+// keeps it for when they no longer are
+void CGearScreens_Queue(u32 bg);
+void CGearScreens_Hold(BOOL held);
 
-void *CGearArt_Load(ArcTool *arc, HeapID heapId);
-const CGearArtPiece *CGearArt_GetPiece(const void *art, u32 piece);
-// Sends a piece's tiles to a BG from firstChar (its tile 1 at firstChar), and its colours to a palette row
-void CGearArt_LoadTiles(const void *art, u32 piece, u8 bg, u32 firstChar);
-void CGearArt_LoadPalette(const void *art, u32 piece, u8 bg, u32 row);
+// Reads a piece of the art into the heap, from the C-Gear's archive
+CGearArtPiece *CGearArt_Read(ArcTool *arc, u32 piece, HeapID heapId);
+const u16 *CGearArt_GetMap(const CGearArtPiece *piece);
+// Sends a piece's tiles to a BG from firstChar (its tile 1 at firstChar)
+void CGearArt_LoadTiles(const CGearArtPiece *piece, u8 bg, u32 firstChar);
+// Copies a piece's palettes to colours, with the theme's colours in its slots (theme NULL: as drawn)
+void CGearArt_GetColours(const CGearArtPiece *piece, u16 *colours, const u16 *theme);
 // Writes a rectangle of a piece's cells, width by height from its cell srcX, srcY, into the BG's screen buffer at x, y
-// (tiles), leaving the cells where the piece is clear as they are. The caller sends the screen
-void CGearArt_Put(const void *art, u32 piece, u8 bg, u32 firstChar, u32 row, u32 x, u32 y, u32 srcX, u32 srcY,
+// (tiles), each in its palette from row, leaving the cells where the piece is clear as they are. The caller sends the
+// screen
+void CGearArt_Put(const CGearArtPiece *piece, u8 bg, u32 firstChar, u32 row, u32 x, u32 y, u32 srcX, u32 srcY,
                   u32 width, u32 height);
 
+// The bezel's screen into the bezel's BG's screen buffer
+void CGearArt_BufferBezel(ArcTool *arc, HeapID heapId);
+
+// The theme's colours from the bezel's palette row as the skin and the gender show it
+void CGearTheme_Read(const u16 *bezelColours, u16 *theme);
+// Puts the theme's colours in the slots of count palettes
+void CGearTheme_Apply(u16 *colours, u32 count, const u16 *theme);
+
 // A rectangle of a BG's cells with tiles of its own, drawn in main RAM and sent at once: text and icons at any pixel,
-// over the art of a piece (a status bar's time) or clear (the pages' text BG). Each cell has a palette row: an
-// image's, where one is drawn, or the canvas's. The art (CGearCanvas_SetArt) is also what CGearCanvas_DrawPiece takes
-// its pieces from
+// over the art of a piece (the text on a page's art) or clear (the icons). Each cell has a palette row: an image's,
+// where one is drawn, the art's cell's, or the canvas's. The art (CGearCanvas_SetArt) is also what
+// CGearCanvas_DrawPiece takes its pieces from
 typedef struct {
     GFLBitmap *bitmap;
-    const void *art;
+    const CGearArtPiece *art;
     u8 bg;
     u8 x;
     u8 y;
     u8 width;
     u8 height;
     u8 row;
-    // The art under the canvas: its piece, the canvas's place in it (tiles), and whether there is any
-    u8 artPiece;
+    // The art under the canvas: the canvas's place in it (tiles), and whether there is any
     u8 artX;
     u8 artY;
     u8 hasArt;
+    u8 unused;
     u16 firstChar;
     u8 *cellRows;
 } CGearCanvas;
@@ -135,8 +203,8 @@ typedef struct {
 void CGearCanvas_Init(CGearCanvas *canvas, u8 bg, u32 x, u32 y, u32 width, u32 height, u32 firstChar, u32 row,
                       HeapID heapId);
 void CGearCanvas_Free(CGearCanvas *canvas);
-// Its art: a piece's cells under it, from the piece's cell artX, artY, drawn in the piece's row
-void CGearCanvas_SetArt(CGearCanvas *canvas, const void *art, u32 piece, u32 artX, u32 artY, u32 row);
+// Its art: a piece's cells under it, from the piece's cell artX, artY, each in its palette from row
+void CGearCanvas_SetArt(CGearCanvas *canvas, const CGearArtPiece *art, u32 artX, u32 artY, u32 row);
 void CGearCanvas_Clear(CGearCanvas *canvas);
 // Text at x, y (pixels), its right end at x if alignRight; returns its width
 u32 CGearCanvas_Print(CGearCanvas *canvas, Font *font, const StrBuf *text, int x, int y, u16 color, BOOL alignRight);
@@ -144,49 +212,42 @@ u32 CGearCanvas_Print(CGearCanvas *canvas, Font *font, const StrBuf *text, int x
 // palette row: the cells it covers take that row
 void CGearCanvas_DrawImage(CGearCanvas *canvas, const void *tiles, u32 widthTiles, u32 heightTiles, int x, int y,
                            u32 row, HeapID heapId);
-// A rectangle of a piece's cells, width by height from its cell srcX, srcY, at x, y (pixels), in the piece's row
-void CGearCanvas_DrawPiece(CGearCanvas *canvas, u32 piece, u32 srcX, u32 srcY, u32 width, u32 height, int x, int y,
-                           u32 row, HeapID heapId);
+// A rectangle of a piece's cells, width by height from its cell srcX, srcY, at x, y (pixels), in the row
+void CGearCanvas_DrawPiece(CGearCanvas *canvas, const CGearArtPiece *piece, u32 srcX, u32 srcY, u32 width, u32 height,
+                           int x, int y, u32 row, HeapID heapId);
 void CGearCanvas_Fill(CGearCanvas *canvas, int x, int y, u32 width, u32 height, u8 colour);
 // Sends its tiles and writes its cells into the BG's screen buffer; the caller sends the screen
 void CGearCanvas_Flush(CGearCanvas *canvas);
 
 typedef struct CGearBars CGearBars;
 
-// Where a page puts the bars
+// Where a page puts the bars' clock, date and icons
 typedef struct {
     GameData *gameData;
     // The field's font (its message system's), whose character maps the pages' small font shares: a font of their own
     // with its own maps takes 21 KB of the touch screen's heap, and Home has 17 KB free
     Font *font;
-    // The art (CGearArt_Load), the BG of the bars' art, the first character of theirs, and their palette rows
-    const void *art;
-    u8 bg;
-    u8 statusRow;
-    u8 tabRow;
-    // The status icons: OBJs in the given unit, palette resource and rows (Home, which has no BG above its bars), or
-    // a canvas on iconBg in its rows (the pages)
-    u8 iconsOnObj;
-    u8 iconBg;
-    u8 iconRow;
+    // The page's art, under the clock and the date, and the first character of their canvases
+    const CGearArtPiece *art;
     u16 firstChar;
+    // The status icons: OBJs in the given unit, palette resource and OBJ rows (Home and Party), or a canvas on the
+    // bezel's BG from iconFirstChar in its BG rows (DexNav)
+    u8 iconsOnObj;
+    u8 iconRow;
     u16 iconFirstChar;
     ClActUnit *unit;
     u32 palette;
-    // The page shown, whose tab is lit
-    u8 page;
 } CGearBarsSetup;
 
-// How many characters the bars take on their BG from firstChar: the status bar's art and its time and date (36),
-// then from the half the tab bar's art; and on the icons' BG for the pages
-#define CGEAR_BARS_CHARS_MAX 192
+// The characters of the clock's and the date's canvases, and the status icons' on the bezel's BG
+#define CGEAR_BARS_CHARS 24
 #define CGEAR_BARS_ICON_CHARS 39
 // The status icons' palette rows (the Area tab's sheet's, tools/paperwhite2/pokedex_area.py)
 #define CGEAR_STATUS_ICON_ROWS 4
 
 CGearBars *CGearBars_Create(const CGearBarsSetup *setup, HeapID heapId);
 void CGearBars_Free(CGearBars *bars);
-// Keeps the clock, the date and the icons current; sends what changed
+// Keeps the clock, the date and the icons current; queues the screens that changed
 void CGearBars_Update(CGearBars *bars);
 // The pages' font: the game's small font (CGEAR_FONT_FILE), on the field font's maps (GFL_FontCreateWithMaps), which
 // the bars make and free
@@ -195,5 +256,18 @@ Font *CGearBars_GetFont(CGearBars *bars);
 int CGearBars_GetTouchedTab(void);
 // The season, the time of day and the weather group shown now
 void CGearBars_GetConditions(GameData *gameData, u8 *season, u8 *period, u8 *weatherGroup);
+
+// Changing pages. The page left shows the loading screen with the next page's art in one VBlank: the bezel and the
+// loading screen on the bezel's BG, the next page's art on the art's BG, and nothing else (no grid, cursor, picture,
+// rings or OBJs). The field's touch screen then ends it and starts the next page without a wipe
+// (FieldSubscreen_ChangeCGearPage), which leaves those as they are while it loads, and shows itself in the VBlank after
+// it starts. The theme's colours are the bezel's as the skin and the gender show it
+typedef struct CGearSwap CGearSwap;
+
+// arc is the C-Gear's archive
+CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours, HeapID heapId);
+// Whether the VBlank has shown it
+BOOL CGearSwap_IsShown(CGearSwap *swap);
+void CGearSwap_Free(CGearSwap *swap);
 
 #endif // PAPERWHITE2_CGEAR_BARS_H

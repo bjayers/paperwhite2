@@ -2,6 +2,37 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-01: C-Gear pages: whole-page art and a persistent bezel (ROM session)
+
+- **Built** (plugins.md, C-Gear, "Pages"; design/cgear.md, "The pages"; `res/paperwhite2/cgear/README.md`):
+  - **Whole-page art:** `home_art.png`, `dexnav_art.png`, `party_art.png` (256×192, each with its own tab lit) replace
+    the status bar, tab bar, DexNav bars and Party slot pieces; `loading.png` new; `game_colours.png` replaces
+    `text.png`. Palettes in blocks of 16 (one works for everything; up to 4 for the pages, 2 for the loading screen),
+    each tile in one; budgets Home 181, DexNav 296, Party 200, loading 48 tiles (flips and the same pattern in another
+    palette once); the check names the tiles that mix palettes or pass the budget.
+  - **Slots:** 0 transparent; **13-15 the theme**, the bezel's colours 1, 2 and 8 (highlight, main, shade: the same
+    meaning in every skin and both genders) as the skin shows them, on every page and after Home's customize; **1 and
+    2 the text's letters and shadow** (the user's own colours); the HP bars and a prestige level drawn over the art in
+    the game's own palette, so no slot of the user's is taken.
+  - **One layer layout** on every page (bezel BG0, art BG2, picture/cursor BG1, vignette/grid BG3); Home's art on the
+    rings' BG with the rings moved under its cells.
+  - **Changing pages without the black wipe:** the page left shows `loading.png` over the next page's art in one
+    VBlank, the touch screen changes overlays with no wipe (`FieldSubscreen_ChangeCGearPage`, ov036 +0x60), the next
+    page loads behind and shows whole in one VBlank; Party prints its slots behind the loading screen, one a frame.
+  - Templates regenerated (the pages, the loading screen, the bezel) and copied to `c-gear-templates` (the README too);
+    placeholders composed from the old pieces in one palette each.
+- **Tested** (py-desmume, a copy of the user's save): every change Home↔DexNav↔Party both ways, twice, frame by frame
+  (contact sheets of every distinct frame): the bezel's 2,868 pixels never changed in any frame, only the old page,
+  the loading screen over the next art and the finished next page appear; with a background picture on Home too. The
+  top screen's pause (main loop beats): before Home 9, DexNav 8-9, Party 14-15 frames; now Home 7-9, DexNav 8-10,
+  Party 9-10. Theme slots equal the bezel's 1, 2 and 8 on every page for three skin/gender settings set in RAM.
+  Every art at its budget (random tiles, grid and marks full): every page draws, characters end ≤ 746 of 768.
+  flick.py 0 wrong frames (taps, fast taps, methods, paging); choose/unchoose, the name to the Pokédex, Party to the
+  summary, the X menu, Save and No, Lv.107 in gold all as before.
+- Arena 0x3cc0 → 0x3c60 (ov036 +0x60); overlay 79 0x4080 and 82 0x3780, under the slot's 0x4420; no warnings;
+  verify_dsi_rom intact.
+- **Next:** the user's art (specs in the README); customizable shortcuts; the fourth tab.
+
 ## 2026-11-30: C-Gear pages, second polish (ROM session)
 
 - **Built** (plugins.md, C-Gear, "Pages"; design/cgear.md, "The pages"; `res/paperwhite2/cgear/README.md`):
