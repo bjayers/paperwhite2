@@ -69,7 +69,9 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
      font 2 px lower, the method bar's colour bleed, no Pokémon chosen by default with the chain in its place,
      prestige levels in gold on Party, the art's per-piece specs); on 2026-12-01 whole-page art (one picture a page,
      its tab lit, theme colours from the bezel, text drawn into it) and a loading screen between pages with the bezel
-     always on the screen (no black wipe); the user's art and tweaks, customizable shortcuts and the fourth tab next.
+     always on the screen (no black wipe); the same day five tabs (Map, DexNav, Home, Party, a fifth) after the user's
+     tab bar and Home's art above the background picture (the rings and vignette merged into one layer); the user's
+     art and tweaks, customizable shortcuts and the Map and fifth tabs' pages next.
    - **Season globe: the Season app is done** (plugins.md, Season app; STATUS.md 2026-10-28). The map per Pokémon
      Center and the art for the dynamic options were not checked in this audit.
    - **Berry picker and the wild-Pokémon interaction menu: wanted, not designed yet** (no design doc, no code).

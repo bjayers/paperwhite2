@@ -242,7 +242,7 @@ static void CGearPages_InitBG(CGearPages *pages) {
     CGearPages_CreateBG(CGEAR_BG_BACK, GX_BG_SCRBASE(0x6000), 3);
     CGearPages_CreateBG(CGEAR_BG_LAYER, GX_BG_SCRBASE(0x7800), 2);
     CGearPages_CreateBG(CGEAR_BG_BEZEL, GX_BG_SCRBASE(0x7000), 0);
-    CGearPages_CreateBG(CGEAR_BG_ART, GX_BG_SCRBASE(0x6800), CGEAR_ART_PRIORITY_PAGE);
+    CGearPages_CreateBG(CGEAR_BG_ART, GX_BG_SCRBASE(0x6800), CGEAR_ART_PRIORITY);
     GXS_SetVisibleWnd(0);
 
     // The bezel: the C-Gear's first characters (the same as every page's) and its screen, in Home's colours. On the
@@ -346,7 +346,7 @@ static void CGearPages_Show(TCB *tcb, void *data) {
                        pages->panelPalettes * CGEAR_PALETTE_SIZE);
     }
     CGearPages_SetBlend(pages);
-    GFL_BGSysSetBGPriority(CGEAR_BG_ART, CGEAR_ART_PRIORITY_PAGE);
+    GFL_BGSysSetBGPriority(CGEAR_BG_ART, CGEAR_ART_PRIORITY);
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG0 | GX_PLANEMASK_BG1 | GX_PLANEMASK_BG2 | GX_PLANEMASK_BG3 |
                             GX_PLANEMASK_OBJ);
     pages->visible = TRUE;
@@ -478,7 +478,7 @@ static void CGearPages_SetDark(CGearPages *pages, BOOL dark) {
 }
 
 void CGearPages_Update(CGearPages *pages, BOOL active) {
-    int tab;
+    int touched;
 
     // Leaving for another page: nothing changes on the screen once the loading screen is asked for, and once it
     // shows the field's touch screen changes the page
@@ -505,15 +505,15 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
     if (!active || pages->requested || !pages->visible || !FieldSubscreen_IsReady(pages->subscreen)) {
         return;
     }
-    tab = CGearBars_GetTouchedTab();
-    if (tab >= 0 && tab != pages->shown) {
+    touched = CGearBars_GetTouchedPage();
+    if (touched >= 0 && touched != pages->shown) {
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
-        pages->settings->page = tab;
+        pages->settings->page = touched;
         // The page's art makes room for the next page's: nothing draws on it any more
         GFL_HeapFree(pages->art);
         pages->art = NULL;
         pages->swap =
-            CGearSwap_Create(pages->context.arc, tab, pages->bezelColours, pages->bars, pages->context.heapId);
+            CGearSwap_Create(pages->context.arc, touched, pages->bezelColours, pages->bars, pages->context.heapId);
     }
 }
 

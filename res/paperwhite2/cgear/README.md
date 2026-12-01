@@ -12,7 +12,7 @@ with a message naming the problem (and where) when one breaks them.
 
 | File | Size | What it is | Tiles | Palettes |
 | --- | --- | --- | --- | --- |
-| `home_art.png` | 256×192 | Home: the bars (or whatever frame you like), Home's tab lit; transparent where the C-Gear's rings and background picture show | 181 | 4 |
+| `home_art.png` | 256×192 | Home: the bars (or whatever frame you like), Home's tab lit; transparent where the background picture and the C-Gear's rings show | 181 | 4 |
 | `dexnav_art.png` | 256×192 | DexNav, its tab lit: the bars, the info bar, the method bar; transparent where the grid shows | 296 | 4 |
 | `party_art.png` | 256×192 | Party, its tab lit: the solid parts (the bars); transparent where the slots' frames and the grid show | 104 | 4 |
 | `party_panels.png` | 256×192 | Party's six slots' frames, **blended over the grid** (below); transparent elsewhere | 96 | 4 |
@@ -42,8 +42,8 @@ tiles` gives each and the two together). The blend's weights are `PANEL_EVA` and
 
 The plan: **one palette of 16 colours per page** works for everything; more are allowed when a page needs them.
 
-- **Index 0 is transparent** (its colour is ignored): the layer below shows (the grid on DexNav and Party, the rings
-  and the picture on Home, the next page's art under `loading.png`).
+- **Index 0 is transparent** (its colour is ignored): the layer below shows (the grid on DexNav and Party, the
+  background picture and the rings on Home, the next page's art under `loading.png`).
 - **13, 14, 15 are the theme's colours**, filled by the game from the bezel's colours as the player's skin and gender
   show it (Home's customize changes them at once): **13 the bezel's highlight** (its colour 1; the male default blue
   is (32, 115, 180)), **14 its main tone** (colour 2, (16, 98, 164)), **15 its shade** (colour 8, (8, 74, 148)).
@@ -86,8 +86,10 @@ font, lines 10 pixels apart; each text place is its canvas (the cells the game r
 2. The time, a canvas x 32-79, y 8-23: letters from x 40, y 9-18.
 3. The date ("Nov 30"), a canvas x 184-231, y 8-23: letters from x 190, y 9-18.
 4. The tab bar's place, y 168-191: draw this page's tab lit and the others not.
-5-8. The tabs' touch areas, y 168-191: Home x 16-71, DexNav x 72-127, Party x 128-183, the fourth x 184-239 (no page
-   yet).
+5-9. The tabs' touch areas, y 168-191, from the left: Map x 24-58, DexNav x 59-90, Home x 91-164 (from y 167, the
+   raised tab), Party x 165-196 and the fifth x 197-231. They follow your tab bar's separators (x 59, 90, 165 and
+   196); the outer two start where your outer tabs' slanted edges are at the bar's middle. Map and the fifth have no
+   page yet: touching them does nothing (no sound). If you move the separators, say so and the touch areas move.
 
 The bezel covers the corners (x 0-32 at y 0 narrowing to x 0-13 at y 23, the same mirrored on the right and upside
 down at the bottom) and the screen's edge at y 40-55 and 136-151 (`templates/bezel.png`); your art under its opaque
@@ -95,42 +97,42 @@ pixels never shows.
 
 **Home** (`home_art.png`)
 
-9-11. The season, time of day and weather icons, sprites 32×16 at (80, 4), (112, 4) and (144, 4).
-12-14. The edit, help (pictures) and save buttons, round, centred at (239, 70), (242, 96) and (239, 121).
+10-12. The season, time of day and weather icons, sprites 32×16 at (80, 4), (112, 4) and (144, 4).
+13-15. The edit, help (pictures) and save buttons, round, centred at (239, 70), (242, 96) and (239, 121).
 
-Home's art goes over the C-Gear's rings and under the background picture's layer: in an 8×8 cell your art touches,
-the picture is hidden and the rings show through your transparent pixels; elsewhere the picture and rings show as
-before. Your art shows in its own colours whatever the picture (the picture's blend never reaches those cells). The
+Home's art goes over the background picture, which goes over the C-Gear's rings: wherever your art is transparent,
+the picture shows (blended over the rings, as always) and where there is no picture the rings; any shape works, to
+the pixel. Your art shows in its own colours whatever the picture (the picture never blends over it). The
 markers can't be dragged under the bars' rows.
 
 **DexNav** (`dexnav_art.png`)
 
-9. The status icons, drawn over the art (orange, x 80-175, y 0-23).
-12. The info bar's place, y 24-47.
-13. Its text, a canvas x 16-239, y 32-47, letters y 33-42: the area's name from x 19; on the right, ending at x 236,
+10. The status icons, drawn over the art (orange, x 80-175, y 0-23).
+13. The info bar's place, y 24-47.
+14. Its text, a canvas x 16-239, y 32-47, letters y 33-42: the area's name from x 19; on the right, ending at x 236,
     the chosen Pokémon's name, share ("27.7%") and levels ("Lv. 11 - 17"), or with none chosen the chain ("Chain:
     Caterpie ×12"). The area's name is left out while it would meet the right-hand text.
-14. The chosen Pokémon's ball, 16×16 at y 27, in whole cells left of its name (its x follows the name).
-15. The 6×3 icons, 32×32 each, 36 apart across and 32 down from (20, 48), sprites; the cursor (`dexnav_marks.png`)
+15. The chosen Pokémon's ball, 16×16 at y 27, in whole cells left of its name (its x follows the name).
+16. The 6×3 icons, 32×32 each, 36 apart across and 32 down from (20, 48), sprites; the cursor (`dexnav_marks.png`)
     behind the chosen one.
-16-17. The arrows, 8×16 at (0, 80) and (248, 80), when the method has more than 18 Pokémon.
-18. The method bar's place, y 144-167.
-19. The area's method icons, 32×16 at y 148, from x 16, 40 apart (x 16, 56, 96, 136 with all four).
-20. The star, 16×16 at y 148 after the last method (x 56, 96, 136 or 176). The touch areas are the icons (32 wide,
+17-18. The arrows, 8×16 at (0, 80) and (248, 80), when the method has more than 18 Pokémon.
+19. The method bar's place, y 144-167.
+20. The area's method icons, 32×16 at y 148, from x 16, 40 apart (x 16, 56, 96, 136 with all four).
+21. The star, 16×16 at y 148 after the last method (x 56, 96, 136 or 176). The touch areas are the icons (32 wide,
     y 144-167) and the star (24 wide from 4 left of it); touching the chosen Pokémon's name opens its Pokédex page.
 
 **Party** (`party_art.png`, the frames in `party_panels.png`)
 
-9-11. The status icons, sprites, as on Home.
-12. A slot, 104×40, at x 24 and 128, y 32, 72 and 112 (only as many as the party has): draw its frame in
+10-12. The status icons, sprites, as on Home.
+13. A slot, 104×40, at x 24 and 128, y 32, 72 and 112 (only as many as the party has): draw its frame in
     `party_panels.png` (blended over the grid; anything solid in `party_art.png`); the whole slot is its touch area
     (the summary). The frames show for every slot, also past the party's end.
-13. The Pokémon's icon, a sprite 32×32, its art centred at the slot's (22, 13).
-14. The nickname, a canvas at the slot's (40, 0), 64×24: letters from the slot's (41, 7).
-15. The line, a canvas at the slot's (16, 24), 80×16: "Lv.22" from the slot's (16, 27), the HP ("53/77")
+14. The Pokémon's icon, a sprite 32×32, its art centred at the slot's (22, 13).
+15. The nickname, a canvas at the slot's (40, 0), 64×24: letters from the slot's (41, 7).
+16. The line, a canvas at the slot's (16, 24), 80×16: "Lv.22" from the slot's (16, 27), the HP ("53/77")
     right-aligned to its x 89.
-16. The HP bar, 48×3 at the slot's (41, 19), in the game's colours.
-17. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 16-55, y 24-39); the line
+17. The HP bar, 48×3 at the slot's (41, 19), in the game's colours.
+18. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 16-55, y 24-39); the line
     leaves that place empty then.
 
 **Loading** (`loading.png`)
@@ -206,7 +208,7 @@ across and down. Keep it low in contrast under the icons.
 
 The bezel's BG (top) holds the bezel, and on DexNav and Party the icons and the game's colours; it also shows the
 loading screen while the pages change (in the bezel's own cells the loading screen is on the art's BG, under the
-bezel). The art's BG holds your page art with the text drawn into it (on Home under the
-picture's layer, with the rings). Under them: Home's background picture and the vignette, the DexNav's cursor and
+bezel). The art's BG holds your page art with the text drawn into it. Under them: Home's background picture and
+the rings with their vignette (one layer), the DexNav's cursor and
 the grid, or Party's `party_panels.png` (blended) and the grid. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
 are 40 apart so that each has whole cells, and the chosen Pokémon's ball has cells of its own.

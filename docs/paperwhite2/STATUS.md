@@ -2,6 +2,29 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-01: C-Gear pages: five tabs, Home's art above the picture (ROM session)
+
+- **Five tabs:** the touch areas follow the user's tab bar (their `home_art.png`, uncommitted in the main checkout,
+  theirs to commit): Map x 24-58, DexNav 59-90, Home 91-164 (from y 167, the raised tab), Party 165-196, a fifth
+  197-231, between the art's separators at x 59, 90, 165 and 196, on every page (`sTabRects`/`sTabPages`,
+  `CGearBars_GetTouchedPage`). Map and the fifth do nothing yet (no page, no loading screen, no sound). The DexNav and
+  Party placeholders' tab bars redrawn with the five tabs; templates (5-9 the tabs, the pages' own places one number
+  up) and the README.
+- **Home's art above the picture:** the rings and the vignette are one layer on BG3, merged by the build
+  (`tools/paperwhite2/cgear_pages_rings.py`, two pieces of the art member, on and off; `CGearSw_LoadRings`), with one
+  palette row per ring panel (rows 8-12, so each ring keeps its own colour in the edit mode); the art on BG2 above the
+  picture (priorities bezel 0, art 1, picture 2, rings 3), nothing cleared under it, so the picture shows through
+  every clear pixel of the art (no more boxes round the raised tab and the status bar). Characters 153 (off 161) of
+  267; Home's free BG rows now 1-3. Merging at load was tried first: it worked but put overlay 79 at 0x4480, past its
+  slot (0x4420), so the build does it; overlay 79 is 0x4200 (0x4220 before), the arena 0x3c60 unchanged.
+- **Proof (py-desmume, the save copy, the user's art):** against the build before, 0 pixels differ outside the art's
+  cells with no picture and pictures 1-6, in every step of recolouring the five rings and the bezel in the edit mode,
+  and dark (event); the art's opaque pixels never change with the picture; swaps Home↔DexNav↔Party in all six
+  directions keep the bezel whole on every frame (top screen held 8-10 frames, as before); Map and the fifth change
+  nothing on Home, DexNav or Party. `HEAPID_FIELD_MENU` on Home unchanged (18,160 free). Screenshots:
+  `c-gear-templates/screenshots/home_layers_{none,1-6,edit_recoloured,dark}.png`. Build: no warnings,
+  `verify_dsi_rom` intact.
+
 ## 2026-12-01: C-Gear pages: the status bar stays through a page change (ROM session)
 
 - **Built:** while the loading screen shows, the next page's status bar already has the time, the date and the

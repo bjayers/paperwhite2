@@ -1855,8 +1855,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
 
 - **Pages (2026-11-30; whole-page art and the loading screen 2026-12-01):** the touch screen is a watch of pages,
   Home, DexNav and Party, each one picture of the whole screen drawn by the user with its own tab lit (the time, the
-  date and the season, time of day and weather icons of the Area tab's sheet over it; the tabs Home, DexNav, Party and a
-  fourth with no page yet). Tapping a tab saves the page in `CGearSettings`' unused bytes (`page`; the DexNav page's
+  date and the season, time of day and weather icons of the Area tab's sheet over it; five tabs from the left: Map,
+  DexNav, Home (raised, in the middle), Party and a fifth, Map and the fifth with no page yet). Tapping a tab saves the page in `CGearSettings`' unused bytes (`page`; the DexNav page's
   method in `dexnavMethod`), shows the loading screen over the next page's art and changes the touch screen to it
   without a wipe; the page comes back after battles, menus and saving, as the C-Gear did. The C-Gear's own startup (the
   power-on event) is always Home. Before the C-Gear is had the touch screen stays NoGear's. Design and limits:
@@ -1879,15 +1879,41 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     bars and a prestige level in `game_colours.png`'s, the icons, the ball, the arrows and the star).
   - **One layout on every page** (`CGEAR_BG_*`, `CGEAR_ROW_*`, the characters' ranges in `cgear_bars.h`): the bezel's
     BG (sub BG0, priority 0, screen 0x7000) with the bezel (the C-Gear's first 40 characters, palette row 0) and on
-    the pages the icons and game colours; the art's BG (BG2, screen 0x6800) with the page's art (palette rows 4-7)
-    and its text, under the picture on Home (priority 2, with the rings), priority 1 on the pages; BG1 (screen
-    0x7800) Home's picture, the DexNav's cursor or Party's slot frames; BG3 (screen 0x6000) Home's vignette or the grid. Home's art is on
-    the rings' BG: in each cell it has, the art's tile replaces the rings', the rings' cell moves to the vignette's BG
-    under it (so the rings show through the art's clear pixels) and the picture's cell points at a blank character
-    after the picture's 255 (`HOME_PICTURE_BLANK_TILE`, written with each picture; `CGearSw_CreateBars`,
-    `CGearSw_ClearUnderArt`). Cleared to character 0, those cells showed the picture's first tile (the Litwick
-    picture's is opaque) in palette row 0, blended over the art as the picture's first target, so the bars changed
-    colour with the picture.
+    the pages the icons and game colours; the art's BG (BG2, screen 0x6800, priority 1, `CGEAR_ART_PRIORITY`) with
+    the page's art (palette rows 4-7) and its text; BG1 (screen 0x7800) Home's picture (priority 2, under the art),
+    the DexNav's cursor or Party's slot frames; BG3 (screen 0x6000) Home's rings and vignette, merged into one layer,
+    or the grid.
+  - **Home's rings and vignette, one layer (2026-12-01):** so that Home's art can be above the picture, which shows
+    through every clear pixel of it, the rings (`11.nscr` on, `10.nscr` off, rows 1 and 2) and the vignette
+    (`12.nscr`, row 3) are merged by the build into one layer on the vignette's BG (`cgear_pages_rings.py`: two
+    pieces of the art member, `CGEAR_ART_RINGS_ON`/`OFF`; `CGearSw_LoadRings`): in each cell the ring's pixel where it
+    has one, the vignette's elsewhere. Every cell of the rings has one panel's colours (checked by the tool), so each
+    of the five panels has a palette row of its own, the vignette's colours with the panel's three in 1-3
+    (`HOME_ROW_RINGS`, rows 8-12; the vignette's 2 and 3 move to its unused 4 and 8): each ring keeps its own colour
+    in the edit mode (`CGearSw_LoadPanelColors`, `CGearSw_BlendPanel` and the notice glow write a panel's row,
+    `HOME_PANEL_COLOUR`), and off they keep the off screen's grey. The merged characters (153 on, 161 off) follow the
+    bezel's in the C-Gear's sheet's place (only the bezel's 40 of its 307 are loaded now). Priorities: the bezel 0,
+    the art 1, the picture 2 (still the blend's first target, over BG3 and the OBJs), the rings 3; the markers and
+    buttons (OBJ priority 1) stay above the picture and the art, the markers' touch effects (now OBJ priority 3)
+    under the picture as before. No picture cells are cleared any more (`HOME_PICTURE_BLANK_TILE` and
+    `CGearSw_ClearUnderArt` are gone): before, the picture's cells were cleared and the rings' cells moved under the
+    art in every cell it touched, which showed as dark boxes round the raised tab and the status bar's lower edge.
+    py-desmume, with the user's art, compared with the build before: outside the art's cells 0 pixels differ with no
+    picture and each of pictures 1-6, through every step of recolouring each ring and the bezel in the edit mode and
+    with the event darkening; the art's opaque pixels are the same with every picture; in the art's cells the art's
+    clear pixels now show the picture (or the vignette, which the old layout hid there). Overlay 79 0x4200 (0x4220
+    before), the arena unchanged; `HEAPID_FIELD_MENU` on Home unchanged (18,160 bytes free), its peak while loading
+    lower (the merged piece, 6.6 KB, read in place of the sheet's 10 KB).
+  - **The five tabs (2026-12-01):** the user's tab bar (`home_art.png`, y 168-191) has Map, DexNav, Home (raised from
+    y 167, with the C-Gear logo), Party and a fifth (probably Settings later). Their touch areas (`sTabRects` in
+    `paperwhite2_cgear_bars.c`, shared by Home's copy) follow the art's separators, the index-4 lines at x 59, 90,
+    165 and 196: Map x 24-58, DexNav 59-90, Home 91-164 (y 167-191), Party 165-196, the fifth 197-231 (y 168-191; the
+    outer ones from the slanted outer edges at the bar's middle). `CGearBars_GetTouchedPage` gives the tab's page
+    (`sTabPages`), -1 for Map and the fifth, which do nothing yet: no page, no loading screen, no sound (a refused
+    sound would suggest something is broken rather than not there yet). py-desmume: Map and the fifth change nothing
+    on Home, DexNav or Party; DexNav, Home and Party change pages from each. The DexNav and Party placeholders' tab
+    bars have the five tabs at the same separators (`cgear_templates.py placeholders` leaves `home_art.png`, the
+    user's, alone now).
   - **Changing pages** (`CGearSwap`, `FieldSubscreen_ChangeCGearPage`): the page left reads the loading screen and the
     next page's art and, in one VBlank (a task), sends their characters (the loading screen's to 736-767, the art's
     where the next page keeps it) and colours (rows 14-15, 4-7), puts the bezel and the loading screen on the bezel's
@@ -1939,8 +1965,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     touch areas skipped); the save, help and edit buttons up the right side of the circle (239, 121), (242, 96),
     (239, 70). Marker places under the bars or at those buttons can't be taken (`CGearSw_IsPlaceCovered`), and a marker
     saved at one moves to a free place; the yellow marker's first place is the middle. Home's palettes go through its
-    palette fade, which the VBlank that shows it sends whole (the art's rows 4-7 with the C-Gear's, `startColours`); an
-    event darkens the art with the rings (rows 1-7).
+    palette fade, which the VBlank that shows it sends whole (the art's rows 4-7 and the merged rings' 8-12 with the
+    C-Gear's, `startColours`); an event darkens the art with the rings (rows 1-12).
   - **Party** (`paperwhite2_cgear_party.c`): six slots (the frames `party_panels.png`'s, below), each the Pokémon's icon (its own
     colours, both frames, animated, its art centred), nickname, level, HP bar and HP after the mockup in the small font;
     the nickname and the line (level, HP) printed into the art, the HP bar and a prestige level on the bezel's BG in

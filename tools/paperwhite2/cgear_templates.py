@@ -50,53 +50,54 @@ COMMON = [
     (2, TEXT, 32, 8, 48, 16, "the time's canvas: text from x 40, letters y 9-18, in the art's colors 1 and 2"),
     (3, TEXT, 184, 8, 48, 16, "the date's canvas (Nov 30): text from x 190, letters y 9-18"),
     (4, FRAME, 0, 168, 256, 24, "the tab bar's place: draw this page's tab lit and the others not"),
-    (5, TOUCH, 16, 168, 56, 24, "Home tab"),
-    (6, TOUCH, 72, 168, 56, 24, "DexNav tab"),
-    (7, TOUCH, 128, 168, 56, 24, "Party tab"),
-    (8, TOUCH, 184, 168, 56, 24, "the fourth tab (no page yet)"),
+    (5, TOUCH, 24, 168, 35, 24, "Map tab, x 24-58 (no page yet: does nothing)"),
+    (6, TOUCH, 59, 168, 32, 24, "DexNav tab, x 59-90"),
+    (7, TOUCH, 91, 167, 74, 25, "Home tab, x 91-164, from y 167 (the raised one)"),
+    (8, TOUCH, 165, 168, 32, 24, "Party tab, x 165-196"),
+    (9, TOUCH, 197, 168, 35, 24, "the fifth tab, x 197-231 (no page yet: does nothing)"),
 ]
 HOME = [
-    (9, OBJ, 80, 4, 32, 16, "season icon (a sprite)"),
-    (10, OBJ, 112, 4, 32, 16, "time of day icon"),
-    (11, OBJ, 144, 4, 32, 16, "weather icon"),
-    (12, TOUCH, 229, 60, 20, 20, "edit button (239, 70), radius 10"),
-    (13, TOUCH, 232, 86, 20, 20, "help (pictures) button (242, 96)"),
-    (14, TOUCH, 229, 111, 20, 20, "save button (239, 121)"),
+    (10, OBJ, 80, 4, 32, 16, "season icon (a sprite)"),
+    (11, OBJ, 112, 4, 32, 16, "time of day icon"),
+    (12, OBJ, 144, 4, 32, 16, "weather icon"),
+    (13, TOUCH, 229, 60, 20, 20, "edit button (239, 70), radius 10"),
+    (14, TOUCH, 232, 86, 20, 20, "help (pictures) button (242, 96)"),
+    (15, TOUCH, 229, 111, 20, 20, "save button (239, 121)"),
 ]
 GRID_X = [20 + 36 * i for i in range(6)]
 GRID_Y = [48 + 32 * j for j in range(3)]
 METHOD_X = [16, 56, 96, 136]
 DEXNAV = [
-    (9, GAME, 80, 0, 96, 24, "the status icons' cells (season, time of day, weather at x 80, 112, 144, y 4, 32 by 16)"),
-    (12, FRAME, 0, 24, 256, 24, "the info bar's place"),
-    (13, TEXT, 16, 32, 224, 16, "the info bar's text canvas: the area's name from x 19, the chosen Pokemon's name, "
+    (10, GAME, 80, 0, 96, 24, "the status icons' cells (season, time of day, weather at x 80, 112, 144, y 4, 32 by 16)"),
+    (13, FRAME, 0, 24, 256, 24, "the info bar's place"),
+    (14, TEXT, 16, 32, 224, 16, "the info bar's text canvas: the area's name from x 19, the chosen Pokemon's name, "
      "share and levels or the chain right-aligned to x 236, letters y 33-42"),
-    (14, GAME, 112, 24, 16, 24, "the chosen Pokemon's ball, 16 by 16 at y 27, left of its name (its x moves with the name)"),
-    (15, OBJ, 20, 48, 212, 96, "6 by 3 icons, 32 by 32 each, 36 apart across and 32 down; the cursor behind the chosen one"),
-    (16, GAME, 0, 80, 8, 16, "left arrow (dexnav_marks.png)"),
-    (17, GAME, 248, 80, 8, 16, "right arrow"),
-    (18, FRAME, 0, 144, 256, 24, "the method bar's place"),
-    (19, GAME, 16, 148, 152, 16, "the area's method icons from x 16, 40 apart (16, 56, 96, 136 with all four)"),
-    (20, GAME, 176, 148, 16, 16, "the star after the last method (x 176 with four; 56, 96 or 136 with fewer)"),
+    (15, GAME, 112, 24, 16, 24, "the chosen Pokemon's ball, 16 by 16 at y 27, left of its name (its x moves with the name)"),
+    (16, OBJ, 20, 48, 212, 96, "6 by 3 icons, 32 by 32 each, 36 apart across and 32 down; the cursor behind the chosen one"),
+    (17, GAME, 0, 80, 8, 16, "left arrow (dexnav_marks.png)"),
+    (18, GAME, 248, 80, 8, 16, "right arrow"),
+    (19, FRAME, 0, 144, 256, 24, "the method bar's place"),
+    (20, GAME, 16, 148, 152, 16, "the area's method icons from x 16, 40 apart (16, 56, 96, 136 with all four)"),
+    (21, GAME, 176, 148, 16, 16, "the star after the last method (x 176 with four; 56, 96 or 136 with fewer)"),
 ]
 SLOT_X = [24, 128]
 SLOT_Y = [32, 72, 112]
 PARTY = [
-    (9, OBJ, 80, 4, 32, 16, "season icon (a sprite)"),
-    (10, OBJ, 112, 4, 32, 16, "time of day icon"),
-    (11, OBJ, 144, 4, 32, 16, "weather icon"),
+    (10, OBJ, 80, 4, 32, 16, "season icon (a sprite)"),
+    (11, OBJ, 112, 4, 32, 16, "time of day icon"),
+    (12, OBJ, 144, 4, 32, 16, "weather icon"),
 ]
 for i, (sx, sy) in enumerate((x, y) for y in SLOT_Y for x in SLOT_X):
     first = i == 0
     PARTY += [
-        (12 if first else 0, FRAME, sx, sy, 104, 40, "a slot (104 by 40, at x 24 and 128, y 32, 72 and 112): its "
+        (13 if first else 0, FRAME, sx, sy, 104, 40, "a slot (104 by 40, at x 24 and 128, y 32, 72 and 112): its "
          "frame is party_panels.png's, blended over the grid; the whole slot is its touch area"),
-        (13 if first else 0, OBJ, sx + 6, sy - 3, 32, 32, "the Pokemon's icon, its art centred at the slot's (22, 13)"),
-        (14 if first else 0, TEXT, sx + 40, sy, 64, 24, "the nickname's canvas: from the slot's (41, 7)"),
-        (15 if first else 0, TEXT, sx + 16, sy + 24, 80, 16, "the line's canvas: Lv. from the slot's (16, 27), the HP "
+        (14 if first else 0, OBJ, sx + 6, sy - 3, 32, 32, "the Pokemon's icon, its art centred at the slot's (22, 13)"),
+        (15 if first else 0, TEXT, sx + 40, sy, 64, 24, "the nickname's canvas: from the slot's (41, 7)"),
+        (16 if first else 0, TEXT, sx + 16, sy + 24, 80, 16, "the line's canvas: Lv. from the slot's (16, 27), the HP "
          "right-aligned to its x 89"),
-        (16 if first else 0, GAME, sx + 41, sy + 19, 48, 3, "the HP bar, 48 by 3 (game_colours.png)"),
-        (17 if first else 0, GAME, sx + 16, sy + 24, 40, 16, "a prestige level (Lv.107) in gold, over the line's left "
+        (17 if first else 0, GAME, sx + 41, sy + 19, 48, 3, "the HP bar, 48 by 3 (game_colours.png)"),
+        (18 if first else 0, GAME, sx + 16, sy + 24, 40, 16, "a prestige level (Lv.107) in gold, over the line's left "
          "(game_colours.png)"),
     ]
 
@@ -148,9 +149,11 @@ def band(mask, top, height, color_of):
 THEME = [(32, 115, 180), (16, 98, 164), (8, 74, 148)]
 # The text's letters and shadow, colors 1 and 2 of every page's palette
 TEXT_COLORS = [(248, 248, 248), (16, 16, 24)]
-# The tabs' tones: magenta, cyan, green, yellow, the not-shown tabs at 5/8 of them
-TAB_TONES = [(232, 104, 240), (104, 212, 248), (104, 240, 88), (248, 216, 72)]
-TAB_EDGES = [0, 72, 128, 184, 256]
+# The tabs' tones from the left (Map, DexNav, Home, Party, the fifth): yellow, cyan, magenta, green, grey, the
+# not-shown tabs at 5/8 of them; their edges, the user's tab bar's separators (the touch areas'); each page's tab
+TAB_TONES = [(248, 216, 72), (104, 212, 248), (232, 104, 240), (104, 240, 88), (176, 176, 192)]
+TAB_EDGES = [0, 59, 91, 165, 197, 256]
+PAGE_TABS = [2, 1, 3]
 SLOT_X = [24, 128]
 SLOT_Y = [32, 72, 112]
 
@@ -178,26 +181,26 @@ def page_art(page):
     """A page's whole art after the mockup of 2026-11-30, its tab lit: the status bar at the top (dark grey, a line of
     the theme's main tone under it), the tab bar at the bottom, and the page's own bars or slots; each page one
     palette (the user's plan: index 0 transparent, 13-15 the theme, the rest the art's own)."""
-    own = [(43, 47, 58)] + [tuple(c * 5 // 8 for c in t) for t in TAB_TONES] + [TAB_TONES[page]]
-    status, dim, lit = 3, 4, 8
+    own = [(43, 47, 58)] + [tuple(c * 5 // 8 for c in t) for t in TAB_TONES] + [TAB_TONES[PAGE_TABS[page]]]
+    status, dim, lit = 3, 4, 9
     pixels = bytearray(WIDTH * HEIGHT)
     for y in range(24):
         for x in range(WIDTH):
             pixels[y * WIDTH + x] = 14 if y == 23 else status
     for y in range(168, 192):
         for x in range(WIDTH):
-            for i in range(4):
+            for i in range(len(TAB_TONES)):
                 if TAB_EDGES[i] <= x < TAB_EDGES[i + 1]:
-                    pixels[y * WIDTH + x] = lit if i == page else dim + i
+                    pixels[y * WIDTH + x] = lit if i == PAGE_TABS[page] else dim + i
     if page == 1:
         # The DexNav's info bar and method bar: light grey, a darker line on the grid's side
         own += [(152, 148, 164), (120, 116, 132)]
         for y in range(24, 48):
             for x in range(WIDTH):
-                pixels[y * WIDTH + x] = 10 if y == 47 else 9
+                pixels[y * WIDTH + x] = 11 if y == 47 else 10
         for y in range(144, 168):
             for x in range(WIDTH):
-                pixels[y * WIDTH + x] = 10 if y == 144 else 9
+                pixels[y * WIDTH + x] = 11 if y == 144 else 10
     return pixels, page_palette(own)
 
 
@@ -244,8 +247,10 @@ def loading_art():
 def placeholders():
     """The placeholder art: each page's whole art, Party's slot frames, the loading screen, the grid, the marks and the
     game's colors."""
+    # Home's art is the user's own now (home_art.png): only the other pages' placeholders
     for page, name in enumerate(("home_art.png", "dexnav_art.png", "party_art.png")):
-        save(name, WIDTH, HEIGHT, *page_art(page))
+        if page != 0:
+            save(name, WIDTH, HEIGHT, *page_art(page))
     save("party_panels.png", WIDTH, HEIGHT, *party_panels())
     save("loading.png", WIDTH, HEIGHT, *loading_art())
     # The grid: the summary screen's (ARCID_P_STATUS screen 73 over characters 12, sub palette 2's row 2)

@@ -85,6 +85,15 @@
 #define MARKER_POS_COUNT 42
 #endif
 #define BEACON_COUNT 10
+#ifdef PAPERWHITE2
+// Paper White 2: the rings and the vignette merged into one layer on the vignette's BG (CGearSw_LoadRings), so that
+// Home's art can be on its own BG above the picture. Each panel's cells have a palette row of their own, the vignette's
+// colours with the panel's three in 1-3 (the rings' screens use one panel's colours in each cell), rows 8 to 12; the
+// merged characters follow the bezel's, where the C-Gear's sheet's rings and vignette were
+#define HOME_ROW_RINGS 8
+#define HOME_PANEL_COLOUR(panel) ((HOME_ROW_RINGS + (panel)) * 16 + 1)
+#define HOME_RINGS_FIRST_CHAR CGEAR_BEZEL_TILES
+#endif
 
 // What the player touched, which CGearSw_CheckEvent makes an event of
 enum {
@@ -458,7 +467,7 @@ static void CGearSw_SleepCallback(void *data);
 #ifdef PAPERWHITE2
 static void CGearSw_CreateBars(CGearSw *work);
 static void CGearSw_LoadArtColours(CGearSw *work);
-static void CGearSw_ClearUnderArt(CGearSw *work, int bg);
+static void CGearSw_LoadRings(CGearSw *work);
 static void CGearSw_Show(CGearSw *work);
 #endif
 #ifndef PAPERWHITE2
@@ -646,7 +655,8 @@ static void CGearSw_AddTouchEffect(CGearSw *work, int x, int y) {
         CGearSw_SetActorPos(effect->actor, x, y);
     } else {
 #ifdef PAPERWHITE2
-        effect->actor = CGearSw_AddActor(work, x, y, sMarkerTouchAnims[work->marker], 2, 3, 0);
+        // Paper White 2: BG priority 3, under the picture (now priority 2) and over the rings, as before
+        effect->actor = CGearSw_AddActor(work, x, y, sMarkerTouchAnims[work->marker], 3, 3, 0);
 #else
         effect->actor = CGearSw_AddActor(work, x, y, work->marker + 28, 2, 3, 0);
 #endif
@@ -1116,8 +1126,8 @@ static void CGearSw_SetDark(CGearSw *work, BOOL dark) {
     }
     PaletteFade_BlendPalettes(work->fade, PALFADE_BUFFER_SUB_OBJ, 0x3fff, fraction, sDarkColors[work->gender]);
 #ifdef PAPERWHITE2
-    // Paper White 2: the art's rows with the rings'
-    PaletteFade_BlendPalettes(work->fade, PALFADE_BUFFER_SUB_BG, 0xfe, fraction, sDarkColors[work->gender]);
+    // Paper White 2: the art's rows and the merged rings' (rows 1 to 12)
+    PaletteFade_BlendPalettes(work->fade, PALFADE_BUFFER_SUB_BG, 0x1ffe, fraction, sDarkColors[work->gender]);
 #else
     PaletteFade_BlendPalettes(work->fade, PALFADE_BUFFER_SUB_BG, 0x3e, fraction, sDarkColors[work->gender]);
 #endif
@@ -1205,11 +1215,12 @@ static void CGearSw_LoadBG(CGearSw *work, int gender, int skin, BOOL palettes) {
     // Paper White 2: only the characters the screens use, which end where Home's art begins (the page before put it
     // there for its loading screen); the screens into their buffers, sent in the VBlank that shows Home, and the
     // picture's characters with the picture (CGearSw_LoadQueuedPicture)
-    GFL_BGSysLoadArcNCGRStatic(work->arc, 8, 4, 0, CGEAR_HOME_SHEET_TILES * 0x20, FALSE,
+    // Paper White 2: of the C-Gear's characters only the bezel's; the rings and the vignette are one layer, merged by
+    // the build (CGearSw_LoadRings)
+    GFL_BGSysLoadArcNCGRStatic(work->arc, 8, 4, 0, CGEAR_BEZEL_TILES * CGEAR_TILE_SIZE, FALSE,
                                HEAPID_TAIL(HEAPID_FIELD_MENU));
     GFL_G2DIOLoadNSCRAsync(work->arc, 9, 4, 0, 0, 0x800, FALSE, HEAPID_TAIL(HEAPID_FIELD_MENU));
-    GFL_G2DIOLoadNSCRAsync(work->arc, work->beacons ? 11 : 10, 6, 0, 0, 0x800, FALSE, HEAPID_TAIL(HEAPID_FIELD_MENU));
-    GFL_G2DIOLoadNSCRAsync(work->arc, 12, 7, 0, 0, 0x800, FALSE, HEAPID_TAIL(HEAPID_FIELD_MENU));
+    CGearSw_LoadRings(work);
 #else
     GFL_BGSysLoadArcNCGRStatic(work->arc, 8, 4, 0, 0, FALSE, HEAPID_TAIL(HEAPID_FIELD_MENU));
     GFL_BGSysClearChar(5);
@@ -1308,7 +1319,8 @@ static void CGearSw_InitBG(CGearSw *work) {
 
         GFL_BGSysCreateBG(6, &setup, BGMODE_TEXT);
 #ifdef PAPERWHITE2
-        GFL_BGSysSetBGPriority(6, 2);
+        // Paper White 2: Home's art, above the picture, which shows through its clear pixels
+        GFL_BGSysSetBGPriority(6, CGEAR_ART_PRIORITY);
 #else
         GFL_BGSysSetBGEnabled(6, TRUE);
         GFL_BGSysSetBGPriority(6, 2);
@@ -1363,7 +1375,8 @@ static void CGearSw_InitBG(CGearSw *work) {
 
         GFL_BGSysCreateBG(5, &setup, BGMODE_TEXT);
 #ifdef PAPERWHITE2
-        GFL_BGSysSetBGPriority(5, 1);
+        // Paper White 2: the picture under the art, over the merged rings
+        GFL_BGSysSetBGPriority(5, 2);
 #else
         GFL_BGSysSetBGEnabled(5, TRUE);
         GFL_BGSysSetBGPriority(5, 1);
@@ -1457,7 +1470,7 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
     }
 #ifdef PAPERWHITE2
     // Paper White 2: a page's tab shows that page (paperwhite2/cgear_pages.h)
-    touched = CGearBars_GetTouchedTab();
+    touched = CGearBars_GetTouchedPage();
     if (touched > CGEAR_PAGE_HOME && !work->editing && work->visible && FieldSubscreen_IsReady(work->subscreen)) {
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
         work->settings->page = touched;
@@ -1970,7 +1983,12 @@ static void CGearSw_PanelTask(TCBEx *task, void *data) {
 }
 
 static void CGearSw_SetNoticeGlow(CGearSw *work, u8 fraction) {
+#ifdef PAPERWHITE2
+    // Paper White 2: the first panel's colours in its merged row (CGearSw_LoadRings)
+    PaletteFade_BlendBuffer(work->fade, PALFADE_BUFFER_SUB_BG, HOME_PANEL_COLOUR(0), 3, fraction, 0x7fff);
+#else
     PaletteFade_BlendBuffer(work->fade, PALFADE_BUFFER_SUB_BG, 17, 3, fraction, 0x7fff);
+#endif
 }
 
 static void CGearSw_StartNoticeGlow(CGearSw *work) {
@@ -2096,7 +2114,15 @@ static void CGearSw_LoadPanelColors(CGearSw *work, u8 panel, u8 color) {
     u16 *colors = work->panelColors[color];
     int i;
 
+#ifdef PAPERWHITE2
+    // Paper White 2: in the panel's merged row; with the C-Gear off its rings keep the off screen's grey
+    // (CGearSw_LoadRings), as the off screen's own row did
+    if (work->beacons) {
+        PaletteFade_LoadData(work->fade, colors, PALFADE_BUFFER_SUB_BG, HOME_PANEL_COLOUR(panel), 6);
+    }
+#else
     PaletteFade_LoadData(work->fade, colors, PALFADE_BUFFER_SUB_BG, panel * 3 + 0x11, 6);
+#endif
     for (i = 0; i < MARKER_COUNT; i++) {
         if (panel == CGearSw_GetMarkerPanel(work, i)) {
             CGearSw_LoadMarkerColors(work, i, color);
@@ -2117,8 +2143,13 @@ static void CGearSw_LoadPanelColors(CGearSw *work, u8 panel, u8 color) {
 static void CGearSw_BlendPanel(CGearSw *work, u8 panel, u8 fraction, u16 color) {
     int i;
 
+#ifdef PAPERWHITE2
+    // Paper White 2: the panel's colours in its merged row (CGearSw_LoadRings)
+    PaletteFade_BlendBuffer(work->fade, PALFADE_BUFFER_SUB_BG, HOME_PANEL_COLOUR(panel), 3, fraction, color);
+#else
     PaletteFade_BlendBuffer(work->fade, PALFADE_BUFFER_SUB_BG, panel * 3 + ((1 - work->beacons) * 16 + 0x11), 3,
                             fraction, color);
+#endif
     for (i = 0; i < MARKER_COUNT; i++) {
         if (panel == CGearSw_GetMarkerPanel(work, i)) {
             PaletteFade_BlendBuffer(work->fade, PALFADE_BUFFER_SUB_OBJ, panel * 16 + 0x21, 3, fraction, color);
@@ -2592,14 +2623,6 @@ static void CGearSw_StateWake(CGearSw *work) {
 // downloaded skin's picture (CGearPictureSave), packed from res/paperwhite2/cgear_pictures/ by
 // tools/paperwhite2/cgear_pictures.py
 #define PICTURE_FIRST_MEMBER (CGEAR_ART_MEMBER + 1)
-// The pictures' BG
-#define HOME_PICTURE_BG 5
-// A blank character of the pictures' BG, after a picture's 255: the cells under the art point at it
-// (CGearSw_ClearUnderArt). A picture's character 0 is its first distinct tile, often not blank, and those cells showed
-// it in the bezel's colours, blended over the art
-#define HOME_PICTURE_BLANK_TILE 255
-static const u8 sBlankTile[0x20] = { 0 };
-
 static int CGearSw_GetPictureCount(CGearSw *work) {
     return GFL_ArcToolGetDataMax(work->arc) - PICTURE_FIRST_MEMBER;
 }
@@ -2643,7 +2666,6 @@ static void CGearSw_LoadQueuedPicture(CGearSw *work) {
         G2S_BlendNone();
     } else {
         GFL_BGSysLoadChar(5, picture, 0x1fe0, 0);
-        GFL_BGSysLoadChar(HOME_PICTURE_BG, sBlankTile, sizeof(sBlankTile), HOME_PICTURE_BLANK_TILE);
         // The palette fade's buffer holds the screen's colors once the C-Gear runs, and CGearSw_VBlankTask sends it
         // after this
         if (work->fade != NULL) {
@@ -2653,8 +2675,6 @@ static void CGearSw_LoadQueuedPicture(CGearSw *work) {
         }
         GFL_BGSysBufferScrDefault(5, picture->unk2000, sizeof(picture->unk2000));
         GFL_BGSysSetScrPaletteNo(5, 0, 0, 32, 24, 13);
-        // None of it in the cells of the art, which is below it (CGearSw_CreateBars), where it would blend over it
-        CGearSw_ClearUnderArt(work, HOME_PICTURE_BG);
         GFL_BGSysLoadScr(5);
         CGearSw_SetSkinBlend(work);
     }
@@ -2688,28 +2708,17 @@ static BOOL CGearSw_LoadSkin(CGearSw *work, GameSystem *gsys) {
 }
 
 #ifdef PAPERWHITE2
-// Paper White 2: Home's art (paperwhite2/cgear_bars.h), under the bezel, on the rings' BG: in each cell the art has,
-// the art's tile in place of the rings', the rings' cell on the vignette's BG below it (so that the rings show through
-// the art's clear pixels), and the picture's BG, above, clear (CGearSw_ClearUnderArt). The clock and the date are drawn
-// into the art; the status icons are OBJs, above it, in OBJ rows 10 to 13
+// Paper White 2: Home's art (paperwhite2/cgear_bars.h), under the bezel, on a BG of its own above the picture, which
+// shows through its clear pixels, over the rings and the vignette merged into one layer (CGearSw_LoadRings). The clock
+// and the date are drawn into the art; the status icons are OBJs, above it, in OBJ rows 10 to 13
 #define HOME_ICON_ROW 10
 #define HOME_SCREEN_CELLS (32 * 24)
 
 static void CGearSw_CreateBars(CGearSw *work) {
     CGearBarsSetup setup;
-    u16 *rings = GFL_BGSysIsScrHeapExists(CGEAR_BG_ART);
-    u16 *vignette = GFL_BGSysIsScrHeapExists(CGEAR_BG_BACK);
-    const u16 *map;
-    int i;
 
     work->art = CGearArt_Read(work->arc, CGEAR_ART_HOME, work->heapId);
     CGearArt_LoadTiles(work->art, CGEAR_BG_ART, CGEAR_HOME_ART_FIRST_CHAR);
-    map = CGearArt_GetMap(work->art);
-    for (i = 0; i < HOME_SCREEN_CELLS; i++) {
-        if ((map[i] & 0x3ff) != 0 && (rings[i] & 0x3ff) != 0) {
-            vignette[i] = rings[i];
-        }
-    }
     CGearArt_Put(work->art, CGEAR_BG_ART, CGEAR_HOME_ART_FIRST_CHAR, CGEAR_ROW_ART, 0, 0, 0, 0, work->art->width,
                  work->art->height);
     MI_CpuFill8(&setup, 0, sizeof(CGearBarsSetup));
@@ -2735,24 +2744,39 @@ static void CGearSw_LoadArtColours(CGearSw *work) {
                          work->art->paletteCount * 0x20);
 }
 
-// Clears a BG's cells where the art has cells: each points at the pictures' blank character
-static void CGearSw_ClearUnderArt(CGearSw *work, int bg) {
-    u16 *screen = GFL_BGSysIsScrHeapExists(bg);
-    const u16 *map = CGearArt_GetMap(work->art);
-    int i;
+// The off screen's colours, the five panels' grey (row 2 of the C-Gear's palette)
+#define RINGS_OFF_ROW 2
 
-    for (i = 0; i < HOME_SCREEN_CELLS; i++) {
-        if ((map[i] & 0x3ff) != 0) {
-            screen[i] = HOME_PICTURE_BLANK_TILE;
+// The rings and the vignette as one layer on the vignette's BG, merged by the build
+// (tools/paperwhite2/cgear_pages_rings.py): in each cell the ring's pixel where it has one, in its panel's colours 1-3,
+// and the vignette's elsewhere, each panel's cells in a palette of their own. Its characters follow the bezel's, in
+// the C-Gear's sheet's place (153 on, 161 off), and its five palettes go in rows 8-12 of the C-Gear's colours, the
+// panels' given by CGearSw_LoadPanelColors with the C-Gear on, the off screen's grey off. The art's BG's buffer is
+// left clear for the art
+static void CGearSw_LoadRings(CGearSw *work) {
+    CGearArtPiece *rings =
+        CGearArt_Read(work->arc, work->beacons ? CGEAR_ART_RINGS_ON : CGEAR_ART_RINGS_OFF, HEAPID_TAIL(work->heapId));
+    int panel;
+
+    MI_CpuCopy16(rings->colours, &work->startColours[HOME_ROW_RINGS * 16], PANEL_COUNT * CGEAR_PALETTE_SIZE);
+    if (!work->beacons) {
+        for (panel = 0; panel < PANEL_COUNT; panel++) {
+            MI_CpuCopy16(&work->startColours[RINGS_OFF_ROW * 16 + 1 + panel * 3],
+                         &work->startColours[HOME_PANEL_COLOUR(panel)], 3 * sizeof(u16));
         }
     }
+    CGearArt_LoadTiles(rings, CGEAR_BG_BACK, HOME_RINGS_FIRST_CHAR);
+    GFL_BGSysFillScrArea(CGEAR_BG_ART, 0, 0, 0, 32, 32, 0);
+    GFL_BGSysFillScrArea(CGEAR_BG_BACK, 0, 0, 0, 32, 32, 0);
+    CGearArt_Put(rings, CGEAR_BG_BACK, HOME_RINGS_FIRST_CHAR, HOME_ROW_RINGS, 0, 0, 0, 0, rings->width, rings->height);
+    GFL_HeapFree(rings);
 }
 
 // Shows Home, in the first VBlank after it loaded: its BGs and OBJs; the palette fade's colours, the picture and the
 // screens queued while it loaded follow in the same VBlank (CGearSw_VBlankTask). Until then the bezel and the page
 // before's loading screen stay as they were
 static void CGearSw_Show(CGearSw *work) {
-    GFL_BGSysSetBGPriority(CGEAR_BG_ART, CGEAR_ART_PRIORITY_HOME);
+    GFL_BGSysSetBGPriority(CGEAR_BG_ART, CGEAR_ART_PRIORITY);
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG0 | GX_PLANEMASK_BG1 | GX_PLANEMASK_BG2 | GX_PLANEMASK_BG3 |
                             GX_PLANEMASK_OBJ);
     GFL_BGSysQueueScrLoad(4);

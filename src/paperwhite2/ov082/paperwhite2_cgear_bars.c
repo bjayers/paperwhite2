@@ -87,13 +87,18 @@ static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 80, 112, 144 };
 #define BARS_WORDS 2
 #define BARS_WORD_LENGTH 16
 
-// The tab bar's touch areas
+// The tab bar's touch areas, from the left (CGEAR_TAB_COUNT): Map, DexNav, Home, Party and the fifth, between the tab
+// bar art's separators at x 59, 90, 165 and 196 (the outer tabs each take theirs), the outer ones from where the
+// outer tabs' slanted edges are at the bar's middle (x 24 and 231); Home's raised tab from y 167
 // clang-format off
 static const TouchRect sTabRects[] = {
-    { 168, 191, 16, 71 }, { 168, 191, 72, 127 }, { 168, 191, 128, 183 }, { 168, 191, 184, 239 },
+    { 168, 191, 24, 58 }, { 168, 191, 59, 90 }, { 167, 191, 91, 164 }, { 168, 191, 165, 196 }, { 168, 191, 197, 231 },
     { TOUCH_RECT_END, 0, 0, 0 },
 };
 // clang-format on
+
+// Each tab's page, or -1 for none yet
+static const s8 sTabPages[CGEAR_TAB_COUNT] = { -1, CGEAR_PAGE_DEXNAV, CGEAR_PAGE_HOME, CGEAR_PAGE_PARTY, -1 };
 
 static const u32 sWeatherGroupWeathers[WEATHER_GROUP_COUNT] = WEATHER_GROUP_WEATHERS_INIT;
 
@@ -612,13 +617,13 @@ void CGearBars_Update(CGearBars *bars) {
     CGearBars_UpdateIcons(bars, bars->setup.gameData, bars->shownIcons[0] == 0xff);
 }
 
-int CGearBars_GetTouchedTab(void) {
+int CGearBars_GetTouchedPage(void) {
     int tab = GFL_HIDGetTouchPressedRect(sTabRects);
 
-    if (tab == TOUCH_RECT_NONE || tab >= CGEAR_PAGE_COUNT) {
+    if (tab == TOUCH_RECT_NONE) {
         return -1;
     }
-    return tab;
+    return sTabPages[tab];
 }
 
 // ------------------------------------------------------------------------------------------------ Changing pages
@@ -655,7 +660,7 @@ static void CGearSwap_VBlank(TCB *tcb, void *data) {
     // The whole mask: what the system keeps of it can be out of date (the field clears it without the register)
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG0 | GX_PLANEMASK_BG2);
     G2S_BlendNone();
-    GFL_BGSysSetBGPriority(CGEAR_BG_ART, CGEAR_ART_PRIORITY_PAGE);
+    GFL_BGSysSetBGPriority(CGEAR_BG_ART, CGEAR_ART_PRIORITY);
     // The screens follow in this VBlank (GFL_BGSysUpdate, after the VBlank's tasks)
     GFL_BGSysQueueScrLoad(CGEAR_BG_BEZEL);
     GFL_BGSysQueueScrLoad(CGEAR_BG_ART);

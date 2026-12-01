@@ -15,7 +15,10 @@ editor's Graphics & Palettes lists the pieces on its Sprite sheets page (`list`,
     cgear_pages.py list           # the pieces as the editor's Sprite sheets page lists them (JSON)
     cgear_pages.py check PNG --piece NAME [--preview OUT]   # whether a PNG can be the piece (the editor's check)
 
-The member: "CGPG", the version (3: party_panels.png added), the piece count, then each piece's offset; a piece is its width and height in
+After the PNGs' pieces come two the tool makes from the C-Gear's own graphics (cgear_pages_rings.py): Home's rings
+and vignette merged into one layer, with the C-Gear on and off.
+
+The member: "CGPG", the version (4: the merged rings added), the piece count, then each piece's offset; a piece is its width and height in
 tiles, its tile count (with the blank tile 0), its palette count, its palettes (16 colors each), its map (a u16 a cell:
 the tile, 0 for none, with the screen's flip bits 10 and 11 and the palette in bits 12-15), padded to 4 bytes, and its
 tiles (32 bytes each, tile 0 blank), each tile and its flips stored once.
@@ -29,12 +32,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.data.nitro_2d import read_indexed_png, write_indexed_png  # noqa: E402
+from tools.paperwhite2 import cgear_pages_rings  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 3
+VERSION = 4
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -48,8 +52,8 @@ TEXT_SLOTS = (1, 2)
 # include/paperwhite2/cgear_bars.h; the README's "The limits")
 PIECES = [
     ("home_art.png", 256, 192, 181, 4, "Home art",
-     "Home's whole page, Home's tab lit, under the bezel, over the C-Gear's rings and background picture, which show "
-     "where it is transparent (in an 8 by 8 cell the art touches, the picture is hidden and the rings show under it)."),
+     "Home's whole page, Home's tab lit, under the bezel, over the C-Gear's background picture and rings, which show "
+     "where it is transparent, to the pixel."),
     ("dexnav_art.png", 256, 192, 296, 4, "DexNav art",
      "The DexNav page, DexNav's tab lit, under the bezel; the grid shows where it is transparent."),
     ("party_art.png", 256, 192, 104, 4, "Party art",
@@ -96,7 +100,7 @@ def flips(tile):
 
 def analyse(piece, path=None):
     """A piece's tiles, map and palettes, or an ArtError naming what breaks a rule (with the cells' places)."""
-    name, width, height, max_tiles, max_palettes = piece[:5]
+    name, width, height = piece[:3]
     path = Path(path or ART / name)
     try:
         png_width, png_height, pixels, colors = read_indexed_png(path)
@@ -104,6 +108,12 @@ def analyse(piece, path=None):
         raise ArtError(f"{path.name}: must be an indexed PNG") from None
     if (png_width, png_height) != (width, height):
         raise ArtError(f"{path.name}: must be {width} by {height}, not {png_width} by {png_height}")
+    return analyse_pixels(piece, path, pixels, colors)
+
+
+def analyse_pixels(piece, path, pixels, colors):
+    """analyse() of a piece's pixels (palette indices) and colors; path names it in the messages."""
+    width, height, max_tiles, max_palettes = piece[1:5]
     used_palettes = (max(pixels) // 16 + 1) if pixels else 1
     if used_palettes > max_palettes:
         raise ArtError(f"{path.name}: uses palette index {max(pixels)}, in palette {used_palettes} (indices "
@@ -154,8 +164,13 @@ def analyse(piece, path=None):
 
 def pack_piece(piece, path=None):
     """A piece's bytes in the member, its tile count and its palette count."""
+    return pack_analysed(piece, analyse(piece, path))
+
+
+def pack_analysed(piece, analysed):
+    """pack_piece() of what analyse() or analyse_pixels() returned."""
     width, height = piece[1], piece[2]
-    tiles, cells, palette, palettes = analyse(piece, path)
+    tiles, cells, palette, palettes = analysed
     data = struct.pack("<BBHBBH", width // 8, height // 8, len(tiles), palettes, 0, 0)
     data += struct.pack(f"<{len(palette)}H", *palette)
     data += struct.pack(f"<{len(cells)}H", *cells)
@@ -167,6 +182,10 @@ def pack_piece(piece, path=None):
 
 def member():
     pieces = [pack_piece(piece)[0] for piece in PIECES]
+    # Home's rings and vignette merged, with the C-Gear on and off (cgear_pages_rings.py), after the art's pieces
+    for off in (False, True):
+        piece, pixels, colors = cgear_pages_rings.merged(off)
+        pieces.append(pack_analysed(piece, analyse_pixels(piece, Path(piece[0]), pixels, colors))[0])
     offset = 8 + 4 * len(pieces)
     offsets = []
     for data in pieces:
@@ -241,6 +260,10 @@ def main():
                 _, tiles, palettes = pack_piece(piece)
                 print(f"{piece[0]}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes")
             print(party_total())
+            for off in (False, True):
+                piece, pixels, colors = cgear_pages_rings.merged(off)
+                tiles = len(analyse_pixels(piece, Path(piece[0]), pixels, colors)[0]) - 1
+                print(f"{piece[0]} (merged from the C-Gear's graphics): {tiles} of {piece[3]} tiles, {piece[4]} palettes")
     except (ArtError, ValueError) as error:
         sys.exit(f"cgear_pages.py: {error}")
 

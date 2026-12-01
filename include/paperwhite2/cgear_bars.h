@@ -35,7 +35,7 @@
 #define CGearBars_Create CGearHomeBars_Create
 #define CGearBars_Free CGearHomeBars_Free
 #define CGearBars_Update CGearHomeBars_Update
-#define CGearBars_GetTouchedTab CGearHomeBars_GetTouchedTab
+#define CGearBars_GetTouchedPage CGearHomeBars_GetTouchedPage
 #define CGearBars_GetConditions CGearHomeBars_GetConditions
 #define CGearBars_GetFont CGearHomeBars_GetFont
 #define CGearScreens_Queue CGearHomeScreens_Queue
@@ -61,6 +61,10 @@ enum {
     CGEAR_ART_GAME_COLOURS,
     // Party's slot frames, under its art and blended over the grid (after the others, so that their numbers stay)
     CGEAR_ART_PARTY_PANELS,
+    // Home's rings and vignette merged into one layer, with the C-Gear on and off (the tool makes them from the
+    // C-Gear's own graphics, tools/paperwhite2/cgear_pages_rings.py): five palettes, one for each panel's cells
+    CGEAR_ART_RINGS_ON,
+    CGEAR_ART_RINGS_OFF,
     CGEAR_ART_COUNT,
 };
 
@@ -77,39 +81,39 @@ typedef struct {
     u16 colours[];
 } CGearArtPiece;
 
-// The pages, in the tabs' order, and the tab bar's tabs (the last one has no page yet)
+// The pages (the settings keep one), and the tab bar's tabs from the left: Map, DexNav, Home (the raised one in the
+// middle), Party and a fifth; Map and the fifth have no page yet
 enum {
     CGEAR_PAGE_HOME,
     CGEAR_PAGE_DEXNAV,
     CGEAR_PAGE_PARTY,
     CGEAR_PAGE_COUNT,
 };
-#define CGEAR_TAB_COUNT 4
+#define CGEAR_TAB_COUNT 5
 
 // ------------------------------------------------------------------------------------------------ The layout
 // Every page has the same layers (res/paperwhite2/cgear/README.md, "How it is layered"), so that the bezel and the
 // art stay on the screen while the pages change:
 // - the bezel's BG (the sub engine's BG0, priority 0, screen 0x7000): the bezel, and on DexNav and Party the icons
 //   and the game's own colours (HP bars, a prestige level); the loading screen while the pages change;
-// - the art's BG (BG2, screen 0x6800): the page's art with its text drawn in; on Home under the picture (priority 2),
-//   with the C-Gear's rings, on the pages priority 1;
-// - BG1 (screen 0x7800): Home's background picture (its characters from 0x4000), the DexNav's cursor, Party's slot
-//   frames (party_panels.png, blended over the grid);
-// - BG3 (screen 0x6000): Home's vignette, the pages' grid.
+// - the art's BG (BG2, screen 0x6800, priority 1): the page's art with its text drawn in, on Home above the picture;
+// - BG1 (screen 0x7800): Home's background picture (its characters from 0x4000, priority 2, blended over BG3), the
+//   DexNav's cursor, Party's slot frames (party_panels.png, blended over the grid);
+// - BG3 (screen 0x6000): Home's rings and vignette merged into one layer, the pages' grid.
 #define CGEAR_BG_BEZEL 4
 #define CGEAR_BG_LAYER 5
 #define CGEAR_BG_ART 6
 #define CGEAR_BG_BACK 7
-#define CGEAR_ART_PRIORITY_HOME 2
-#define CGEAR_ART_PRIORITY_PAGE 1
+#define CGEAR_ART_PRIORITY 1
 
 // The BG characters (32 KB of BG VRAM, 768 tiles before the four screens). The bezel's are the C-Gear's first, on
 // every page. While the pages change, the last ones are the change's (CGEAR_SWAP_FIRST_CHAR on): the status icons'
 // and the clock's, drawn for the next page, and the loading screen's (CGEAR_LOADING_TILES_MAX), which no page writes
-// while it loads. Home has the C-Gear's characters (CGEAR_HOME_SHEET_TILES), its art and its canvases up to 512, the
-// picture from 512 (loaded when Home shows). The pages have their art from the bezel's end and their own characters
-// up to the change's, whose clock (and the DexNav's status icons) are theirs too: the same pictures in the same
-// places. Party's art and its slot frames share Party's budget (200)
+// while it loads. Home has the bezel's and the merged rings' characters in the C-Gear's sheet's place
+// (CGEAR_HOME_SHEET_TILES), its art and its canvases up to 512, the picture from 512 (loaded when Home shows). The
+// pages have their art from the bezel's end and their own characters up to the change's, whose clock (and the DexNav's
+// status icons) are theirs too: the same pictures in the same places. Party's art and its slot frames share Party's
+// budget (200)
 #define CGEAR_BEZEL_TILES 40
 #define CGEAR_CHARS_MAX 768
 #define CGEAR_LOADING_TILES_MAX 32
@@ -265,8 +269,9 @@ void CGearBars_Update(CGearBars *bars);
 // The pages' font: the game's small font (CGEAR_FONT_FILE), on the field font's maps (GFL_FontCreateWithMaps), which
 // the bars make and free
 Font *CGearBars_GetFont(CGearBars *bars);
-// The tab touched this frame, or -1
-int CGearBars_GetTouchedTab(void);
+// The page (CGEAR_PAGE_*) of the tab touched this frame, or -1 for none or a tab with no page (Map and the fifth,
+// which do nothing yet, with no sound)
+int CGearBars_GetTouchedPage(void);
 // The season, the time of day and the weather group shown now
 void CGearBars_GetConditions(GameData *gameData, u8 *season, u8 *period, u8 *weatherGroup);
 
