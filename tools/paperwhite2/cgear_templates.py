@@ -63,6 +63,7 @@ HOME = [
     (13, TOUCH, 229, 60, 20, 20, "edit button (239, 70), radius 10"),
     (14, TOUCH, 232, 86, 20, 20, "help (pictures) button (242, 96)"),
     (15, TOUCH, 229, 111, 20, 20, "save button (239, 121)"),
+    (16, TOUCH, 14, 0, 228, 24, "in the edit mode only: the markers' shapes (the status bar, inside the bezel)"),
 ]
 GRID_X = [20 + 36 * i for i in range(6)]
 GRID_Y = [48 + 32 * j for j in range(3)]

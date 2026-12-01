@@ -2054,8 +2054,12 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   does it before saving. Saving's No changes the touch screen to the field menu, which it came from in the original and
   which dims the field again, so the event changes it back to the C-Gear and then undoes the dimming as a cancelled
   menu does (`FieldSubscreen_ResumeField`); before, the field stayed dim after a No until another menu closed. Help cycles the
-  background pictures (below). The title strip cycles the skins, the survey and
-  the log are gone, and editing moves the markers and changes the colors.
+  background pictures (below). The survey and the log are gone, and editing moves the markers and changes the
+  colors. The title strip, which cycled the skins (the markers' shapes, `TOUCH_SKIN`, its rect y 10-26, x 102-154),
+  was under the status bar; since 2026-12-01 the status bar is its place (y 0-23, x 14-241, inside the bezel), only
+  in the edit mode (`CGearSw_GetTouchedButton`): there a touch cycles the shapes as the strip did and no longer
+  recolours the ring behind the bar; outside the edit mode it does nothing (py-desmume: five touches cycled the five
+  shapes and back, the ring behind the bar kept its colour, a ring below it still changed).
 - **Background pictures:** what downloaded C-Gear skins were (a `.cgb` file is one: 255 tiles, a palette and a screen,
   `CGearPictureSave`), shown on the same background layer, blended over the rings. They are indexed PNGs in
   `res/paperwhite2/cgear_pictures/`, in `pictures.json`'s order, which `tools/paperwhite2/cgear_pictures.py` imports

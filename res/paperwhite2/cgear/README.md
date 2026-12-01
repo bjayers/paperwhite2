@@ -99,6 +99,8 @@ pixels never shows.
 
 10-12. The season, time of day and weather icons, sprites 32×16 at (80, 4), (112, 4) and (144, 4).
 13-15. The edit, help (pictures) and save buttons, round, centred at (239, 70), (242, 96) and (239, 121).
+16. In the edit mode only, the status bar (y 0-23 inside the bezel) changes the markers' shapes, as the C-Gear's
+    title strip did.
 
 Home's art goes over the background picture, which goes over the C-Gear's rings: wherever your art is transparent,
 the picture shows (blended over the rings, as always) and where there is no picture the rings; any shape works, to

@@ -562,12 +562,13 @@ static const u8 sDarkActors[] = {
 
 // clang-format off
 #ifdef PAPERWHITE2
-// Paper White 2: the power (save), help and edit buttons up the right side; the clock's circles, the survey, the log
-// and the title strip are gone (the status bar is over the top), so their places are skipped
+// Paper White 2: the power (save), help and edit buttons up the right side; the clock's circles, the survey and the log
+// are gone, so their places are skipped; the title strip's place is the status bar's, inside the bezel (it cycles the
+// markers' shapes while editing, CGearSw_GetTouchedButton)
 static const TouchRect sCGearSwButtonRects[8] = {
     { TOUCH_RECT_SKIP, 0, 0, 0 },        { TOUCH_RECT_SKIP, 0, 0, 0 },       { TOUCH_RECT_CIRCLE, 239, 121, 10 },
     { TOUCH_RECT_CIRCLE, 242, 96, 10 },  { TOUCH_RECT_CIRCLE, 239, 70, 10 }, { TOUCH_RECT_SKIP, 0, 0, 0 },
-    { TOUCH_RECT_SKIP, 0, 0, 0 },        { TOUCH_RECT_SKIP, 0, 0, 0 },
+    { TOUCH_RECT_SKIP, 0, 0, 0 },        { 0, 23, 14, 241 },
 };
 #else
 static const TouchRect sCGearSwButtonRects[8] = {
@@ -1412,8 +1413,13 @@ static int CGearSw_GetTouchedButton(CGearSw *work) {
     MI_CpuCopy8(sCGearSwButtonRects, &rects[MARKER_COUNT], sizeof(sCGearSwButtonRects));
     rects[MARKER_COUNT + NELEMS(sCGearSwButtonRects)].top = TOUCH_RECT_END;
     touched = GFL_HIDGetTouchPressedRect(rects);
-#ifndef PAPERWHITE2
-    // Paper White 2: every button works, whatever the beacons
+#ifdef PAPERWHITE2
+    // Paper White 2: every button works, whatever the beacons; the status bar is the title strip only while editing
+    // (elsewhere it does nothing, and while editing a ring behind it isn't recoloured)
+    if (touched == TOUCH_SKIN && !work->editing) {
+        touched = TOUCH_RECT_NONE;
+    }
+#else
     if (touched == TOUCH_RECT_NONE || (!work->beacons && touched != TOUCH_POWER)) {
         touched = TOUCH_RECT_NONE;
     }

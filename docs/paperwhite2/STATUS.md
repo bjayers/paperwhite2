@@ -2,7 +2,7 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
-## 2026-12-01: C-Gear pages: five tabs, Home's art above the picture (ROM session)
+## 2026-12-01: C-Gear pages: five tabs, Home's art above the picture, shapes from the status bar (ROM session)
 
 - **Five tabs:** the touch areas follow the user's tab bar (their `home_art.png`, uncommitted in the main checkout,
   theirs to commit): Map x 24-58, DexNav 59-90, Home 91-164 (from y 167, the raised tab), Party 165-196, a fifth
@@ -17,6 +17,10 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   every clear pixel of the art (no more boxes round the raised tab and the status bar). Characters 153 (off 161) of
   267; Home's free BG rows now 1-3. Merging at load was tried first: it worked but put overlay 79 at 0x4480, past its
   slot (0x4420), so the build does it; overlay 79 is 0x4200 (0x4220 before), the arena 0x3c60 unchanged.
+- **The markers' shapes from the status bar** (a commit of its own): in the edit mode only, touching the status bar
+  (y 0-23, x 14-241) cycles the markers' shapes as the C-Gear's title strip did (`TOUCH_SKIN`), instead of
+  recolouring the ring behind it; outside the edit mode it does nothing. py-desmume: five touches cycled the five
+  shapes and back, the ring behind the bar kept its colour, a ring below it still changed.
 - **Proof (py-desmume, the save copy, the user's art):** against the build before, 0 pixels differ outside the art's
   cells with no picture and pictures 1-6, in every step of recolouring the five rings and the bezel in the edit mode,
   and dark (event); the art's opaque pixels never change with the picture; swaps Home↔DexNav↔Party in all six
