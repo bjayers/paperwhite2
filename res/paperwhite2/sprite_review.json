@@ -1390,17 +1390,22 @@
     },
     "followers": {
         "hand_edited": [
+            "pokemon/bibarel",
+            "pokemon/bidoof",
             "pokemon/blastoise",
             "pokemon/bulbasaur",
+            "pokemon/butterfree",
+            "pokemon/caterpie",
             "pokemon/charizard",
             "pokemon/charmander",
             "pokemon/charmeleon",
+            "pokemon/metapod",
             "pokemon/pidgey",
             "pokemon/venusaur_female",
             "pokemon/venusaur_male",
             "pokemon/wartortle",
             "pokemon/weedle"
         ],
-        "checked": []
+        "checked": [ "pokemon/bibarel", "pokemon/bidoof" ]
     }
 }
