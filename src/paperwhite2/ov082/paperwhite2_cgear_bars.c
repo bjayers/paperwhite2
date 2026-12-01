@@ -57,13 +57,15 @@ static const u8 sThemeIndices[CGEAR_THEME_COUNT] = { 1, 2, 8 };
 #define AREA_ICON_WIDTH 4
 #define AREA_ICON_HEIGHT 2
 
-// The status bar's three icons: the season, the time of day and the weather, at their top left corners (pixels)
+// The status bar's three icons: the season, the time of day and the weather, at their top left corners (pixels), each
+// in whole 8 by 8 columns, so that as BG tiles no cell has two icons (113 and 146 put the second's last column in the
+// third's cell, in its palette row)
 #define STATUS_ICON_COUNT 3
-static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 80, 113, 146 };
+static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 80, 112, 144 };
 #define STATUS_ICON_Y 4
-// The icons' canvas on the bezel's BG, columns 10 to 22 of the bar
+// The icons' canvas on the bezel's BG, columns 10 to 21 of the bar
 #define ICON_CANVAS_X 10
-#define ICON_CANVAS_WIDTH 13
+#define ICON_CANVAS_WIDTH 12
 // The type icons' cells for the sub engine's 32 KB 1D mapping: a 32 by 16 OBJ CGEAR_ICON_OBJ_LEFT left of its actor
 // and 8 above it
 #define TYPE_ICON_MAPPING_32K 0
@@ -130,6 +132,12 @@ struct CGearSwap {
     u32 artFirstChar;
     u16 artColours[CGEAR_ART_PALETTES_MAX * 16];
     u16 loadingColours[CGEAR_LOADING_PALETTES_MAX * 16];
+    // The status icons' rows' colours, and the time, the date and the status icons drawn for the next page, whose
+    // characters the VBlank sends with the rest
+    u16 iconColours[CGEAR_STATUS_ICON_ROWS * 16];
+    CGearCanvas time;
+    CGearCanvas date;
+    CGearCanvas icons;
     TCB *tcb;
     BOOL shown;
 };
@@ -377,11 +385,10 @@ void CGearCanvas_Fill(CGearCanvas *canvas, int x, int y, u32 width, u32 height, 
     GFL_BitmapFillArea(canvas->bitmap, x, y, width, height, colour);
 }
 
-void CGearCanvas_Flush(CGearCanvas *canvas) {
+// Writes a canvas's cells into its BG's screen buffer
+static void CGearCanvas_PutCells(CGearCanvas *canvas) {
     u32 i, j;
 
-    GFL_BGSysLoadChar(canvas->bg, GFL_BitmapGetPixelData(canvas->bitmap),
-                      canvas->width * canvas->height * CGEAR_TILE_SIZE, canvas->firstChar);
     for (j = 0; j < canvas->height; j++) {
         for (i = 0; i < canvas->width; i++) {
             u32 index = j * canvas->width + i;
@@ -390,6 +397,12 @@ void CGearCanvas_Flush(CGearCanvas *canvas) {
                                 (canvas->firstChar + index) | canvas->cellRows[index] << SCREEN_PALETTE_SHIFT);
         }
     }
+}
+
+void CGearCanvas_Flush(CGearCanvas *canvas) {
+    GFL_BGSysLoadChar(canvas->bg, GFL_BitmapGetPixelData(canvas->bitmap),
+                      canvas->width * canvas->height * CGEAR_TILE_SIZE, canvas->firstChar);
+    CGearCanvas_PutCells(canvas);
 }
 
 // ------------------------------------------------------------------------------------------------ The bars
@@ -435,6 +448,20 @@ static void CGearBars_CreateIconActors(CGearBars *bars) {
     }
 }
 
+// The status icons shown, on a canvas of the status bar's icons' cells, in the Area sheet's rows from
+// CGEAR_ROW_STATUS_ICONS (the DexNav's, and the loading screen's on every page)
+static void CGearBars_DrawIcons(CGearBars *bars, CGearCanvas *canvas) {
+    const u8 *rows = &bars->iconHeader[AREA_ICON_ROWS_OFFSET];
+    u32 i;
+
+    CGearCanvas_Clear(canvas);
+    for (i = 0; i < STATUS_ICON_COUNT; i++) {
+        CGearCanvas_DrawImage(canvas, bars->iconTiles[i], AREA_ICON_WIDTH, AREA_ICON_HEIGHT,
+                              sStatusIconX[i] - ICON_CANVAS_X * 8, STATUS_ICON_Y,
+                              CGEAR_ROW_STATUS_ICONS + rows[bars->shownIcons[i]], bars->heapId);
+    }
+}
+
 // Shows the season, time of day and weather icons that changed
 static void CGearBars_UpdateIcons(CGearBars *bars, GameData *gameData, BOOL force) {
     const u8 *rows = &bars->iconHeader[AREA_ICON_ROWS_OFFSET];
@@ -469,34 +496,46 @@ static void CGearBars_UpdateIcons(CGearBars *bars, GameData *gameData, BOOL forc
         }
     }
     if (changed && !bars->setup.iconsOnObj) {
-        CGearCanvas_Clear(&bars->icons);
-        for (i = 0; i < STATUS_ICON_COUNT; i++) {
-            CGearCanvas_DrawImage(&bars->icons, bars->iconTiles[i], AREA_ICON_WIDTH, AREA_ICON_HEIGHT,
-                                  sStatusIconX[i] - ICON_CANVAS_X * 8, STATUS_ICON_Y,
-                                  bars->setup.iconRow + rows[icons[i]], bars->heapId);
-        }
+        CGearBars_DrawIcons(bars, &bars->icons);
         CGearCanvas_Flush(&bars->icons);
         CGearScreens_Queue(CGEAR_BG_BEZEL);
     }
 }
 
-static void CGearBars_DrawClock(CGearBars *bars, const RTCDate *date, const RTCTime *time) {
-    CGearCanvas_Clear(&bars->time);
+// The time and the date on their canvases (the bars' own, or the loading screen's for the next page)
+static void CGearBars_PrintClock(CGearBars *bars, CGearCanvas *timeCanvas, CGearCanvas *dateCanvas, const RTCDate *date,
+                                 const RTCTime *time) {
+    CGearCanvas_Clear(timeCanvas);
     WordSetNumber(bars->wordSet, 0, time->hour, 2, NUM_PAD_ZERO, TRUE);
     WordSetNumber(bars->wordSet, 1, time->minute, 2, NUM_PAD_ZERO, TRUE);
     GFL_MsgDataLoadStrbuf(bars->msgData, Dexnav_Text_CGearTime, bars->format);
     GFL_WordSetFormatStrbuf(bars->wordSet, bars->text, bars->format);
-    CGearCanvas_Print(&bars->time, bars->font, bars->text, TIME_TEXT_X, STATUS_TEXT_Y, STATUS_TEXT_COLOR, FALSE);
-    CGearCanvas_Flush(&bars->time);
+    CGearCanvas_Print(timeCanvas, bars->font, bars->text, TIME_TEXT_X, STATUS_TEXT_Y, STATUS_TEXT_COLOR, FALSE);
 
-    CGearCanvas_Clear(&bars->date);
+    CGearCanvas_Clear(dateCanvas);
     GFL_MsgDataLoadStrbuf(bars->msgData, sMonthNames[(date->month + 11) % 12], bars->format);
     GFL_WordSetSetStrbuf(bars->wordSet, 0, bars->format, 0, TRUE, 0);
     WordSetNumber(bars->wordSet, 1, date->day, 2, NUM_PAD_NONE, TRUE);
     GFL_MsgDataLoadStrbuf(bars->msgData, Dexnav_Text_CGearDate, bars->format);
     GFL_WordSetFormatStrbuf(bars->wordSet, bars->text, bars->format);
-    CGearCanvas_Print(&bars->date, bars->font, bars->text, DATE_TEXT_X, STATUS_TEXT_Y, STATUS_TEXT_COLOR, FALSE);
-    CGearCanvas_Flush(&bars->date);
+    CGearCanvas_Print(dateCanvas, bars->font, bars->text, DATE_TEXT_X, STATUS_TEXT_Y, STATUS_TEXT_COLOR, FALSE);
+}
+
+// The time's and the date's canvases over a piece of art, from firstChar
+static void CGearBars_InitClock(CGearCanvas *timeCanvas, CGearCanvas *dateCanvas, const CGearArtPiece *art,
+                                u32 firstChar, HeapID heapId) {
+    CGearCanvas_Init(timeCanvas, CGEAR_BG_ART, TIME_CANVAS_X, CLOCK_CANVAS_Y, TIME_CANVAS_WIDTH, CLOCK_CANVAS_HEIGHT,
+                     firstChar, CGEAR_ROW_ART, heapId);
+    CGearCanvas_SetArt(timeCanvas, art, TIME_CANVAS_X, CLOCK_CANVAS_Y, CGEAR_ROW_ART);
+    CGearCanvas_Init(dateCanvas, CGEAR_BG_ART, DATE_CANVAS_X, CLOCK_CANVAS_Y, DATE_CANVAS_WIDTH, CLOCK_CANVAS_HEIGHT,
+                     firstChar + TIME_CANVAS_WIDTH * CLOCK_CANVAS_HEIGHT, CGEAR_ROW_ART, heapId);
+    CGearCanvas_SetArt(dateCanvas, art, DATE_CANVAS_X, CLOCK_CANVAS_Y, CGEAR_ROW_ART);
+}
+
+// The status icons' canvas on the bezel's BG, from firstChar
+static void CGearBars_InitIcons(CGearCanvas *canvas, u32 firstChar, HeapID heapId) {
+    CGearCanvas_Init(canvas, CGEAR_BG_BEZEL, ICON_CANVAS_X, CGEAR_STATUS_BAR_Y, ICON_CANVAS_WIDTH, CGEAR_BAR_HEIGHT,
+                     firstChar, CGEAR_ROW_STATUS_ICONS, heapId);
 }
 
 CGearBars *CGearBars_Create(const CGearBarsSetup *setup, HeapID heapId) {
@@ -514,12 +553,7 @@ CGearBars *CGearBars_Create(const CGearBarsSetup *setup, HeapID heapId) {
     bars->shownDay = 0xff;
 
     // The time's and the date's canvases over the art
-    CGearCanvas_Init(&bars->time, CGEAR_BG_ART, TIME_CANVAS_X, CLOCK_CANVAS_Y, TIME_CANVAS_WIDTH, CLOCK_CANVAS_HEIGHT,
-                     setup->firstChar, CGEAR_ROW_ART, heapId);
-    CGearCanvas_SetArt(&bars->time, setup->art, TIME_CANVAS_X, CLOCK_CANVAS_Y, CGEAR_ROW_ART);
-    CGearCanvas_Init(&bars->date, CGEAR_BG_ART, DATE_CANVAS_X, CLOCK_CANVAS_Y, DATE_CANVAS_WIDTH, CLOCK_CANVAS_HEIGHT,
-                     setup->firstChar + TIME_CANVAS_WIDTH * CLOCK_CANVAS_HEIGHT, CGEAR_ROW_ART, heapId);
-    CGearCanvas_SetArt(&bars->date, setup->art, DATE_CANVAS_X, CLOCK_CANVAS_Y, CGEAR_ROW_ART);
+    CGearBars_InitClock(&bars->time, &bars->date, setup->art, setup->firstChar, heapId);
 
     // The icons: their rows' colours, and their OBJs or canvas
     GFL_ArcSysReadRange(bars->iconHeader, ARCID_POKEDEX_GRA, AREA_ICONS_FILE, 0, AREA_ICON_TILES_OFFSET);
@@ -529,9 +563,8 @@ CGearBars *CGearBars_Create(const CGearBarsSetup *setup, HeapID heapId) {
         CGearBars_CreateIconActors(bars);
     } else {
         GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, bars->iconHeader, AREA_ICON_ROWS_OFFSET,
-                                  setup->iconRow * CGEAR_PALETTE_SIZE);
-        CGearCanvas_Init(&bars->icons, CGEAR_BG_BEZEL, ICON_CANVAS_X, CGEAR_STATUS_BAR_Y, ICON_CANVAS_WIDTH,
-                         CGEAR_BAR_HEIGHT, setup->iconFirstChar, setup->iconRow, heapId);
+                                  CGEAR_ROW_STATUS_ICONS * CGEAR_PALETTE_SIZE);
+        CGearBars_InitIcons(&bars->icons, setup->iconFirstChar, heapId);
     }
     CGearBars_Update(bars);
     return bars;
@@ -571,7 +604,9 @@ void CGearBars_Update(CGearBars *bars) {
     if (time.minute != bars->shownMinute || date.day != bars->shownDay) {
         bars->shownMinute = time.minute;
         bars->shownDay = date.day;
-        CGearBars_DrawClock(bars, &date, &time);
+        CGearBars_PrintClock(bars, &bars->time, &bars->date, &date, &time);
+        CGearCanvas_Flush(&bars->time);
+        CGearCanvas_Flush(&bars->date);
         CGearScreens_Queue(CGEAR_BG_ART);
     }
     CGearBars_UpdateIcons(bars, bars->setup.gameData, bars->shownIcons[0] == 0xff);
@@ -588,8 +623,14 @@ int CGearBars_GetTouchedTab(void) {
 
 // ------------------------------------------------------------------------------------------------ Changing pages
 
-// Shows the loading screen and the next page's art, in one VBlank: their characters and colours, the screens, and
-// only the bezel's and the art's BGs
+// A canvas's characters, in the VBlank (the canvas's pixels flushed from the cache)
+static void CGearSwap_LoadCanvas(CGearCanvas *canvas) {
+    GXS_LoadBG0Char(GFL_BitmapGetPixelData(canvas->bitmap), canvas->firstChar * CGEAR_TILE_SIZE,
+                    canvas->width * canvas->height * CGEAR_TILE_SIZE);
+}
+
+// Shows the loading screen and the next page's art with the status bar's time, date and icons, in one VBlank: their
+// characters and colours, the screens, and only the bezel's and the art's BGs
 static void CGearSwap_VBlank(TCB *tcb, void *data) {
     CGearSwap *swap = data;
 
@@ -607,6 +648,10 @@ static void CGearSwap_VBlank(TCB *tcb, void *data) {
     GXS_LoadBGPltt(swap->artColours, CGEAR_ROW_ART * CGEAR_PALETTE_SIZE, swap->art->paletteCount * CGEAR_PALETTE_SIZE);
     GXS_LoadBGPltt(swap->loadingColours, CGEAR_ROW_LOADING * CGEAR_PALETTE_SIZE,
                    swap->loading->paletteCount * CGEAR_PALETTE_SIZE);
+    CGearSwap_LoadCanvas(&swap->time);
+    CGearSwap_LoadCanvas(&swap->date);
+    CGearSwap_LoadCanvas(&swap->icons);
+    GXS_LoadBGPltt(swap->iconColours, CGEAR_ROW_STATUS_ICONS * CGEAR_PALETTE_SIZE, sizeof(swap->iconColours));
     // The whole mask: what the system keeps of it can be out of date (the field clears it without the register)
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG0 | GX_PLANEMASK_BG2);
     G2S_BlendNone();
@@ -617,7 +662,7 @@ static void CGearSwap_VBlank(TCB *tcb, void *data) {
     swap->shown = TRUE;
 }
 
-CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours, HeapID heapId) {
+CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours, CGearBars *bars, HeapID heapId) {
     CGearSwap *swap = GFL_HeapAllocate(heapId, sizeof(CGearSwap), TRUE, "paperwhite2_cgear_bars.c", __LINE__);
     u16 theme[CGEAR_THEME_COUNT];
     const u16 *map;
@@ -625,6 +670,8 @@ CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours,
     u16 *artScreen;
     u16 entry;
     u32 i;
+    RTCDate date;
+    RTCTime time;
 
     swap->loading = CGearArt_Read(arc, CGEAR_ART_LOADING, heapId);
     swap->art = CGearArt_Read(arc, CGEAR_ART_HOME + nextPage, heapId);
@@ -640,6 +687,13 @@ CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours,
     GFL_BGSysFillScrArea(CGEAR_BG_ART, 0, 0, 0, 32, 32, 0);
     CGearArt_Put(swap->art, CGEAR_BG_ART, swap->artFirstChar, CGEAR_ROW_ART, 0, 0, 0, 0, swap->art->width,
                  swap->art->height);
+    // The status bar's time and date drawn into the next page's art as the page draws them, in the change's
+    // characters, which the next page draws the same (or Home leaves alone until it shows), so that they stay
+    CGearBars_InitClock(&swap->time, &swap->date, swap->art, CGEAR_SWAP_CLOCK_FIRST_CHAR, heapId);
+    RTC_GetCachedDateTime(&date, &time);
+    CGearBars_PrintClock(bars, &swap->time, &swap->date, &date, &time);
+    CGearCanvas_PutCells(&swap->time);
+    CGearCanvas_PutCells(&swap->date);
     screen = GFL_BGSysIsScrHeapExists(CGEAR_BG_BEZEL);
     artScreen = GFL_BGSysIsScrHeapExists(CGEAR_BG_ART);
     map = CGearArt_GetMap(swap->loading);
@@ -655,10 +709,19 @@ CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours,
             artScreen[i] = entry;
         }
     }
+    // The status icons the page left shows, as the DexNav draws them, over the loading screen
+    CGearBars_InitIcons(&swap->icons, CGEAR_SWAP_ICONS_FIRST_CHAR, heapId);
+    CGearBars_DrawIcons(bars, &swap->icons);
+    CGearCanvas_PutCells(&swap->icons);
+    MI_CpuCopy16(bars->iconHeader, swap->iconColours, sizeof(swap->iconColours));
+    DC_FlushRange(GFL_BitmapGetPixelData(swap->time.bitmap), TIME_CANVAS_WIDTH * CLOCK_CANVAS_HEIGHT * CGEAR_TILE_SIZE);
+    DC_FlushRange(GFL_BitmapGetPixelData(swap->date.bitmap), DATE_CANVAS_WIDTH * CLOCK_CANVAS_HEIGHT * CGEAR_TILE_SIZE);
+    DC_FlushRange(GFL_BitmapGetPixelData(swap->icons.bitmap), ICON_CANVAS_WIDTH * CGEAR_BAR_HEIGHT * CGEAR_TILE_SIZE);
 
     DC_FlushRange(swap->loading, CGearArt_GetSize(swap->loading));
     DC_FlushRange(swap->art, CGearArt_GetSize(swap->art));
-    DC_FlushRange(swap->artColours, sizeof(swap->artColours) + sizeof(swap->loadingColours));
+    DC_FlushRange(swap->artColours,
+                  sizeof(swap->artColours) + sizeof(swap->loadingColours) + sizeof(swap->iconColours));
     swap->tcb = GFL_VBlankTCBAdd(CGearSwap_VBlank, swap, 0);
     return swap;
 }
@@ -669,6 +732,9 @@ BOOL CGearSwap_IsShown(CGearSwap *swap) {
 
 void CGearSwap_Free(CGearSwap *swap) {
     GFL_TCBRemove(swap->tcb);
+    CGearCanvas_Free(&swap->icons);
+    CGearCanvas_Free(&swap->date);
+    CGearCanvas_Free(&swap->time);
     GFL_HeapFree(swap->art);
     GFL_HeapFree(swap->loading);
     GFL_HeapFree(swap);

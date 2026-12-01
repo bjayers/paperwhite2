@@ -57,8 +57,8 @@ COMMON = [
 ]
 HOME = [
     (9, OBJ, 80, 4, 32, 16, "season icon (a sprite)"),
-    (10, OBJ, 113, 4, 32, 16, "time of day icon"),
-    (11, OBJ, 146, 4, 32, 16, "weather icon"),
+    (10, OBJ, 112, 4, 32, 16, "time of day icon"),
+    (11, OBJ, 144, 4, 32, 16, "weather icon"),
     (12, TOUCH, 229, 60, 20, 20, "edit button (239, 70), radius 10"),
     (13, TOUCH, 232, 86, 20, 20, "help (pictures) button (242, 96)"),
     (14, TOUCH, 229, 111, 20, 20, "save button (239, 121)"),
@@ -67,7 +67,7 @@ GRID_X = [20 + 36 * i for i in range(6)]
 GRID_Y = [48 + 32 * j for j in range(3)]
 METHOD_X = [16, 56, 96, 136]
 DEXNAV = [
-    (9, GAME, 80, 0, 104, 24, "the status icons' cells (season, time of day, weather at x 80, 113, 146, y 4, 32 by 16)"),
+    (9, GAME, 80, 0, 96, 24, "the status icons' cells (season, time of day, weather at x 80, 112, 144, y 4, 32 by 16)"),
     (12, FRAME, 0, 24, 256, 24, "the info bar's place"),
     (13, TEXT, 16, 32, 224, 16, "the info bar's text canvas: the area's name from x 19, the chosen Pokemon's name, "
      "share and levels or the chain right-aligned to x 236, letters y 33-42"),
@@ -83,8 +83,8 @@ SLOT_X = [24, 128]
 SLOT_Y = [32, 72, 112]
 PARTY = [
     (9, OBJ, 80, 4, 32, 16, "season icon (a sprite)"),
-    (10, OBJ, 113, 4, 32, 16, "time of day icon"),
-    (11, OBJ, 146, 4, 32, 16, "weather icon"),
+    (10, OBJ, 112, 4, 32, 16, "time of day icon"),
+    (11, OBJ, 144, 4, 32, 16, "weather icon"),
 ]
 for i, (sx, sy) in enumerate((x, y) for y in SLOT_Y for x in SLOT_X):
     first = i == 0
@@ -354,9 +354,12 @@ def template(name, regions, loading=False):
 # The loading screen's template: the bars every page's art is expected to have (the loading screen shows over the next
 # page's art, which shows where it is clear), and its middle
 LOADING = [
-    (1, FRAME, 0, 0, 256, 24, "the status bar's place: the next page's art shows here where loading.png is clear"),
-    (2, FRAME, 0, 168, 256, 24, "the tab bar's place, the next page's tab lit, where loading.png is clear"),
+    (1, FRAME, 0, 0, 256, 24, "the status bar's place: keep loading.png clear here, the next page's art shows"),
+    (2, FRAME, 0, 168, 256, 24, "the tab bar's place, the next page's tab lit: keep loading.png clear here"),
     (3, TEXT, 64, 72, 128, 48, "the middle: Loading... (the placeholder's box is 112 by 32 at 72, 80)"),
+    (4, TEXT, 32, 8, 48, 16, "the time, drawn into the next page's art (over it if loading.png isn't clear)"),
+    (5, TEXT, 184, 8, 48, 16, "the date, the same"),
+    (6, GAME, 80, 0, 96, 24, "the status icons' cells, over loading.png (its pixels there don't show)"),
 ]
 
 

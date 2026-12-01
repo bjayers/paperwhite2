@@ -1889,13 +1889,24 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     picture's is opaque) in palette row 0, blended over the art as the picture's first target, so the bars changed
     colour with the picture.
   - **Changing pages** (`CGearSwap`, `FieldSubscreen_ChangeCGearPage`): the page left reads the loading screen and the
-    next page's art and, in one VBlank (a task), sends their characters (the loading screen's to 512-559, the art's
+    next page's art and, in one VBlank (a task), sends their characters (the loading screen's to 736-767, the art's
     where the next page keeps it) and colours (rows 14-15, 4-7), puts the bezel and the loading screen on the bezel's
     BG and the next page's art on the art's BG, with the loading screen's cells in the bezel's own cells there instead
     (under the bezel, so that it shows through the bezel's clear pixels: before, the next art's bars and the backdrop
     showed through them, 72 cells at the screen's corners and edges, read from VRAM in py-desmume), and leaves only
     those two BGs on (no grid, cursor, picture,
-    rings or OBJs). In its next update it asks the field's touch screen to change pages without the sub screen's wipe
+    rings or OBJs). **The status bar's contents stay** (2026-12-01): the same VBlank shows the time and the date
+    drawn into the next page's art and the season, time of day and weather icons on the bezel's BG (as the DexNav
+    draws them, BG rows 8-11), drawn with the page left's bars (`CGearSwap_Create` takes them) on canvases whose
+    characters the VBlank sends: the change's characters, the last of the 768 (`CGEAR_SWAP_FIRST_CHAR`: the icons'
+    676-711, the clock's 712-735, the loading screen's 736-767), which no page writes while it loads. The pages keep
+    their own clock (and the DexNav its status icons) in those same characters, drawing the same pictures there as
+    they load; Home's clock stays at 488 and its picture (from 512) loads when it shows. Party sends its slot frames'
+    colours (rows 8-11) when it shows. So the status bar never blanks between pages (swap.py, all six directions: the
+    status bar's pixels are the same on every frame of each change); the tab bar shows the next page's, its tab lit,
+    where `loading.png` is clear. The status icons moved to x 112 and 144 (from 113 and 146) so that each has whole
+    cells: as BG tiles the second's last column shared the third's cell and showed in its palette row (two pixels,
+    read from the screen on DexNav and the loading screen). In its next update it asks the field's touch screen to change pages without the sub screen's wipe
     (the state swan had no use for, `FLD_SUBSCREEN_STATE_UNUSED`): the page left ends and the next starts in one frame,
     as before, but `FieldSubscreen_IsCGearPageChange` tells both to leave those BGs, their registers and the loading
     screen's characters and colours alone. The next page loads around them: its own characters and screens where
@@ -1921,8 +1932,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     17 KB. Its letters sit 2 pixels higher in their line than the large font's, so every place it is printed is 2 lower
     than the text's box (`CGEAR_FONT_DROP`, the rule for each layout's y). The Pokémon and type icons' cells put their
     OBJ 11 pixels left of the actor (`CGEAR_ICON_OBJ_LEFT`, as the sub OAM shows), which had Home's status icons and
-    every page's Pokémon icons 5 pixels right. The status icons are sprites on Home and Party (OBJ rows 10-13 and
-    8-11), BG tiles on the bezel's BG on DexNav (whose OBJ rows its icons take).
+    every page's Pokémon icons 5 pixels right. The status icons (x 80, 112, 144) are sprites on Home and Party
+    (OBJ rows 10-13 and 8-11), BG tiles on the bezel's BG on DexNav (whose OBJ rows its icons take).
   - **Home** (`src/ov079/c_gear_sw.c`): the picture and rings as before, with Home's art (above); the status icons as
     sprites in OBJ rows 10-13; no clock, date, battery or title strip (their actors are kept off the screen, their
     touch areas skipped); the save, help and edit buttons up the right side of the circle (239, 121), (242, 96),

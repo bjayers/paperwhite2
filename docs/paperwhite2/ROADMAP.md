@@ -18,7 +18,7 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
 | Ambients and wanderers (overworld wild Pokémon) | Done, small gaps |
 | Following Pokémon and their dialogue and gifts | Done as systems (loose ends below); the content is the user's to write |
 | The editor | Done for everything built so far; later pages follow their features |
-| New screens: DexNav, Pokédex pages, C-Gear | Done; the DexNav's new UI and chains designed (the user's layout next); the C-Gear's pages (Home, DexNav, Party) built and polished, whole-page art with a loading screen between pages and the bezel always shown, placeholder art (specs and templates ready for the user's), see-through bars prototyped (off, the user to decide), Party's slot frames blended over the grid; two ideas not designed (berry picker, interaction menu) |
+| New screens: DexNav, Pokédex pages, C-Gear | Done; the DexNav's new UI and chains designed (the user's layout next); the C-Gear's pages (Home, DexNav, Party) built and polished, whole-page art with a loading screen between pages and the bezel always shown, placeholder art (specs and templates ready for the user's), see-through bars prototyped (off, the user to decide), Party's slot frames blended over the grid, the status bar kept through page changes; two ideas not designed (berry picker, interaction menu) |
 | Join Avenue offline | Believed done |
 | Pokémon Center attendants | Done (Day Care, Training Services, Wonder Trade) |
 | Forms (the Spiky-eared Pichu and others), new species, new moves and abilities | Done as systems; content grows with the user's art |

@@ -55,9 +55,9 @@ PIECES = [
     ("party_art.png", 256, 192, 104, 4, "Party art",
      "The Party page's solid parts, Party's tab lit, under the bezel: the bars (the slots' frames are "
      "party_panels.png); the slot frames and then the grid show where it is transparent."),
-    ("loading.png", 256, 192, 48, 2, "Loading",
-     "Shown over the page art while the touch screen changes pages: transparent where the page's art (its frame) "
-     "should show."),
+    ("loading.png", 256, 192, 32, 2, "Loading",
+     "Shown over the next page's art while the touch screen changes pages: keep it transparent over the bars (the "
+     "status bar, with the time, date and icons the game draws, and the tab bar) and where the art should show."),
     ("grid.png", 256, 256, 64, 1, "Pages' grid",
      "The DexNav and Party pages' background, which drifts a pixel right and down every 4 frames and wraps: it must "
      "repeat across and down with a period that divides 256."),

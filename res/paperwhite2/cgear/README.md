@@ -16,7 +16,7 @@ with a message naming the problem (and where) when one breaks them.
 | `dexnav_art.png` | 256×192 | DexNav, its tab lit: the bars, the info bar, the method bar; transparent where the grid shows | 296 | 4 |
 | `party_art.png` | 256×192 | Party, its tab lit: the solid parts (the bars); transparent where the slots' frames and the grid show | 104 | 4 |
 | `party_panels.png` | 256×192 | Party's six slots' frames, **blended over the grid** (below); transparent elsewhere | 96 | 4 |
-| `loading.png` | 256×192 | Shown while the pages change, over the next page's art (below) | 48 | 2 |
+| `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the bars (below) | 32 | 2 |
 | `grid.png` | 256×256 | DexNav's and Party's scrolling background (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
 | `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
@@ -95,7 +95,7 @@ pixels never shows.
 
 **Home** (`home_art.png`)
 
-9-11. The season, time of day and weather icons, sprites 32×16 at (80, 4), (113, 4) and (146, 4).
+9-11. The season, time of day and weather icons, sprites 32×16 at (80, 4), (112, 4) and (144, 4).
 12-14. The edit, help (pictures) and save buttons, round, centred at (239, 70), (242, 96) and (239, 121).
 
 Home's art goes over the C-Gear's rings and under the background picture's layer: in an 8×8 cell your art touches,
@@ -105,7 +105,7 @@ markers can't be dragged under the bars' rows.
 
 **DexNav** (`dexnav_art.png`)
 
-9. The status icons, drawn over the art (orange, x 80-183, y 0-23).
+9. The status icons, drawn over the art (orange, x 80-175, y 0-23).
 12. The info bar's place, y 24-47.
 13. Its text, a canvas x 16-239, y 32-47, letters y 33-42: the area's name from x 19; on the right, ending at x 236,
     the chosen Pokémon's name, share ("27.7%") and levels ("Lv. 11 - 17"), or with none chosen the chain ("Chain:
@@ -139,6 +139,12 @@ When a tab is touched, the page left hides its moving parts and shows `loading.p
 one frame; the next page loads behind it (the top screen pauses a few frames while it loads, as before) and replaces
 it, whole, in one frame. The bezel never leaves the screen. Draw "Loading..." (or anything) in the middle.
 
+**Keep `loading.png` transparent over the bars** (the status bar, y 0-23, and the tab bar, y 168-191): the next
+page's bars show there, its tab lit, and the game draws the status bar's contents on them as the page will: the time
+and the date into the art (2 and 3 on the page templates; an opaque `loading.png` there covers them) and the season,
+time of day and weather icons over everything (x 80-175, y 0-23: `loading.png`'s pixels in those cells don't show).
+So the status bar stays the same through the change, with no blank frame (`templates/loading.png`, 4-6).
+
 **What you control** (`templates/loading.png`): every pixel the bezel doesn't cover. Dark grey is the bezel's (yours
 never shows there); white and pink are yours. In the pink pixels, the clear pixels of the cells the bezel shares
 with the screen, your art is drawn **under** the bezel and shows through it. Where `loading.png` is transparent:
@@ -148,8 +154,9 @@ with the screen, your art is drawn **under** the bezel and shows through it. Whe
 - in a pink cell where `loading.png` has any opaque pixel, its transparent pixels show the backdrop, not the art
   (the cell holds your tile in place of the art's); where the whole cell is transparent, the art shows as elsewhere.
 
-So to hide what's behind completely, make `loading.png` opaque everywhere outside the bezel (a flat colour costs one
-tile). Two palettes, the theme's slots as above, no text slots.
+So to hide the next page's middle completely, make `loading.png` opaque there (a flat colour costs one tile). Two
+palettes, the theme's slots as above, no text slots, 32 tiles (its characters, with the status bar's time, date and
+icons, are the ones no page touches while it loads).
 
 ## The other pieces
 

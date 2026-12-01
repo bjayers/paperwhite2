@@ -2,6 +2,23 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-01: C-Gear pages: the status bar stays through a page change (ROM session)
+
+- **Built:** while the loading screen shows, the next page's status bar already has the time, the date and the
+  season, time of day and weather icons: the page left draws them in the loading screen's VBlank (the time and date
+  into the next art, the icons as BG tiles on the bezel's BG, rows 8-11), in the change's characters at the end of BG
+  VRAM (676-767, with the loading screen's), which the pages share with their own clock and the DexNav's icons, so
+  nothing changes when the page shows. The tab bar is the next page's art, its tab lit. Code: `CGearSwap_Create` takes
+  the page left's bars (`paperwhite2_cgear_bars.c`, `c_gear_sw.c`, `paperwhite2_cgear_pages.c`).
+- **Changed for it:** the loading screen's budget 48 → 32 tiles (Party had no room otherwise; the placeholder uses
+  19); the status icons at x 112 and 144 (from 113 and 146): as BG tiles the second's last column shared the third's
+  cell and showed in its colours (2 pixels, also on the DexNav page before); Party's slot frames' colours go when it
+  shows. README (keep `loading.png` clear over the bars), templates (loading 4-6), plugins.md, design/cgear.md.
+- **Proof (py-desmume, the save copy):** swap.py Home→DexNav→Party→Home→Party→DexNav→Home with the status bar
+  (x 32-223, y 0-23) compared on every frame: 0 pixels differ in any change; the bezel never changes; quick.py (DexNav
+  choose/unchoose, Pokédex, Party summary and back, menu, Home's save) fine; Lv.107 gold; the heap's least during a
+  change 14.0 KB. Build: no warnings, `verify_dsi_rom` intact, arena 0x3c60 left.
+
 ## 2026-12-01: C-Gear pages: Party's slot frames blended over the grid (ROM session)
 
 - **Built:** Party's six slot frames are a layer of their own, `res/paperwhite2/cgear/party_panels.png` (256×192, the

@@ -142,9 +142,9 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
 | --- | --- | --- | --- |
 | Overlay | 79 (the C-Gear), 0x4080 | 82, 0x3780 with Party | 82 |
 | BG layers | BG0 bezel; BG1 picture; BG2 rings + art (text in it); BG3 vignette | BG0 bezel, icons; BG2 art (text in it); BG1 cursor; BG3 grid | the same, BG1 the slot frames (blended over BG3); BG0 the HP bars and a prestige level |
-| BG characters (768) | C-Gear 0-306 (bezel 0-39), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 296 at most from 40, the rest 345 at most (the loading screen's 512-559 skipped) | bezel 40, art 104 and slot frames 96 at most, the rest 454 at most |
+| BG characters (768) | C-Gear 0-306 (bezel 0-39), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 296 at most from 40, the rest 282 at most; the clock and status icons in the change's 676-735 | bezel 40, art 104 and slot frames 96 at most, the rest 430 at most; the clock in the change's 712-735 |
 | BG palette rows | C-Gear 0-3, art 4-7, picture 13 | 0 bezel, 1 grid, 2 marks, 3 balls, 4-7 art, 8-11 icons, 12-13 Pokémon past the OBJs | 0, 1, 4-7, 8-11 slot frames, 12 the game's colours |
-| While changing to it | the loading screen's characters 512-559 and rows 14-15, the next art's characters and rows 4-7 | the same | the same |
+| While changing to it | the change's characters 676-767 (status icons, clock, loading screen) and rows 8-11, 14-15, the next art's characters and rows 4-7 | the same | the same |
 | OBJ VRAM (16 KB) | 15.1 KB | 9.7 KB | 6.8 KB (the status icons now sprites) |
 | OBJ palette rows | the C-Gear's 0-8, status icons 10-13 | 16 icon rows | 6 icon rows, status icons 8-11 |
 | `HEAPID_FIELD_MENU` free (placeholders; at the budgets) | 18.8 KB; 13.3 KB | 24.4 KB; 14.8 KB | 25.9 KB (2026-12-01, with the frames' layer); 19.3 KB |
@@ -188,7 +188,8 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   loading screen at 512-559, which Home's picture (loaded with Home's show, in its VBlank) and the pages' own
   characters (`CGearPage_AllocChars` skips them) leave alone while they load. The budgets (Home 181, DexNav 296, Party
   200) are what that leaves each page; py-desmume ran every page at its budget (random tiles, the grid and marks full):
-  every page's characters end at or below 746 of 768, nothing overlaps.
+  every page's characters end at or below 746 of 768, nothing overlaps. (Since the status bar's fix, below, the
+  loading screen is at 736-767 with the change's other characters before it, and the pages' end before 676.)
 - **The top screen's pause** (main loop beats per VBlank in py-desmume while standing, a tab touched; the most frames
   in a row with no beat): before (the black wipe) Home 9, DexNav 8-9, Party 14-15; now Home 7-9, DexNav 8-10, Party
   9-10. Party printed its six slots in the change's frame (the small font reads each letter from the file, 1.4 frames a
@@ -260,6 +261,21 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   `party_blend_10_6.png` (a true mix, BLDALPHA written in py-desmume), `party_blend_off.png`. The registers (swap.py):
   Party's BLDCNT 0x842 and BG1 come on in the same frame as the page, and the loading screen's frame has BLDCNT 0
   and BG1 off, both ways; the summary and back give 0x842 again.
+- **The status bar through a change (2026-12-01):** the user saw the status bar blink empty between pages: the
+  loading screen showed the next page's bars but not the time, the date or the icons, which the next page drew only
+  when it showed. Now the page left draws them for the next page in the loading screen's VBlank (plugins.md, "Changing
+  pages"). Where: the characters had to be ones no page writes while it loads, and Party at its budgets used 746 of
+  768 with the loading screen's 48 in the middle (512-559). Party has no room for 63 more (36 for icons as BG tiles,
+  24 for the clock), so the change's characters moved to the end (676-767) and are the pages' own clock's and the
+  DexNav's icons' too (the same pictures, drawn again as the page loads), with the loading screen's budget 32 (it
+  used 19; 48 left Party 3 short): Party at its budgets ends at 669, DexNav at 617, Home at 511 (its picture loads with
+  its show). The icons as BG tiles need rows that no page writes until it shows: 8-11, the DexNav's own icons' (the
+  same colours), Home's palettes all go with its fade when it shows, and Party's slot frames now go when it shows.
+  OBJs that stayed through the change were the other way, but the DexNav has no OBJ rows left (its 16 icons). Proof
+  (swap.py with the status bar compared, x 32-223, y 0-23): Home→DexNav→Party→Home→Party→DexNav→Home, 0 pixels
+  differ on any frame of any change; at 113 and 146 two pixels did (the shared cell, also on the DexNav page itself
+  before), hence the move to 112 and 144. `HEAPID_FIELD_MENU` at its least during a change from Home 14.0 KB (16.6
+  before: the swap's canvases).
 - **Left for later:** the user's art and pixel tweaks; the customizable shortcuts; the fourth tab's page; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
   season).

@@ -104,14 +104,19 @@ enum {
 #define CGEAR_ART_PRIORITY_PAGE 1
 
 // The BG characters (32 KB of BG VRAM, 768 tiles before the four screens). The bezel's are the C-Gear's first, on
-// every page. The loading screen takes CGEAR_LOADING_TILES_MAX from CGEAR_LOADING_FIRST_CHAR while the pages change.
-// Home has the C-Gear's characters (CGEAR_HOME_SHEET_TILES), its art and its canvases up to 512, the picture from 512.
-// The pages have their art from the bezel's end and their own characters around the loading screen's. Party's art
-// and its slot frames share Party's budget (200)
+// every page. While the pages change, the last ones are the change's (CGEAR_SWAP_FIRST_CHAR on): the status icons'
+// and the clock's, drawn for the next page, and the loading screen's (CGEAR_LOADING_TILES_MAX), which no page writes
+// while it loads. Home has the C-Gear's characters (CGEAR_HOME_SHEET_TILES), its art and its canvases up to 512, the
+// picture from 512 (loaded when Home shows). The pages have their art from the bezel's end and their own characters
+// up to the change's, whose clock (and the DexNav's status icons) are theirs too: the same pictures in the same
+// places. Party's art and its slot frames share Party's budget (200)
 #define CGEAR_BEZEL_TILES 40
 #define CGEAR_CHARS_MAX 768
-#define CGEAR_LOADING_FIRST_CHAR 512
-#define CGEAR_LOADING_TILES_MAX 48
+#define CGEAR_LOADING_TILES_MAX 32
+#define CGEAR_LOADING_FIRST_CHAR (CGEAR_CHARS_MAX - CGEAR_LOADING_TILES_MAX)
+#define CGEAR_SWAP_CLOCK_FIRST_CHAR (CGEAR_LOADING_FIRST_CHAR - CGEAR_BARS_CHARS)
+#define CGEAR_SWAP_ICONS_FIRST_CHAR (CGEAR_SWAP_CLOCK_FIRST_CHAR - CGEAR_BARS_ICON_CHARS)
+#define CGEAR_SWAP_FIRST_CHAR CGEAR_SWAP_ICONS_FIRST_CHAR
 #define CGEAR_HOME_SHEET_TILES 307
 #define CGEAR_HOME_ART_FIRST_CHAR CGEAR_HOME_SHEET_TILES
 #define CGEAR_HOME_ART_TILES_MAX 181
@@ -125,6 +130,9 @@ enum {
 #define CGEAR_ROW_BEZEL 0
 #define CGEAR_ROW_ART 4
 #define CGEAR_ART_PALETTES_MAX 4
+// The status icons' rows when they are BG tiles (DexNav, and every page change), the Area sheet's
+// CGEAR_STATUS_ICON_ROWS rows: no page writes others there until it shows
+#define CGEAR_ROW_STATUS_ICONS (CGEAR_ROW_ART + CGEAR_ART_PALETTES_MAX)
 #define CGEAR_ROW_LOADING 14
 #define CGEAR_LOADING_PALETTES_MAX 2
 
@@ -246,7 +254,7 @@ typedef struct {
 
 // The characters of the clock's and the date's canvases, and the status icons' on the bezel's BG
 #define CGEAR_BARS_CHARS 24
-#define CGEAR_BARS_ICON_CHARS 39
+#define CGEAR_BARS_ICON_CHARS 36
 // The status icons' palette rows (the Area tab's sheet's, tools/paperwhite2/pokedex_area.py)
 #define CGEAR_STATUS_ICON_ROWS 4
 
@@ -263,14 +271,15 @@ int CGearBars_GetTouchedTab(void);
 void CGearBars_GetConditions(GameData *gameData, u8 *season, u8 *period, u8 *weatherGroup);
 
 // Changing pages. The page left shows the loading screen with the next page's art in one VBlank: the bezel and the
-// loading screen on the bezel's BG, the next page's art on the art's BG, and nothing else (no grid, cursor, picture,
-// rings or OBJs). The field's touch screen then ends it and starts the next page without a wipe
-// (FieldSubscreen_ChangeCGearPage), which leaves those as they are while it loads, and shows itself in the VBlank after
-// it starts. The theme's colours are the bezel's as the skin and the gender show it
+// loading screen on the bezel's BG, the next page's art on the art's BG with the time and the date drawn into it, the
+// status icons on the bezel's BG, and nothing else (no grid, cursor, picture, rings or OBJs). The field's touch screen
+// then ends it and starts the next page without a wipe (FieldSubscreen_ChangeCGearPage), which leaves those as they are
+// while it loads, and shows itself in the VBlank after it starts. The theme's colours are the bezel's as the skin and
+// the gender show it
 typedef struct CGearSwap CGearSwap;
 
-// arc is the C-Gear's archive
-CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours, HeapID heapId);
+// arc is the C-Gear's archive, bars the page left's (its font, text and the status icons it shows)
+CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours, CGearBars *bars, HeapID heapId);
 // Whether the VBlank has shown it
 BOOL CGearSwap_IsShown(CGearSwap *swap);
 void CGearSwap_Free(CGearSwap *swap);

@@ -82,6 +82,10 @@ struct CGearPages {
     // The page's art's colours with the theme's, which the first VBlank shows with everything else (CGearPages_Show)
     u16 artColours[CGEAR_ART_PALETTES_MAX * 16];
     u16 bezelColours[16];
+    // Party's slot frames' colours, shown with the art's (the loading screen's status icons are in their rows until
+    // then), and how many palettes
+    u16 panelColours[CGEAR_PANELS_PALETTES_MAX * 16];
+    u8 panelPalettes;
     TCB *showTcb;
     // The loading screen while the next page loads (paperwhite2/cgear_bars.h), NULL before a tab is touched
     CGearSwap *swap;
@@ -101,12 +105,8 @@ static const ClActSurfaceSetup sSurfaceSetup = { 0, 0, 256, 192, 1, 2 };
 // clang-format on
 
 u32 CGearPage_AllocChars(CGearPageContext *context, u32 count) {
-    u32 first;
+    u32 first = context->nextChar;
 
-    if (context->nextChar < CGEAR_LOADING_FIRST_CHAR && context->nextChar + count > CGEAR_LOADING_FIRST_CHAR) {
-        context->nextChar = CGEAR_LOADING_FIRST_CHAR + CGEAR_LOADING_TILES_MAX;
-    }
-    first = context->nextChar;
     context->nextChar += count;
     return first;
 }
@@ -216,17 +216,17 @@ static void CGearPages_LoadBezelColours(CGearPages *pages, ArcTool *arc) {
                               CGEAR_ROW_BEZEL * CGEAR_PALETTE_SIZE);
 }
 
-// Party's slot frames on CGEAR_BG_LAYER, under the art: their characters after the art's and their colours in rows
-// nothing shows while the page loads (CGEAR_PAGE_ROW_PANELS)
-static void CGearPages_LoadPanels(CGearPageContext *context) {
+// Party's slot frames on CGEAR_BG_LAYER, under the art: their characters after the art's; their colours
+// (CGEAR_PAGE_ROW_PANELS) go with the art's when the page shows (CGearPages_Show)
+static void CGearPages_LoadPanels(CGearPages *pages) {
+    CGearPageContext *context = &pages->context;
     CGearArtPiece *panels = CGearArt_Read(context->arc, CGEAR_ART_PARTY_PANELS, HEAPID_TAIL(context->heapId));
     u32 firstChar = CGearPage_AllocChars(context, panels->tileCount - 1);
 
     CGearArt_LoadTiles(panels, CGEAR_BG_LAYER, firstChar);
-    // From the piece, in main RAM: a DMA can't read the stack (DTCM)
-    CGearTheme_Apply(panels->colours, panels->paletteCount, context->theme);
-    GFL_BGSysUploadStdPalette(CGEAR_BG_LAYER, panels->colours, panels->paletteCount * CGEAR_PALETTE_SIZE,
-                              CGEAR_PAGE_ROW_PANELS * CGEAR_PALETTE_SIZE);
+    CGearArt_GetColours(panels, pages->panelColours, context->theme);
+    DC_FlushRange(pages->panelColours, sizeof(pages->panelColours));
+    pages->panelPalettes = panels->paletteCount;
     CGearArt_Put(panels, CGEAR_BG_LAYER, firstChar, CGEAR_PAGE_ROW_PANELS, 0, 0, 0, 0, panels->width, panels->height);
     GFL_HeapFree(panels);
 }
@@ -263,7 +263,7 @@ static void CGearPages_InitBG(CGearPages *pages) {
                  pages->art->height);
     context->nextChar = CGEAR_PAGE_ART_FIRST_CHAR + pages->art->tileCount - 1;
     if (pages->shown == CGEAR_PAGE_PARTY) {
-        CGearPages_LoadPanels(context);
+        CGearPages_LoadPanels(pages);
     }
 
     // The grid, the whole BG
@@ -341,6 +341,10 @@ static void CGearPages_Show(TCB *tcb, void *data) {
     }
     GXS_LoadBGPltt(pages->artColours, CGEAR_ROW_ART * CGEAR_PALETTE_SIZE,
                    pages->art->paletteCount * CGEAR_PALETTE_SIZE);
+    if (pages->panelPalettes != 0) {
+        GXS_LoadBGPltt(pages->panelColours, CGEAR_PAGE_ROW_PANELS * CGEAR_PALETTE_SIZE,
+                       pages->panelPalettes * CGEAR_PALETTE_SIZE);
+    }
     CGearPages_SetBlend(pages);
     GFL_BGSysSetBGPriority(CGEAR_BG_ART, CGEAR_ART_PRIORITY_PAGE);
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG0 | GX_PLANEMASK_BG1 | GX_PLANEMASK_BG2 | GX_PLANEMASK_BG3 |
@@ -369,15 +373,16 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
     CGearPages_InitActors(pages);
 
     // The clock and the date over the art; the status icons on the bezel's BG on DexNav, whose OBJ rows its icons
-    // take, OBJs on Party
+    // take, OBJs on Party. The clock and the DexNav's icons in the change's characters, which the loading screen
+    // showed them in (the same pictures), so that they stay while the page loads
     MI_CpuFill8(&setup, 0, sizeof(CGearBarsSetup));
     setup.gameData = context->gameData;
     setup.font = MsgBGPrinter_GetFont(Field_GetMsgBGSys(GSYS_GetField(context->gsys)));
     setup.art = context->art;
-    setup.firstChar = CGearPage_AllocChars(context, CGEAR_BARS_CHARS);
+    setup.firstChar = CGEAR_SWAP_CLOCK_FIRST_CHAR;
     setup.iconRow = CGEAR_PAGE_ROW_ICONS;
     if (page == CGEAR_PAGE_DEXNAV) {
-        setup.iconFirstChar = CGearPage_AllocChars(context, CGEAR_BARS_ICON_CHARS);
+        setup.iconFirstChar = CGEAR_SWAP_ICONS_FIRST_CHAR;
     } else {
         setup.iconsOnObj = TRUE;
         setup.iconRow = CGEAR_PARTY_OBJ_ROW_ICONS;
@@ -507,7 +512,8 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
         // The page's art makes room for the next page's: nothing draws on it any more
         GFL_HeapFree(pages->art);
         pages->art = NULL;
-        pages->swap = CGearSwap_Create(pages->context.arc, tab, pages->bezelColours, pages->context.heapId);
+        pages->swap =
+            CGearSwap_Create(pages->context.arc, tab, pages->bezelColours, pages->bars, pages->context.heapId);
     }
 }
 

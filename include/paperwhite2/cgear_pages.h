@@ -41,9 +41,9 @@ enum {
     CGEAR_PAGE_ROW_GRID = 1,
     CGEAR_PAGE_ROW_MARKS,
     CGEAR_PAGE_ROW_BALLS,
-    CGEAR_PAGE_ROW_ICONS = CGEAR_ROW_ART + CGEAR_ART_PALETTES_MAX,
+    CGEAR_PAGE_ROW_ICONS = CGEAR_ROW_STATUS_ICONS,
     // Party's slot frames (party_panels.png, up to CGEAR_PANELS_PALETTES_MAX), in the rows of the status icons, which
-    // are OBJs there
+    // are OBJs there: sent when Party shows, since the loading screen's status icons are in them until then
     CGEAR_PAGE_ROW_PANELS = CGEAR_PAGE_ROW_ICONS,
     // The game's own colours on Party (the HP bars, a prestige level), the Pokémon icons past the OBJs' on DexNav
     CGEAR_PAGE_ROW_GAME = CGEAR_PAGE_ROW_ICONS + CGEAR_STATUS_ICON_ROWS,
@@ -84,12 +84,12 @@ typedef struct {
     WordSet *wordSet;
     StrBuf *format;
     StrBuf *text;
-    // The next free character of the BGs, which skip the loading screen's
+    // The next free character of the BGs
     u16 nextChar;
 } CGearPageContext;
 
-// Takes count characters of the BGs, the first's index; never the loading screen's, which shows while the page
-// loads
+// Takes count characters of the BGs, the first's index, in order from the art's end: the budgets keep every page's
+// below the change's (CGEAR_SWAP_FIRST_CHAR), which show while the page loads
 u32 CGearPage_AllocChars(CGearPageContext *context, u32 count);
 // Formats a message of the text bank with the word set into context->text
 const StrBuf *CGearPage_Format(CGearPageContext *context, u32 message);

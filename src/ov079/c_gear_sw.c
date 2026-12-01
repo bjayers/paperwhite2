@@ -1464,7 +1464,8 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
         // Home's art makes room for the next page's: nothing draws on it any more
         GFL_HeapFree(work->art);
         work->art = NULL;
-        work->swap = CGearSwap_Create(work->arc, touched, work->skinColors[work->panels[PANEL_COUNT]], work->heapId);
+        work->swap =
+            CGearSwap_Create(work->arc, touched, work->skinColors[work->panels[PANEL_COUNT]], work->bars, work->heapId);
         return;
     }
 #endif
