@@ -60,14 +60,15 @@ static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 80, 113, 146 };
 #define TYPE_ICON_MAPPING_32K 0
 #define TYPE_ICON_CELL_TOP 8
 
-// The time and the date: their canvases over the status bar's art (columns), and the text's place in them (pixels)
+// The time and the date: their canvases over the status bar's art (columns), and the text's place in them (pixels;
+// its box from y 7, the small font CGEAR_FONT_DROP lower)
 #define TIME_CANVAS_X 4
 #define TIME_CANVAS_WIDTH 6
 #define TIME_TEXT_X 8
 #define DATE_CANVAS_X 23
 #define DATE_CANVAS_WIDTH 6
 #define DATE_TEXT_X 6
-#define STATUS_TEXT_Y 7
+#define STATUS_TEXT_Y (7 + CGEAR_FONT_DROP)
 #define STATUS_TEXT_COLOR PRINT_COLOR(CGEAR_TEXT_LETTER, CGEAR_TEXT_SHADOW, 0)
 // The words the time and the date fill in
 #define BARS_WORDS 2

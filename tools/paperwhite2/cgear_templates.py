@@ -40,8 +40,8 @@ ART_BG, TEXT_BG, OBJ, TOUCH = "art", "text", "obj", "touch"
 # Every page's regions: (number, layer, x, y, width, height, what). The numbers are the README's
 COMMON = [
     (1, ART_BG, 0, 0, 256, 24, "status bar (status_bar.png)"),
-    (2, TEXT_BG, 40, 7, 28, 10, "time (small font), in the status bar's colors 15 and 14"),
-    (3, TEXT_BG, 190, 7, 36, 10, "date (small font), in the status bar's colors 15 and 14"),
+    (2, TEXT_BG, 40, 9, 28, 10, "time (small font), in the status bar's colors 15 and 14"),
+    (3, TEXT_BG, 190, 9, 36, 10, "date (small font), in the status bar's colors 15 and 14"),
     (4, ART_BG, 0, 168, 256, 24, "tab bar (tab_bar.png: top half the tabs not shown, bottom half the shown one)"),
     (5, TOUCH, 16, 168, 56, 24, "Home tab"),
     (6, TOUCH, 72, 168, 56, 24, "DexNav tab"),
@@ -59,21 +59,21 @@ HOME = [
 ]
 GRID_X = [20 + 36 * i for i in range(6)]
 GRID_Y = [48 + 32 * j for j in range(3)]
-METHOD_X = [16, 51, 86, 121]
+METHOD_X = [16, 56, 96, 136]
 DEXNAV = [
     (9, TEXT_BG, 80, 4, 32, 16, "season icon"),
     (10, TEXT_BG, 113, 4, 32, 16, "time of day icon"),
     (11, TEXT_BG, 146, 4, 32, 16, "weather icon"),
     (12, ART_BG, 0, 24, 256, 24, "info bar (dexnav_bar.png)"),
-    (13, TEXT_BG, 19, 30, 96, 10, "area name, from x 19 (small font)"),
-    (14, TEXT_BG, 116, 27, 120, 16, "ball, name, share and levels, right-aligned to x 236"),
+    (13, TEXT_BG, 19, 33, 96, 10, "area name, from x 19 (small font); left out when it would meet 14"),
+    (14, TEXT_BG, 116, 27, 120, 16, "the chosen Pokemon's ball, name, share and levels, or with none chosen "
+     "Chain: Species xN, right-aligned to x 236"),
     (15, OBJ, 20, 48, 212, 96, "6 by 3 icons, 32 by 32 each, 36 apart across and 32 down"),
     (16, ART_BG, 0, 80, 8, 16, "left arrow (dexnav_marks.png)"),
     (17, ART_BG, 248, 80, 8, 16, "right arrow"),
     (18, ART_BG, 0, 144, 256, 24, "method bar (dexnav_methods.png)"),
-    (19, TEXT_BG, 16, 148, 137, 16, "the area's method icons from x 16, 35 apart (16, 51, 86, 121 for all four)"),
-    (20, TEXT_BG, 156, 148, 16, 16, "star after the last method (x 156 with four; 51, 86 or 121 with fewer)"),
-    (21, TEXT_BG, 180, 150, 56, 10, "Chain xN, right-aligned to x 236"),
+    (19, TEXT_BG, 16, 148, 152, 16, "the area's method icons from x 16, 40 apart (16, 56, 96, 136 for all four)"),
+    (20, TEXT_BG, 176, 148, 16, 16, "star after the last method (x 176 with four; 56, 96 or 136 with fewer)"),
 ]
 SLOT_X = [24, 128]
 SLOT_Y = [32, 72, 112]
@@ -83,9 +83,10 @@ PARTY = [
     (11, TEXT_BG, 146, 4, 32, 16, "weather icon"),
     (12, ART_BG, 24, 32, 104, 40, "a slot (party_slot.png), at x 24 and 128, y 32, 72 and 112"),
     (13, OBJ, 30, 29, 32, 32, "the Pokemon's icon, its art centred at the slot's (22, 13)"),
-    (14, TEXT_BG, 65, 37, 56, 10, "nickname, at the slot's (41, 5)"),
+    (14, TEXT_BG, 65, 39, 56, 10, "nickname, at the slot's (41, 7)"),
     (15, TEXT_BG, 65, 51, 48, 3, "HP bar, at the slot's (41, 19), 48 by 3"),
-    (16, TEXT_BG, 40, 57, 73, 10, "Lv. at the slot's (16, 25), HP right-aligned to its x 89"),
+    (16, TEXT_BG, 40, 59, 73, 10, "Lv. at the slot's (16, 27), HP right-aligned to its x 89; a prestige level "
+     "in text.png's 8 and 9"),
 ]
 
 LAYER_COLORS = {ART_BG: (232, 64, 64), TEXT_BG: (64, 128, 255), OBJ: (64, 208, 96), TOUCH: (240, 208, 48)}
@@ -197,9 +198,12 @@ def placeholders():
                 edge = x < inset + 1 or x >= 103 - inset or y in (2, 37)
                 slot[y * 104 + x] = 1 if edge else 2
     save("party_slot.png", 104, 40, slot, [(0, 0, 0), (80, 168, 184), (28, 32, 40)])
-    # The text's palette: 1 letters, 2 shadow, 3 dim letters, 4-6 the HP bar green, yellow and red, 7 its empty part
+    # The text's palette: 1 letters, 2 shadow, 3 dim letters, 4-6 the HP bar green, yellow and red, 7 its empty part,
+    # 8 and 9 a prestige level's letters and shadow (the party list's plates' gold and black, archive 75's palette 0's
+    # 13 and 7)
     save("text.png", 8, 8, bytearray(64), [(0, 0, 0), (248, 248, 248), (40, 40, 48), (160, 160, 168),
-                                           (88, 232, 96), (248, 208, 48), (240, 72, 64), (56, 56, 64)])
+                                           (88, 232, 96), (248, 208, 48), (240, 72, 64), (56, 56, 64),
+                                           (238, 172, 0), (0, 0, 0)])
 
 
 def summary_grid():

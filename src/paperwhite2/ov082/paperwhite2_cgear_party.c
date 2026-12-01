@@ -12,6 +12,7 @@
 #include "nnsys/g2d.h"
 #include "paperwhite2/cgear_pages.h"
 #include "paperwhite2/icon_palettes.h"
+#include "paperwhite2/prestige.h"
 #include "pml/poke_party.h"
 #include "system/game_data.h"
 #include "system/poke_icon.h"
@@ -21,7 +22,8 @@
 #include "text/system/dexnav.h"
 
 // Paper White 2: the C-Gear's Party page: a slot for each party Pokémon with its icon, nickname, level, HP bar and HP;
-// touching one opens its summary. See include/paperwhite2/cgear_pages.h
+// touching one opens its summary. The level is the one the party list shows, a prestige level in its gold and black
+// (paperwhite2/prestige.h). See include/paperwhite2/cgear_pages.h
 
 #define SLOT_COUNT 6
 #define SLOT_WIDTH_TILES 13
@@ -32,17 +34,18 @@ static const u8 sSlotX[SLOT_COUNT] = { 24, 128, 24, 128, 24, 128 };
 static const u8 sSlotY[SLOT_COUNT] = { 32, 32, 72, 72, 112, 112 };
 // The text's canvas from the slot's third column to its end, and the places in it (pixels; the slot's are 16 more
 // across), after the mockup in the small font: the nickname right of the icon, the HP bar under it, and the level
-// under the icon with the HP right-aligned under the bar
+// under the icon with the HP right-aligned under the bar. The text's y is its box's, the small font CGEAR_FONT_DROP
+// lower
 #define TEXT_COLUMN 2
 #define TEXT_WIDTH_TILES (SLOT_WIDTH_TILES - TEXT_COLUMN)
 #define NAME_X 25
-#define NAME_Y 5
+#define NAME_Y (5 + CGEAR_FONT_DROP)
 #define HP_BAR_X 25
 #define HP_BAR_Y 19
 #define HP_BAR_WIDTH 48
 #define HP_BAR_HEIGHT 3
 #define LEVEL_X 0
-#define LEVEL_Y 25
+#define LEVEL_Y (25 + CGEAR_FONT_DROP)
 #define HP_RIGHT_X 73
 // The icon's center, from the slot's corner: its art centred there (CGearPage_CentreIcon)
 #define ICON_CENTER_X 22
@@ -59,8 +62,10 @@ typedef struct {
     u16 species;
     u16 hp;
     u16 maxHp;
-    u8 level;
+    // The level shown (100 plus a prestige level), and whether it is a prestige level
+    u16 level;
     u8 egg;
+    u8 prestige;
     u32 personality;
 } CGearPartyShown;
 
@@ -139,7 +144,7 @@ static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
         CGearCanvas_Fill(canvas, HP_BAR_X, HP_BAR_Y, filled, HP_BAR_HEIGHT, colour);
         WordSetNumber(context->wordSet, 0, shown->level, 3, NUM_PAD_NONE, TRUE);
         CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_CGearPartyLevel), LEVEL_X,
-                          LEVEL_Y, CGEAR_TEXT_COLOR, FALSE);
+                          LEVEL_Y, shown->prestige ? CGEAR_TEXT_PRESTIGE_COLOR : CGEAR_TEXT_COLOR, FALSE);
         WordSetNumber(context->wordSet, 0, shown->hp, 3, NUM_PAD_NONE, TRUE);
         WordSetNumber(context->wordSet, 1, shown->maxHp, 3, NUM_PAD_NONE, TRUE);
         CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_CGearHp), HP_RIGHT_X, LEVEL_Y,
@@ -152,10 +157,13 @@ static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
 static BOOL CGearParty_ReadSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
     CGearPartyShown now;
 
+    // Cleared first, the padding too, since a slot is compared with what it showed byte by byte
+    MI_CpuFill8(&now, 0, sizeof(CGearPartyShown));
     now.species = PokeParty_GetParam(pkm, PKM_PARAM_SPECIES, NULL);
     now.hp = PokeParty_GetParam(pkm, PKM_PARAM_HP, NULL);
     now.maxHp = PokeParty_GetParam(pkm, PKM_PARAM_MAX_HP, NULL);
-    now.level = PokeParty_GetParam(pkm, PKM_PARAM_LEVEL, NULL);
+    now.level = PaperWhite2_GetShownLevel(PokeParty_ToBoxPkm(pkm));
+    now.prestige = PaperWhite2_HasPrestige(PokeParty_ToBoxPkm(pkm));
     now.egg = PokeParty_GetParam(pkm, PKM_PARAM_IS_EGG, NULL);
     now.personality = PokeParty_GetParam(pkm, PKM_PARAM_PID, NULL);
     if (MI_CpuComp8(&now, &party->shown[slot], sizeof(CGearPartyShown)) == 0) {

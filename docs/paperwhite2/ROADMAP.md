@@ -65,8 +65,10 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
      wireless, the markers as app shortcuts, skins, power saves, the date. **Pages: built** 2026-11-30 (plugins.md,
      C-Gear, Pages; design/cgear.md): Home, DexNav and Party under a status bar and tab bar, placeholder art in
      `res/paperwhite2/cgear/`; polished the same day (the small font, the bezel over the bars, the customized bezel
-     colour on every page, centred icons, the condensed method bar, no icon in another's colours); the user's art and
-     tweaks, customizable shortcuts and the fourth tab next.
+     colour on every page, centred icons, the condensed method bar, no icon in another's colours), and again (the small
+     font 2 px lower, the method bar's colour bleed, no Pokémon chosen by default with the chain in its place,
+     prestige levels in gold on Party, the art's per-piece specs); the user's art and tweaks, customizable shortcuts and
+     the fourth tab next.
    - **Season globe: the Season app is done** (plugins.md, Season app; STATUS.md 2026-10-28). The map per Pokémon
      Center and the art for the dynamic options were not checked in this audit.
    - **Berry picker and the wild-Pokémon interaction menu: wanted, not designed yet** (no design doc, no code).

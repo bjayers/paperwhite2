@@ -91,6 +91,9 @@ enum {
 
 // The pages' font: ARCID_FONT's small font, with lines 10 pixels apart, as the Pokédex's Info panels use
 #define CGEAR_FONT_FILE 1
+// The rule for the small font's places: its letters sit 2 pixels higher in their line than the large font's, so every
+// y it is printed at is 2 lower than the text's box (each layout's *_TEXT_Y, NAME_Y and LEVEL_Y add this)
+#define CGEAR_FONT_DROP 2
 
 // The text's colours: in the text piece's palette on the pages' text BG, and the same indices in the status bar's
 // palette, whose time and date are drawn on its art

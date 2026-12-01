@@ -32,12 +32,13 @@
 #include "text/system/dexnav.h"
 
 // Paper White 2: the C-Gear's DexNav page: what can appear here now by a method, as the DexNav app's lists
-// (paperwhite2/dexnav.h), on the touch screen while walking. The info bar has the area and the chosen Pokémon (its
-// ball, name, share and levels; touching a seen one's name opens its Pokédex page), the grid 6 by 3 of the method's
-// icons (only the chosen one moves, over the cursor; arrows page through more than 18), and the method bar Grass, Dark
-// Grass, Surf and Fishing, the star for their special method (Rustling, Surf Ripple, Rod Ripple) and the chain. The
-// lists are built again when the zone, the season, the time of day or the weather changes. See
-// include/paperwhite2/cgear_pages.h
+// (paperwhite2/dexnav.h), on the touch screen while walking. The info bar has the area and, on the right, the chosen
+// Pokémon (its ball, name, share and levels; touching a seen one's name opens its Pokédex page) or, with none chosen,
+// the chain; the grid 6 by 3 of the method's icons (only the chosen one moves, over the cursor; arrows page through
+// more than 18); and the method bar Grass, Dark Grass, Surf and Fishing and the star for their special method
+// (Rustling, Surf Ripple, Rod Ripple). The page opens with no Pokémon chosen; touching an icon chooses it, and touching
+// the page off the icons and the controls, paging or another method leaves none chosen. The lists are built again when
+// the zone, the season, the time of day or the weather changes. See include/paperwhite2/cgear_pages.h
 
 // The grid: icons of 32 by 32, 36 apart across and 32 down from the first's top left corner
 #define GRID_COLUMNS 6
@@ -52,6 +53,8 @@
 #define ICON_TILES 4
 // The chosen icon's second frame shows every other ICON_FRAME_TIME frames
 #define ICON_FRAME_TIME 16
+// The chosen entry while none is
+#define CHOSEN_NONE 0xff
 
 // The icons' palettes: the OBJ rows, then BG rows on the text BG for the icons past them, each icon drawn on a
 // canvas of its own over its cell; the "?" icon shares one
@@ -67,17 +70,20 @@
 #define BAR_CANVAS_X 2
 #define BAR_CANVAS_WIDTH 28
 // In the bars' canvases (pixels from their left, x 16 on the screen), in the small font: the area's name, and the
-// chosen Pokémon's right-aligned parts, ending at the screen's x 236; the text's middle at the bar's (y 35 and 155)
+// chosen Pokémon's right-aligned parts or the chain, ending at the screen's x 236; the text's box from y 7, its middle
+// at the bar's (the screen's y 35), and the small font CGEAR_FONT_DROP lower in it. The area's name is left out while
+// it would come nearer than BAR_GAP to the right-hand parts
 #define AREA_NAME_X 3
-#define BAR_TEXT_Y 7
+#define BAR_TEXT_Y (7 + CGEAR_FONT_DROP)
 #define BAR_RIGHT_X 220
 #define BAR_GAP 8
 #define BALL_SIZE_TILES 2
 #define BALL_Y 3
 // The method bar: the icons of the methods the area has, from its left with no gaps, then the star (the screen's x 16,
-// 51, 86, 121 and 156 for all four), METHOD_STEP apart
+// 56, 96, 136 and 176 for all four), METHOD_STEP apart. Each icon is on whole cells of its own, since a BG cell has one
+// palette row: 35 apart, two icons shared a cell, which showed one's last 3 columns in the other's colours
 #define METHOD_FIRST_X 0
-#define METHOD_STEP 35
+#define METHOD_STEP 40
 #define METHOD_ICON_WIDTH 4
 #define METHOD_ICON_HEIGHT 2
 #define METHOD_ICON_Y 4
@@ -129,7 +135,9 @@ enum {
     TOUCH_ARROW_RIGHT,
     TOUCH_NAME,
     TOUCH_CELL,
-    TOUCH_COUNT = TOUCH_CELL + GRID_CELLS,
+    // The page above the tab bar, off every other area: no Pokémon chosen
+    TOUCH_PAGE = TOUCH_CELL + GRID_CELLS,
+    TOUCH_COUNT,
 };
 
 struct CGearDexnav {
@@ -150,7 +158,9 @@ struct CGearDexnav {
     u8 period;
     u8 weatherGroup;
     u8 checkWait;
+    // The chain shown
     u16 chainCount;
+    u16 chainSpecies;
     // The methods the bar shows, in its order, and how many
     u8 shownMethods[METHOD_COUNT];
     u8 shownMethodCount;
@@ -230,10 +240,8 @@ static void CGearDexnav_ListEntries(CGearDexnav *dexnav) {
             dexnav->entries[dexnav->entryCount++] = i;
         }
     }
-    if (dexnav->chosen >= dexnav->entryCount) {
-        dexnav->chosen = 0;
-    }
-    dexnav->page = dexnav->chosen / GRID_CELLS;
+    dexnav->chosen = CHOSEN_NONE;
+    dexnav->page = 0;
 }
 
 // The method shown: the saved one if it has Pokémon here, else the first one that has
@@ -275,19 +283,20 @@ static void CGearDexnav_BuildLists(CGearDexnav *dexnav) {
 
 // ------------------------------------------------------------------------------------------------ Drawing
 
-// The info bar: the area on the left; the chosen Pokémon's ball, name, share and levels on the right
+// The info bar: the chosen Pokémon's ball, name, share and levels on the right, or with none chosen the chain; the
+// area on the left, if it ends BAR_GAP before them (measured, so that a long name and a long line don't meet)
 static void CGearDexnav_DrawInfo(CGearDexnav *dexnav) {
     CGearPageContext *context = dexnav->context;
     CGearCanvas *canvas = &dexnav->info;
     const DexnavEntry *entry = CGearDexnav_GetEntry(dexnav, dexnav->chosen);
     int right = BAR_RIGHT_X;
+    const StrBuf *area;
     u32 ball;
 
     CGearCanvas_Clear(canvas);
-    loadLocationNameToStrbuf(context->wordSet, 0, ZoneData_GetPlaceNameID(dexnav->zone));
-    CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_Name), AREA_NAME_X, BAR_TEXT_Y,
-                      CGEAR_TEXT_COLOR, FALSE);
     dexnav->nameTouchable = FALSE;
+    dexnav->chainCount = PaperWhite2_EncounterChain_GetCount();
+    dexnav->chainSpecies = PaperWhite2_EncounterChain_GetSpecies();
     if (entry != NULL) {
         WordSetNumber(context->wordSet, 0, entry->minLevel, 3, NUM_PAD_NONE, TRUE);
         WordSetNumber(context->wordSet, 1, entry->maxLevel, 3, NUM_PAD_NONE, TRUE);
@@ -314,9 +323,19 @@ static void CGearDexnav_DrawInfo(CGearDexnav *dexnav) {
         dexnav->nameLeft = BAR_CANVAS_X * 8 + right;
         // The ball in whole cells of its own left of the name, so that its row doesn't take the text's
         ball = entry->caught ? BALL_CAUGHT : (entry->seen ? BALL_SEEN : BALL_UNSEEN);
+        right = (right - 4) / 8 * 8 - BALL_SIZE_TILES * 8;
         CGearCanvas_DrawImage(canvas, &dexnav->balls[BALLS_TILES_OFFSET + ball * BALL_SIZE], BALL_SIZE_TILES,
-                              BALL_SIZE_TILES, (right - 4) / 8 * 8 - BALL_SIZE_TILES * 8, BALL_Y, CGEAR_PAGE_ROW_BALLS,
-                              context->heapId);
+                              BALL_SIZE_TILES, right, BALL_Y, CGEAR_PAGE_ROW_BALLS, context->heapId);
+    } else if (dexnav->chainCount != 0) {
+        WordSet_LoadSpeciesName(context->wordSet, 0, dexnav->chainSpecies);
+        WordSetNumber(context->wordSet, 1, dexnav->chainCount, 3, NUM_PAD_NONE, TRUE);
+        right -= CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_CGearChain), right,
+                                   BAR_TEXT_Y, CGEAR_TEXT_COLOR, TRUE);
+    }
+    loadLocationNameToStrbuf(context->wordSet, 0, ZoneData_GetPlaceNameID(dexnav->zone));
+    area = CGearPage_Format(context, Dexnav_Text_Name);
+    if (AREA_NAME_X + (int)GFL_FontGetBlockWidth(area, context->font, 0) + BAR_GAP <= right) {
+        CGearCanvas_Print(canvas, context->font, area, AREA_NAME_X, BAR_TEXT_Y, CGEAR_TEXT_COLOR, FALSE);
     }
     CGearCanvas_Flush(canvas);
 }
@@ -327,7 +346,7 @@ static int CGearDexnav_GetMethodX(u32 k) {
 }
 
 // The method bar: the icons of the methods the area has Pokémon by (or by their special method), from the left with no
-// gaps, the shown one in colour and the others grey; the star after them; and the chain
+// gaps, the shown one in colour and the others grey; the star after them
 static void CGearDexnav_DrawMethods(CGearDexnav *dexnav) {
     CGearPageContext *context = dexnav->context;
     CGearCanvas *canvas = &dexnav->methods;
@@ -358,12 +377,6 @@ static void CGearDexnav_DrawMethods(CGearDexnav *dexnav) {
         CGearCanvas_DrawPiece(canvas, CGEAR_ART_DEXNAV_MARKS, MARK_STAR_X, dexnav->special ? 2 : 0, 2, 2, starX,
                               METHOD_ICON_Y, CGEAR_PAGE_ROW_MARKS, context->heapId);
     }
-    dexnav->chainCount = PaperWhite2_EncounterChain_GetCount();
-    if (dexnav->chainCount != 0) {
-        WordSetNumber(context->wordSet, 0, dexnav->chainCount, 3, NUM_PAD_NONE, TRUE);
-        CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_CGearChain), BAR_RIGHT_X,
-                          BAR_TEXT_Y, CGEAR_TEXT_COLOR, TRUE);
-    }
     CGearCanvas_Flush(canvas);
 }
 
@@ -379,13 +392,18 @@ static void CGearDexnav_LoadMethodIcons(CGearDexnav *dexnav) {
     }
 }
 
+// Whether a cell of the page shown holds the chosen entry
+static BOOL CGearDexnav_IsChosen(CGearDexnav *dexnav, u32 cell) {
+    return dexnav->chosen != CHOSEN_NONE && dexnav->page * GRID_CELLS + cell == dexnav->chosen;
+}
+
 // The cursor behind the chosen icon (the cursor BG moved under it) and the arrows where there are more pages
 static void CGearDexnav_DrawCursor(CGearDexnav *dexnav) {
-    u32 cell = dexnav->chosen % GRID_CELLS;
+    BOOL visible = dexnav->chosen != CHOSEN_NONE;
+    u32 cell = visible ? dexnav->chosen % GRID_CELLS : 0;
     BOOL pages = dexnav->entryCount > GRID_CELLS;
-    BOOL visible = dexnav->entryCount != 0;
 
-    // The cursor is the BG's top left cells, moved under the cell, or below the screen with no Pokémon
+    // The cursor is the BG's top left cells, moved under the cell, or below the screen with none chosen
     GFL_BGSysMoveBGReq(CGEAR_PAGE_BG_CURSOR, BG_MOVE_SET_X, -CGearDexnav_GetCellX(cell));
     GFL_BGSysMoveBGReq(CGEAR_PAGE_BG_CURSOR, BG_MOVE_SET_Y, visible ? -CGearDexnav_GetCellY(cell) : -CURSOR_HIDDEN_Y);
     if (pages) {
@@ -503,7 +521,7 @@ static void CGearDexnav_LoadCell(CGearDexnav *dexnav, u32 cell) {
         ClActor_SetPlttProxy(dexnav->icons[cell], &proxy);
         ClActor_SetPalette(dexnav->icons[cell], 0, TRUE);
         ClActor_SetVisible(dexnav->icons[cell], TRUE);
-        if (cell == dexnav->chosen % GRID_CELLS) {
+        if (CGearDexnav_IsChosen(dexnav, cell)) {
             dexnav->chosenPending = TRUE;
         }
     } else {
@@ -528,11 +546,10 @@ static void CGearDexnav_LoadCell(CGearDexnav *dexnav, u32 cell) {
 // The chosen icon's second frame, into its characters, which no OBJ shows since the update that chose it or loaded it
 // (CGearDexnav_PointIcons); an OBJ icon shows it every other step from now
 static void CGearDexnav_LoadChosenFrame(CGearDexnav *dexnav) {
-    u32 cell = dexnav->chosen % GRID_CELLS;
     const DexnavEntry *entry = CGearDexnav_GetEntry(dexnav, dexnav->chosen);
 
     dexnav->chosenPending = FALSE;
-    if (entry == NULL || dexnav->cellRows[cell] >= OBJ_ICON_ROWS) {
+    if (entry == NULL || dexnav->cellRows[dexnav->chosen % GRID_CELLS] >= OBJ_ICON_ROWS) {
         return;
     }
     CGearDexnav_ReadIcon(dexnav, entry);
@@ -544,12 +561,11 @@ static void CGearDexnav_LoadChosenFrame(CGearDexnav *dexnav) {
 // Points each OBJ icon at its frame: the chosen one at its second frame every other step once that is loaded, every
 // other at its first
 static void CGearDexnav_PointIcons(CGearDexnav *dexnav) {
-    u32 chosen = dexnav->chosen % GRID_CELLS;
     u32 i;
 
     for (i = 0; i < GRID_CELLS; i++) {
         NNSG2dImageProxy proxy;
-        u32 slot = i == chosen && dexnav->frame && dexnav->chosenLoaded ? GRID_CELLS : i;
+        u32 slot = CGearDexnav_IsChosen(dexnav, i) && dexnav->frame && dexnav->chosenLoaded ? GRID_CELLS : i;
 
         ClActSys_GetCharProxy(dexnav->iconChars, &proxy);
         proxy.vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DSUB] += slot * ICON_FRAME_SIZE;
@@ -600,6 +616,7 @@ static int CGearDexnav_GetTouched(CGearDexnav *dexnav) {
         CGearDexnav_SetTouchRect(&rects[TOUCH_CELL + i], CGearDexnav_GetCellX(i), CGearDexnav_GetCellY(i),
                                  ICON_SIZE_PIXELS, ICON_SIZE_PIXELS);
     }
+    CGearDexnav_SetTouchRect(&rects[TOUCH_PAGE], 0, 0, 256, CGEAR_TAB_BAR_Y * 8);
     rects[TOUCH_COUNT].top = TOUCH_RECT_END;
     if (!dexnav->nameTouchable) {
         rects[TOUCH_NAME].top = TOUCH_RECT_SKIP;
@@ -616,29 +633,46 @@ static void CGearDexnav_ShowMethod(CGearDexnav *dexnav, u32 method, BOOL special
     GFL_SndSEPlay(SEQ_SE_MSCL_07);
     dexnav->method = method;
     dexnav->special = special;
-    dexnav->chosen = 0;
     CGearDexnav_SaveMethod(dexnav);
     CGearDexnav_DrawAll(dexnav);
 }
 
-// Chooses another entry, turning the page if it is on another. Every icon shows its first frame from this update, so
-// that the next one can write the new chosen one's second frame where the last one's was (CGearDexnav_LoadChosenFrame)
+// Chooses an entry of the page shown. Every icon shows its first frame from this update, so that the next one can
+// write the new chosen one's second frame where the last one's was (CGearDexnav_LoadChosenFrame)
 static void CGearDexnav_Choose(CGearDexnav *dexnav, u32 index) {
-    u32 page = index / GRID_CELLS;
-
     GFL_SndSEPlay(SEQ_SE_SELECT1);
     dexnav->chosen = index;
+    dexnav->chosenLoaded = FALSE;
+    dexnav->chosenPending = dexnav->cellRows[index % GRID_CELLS] < OBJ_ICON_ROWS;
     CGearDexnav_DrawInfo(dexnav);
     CGearDexnav_DrawCursor(dexnav);
-    if (page != dexnav->page) {
-        dexnav->page = page;
-        CGearDexnav_ResetGrid(dexnav);
-    } else {
-        dexnav->chosenLoaded = FALSE;
-        dexnav->chosenPending = dexnav->cellRows[index % GRID_CELLS] < OBJ_ICON_ROWS;
-        CGearDexnav_PointIcons(dexnav);
-    }
+    CGearDexnav_PointIcons(dexnav);
     GFL_BGSysQueueScrLoad(CGEAR_PAGE_BG_TEXT);
+}
+
+// Leaves no entry chosen: every icon on its first frame from this update (no characters written), the cursor away,
+// the chain on the info bar
+static void CGearDexnav_Unchoose(CGearDexnav *dexnav) {
+    if (dexnav->chosen == CHOSEN_NONE) {
+        return;
+    }
+    dexnav->chosen = CHOSEN_NONE;
+    dexnav->chosenLoaded = FALSE;
+    dexnav->chosenPending = FALSE;
+    CGearDexnav_DrawInfo(dexnav);
+    CGearDexnav_DrawCursor(dexnav);
+    CGearDexnav_PointIcons(dexnav);
+    GFL_BGSysQueueScrLoad(CGEAR_PAGE_BG_TEXT);
+}
+
+// Shows another page of the grid, with no entry chosen
+static void CGearDexnav_ShowPage(CGearDexnav *dexnav, u32 page) {
+    GFL_SndSEPlay(SEQ_SE_SELECT1);
+    dexnav->chosen = CHOSEN_NONE;
+    dexnav->page = page;
+    CGearDexnav_DrawInfo(dexnav);
+    CGearDexnav_DrawCursor(dexnav);
+    CGearDexnav_ResetGrid(dexnav);
 }
 
 static BOOL CGearDexnav_Touch(CGearDexnav *dexnav, CGearPageRequest *request) {
@@ -658,9 +692,9 @@ static BOOL CGearDexnav_Touch(CGearDexnav *dexnav, CGearPageRequest *request) {
         CGearDexnav_ShowMethod(dexnav, dexnav->method, !dexnav->special);
     } else if (touched == TOUCH_ARROW_LEFT || touched == TOUCH_ARROW_RIGHT) {
         if (pages > 1) {
-            u32 page = (dexnav->page + (touched == TOUCH_ARROW_LEFT ? pages - 1 : 1)) % pages;
-
-            CGearDexnav_Choose(dexnav, page * GRID_CELLS);
+            CGearDexnav_ShowPage(dexnav, (dexnav->page + (touched == TOUCH_ARROW_LEFT ? pages - 1 : 1)) % pages);
+        } else {
+            CGearDexnav_Unchoose(dexnav);
         }
     } else if (touched == TOUCH_NAME) {
         const DexnavEntry *entry = CGearDexnav_GetEntry(dexnav, dexnav->chosen);
@@ -670,10 +704,14 @@ static BOOL CGearDexnav_Touch(CGearDexnav *dexnav, CGearPageRequest *request) {
             request->appParam = entry->species;
             return TRUE;
         }
+    } else if (touched == TOUCH_PAGE) {
+        CGearDexnav_Unchoose(dexnav);
     } else {
         u32 index = dexnav->page * GRID_CELLS + touched - TOUCH_CELL;
 
-        if (index < dexnav->entryCount && index != dexnav->chosen) {
+        if (index >= dexnav->entryCount) {
+            CGearDexnav_Unchoose(dexnav);
+        } else if (index != dexnav->chosen) {
             CGearDexnav_Choose(dexnav, index);
         }
     }
@@ -795,8 +833,9 @@ BOOL CGearDexnav_Update(CGearDexnav *dexnav, BOOL active, CGearPageRequest *requ
             CGearDexnav_DrawAll(dexnav);
             return FALSE;
         }
-        if (PaperWhite2_EncounterChain_GetCount() != dexnav->chainCount) {
-            CGearDexnav_DrawMethods(dexnav);
+        if (PaperWhite2_EncounterChain_GetCount() != dexnav->chainCount ||
+            PaperWhite2_EncounterChain_GetSpecies() != dexnav->chainSpecies) {
+            CGearDexnav_DrawInfo(dexnav);
             GFL_BGSysQueueScrLoad(CGEAR_PAGE_BG_TEXT);
         }
     }

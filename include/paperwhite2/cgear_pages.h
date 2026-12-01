@@ -60,9 +60,11 @@ enum {
 };
 
 // The text's colours (the text piece's palette): letters, shadow, dim letters, the HP bar's green, yellow, red and
-// empty part
+// empty part, and a prestige level's gold letters and black shadow (8 and 9: the party list's plates' gold and black,
+// PRESTIGE_PLATE_PRINT_COLOR's colours, paperwhite2/prestige.h)
 #define CGEAR_TEXT_COLOR PRINT_COLOR(1, 2, 0)
 #define CGEAR_TEXT_DIM_COLOR PRINT_COLOR(3, 2, 0)
+#define CGEAR_TEXT_PRESTIGE_COLOR PRINT_COLOR(8, 9, 0)
 #define CGEAR_TEXT_HP_GREEN 4
 #define CGEAR_TEXT_HP_YELLOW 5
 #define CGEAR_TEXT_HP_RED 6

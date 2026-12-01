@@ -2,6 +2,31 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-11-30: C-Gear pages, second polish (ROM session)
+
+- **Built** (plugins.md, C-Gear, "Pages"; design/cgear.md, "The pages"; `res/paperwhite2/cgear/README.md`):
+  - **Small font 2 px lower** everywhere on the pages (status bar, DexNav's info bar, Party), the rule
+    `CGEAR_FONT_DROP` in `cgear_bars.h`, added to each layout's text y.
+  - **Method bar bleed fixed:** proved from the text BG's palette numbers (py-desmume): 35 apart, the second and third
+    icons shared cell 10 (screen x 80-87), which took the third's row, so the second's last 3 columns showed in the
+    third's colours (and the reverse when the other was drawn last). Now 40 apart (x 16, 56, 96, 136, the star after
+    them): every icon on 4 cells of its own, checked with 3 methods and with all 4 forced in RAM.
+  - **No Pokémon chosen by default** on DexNav (after battles, menus and page switches too): no cursor, every icon
+    still; the info bar's right side shows "Chain: Caterpie ×12" (hidden at 0; the method bar no longer shows it).
+    Touching an icon chooses it; an empty cell, the page off the controls, paging and another method unchoose.
+  - **The area's name gives way** to the chosen Pokémon's line or the chain when they would meet (both measured).
+  - **Prestige levels on Party** in the party list's gold (0x02bd) and black, text colors 8 and 9.
+  - **Art specs:** the README lists every piece with its size, palette (index 0 transparent), tile budget and how
+    repeats and flips count, what the bezel covers, what the game draws on top, states and places; templates
+    regenerated and copied to `c-gear-templates`.
+- **Tested** (py-desmume, a copy of the user's save): the method bar's cells (no shared cell in any combination
+  tapped, 3 and 4 methods); open, choose, unchoose (off the grid, an empty cell), method switch, back from Party: none
+  chosen each time it should be, the OBJ tiles still with none chosen; the chain line and "Driftveil Drawbridge"
+  (forced) shown beside the chain and hidden beside a chosen Pokémon; flick.py 0 wrong frames for taps every 6 and 4
+  frames, choose/unchoose every 6 and 4 frames, method taps and paging; Lv.107 in gold (prestige 7 set in RAM).
+- Arena 0x3cc0 unchanged; no warnings; verify_dsi_rom intact.
+- **Next:** the user's art; customizable shortcuts; the fourth tab.
+
 ## 2026-11-30: C-Gear pages polished (ROM session)
 
 - **Built** (plugins.md, C-Gear, "Pages"; design/cgear.md, "The pages"; `res/paperwhite2/cgear/README.md`), the

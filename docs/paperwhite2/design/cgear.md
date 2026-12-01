@@ -179,10 +179,21 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   Home (the C-Gear's own start, as before).
 - **Grid:** 6 by 3 (the user changed it from 7 by 3), the six columns 36 apart from x 20, so no two icons share a
   tile column and a BG icon's row never colors its neighbour.
-- **Method bar:** only the methods the area has, from the left with no gaps (x 16, 35 apart), the star after the last.
+- **Method bar:** only the methods the area has, from the left with no gaps (x 16, 40 apart), the star after the last.
+  First 35 apart, which put two icons in one BG cell (column 10 of the text BG's rows 18-20, the second and third icons;
+  with four, column 19, the fourth and the star): a cell has one palette row, the later icon's, so the earlier one's
+  last 3 columns showed in its colours (proved in py-desmume from the screen's palette numbers, 2026-11-30). 40 is the
+  nearest step that gives each icon whole cells.
+- **Choosing (2026-11-30, second polish):** the DexNav page opens with no Pokémon chosen and comes back so; the info
+  bar's right side is the chain then ("Chain: Caterpie ×12") and the chosen Pokémon's line once one is chosen, and the
+  area's name gives way to either when they would meet (measured with the font). Unchoosing writes no characters,
+  only points the icons at their first frames, so design/icon-screens.md 4.2 holds (flick.py: 0 wrong frames).
+- **The small font's place:** its letters sit 2 pixels high next to the large font's, so every small-font y is 2
+  lower than its box (`CGEAR_FONT_DROP`).
+- **Prestige levels on Party:** the level the party list shows, in its gold and black (text colors 8 and 9).
 - **Left for later:** the user's art and pixel tweaks; the customizable shortcuts; the fourth tab's page; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
-  season); the chosen Pokémon is the first again when the page comes back.
+  season).
 
 ## To decide
 

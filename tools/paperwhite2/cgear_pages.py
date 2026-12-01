@@ -51,19 +51,19 @@ PIECES = [
      "repeat across and down with a period that divides 256."),
     ("dexnav_bar.png", 256, 24, 64, "DexNav info bar",
      "The DexNav page's bar at y 24, under the area's name (from x 19) and the chosen Pokémon's ball, name, share "
-     "and levels (right-aligned to x 236)."),
+     "and levels, or with none chosen the chain (right-aligned to x 236); the text's letters at y 33-42."),
     ("dexnav_methods.png", 256, 24, 64, "DexNav method bar",
-     "The DexNav page's bar at y 144, under the area's method icons (from x 16, 35 apart, with no gaps), the star "
-     "after the last and the chain (right-aligned to x 236)."),
+     "The DexNav page's bar at y 144, under the area's method icons (32 by 16 at y 148, from x 16, 40 apart, with "
+     "no gaps) and the star after the last (16 by 16)."),
     ("dexnav_marks.png", 64, 32, 32, "DexNav marks",
      "The cursor behind the chosen icon (32 by 32 at 0, 0), the arrows (8 by 16 at 32, 0 and 40, 0), the star "
      "disabled (16 by 16 at 32, 16), off (48, 0) and on (48, 16)."),
     ("party_slot.png", 104, 40, 65, "Party slot",
      "A Party page slot, at x 24 and 128, y 32, 72 and 112, under the icon (its art centred at the slot's 22, 13), "
-     "nickname (41, 5), HP bar (41, 19) and numbers (y 25). Keep 2 pixels clear at its edges, so that the slots part."),
+     "nickname (41, 7), HP bar (41, 19) and numbers (y 27). Keep 2 pixels clear at its edges, so that the slots part."),
     ("text.png", 8, 8, 0, "Pages' text colors",
      "Only its palette counts: 1 letters, 2 shadow, 3 dim letters, 4-6 the HP bar's green, yellow and red, 7 its "
-     "empty part."),
+     "empty part, 8 and 9 a prestige level's gold and its shadow (the party list's)."),
 ]
 
 
