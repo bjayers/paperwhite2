@@ -2,18 +2,20 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
-## 2026-12-02: C-Gear: the last polish round (ROM session)
+## 2026-12-02: C-Gear: the last polish round, and Party's status badges (ROM session)
 
 The user's list (plugins.md, C-Gear, "The last polish round"; design/cgear.md, the same): the **DexNav's cursor
 blended** over the grid like Party's frames (`CGearPages_SetBlend` on every page but Map); the **DexNav's method is the
 user's choice**: only a touch changes the saved `dexnavMethod`, an area without it shows its plain method or the first
 one without changing it, and the next area that has it shows it again (the star part of the choice); the **info bar's
 ball 2 lower** (centred on the bar); the user's **DexNav art** again (one pixel); the **time centred** in the slot
-"23:20" fills on every page, Home and the page change, the hour unpadded in 24 hours too ("9:05"). Sizes: overlay
-79 0x43a0 (unchanged), 82 0x3cc0, 84 0x33a0, the arena 0x3be0 (unchanged). Proof (py-desmume, a copy of the save,
+"23:20" fills on every page, Home and the page change, the hour unpadded in 24 hours too ("9:05"). Then **Party's status
+conditions**: the party list's badge (PSN, BRN, PAR, SLP, FRZ, FNT) in place of the level, as BG tiles on the prestige
+level's canvas in a palette row shared with the prestige colours, so badge and level swap in one frame. Sizes: overlay
+79 0x43a0 (unchanged), 82 0x3d80, 84 0x33a0, the arena 0x3be0 (unchanged). Proof (py-desmume, a copy of the save,
 booted fresh): screenshots `c-gear-templates/screenshots/final_*.png`; the method cases with the lists set in RAM and
 the choice surviving a save and reboot; the time's letters measured (x 40-61, 42-58, 43-58) on Home and Party and
-unchanged through twelve page changes frame by frame. Next: the user's playtest.
+unchanged through twelve page changes frame by frame; each badge change in one frame. Next: the user's playtest.
 
 ## 2026-12-02: C-Gear: L and R wrap round the tabs (ROM session)
 

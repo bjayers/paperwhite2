@@ -470,6 +470,11 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     look keeps its pixels; "09:05" would have filled the slot anyway, and the user's "9:05" asked for the unpadded
     hour. One print function serves every page, Home and the change, so they can't disagree. Overlay 79 stayed at
     0x43a0 by spelling the arithmetic unsigned (the first spelling cost the arena 0x20).
+  - **Party's status badges as BG tiles in a shared palette row,** not OBJs: as an OBJ (tried first) or with a row of
+    its own, the badge changed 4 frames after the level (OAM, or the cells' palette row, only follow the queued
+    screen, while canvas characters land at once), so the place showed both or neither; on the prestige canvas, in
+    a row that holds both the badges' colours and the prestige level's two, a change is only characters, and the
+    badge and the level change in the same frame.
 - **Left for later:** the customizable shortcuts; the left buttons' icons (the user's);
   the Map page's own map; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's

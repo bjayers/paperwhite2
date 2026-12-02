@@ -180,6 +180,8 @@ markers can't be dragged under the bars' rows.
 17. The HP bar, 48×3 at the slot's (41, 19), in the game's colours.
 18. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 16-55); the line leaves that
     place empty then.
+18b. A status condition (poison, burn, paralysis, sleep, freeze, or fainted at 0 HP) shows the party list's badge,
+    32×8 at the slot's (16, 28), in place of the level (prestige or not), as the party screen does; the HP stays.
 
 **Pocket** (`pocket_art.png`, the pieces in `pocket_marks.png`)
 

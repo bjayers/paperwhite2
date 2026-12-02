@@ -1985,8 +1985,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     `FieldAppCall_CreatePStatusParam`). The slots check the party every 30 frames (poison while walking). The real party
     screen's and the bag's Medicine buttons are left out: the party screen is the blue marker on Home already (the bag
     can now open on a pocket or an item, Pocket below, if the button is wanted). The level is the party list's (`PaperWhite2_GetShownLevel`): a
-    prestige level in the plates' gold and black (`CGEAR_GAME_PRESTIGE_COLOR`, `game_colours.png`'s 5 and 6, archive
-    75's palette 0's 13 and 7).
+    prestige level in the plates' gold and black (`game_colours.png`'s 5 and 6, `CGEAR_GAME_PRESTIGE_LETTER` and
+    `_SHADOW`, archive 75's palette 0's 13 and 7; printed since 2026-12-02 in a copy of them in the status badges' row,
+    below). A status condition shows the party list's badge in the level's place (2026-12-02, below).
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the
@@ -2256,8 +2257,20 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       0x20 smaller. The edit mode's touch areas are unchanged.
     - **The DexNav art again** (`C-Gear-DexNav.png`, one pixel: x 71, y 176 from colour 6 to 7, and palette entry 10,
       unused, changed): 84 of 272 tiles, one palette.
-    - **Cost:** overlay 79 0x43a0 (unchanged, 0x80 under the 0x4420 ceiling), 82 0x3c80 to 0x3cc0, 84 0x3380 to
-      0x33a0 (its copy of the bars and pages), the arena 0x3be0 unchanged.
+    - **Party: status conditions** (the coordinator's item 6): poison, burn, paralysis, sleep, freeze and fainted
+      (HP 0) show the party list's badge (`ARCID_APP_MENU_COMMON`'s status icons, 32 by 8, indexed by
+      `AppMenuCommon_GetStatusIcon`, the summary's mapping, the party list's in its own switch) **in place of the level**, prestige or not, at the slot's (16, 28): its six rows of art (y 28-33) on the
+      level's letters (27-33), its left column on theirs (x 17); the HP stays. The badge is BG tiles drawn on the
+      prestige level's canvas (bezel BG, the slot's 5 by 2 cells), read once at the page's start (the char file
+      kept, 1 KB of the page's heap). That canvas's palette row is `CGEAR_PAGE_ROW_PARTY_CONDITIONS` (the DexNav's
+      balls' row 3, free on Party): the badges' colours with the prestige level's gold and black copied into their
+      free entries 1 and 4 (`PRESTIGE_COLOR`), so neither a badge nor a level ever changes a cell's row. With a row
+      of its own a new badge first showed as a black box for 4 frames (its characters land at once, the cells' new
+      row only with the queued screen), py-desmume; with the shared row the level and the badge change in the same
+      frame both ways. The condition is part of the slot's compared state, so the 30-update refresh redraws it.
+      Overlay 82 0x3cc0 to 0x3d80 (in the slot), the arena unchanged.
+    - **Cost:** overlay 79 0x43a0 (unchanged, 0x80 under the 0x4420 ceiling), 82 0x3c80 to 0x3d80 (the blend and
+      the method 0x40, Party 0xc0), 84 0x3380 to 0x33a0 (its copy of the bars and pages), the arena 0x3be0 unchanged.
     - **Proof (py-desmume, a copy of the save, booted fresh):** the cursor over the grid's lines with the icon solid
       (`final_dexnav_cursor_blend.png`); the ball's art y 31-42 against the bar's y 26-46
       (`final_dexnav_ball_centred.png`); the method with the lists set in RAM as `CGearDexnav_ChooseMethod` starts
@@ -2267,7 +2280,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       Grass (byte 17 throughout); Fishing chosen on Route 4 (byte 4), saved with the save button, the exported save
       booted again: byte 4 and Fishing shown (`final_dexnav_method_*.png`). The time: letters x 40-61 ("23:20"), 42-58
       ("9:05"), 43-58 ("1:32", 12 hours) on Home and Party (`final_clock_*.png`), and twelve tab changes frame by
-      frame with 1:32 and 9:05: 0 status bar pixels changed on any frame.
+      frame with 1:32 and 9:05: 0 status bar pixels changed on any frame. Party: all six badges (PSN, BRN, PAR, SLP,
+      FRZ, FNT; `final_party_status.png`), a cleared status (badge to Lv.24), a new one (Lv.24 to BRN) and a prestige
+      level to BRN, each in one frame; Lv.107 in gold as before (`final_party_prestige.png`).
   - **No wireless left on the C-Gear:** in the hack's build the beacons' colors and notices, the call and intrusion
     alerts (`CGearSw_SetAlert`, `ShowAlert`, `UpdateAlert`, `UpdateIntrudeAlert`, `UpdateCallAlert`, `UpdateNotices`,
     `IsCalled`), the communication's darkening (`SetCommDark`, `ClearCommDark`), the sleep callbacks, the touch lock

@@ -167,6 +167,7 @@ for i, (sx, sy) in enumerate((x, y) for y in SLOT_Y for x in SLOT_X):
         (17 if first else 0, GAME, sx + 41, sy + 19, 48, 3, "the HP bar, 48 by 3 (game_colours.png)"),
         (18 if first else 0, GAME, sx + 16, row + 32, 40, 16, "a prestige level (Lv.107) in gold, over the line's left "
          "(game_colours.png)"),
+        (0, OBJ, sx + 16, sy + 28, 32, 8, "a status condition's badge (the party list's), in place of the level"),
     ]
 
 LAYER_COLORS = {TEXT: (64, 128, 255), GAME: (240, 128, 32), OBJ: (64, 208, 96), TOUCH: (240, 208, 48),

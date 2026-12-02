@@ -63,6 +63,8 @@ enum {
     CGEAR_PAGE_ROW_BALLS,
     // Pocket's game colours (the Repel's steps), in the DexNav's balls' row
     CGEAR_PAGE_ROW_POCKET_GAME = CGEAR_PAGE_ROW_BALLS,
+    // Party's status condition badges (the party list's), in the same row
+    CGEAR_PAGE_ROW_PARTY_CONDITIONS = CGEAR_PAGE_ROW_BALLS,
     CGEAR_PAGE_ROW_ICONS = CGEAR_ROW_STATUS_ICONS,
     // Party's slot frame (party_slot.png, up to CGEAR_PANELS_PALETTES_MAX), in the rows of the status icons, which
     // are OBJs there: sent when Party shows, since the loading screen's status icons are in them until then
@@ -81,13 +83,14 @@ enum {
 // The text's colours in the art (CGEAR_TEXT_LETTER and CGEAR_TEXT_SHADOW), and the game's colours
 // (game_colours.png, in CGEAR_PAGE_ROW_GAME): the HP bar's green, yellow, red and empty part, and a prestige level's
 // gold letters and black shadow (the party list's plates' gold and black, PRESTIGE_PLATE_PRINT_COLOR's colours,
-// paperwhite2/prestige.h)
+// paperwhite2/prestige.h; Party prints it in a copy of them, its status badges' row)
 #define CGEAR_TEXT_COLOR PRINT_COLOR(CGEAR_TEXT_LETTER, CGEAR_TEXT_SHADOW, 0)
 #define CGEAR_GAME_HP_GREEN 1
 #define CGEAR_GAME_HP_YELLOW 2
 #define CGEAR_GAME_HP_RED 3
 #define CGEAR_GAME_HP_EMPTY 4
-#define CGEAR_GAME_PRESTIGE_COLOR PRINT_COLOR(5, 6, 0)
+#define CGEAR_GAME_PRESTIGE_LETTER 5
+#define CGEAR_GAME_PRESTIGE_SHADOW 6
 
 typedef struct {
     GameSystem *gsys;

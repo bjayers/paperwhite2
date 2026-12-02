@@ -14,6 +14,7 @@
 #include "paperwhite2/icon_palettes.h"
 #include "paperwhite2/prestige.h"
 #include "pml/poke_party.h"
+#include "system/app_menu_common.h"
 #include "system/game_data.h"
 #include "system/poke_icon.h"
 #include "system/printsys.h"
@@ -24,7 +25,9 @@
 // Paper White 2: the C-Gear's Party page: a slot for each party Pokémon with its icon, nickname, level, HP bar and HP;
 // touching one opens its summary. A slot with a Pokémon has a frame, party_slot.png, under the art; the nickname, level
 // and HP are drawn into the art in its text colours, the HP bar and a prestige level (the party list's gold and black,
-// paperwhite2/prestige.h) over it on the bezel's BG in the game's colours. See include/paperwhite2/cgear_pages.h
+// paperwhite2/prestige.h) over it on the bezel's BG in the game's colours; a Pokémon with a status condition (or
+// fainted) shows the party list's badge for it in the level's place, as the party list does. See
+// include/paperwhite2/cgear_pages.h
 
 #define SLOT_COUNT 6
 #define SLOT_WIDTH_TILES 13
@@ -90,6 +93,19 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define HP_BAR_Y (SLOT_TOP_SHIFT + HP_BAR_TOP - HP_ROW * 8)
 #define SLOT_CHARS                                                                                                     \
     (NAME_WIDTH * NAME_HEIGHT + LINE_WIDTH * LINE_HEIGHT + HP_WIDTH * HP_HEIGHT + PRESTIGE_WIDTH * LINE_HEIGHT)
+// A status condition's badge (the party list's, ARCID_APP_MENU_COMMON's status icons: 32 by 8 each, in the order of
+// AppMenuCommon_GetStatusIcon's values), in place of the level, drawn on the prestige level's canvas: from the slot's
+// (16, 28), its 6 rows of art (y 28-33) on the level's letters (y 27-33), as low as can be. That canvas's palette row
+// (CGEAR_PAGE_ROW_PARTY_CONDITIONS) is the badges' colours with a prestige level's two in their free entries 1 and 4,
+// so that a badge and a level never need another row: the canvas's characters land at once, its screen in a VBlank,
+// and with a row of their own a new badge showed in the game colours' row for the frames between (4 in py-desmume)
+#define CONDITION_X (LINE_LEFT - LINE_COLUMN * 8)
+#define CONDITION_Y (SLOT_TOP_SHIFT + 28 - LINE_ROW * 8)
+#define CONDITION_WIDTH_TILES 4
+#define CONDITION_SIZE (CONDITION_WIDTH_TILES * CGEAR_TILE_SIZE)
+#define PRESTIGE_LETTER 1
+#define PRESTIGE_SHADOW 4
+#define PRESTIGE_COLOR PRINT_COLOR(PRESTIGE_LETTER, PRESTIGE_SHADOW, 0)
 // The icon's center, from the slot's corner: its art centred there (CGearPage_CentreIcon)
 #define ICON_CENTER_X 22
 #define ICON_CENTER_Y 13
@@ -109,6 +125,8 @@ typedef struct {
     u16 level;
     u8 egg;
     u8 prestige;
+    // The status condition's badge (APP_STATUS_ICON_*)
+    u8 condition;
     u32 personality;
 } CGearPartyShown;
 
@@ -123,6 +141,11 @@ struct CGearParty {
     ClActor *icons[SLOT_COUNT];
     u32 iconChars;
     u32 iconCells;
+    // The status condition badges' file (their characters), and the prestige canvas's colours (sent from here: a
+    // DMA can't read the stack)
+    void *conditionFile;
+    NNSG2dCharacterData *conditions;
+    u16 prestigeColours[CGEAR_PALETTE_SIZE / sizeof(u16)];
     u16 iconColours[SLOT_COUNT][ICON_BATTLE_COLOURS];
     u8 count;
     // The next slot whose icon to load and the next to draw, one a frame each so that no frame reads every icon or
@@ -197,9 +220,13 @@ static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
         CGearCanvas_Fill(hpBar, HP_BAR_X, HP_BAR_Y, HP_BAR_WIDTH, HP_BAR_HEIGHT, CGEAR_GAME_HP_EMPTY);
         CGearCanvas_Fill(hpBar, HP_BAR_X, HP_BAR_Y, filled, HP_BAR_HEIGHT, colour);
         WordSetNumber(context->wordSet, 0, shown->level, 3, NUM_PAD_NONE, TRUE);
-        if (shown->prestige) {
+        if (shown->condition != APP_STATUS_ICON_NONE) {
+            CGearCanvas_DrawImage(prestige, (const u8 *)party->conditions->pRawData + shown->condition * CONDITION_SIZE,
+                                  CONDITION_WIDTH_TILES, 1, CONDITION_X, CONDITION_Y, CGEAR_PAGE_ROW_PARTY_CONDITIONS,
+                                  context->heapId);
+        } else if (shown->prestige) {
             CGearCanvas_Print(prestige, context->font, CGearPage_Format(context, Dexnav_Text_CGearPartyLevel), LEVEL_X,
-                              LEVEL_Y, CGEAR_GAME_PRESTIGE_COLOR, FALSE);
+                              LEVEL_Y, PRESTIGE_COLOR, FALSE);
         } else {
             CGearCanvas_Print(line, context->font, CGearPage_Format(context, Dexnav_Text_CGearPartyLevel), LEVEL_X,
                               LEVEL_Y, CGEAR_TEXT_COLOR, FALSE);
@@ -227,6 +254,7 @@ static BOOL CGearParty_ReadSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
     now.level = PaperWhite2_GetShownLevel(PokeParty_ToBoxPkm(pkm));
     now.prestige = PaperWhite2_HasPrestige(PokeParty_ToBoxPkm(pkm));
     now.egg = PokeParty_GetParam(pkm, PKM_PARAM_IS_EGG, NULL);
+    now.condition = AppMenuCommon_GetStatusIcon(pkm);
     now.personality = PokeParty_GetParam(pkm, PKM_PARAM_PID, NULL);
     if (MI_CpuComp8(&now, &party->shown[slot], sizeof(CGearPartyShown)) == 0) {
         return FALSE;
@@ -253,6 +281,8 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
     ArcTool *arc = GFL_ArcSysCreateFileHandle(ARCID_POKEICON, context->heapId);
     ClActorSetup setup;
     CGearArtPiece *gameColours;
+    NNSG2dPaletteData *palette;
+    void *file;
     u32 i;
 
     party->context = context;
@@ -262,10 +292,23 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
         ClActSys_LoadCellAnims(arc, PokeIcon_GetCellFile_Sub(), getOBJTileMapping_SubEng(), context->heapId);
     GFL_ArcToolFree(arc);
     party->iconChars = ClActSys_AllocChars(SLOT_COUNT * ICON_SIZE, CLACT_VRAM_SUB, context->heapId);
+    arc = GFL_ArcSysCreateFileHandle(ARCID_APP_MENU_COMMON, context->heapId);
+    party->conditionFile = GFL_ArcToolReadHeapNew(arc, AppMenuCommon_GetStatusIconCharFile(), context->heapId);
+    NNS_G2dGetUnpackedCharacterData(party->conditionFile, &party->conditions);
+    file = GFL_ArcToolReadHeapNew(arc, AppMenuCommon_GetStatusIconPaletteFile(), HEAPID_TAIL(context->heapId));
+    NNS_G2dGetUnpackedPaletteData(file, &palette);
+    MI_CpuCopy16(palette->pRawData, party->prestigeColours, CGEAR_PALETTE_SIZE);
+    GFL_HeapFree(file);
+    GFL_ArcToolFree(arc);
 
     gameColours = CGearArt_Read(context->arc, CGEAR_ART_GAME_COLOURS, HEAPID_TAIL(context->heapId));
     GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, gameColours->colours, CGEAR_PALETTE_SIZE,
                               CGEAR_PAGE_ROW_GAME * CGEAR_PALETTE_SIZE);
+    party->prestigeColours[PRESTIGE_LETTER] = gameColours->colours[CGEAR_GAME_PRESTIGE_LETTER];
+    party->prestigeColours[PRESTIGE_SHADOW] = gameColours->colours[CGEAR_GAME_PRESTIGE_SHADOW];
+    DC_FlushRange(party->prestigeColours, sizeof(party->prestigeColours));
+    GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, party->prestigeColours, CGEAR_PALETTE_SIZE,
+                              CGEAR_PAGE_ROW_PARTY_CONDITIONS * CGEAR_PALETTE_SIZE);
     GFL_HeapFree(gameColours);
     MI_CpuFill8(&setup, 0, sizeof(ClActorSetup));
     setup.bgPriority = 1;
@@ -287,7 +330,7 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
                          CGEAR_PAGE_ROW_GAME, context->heapId);
         slotChar += HP_WIDTH * HP_HEIGHT;
         CGearCanvas_Init(&party->prestige[i], CGEAR_BG_BEZEL, x + LINE_COLUMN, y + LINE_ROW, PRESTIGE_WIDTH,
-                         LINE_HEIGHT, slotChar, CGEAR_PAGE_ROW_GAME, context->heapId);
+                         LINE_HEIGHT, slotChar, CGEAR_PAGE_ROW_PARTY_CONDITIONS, context->heapId);
         setup.x = sSlotX[i] + ICON_CENTER_X - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_LEFT;
         setup.y = sSlotY[i] + ICON_CENTER_Y - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_TOP;
         party->icons[i] = ClActor_Create(context->unit, party->iconChars, context->palette, party->iconCells, &setup,
@@ -310,6 +353,7 @@ void CGearParty_Free(CGearParty *party) {
         CGearCanvas_Free(&party->lines[i]);
         CGearCanvas_Free(&party->names[i]);
     }
+    GFL_HeapFree(party->conditionFile);
     ClActSys_FreeChars(party->iconChars);
     ClActSys_FreeCellAnims(party->iconCells);
     GFL_HeapFree(party);
