@@ -15,13 +15,13 @@ with a message naming the problem (and where) when one breaks them.
 | File | Size | What it is | Tiles | Palettes |
 | --- | --- | --- | --- | --- |
 | `home_art.png` | 256×192 | Home: the bars (or whatever frame you like), Home's tab lit; transparent where the background picture and the C-Gear's rings show | 181 | 4 |
-| `dexnav_art.png` | 256×192 | DexNav, its tab lit: the bars, the info bar, the method bar; transparent where the grid shows | 296 | 4 |
+| `dexnav_art.png` | 256×192 | DexNav, its tab lit: the bars, the info bar, the method bar; transparent where the grid shows | 272 | 4 |
 | `party_art.png` | 256×192 | Party, its tab lit: the solid parts (the bars); transparent where the slots' frames and the grid show | 85 | 4 |
 | `party_slot.png` | 104×40 | One slot's frame, put at each slot that has a Pokémon, **blended over the grid** (below) | 65 | 4 |
-| `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the status bar (below) | 88 | 2 |
+| `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the status bar (below) | 82 | 2 |
 | `grid.png` | 256×256 | the scrolling background of DexNav, Party, Pocket and Map (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
-| `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show | 296 | 4 |
+| `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show | 206 | 4 |
 | `pocket_marks.png` | 120×32 | Pocket's pieces: the two hexagons (**blended over the grid**) and the arrows (below) | 96 | 1 |
 | `map_art.png` | 256×192 | Map, its tab lit: the bars; transparent where the grid shows (the page has nothing else yet) | 296 | 4 |
 | `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
@@ -61,7 +61,10 @@ The plan: **one palette of 16 colours per page** works for everything; more are 
   colours 1 and 2 of the palette under it (text where the art is transparent takes palette 1's). Choose any colours;
   they are your own art colours too. On Party the slots' text is over `party_slot.png`, where `party_art.png` is
   normally transparent, so it is printed in **`party_art.png`'s palette 1's colours 1 and 2** (the art's BG holds the
-  text, over the frames); `party_slot.png`'s 1 and 2 are plain colours of its own.
+  text, over the frames); `party_slot.png`'s 1 and 2 are plain colours of its own. **One exception, the DexNav's
+  info bar** (the second bar: the area, the chosen Pokémon's line, the chain) prints in **5 (letters) and 9
+  (shadow)** of `dexnav_art.png`'s palette under it, your colours for that bar; every other text (the status bar's,
+  "No Pokémon Found", Party's, Pocket's) is in 1 and 2.
 - **3 to 12 are yours** (and 1 and 2, used as you like elsewhere): ten more colours.
 - **Several palettes** (up to the table's number): the PNG's palette laid out in **blocks of 16** (indices 0-15
   palette 1, 16-31 palette 2, ...), each with the same slots (16, 32 and 48 transparent; 29-31, 45-47, 61-63 the
@@ -104,10 +107,19 @@ pixels never shows.
 
 **Home** (`home_art.png`)
 
-10-12. The season, time of day and weather icons, sprites 32×16 at (80, 4), (112, 4) and (144, 4).
-13-15. The edit, help (pictures) and save buttons, round, centred at (239, 70), (242, 96) and (239, 121).
+10-12. The season, time of day and weather icons, sprites 32×16 at (79, 4), (112, 4) and (145, 4) (the same on
+    every page).
+13-15. Up the right side, the edit, help (pictures) and save buttons, round (19 across), centred at (236, 70),
+    (240, 96) and (236, 121): each on the rings' outer circle where it passes under it (the circle's middle
+    (127.5, 95.5), radius 112). Touch areas: radius 10 round each.
 16. In the edit mode only, the status bar (y 0-23 inside the bezel) changes the markers' shapes, as the C-Gear's
     title strip did.
+17-19. Up the left side, mirroring them on the same circle: the **trainer card** at (19, 70), the **follower** button
+    at (15, 96) (switches the follower to the next party member, as R did; L and R now change the tabs) and the
+    **options** at (19, 121). For now they are the right buttons' plain circle; **your icons** go on them as the
+    right ones' do: 16×16 each, centred on the button (its top left at the button's x - 8, y - 8: (11, 62), (7, 88)
+    and (11, 113)), in the buttons' sprite colours (the save, help and edit icons' sheet, `res/graphics/c_gear/16.png`;
+    send them as 16×16 PNGs and they become the buttons' cells, a pressed copy each in the pressed palette).
 
 Home's art goes over the background picture, which goes over the C-Gear's rings: wherever your art is transparent,
 the picture shows (blended over the rings, as always) and where there is no picture the rings; any shape works, to
@@ -116,9 +128,10 @@ markers can't be dragged under the bars' rows.
 
 **DexNav** (`dexnav_art.png`)
 
-10. The status icons, drawn over the art (orange, x 80-175, y 0-23).
+10. The status icons, drawn over the art (orange, x 72-183, y 0-23; the icons at x 79, 112 and 145, y 4).
 13. The info bar's place, y 24-47.
-14. Its text, a canvas x 16-239, y 32-47, letters y 33-42: the area's name from x 19; on the right, ending at x 236,
+14. Its text, a canvas x 16-239, y 32-47, letters y 33-42, in your colours **5 and 9** (above): the area's name from
+    x 19; on the right, ending at x 236,
     the chosen Pokémon's name, share ("27.7%") and levels ("Lv. 11 - 17"), or with none chosen the chain ("Chain:
     Caterpie ×12"). The area's name is left out while it would meet the right-hand text.
 15. The chosen Pokémon's ball, 16×16 at y 27, in whole cells left of its name (its x follows the name).
@@ -126,28 +139,36 @@ markers can't be dragged under the bars' rows.
     behind the chosen one.
 17-18. The arrows, 8×16 at (0, 80) and (248, 80), when the method has more than 18 Pokémon.
 19. The method bar's place, y 144-167.
-20. The area's method icons, 32×16 at y 148, from x 16, 40 apart (x 16, 56, 96, 136 with all four).
-21. The star, 16×16 at y 148 after the last method (x 56, 96, 136 or 176). The touch areas are the icons (32 wide,
+20. The area's method icons, 32×16 at y 148, 40 apart, the icons and the star centred across the screen to the
+    8-pixel grid (each icon on whole cells): x 40, 80, 120, 160 with all four, 56, 96, 136 with three, 80, 120 with
+    two, 96 with one (three and one are 4 pixels left of the exact middle, which would split cells). The methods not
+    shown are their grey copies, 8 steps (of 31) darker than the Pokédex's so they read on a light bar.
+21. The star, 16×16 at y 148 after the last method (x 200, 176, 160 or 136). The touch areas are the icons (32 wide,
     y 144-167) and the star (24 wide from 4 left of it); touching the chosen Pokémon's name opens its Pokédex page.
+22. With no Pokémon here by any method (most towns): "No Pokémon Found" centred in the grid's area (a canvas x
+    80-175, y 88-103, letters y 93-102, colours 1 and 2), and no method icons and no star.
 
 **Party** (`party_art.png`, the frame in `party_slot.png`)
 
 10-12. The status icons, sprites, as on Home.
-13. A slot, 104×40, at x 24 and 128, y 32, 72 and 112 (only as many as the party has): its frame is
+13. A slot, 104×40, at x 24 and 128, y 37, 77 and 117 (only as many as the party has; the six centred down between
+    your bars, the status bar's art to y 25 and the tab bar's from y 169: the hexagons y 38-155, 12 rows clear above
+    and 13 below; the frames' layer scrolls 5 pixels and the text and bars are placed to the pixel): its frame is
     `party_slot.png` (blended over the grid; anything solid in `party_art.png`), the same piece at every slot, put
     only where the party has a Pokémon; the whole slot is its touch area (the summary).
 14. The Pokémon's icon, a sprite 32×32, its art centred at the slot's (22, 13).
-15. The nickname, a canvas at the slot's (40, 0), 64×24: letters from the slot's (41, 7).
-16. The line, a canvas at the slot's (16, 24), 80×16: "Lv.22" from the slot's (16, 27), the HP ("53/77")
-    right-aligned to its x 89.
+15. The nickname, letters from the slot's (41, 7) (its canvas the cells under them: x 64-127 and 168-231, y 40-55,
+    80-95 and 120-135).
+16. The line: "Lv.22" from the slot's (16, 27), the HP ("53/77") right-aligned to its x 89 (canvas x 40-119 and
+    144-223, y 64-79, 104-119 and 144-159).
 17. The HP bar, 48×3 at the slot's (41, 19), in the game's colours.
-18. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 16-55, y 24-39); the line
-    leaves that place empty then.
+18. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 16-55); the line leaves that
+    place empty then.
 
 **Pocket** (`pocket_art.png`, the pieces in `pocket_marks.png`)
 
 The bag's Free Space, every item in the bag's order (by name, as its "All" shows them). Each item is its icon on a
-hexagon from `pocket_marks.png`: the **wide** one (64×32) with its count ("×999") for an item the bag stacks, the
+hexagon from `pocket_marks.png`: the **wide** one (64×32) with its count ("x999", a plain x as the bag's) for an item the bag stacks, the
 **short** one (40×32) for a key item, a TM or an HM. The page puts them in up to **three rows**, as many in a row as
 fit in the 240 pixels between the arrows, **edge to edge** (no gap across or down: draw the spacing you want inside
 the hexagons, as clear pixels round them), each row centred across and the rows centred down between the status
@@ -155,12 +176,12 @@ bar and the pockets' buttons, all to the 8×8 grid (a row's or the block's middl
 spare 8 pixels go above, under your status bar's lower edge at y 25). With more than fit, the
 arrows page through them.
 
-10. The status icons, drawn over the art (orange, x 80-175, y 0-23), as on DexNav.
+10. The status icons, drawn over the art (orange, x 72-183, y 0-23), as on DexNav.
 11. The items' area, y 24-143: three rows at y 40, 72 and 104 (two at 56 and 88, one at 72).
 12. A wide hexagon, 64×32 (the template shows the mockup's twelve items as the page lays them out).
 13. The item's icon, a sprite: its art (the icon's upper-left 24×24) at the hexagon's (8, 4), so in the middle of the
     short one and at the left of the wide one.
-14. The count's canvas, the wide hexagon's x 32-63, y 8-23: "×999" from its x 34, letters y 13-22 (the art's colours
+14. The count's canvas, the wide hexagon's x 32-63, y 8-23: "x999" from its x 34, letters y 13-22 (the art's colours
     1 and 2, from `pocket_art.png`'s palette 1 where the art is transparent). A Repel's count is its **steps left**
     while one lasts: in the art's colours above 50, in the game's yellow at 50 or fewer and red at 20 or fewer
     (`game_colours.png`'s 2 and 3, with 6 as their shadow).
@@ -171,6 +192,10 @@ arrows page through them.
     icons, the outer ones at the bar's slanted ends): Items x 24-66, Medicine 67-95, TMs & HMs 96-126, Berries
     127-157, Key Items 158-187 and Free Space 188-231; each opens the bag on its pocket. If you move the icons, say
     so and the edges move (`sPocketButtonEdges` in `src/paperwhite2/ov084/paperwhite2_cgear_pocket.c`).
+
+25. With the Free Space empty: "No items in Free Space." and "Move items there in the Bag for quick use." centred
+    in the items' area, letters y 76-85 and 86-95 (a canvas x 8-247, y 72-95, colours 1 and 2), gone as soon as
+    there is an item.
 
 Touching an item uses it: a key item the Y button can register does what Y does with it (the Bicycle, the Dowsing
 MCHN, the rods, the Exp. Share, the DexNav, the Town Map, the Xtransceiver, the Medal Box...); a Repel, an Escape
@@ -192,7 +217,7 @@ it, whole, in one frame. The bezel never leaves the screen. Draw "Loading..." (o
 
 **Keep `loading.png` transparent over the status bar** (y 0-23): the next page's bar shows there, and the game
 draws its contents on it as the page will: the time and the date into the art (2 and 3 on the page templates; an
-opaque `loading.png` there covers them) and the season, time of day and weather icons over everything (x 80-175,
+opaque `loading.png` there covers them) and the season, time of day and weather icons over everything (x 72-183,
 y 0-23: `loading.png`'s pixels in those cells don't show). So the status bar stays the same through the change, with
 no blank frame (`templates/loading.png`, 4-6). The tab bar (y 168-191) is yours to choose: clear, the next page's
 shows with its tab lit; drawn, yours shows (yours is a plain bar with no tab raised).
@@ -207,11 +232,11 @@ with the screen, your art is drawn **under** the bezel and shows through it. Whe
   (the cell holds your tile in place of the art's); where the whole cell is transparent, the art shows as elsewhere.
 
 So to hide the next page's middle completely, make `loading.png` opaque there (a flat colour costs one tile). Two
-palettes, the theme's slots as above, no text slots, 88 tiles (its characters, with the status bar's time, date and
+palettes, the theme's slots as above, no text slots, 82 tiles (its characters, with the status bar's time, date and
 icons, are the ones no page touches while it loads: the last 148 of the 768).
 
-88 tiles came from Party's art (135 to 85): yours, `C-Gear-Loading.png` of 2026-12-01, is 81 (56 of them the tab
-bar). Draw for the budget: a grid with a period of **8 or 16** (one with a period of 6 doesn't line up with the tiles
+88 tiles came from Party's art (135 to 85), and 6 of them went to the status icons when they moved a pixel apart
+(2026-12-01: 82): yours, `C-Gear-Loading.png`, is 81 (56 of them the tab bar), 1 to spare. Draw for the budget: a grid with a period of **8 or 16** (one with a period of 6 doesn't line up with the tiles
 and makes most of them different), shading only at the edges, and a spinner that is small (16×16 or 24×24) or
 symmetric (mirrored quarters are stored once). (The first `C-Gear-Load.png` was 205 tiles; what more would take:
 `docs/paperwhite2/design/cgear.md`, "The loading screen's budget".)

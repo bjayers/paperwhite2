@@ -3,7 +3,7 @@
 The plan and the map for porting Pokeweb's Following Pokémon runtime (bjayers/pokeweb-serverless, pull request #1,
 branch `pr-1`, commit 315ca50 "Show the follower's own ball type", `runtime/following-pokemon/`) from its five PMC DLLs
 into this source, 1:1 with the user's ROM (`orig/paperwhite2_v0.21.nds`). Only the **base package** is ported: grounded
-followers, L/R cycling, dialogue, emotes, effects, scene safety, walking-gap positioning, the Options row and the
+followers, switching the follower (L/R in Pokeweb; since 2026-12-01 the C-Gear's follower button), dialogue, emotes, effects, scene safety, walking-gap positioning, the Options row and the
 battle opening, with the follower's own ball type. Riding and custom Surf (the "full" package: `surf.c`, `land.c`,
 `land_speed.c`, `transition.c` and their `.s`, `FW_MOUNT`, `FW_ARCEUS_SURF`) are dropped. The work is on the branch
 `following-port`. How hack code is added is `plugins.md`.
@@ -344,7 +344,8 @@ hardware. In the current hack build that range is `.rodata` of `vman.o` (`sObjTi
    byte for byte. Done: see below.
 3. The core and the field. Done but for the talk: see "Step 3" below. The first part made the game show the follower
    codes (object-code-lookup and descriptor-offset-width); the rest is a follower that appears and walks behind the
-   player, switched with L and R.
+   player, switched with L and R (since 2026-12-01 with the C-Gear Home's follower button: L and R change the
+   C-Gear's tabs).
 4. Events, interactions, dialogues, emotes, effects: `resident_events.c`, `events.c`, `scene.c`, `effects.c`,
    `interaction.c`, `reactions.c`, `gifts.c`, the rest of `field.c`, their hooks and data. Done: see "Step 4" below.
 5. Options and its text: `options.c`, the options hooks, `a/0/0/2`'s `title_2` changes.
@@ -450,7 +451,8 @@ saved state. The ABI and size checks between modules are gone.
 
 **To test** (melonDS, `build/paperwhite2.nds`): the lead walks behind the player on a route and in a town; it swaps
 when the player steps back onto it; it climbs stairs and drops off ledges; on a rail map (the Skyarrow Bridge, the Driftveil
-Drawbridge) it follows the rail; L and R switch it to the next party member (both together do nothing); a 64-pixel
+Drawbridge) it follows the rail; the C-Gear Home's follower button (the middle one up the left side; L and R until
+2026-12-01, which now change the C-Gear's tabs) switches it to the next party member; a 64-pixel
 follower stays in its ball indoors and under a bridge (the ball isn't drawn yet); grass shakes on its tile and covers
 its feet; its shadow sits on the ground; it disappears while a script, the menu or a battle runs, and walks in again;
 after the menu leaves the field for the party or the bag it
@@ -521,8 +523,9 @@ the hack's is in the IRDO range.
 
 **To test** (melonDS, `build/paperwhite2.nds`), besides step 3's list:
 
-- L or R: the follower goes back into its own ball type with the white silhouette shrinking, and the next one comes
-  out with the flash; L or R with no other member to switch to gives the refused cue.
+- A switch (the C-Gear's follower button, R before 2026-12-01): the follower goes back into its own ball type with the
+  white silhouette shrinking, and the next one comes out with the flash; a switch with no other member to switch to
+  gives the refused cue.
 - A 64-pixel follower indoors or under a bridge waits as its resting ball, which hops, and leaves with the ball's
   sound.
 - A in front of the follower: it moves, shows a bubble, cries and talks in a balloon over it, closed with A or B; at
@@ -690,7 +693,7 @@ depth), half of 0x136 at 237 units is about 4.5 units, against the 5 to 7 that a
   and `FollowingRender_OvalBehind` are removed: `PaperWhite2_FollowingEffectsDraw` submits the shadows as the
   original does.
 
-**To test** (melonDS): recall a follower standing still and mid-step (L or R to the next member, or let a script
+**To test** (melonDS): recall a follower standing still and mid-step (the C-Gear's follower button to the next member, or let a script
 start) and watch the first glow frame: the same pixels as the body, then shrinking down into the ball. Send one out the
 same two ways: the ball for four frames, then the silhouette growing up out of it to the standing pose, and the body
 on the frame after. In a Pokémon Center and outdoors, with a 32-pixel follower (Pikachu) and a 64-pixel one outdoors
@@ -1410,7 +1413,7 @@ in the ROM now and can grow to hundreds of KB: only one block is ever in memory.
    Party > a Pokémon at low HP (battle it down): the low-HP line with the slowed cry.
 3. Resolute Keldeo: the spiky balloon that shakes. Snivy in sunny daytime: its sun line in the balloon above or below.
 4. START > Follower... > Steps and item, walk ten tiles, again: the steps and total grow by 10 (not while it is
-   recalled or a menu is open). Switch the follower with L/R: the old one's counts stay on it; the PC and a save and
+   recalled or a menu is open). Switch the follower (the C-Gear's follower button): the old one's counts stay on it; the PC and a save and
    reload keep them.
 5. Set steps... 100, then walk: within a few dozen steps a pickup (Steps and item shows the berry), and a note bubble
    shows over the follower now and then while walking, without stopping the player. Or Force a pickup.

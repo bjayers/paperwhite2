@@ -2,6 +2,30 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-01: C-Gear pages: the review round (ROM session)
+
+The user's list, all built (plugins.md, C-Gear, "The review of 2026-12-01"; design/cgear.md for the decisions):
+- **Art:** the user's new Party, Pocket, Map and loading pictures and both marks sheets installed (Party's hexagon cut
+  out again into `party_slot.png`, `pocket_marks.png` cut to 120 wide). Tiles: Home 59/181, DexNav 84/272, Party
+  71+7/150, Pocket 119/206, Map 74/296, loading 81/82, marks 18/32 and 9/96; no rule broken.
+- **Status icons** at x 79, 112, 145 on every page and in the change's copy (the canvas 14 cells; the loading budget
+  88 to 82).
+- **DexNav:** the method bar centred (to the 8 pixel grid: three and one methods 4 pixels left), "No Pokémon Found"
+  with no icons or star where nothing can be found, the grey method icons 8 steps darker (C-Gear only), the info
+  bar's text in the art's colours 5 and 9.
+- **Party:** the slots centred down between the bars (y 37, 77, 117; the frames' BG scrolled 5 pixels, every text and
+  bar placed to the pixel).
+- **Home:** the right buttons centred on the rings' circle (236/240), and three on the left: trainer card, follower
+  switch (as R did), options; placeholders (a plain circle) until the user's 16 by 16 icons (README, Home 17-19).
+- **L and R change tabs** (stop at the ends; no button mode exists in BW2's options), only when a tab touch would
+  work; R no longer switches the follower.
+- **Pocket:** counts "x999"; the empty Free Space's two lines (the second fits whole).
+- Budgets and memory: the pages end at Party 571, DexNav 617, Pocket 616, Home 511, under the change's 620; overlay 79
+  0x4320 (+0x100, ceiling 0x4420), the DS arena 0x3c60 (0x3d40 before). Build: no warnings, `verify_dsi_rom` intact.
+- Proof (py-desmume, a copy of the save): `c-gear-templates/screenshots/review_*.png` and the functional checks in
+  plugins.md. **Next:** the user's icons for the left buttons; the user's playtest on hardware (L/R feel, the darker
+  greys, the Party spacing).
+
 ## 2026-12-01: C-Gear pages: Map, only its art (ROM session)
 
 - **Map page:** the first tab now shows the user's `map_art.png` (74 tiles of 296) over the scrolling grid with the

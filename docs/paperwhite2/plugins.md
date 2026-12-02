@@ -1927,16 +1927,19 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     drawn into the next page's art and the season, time of day and weather icons on the bezel's BG (as the DexNav
     draws them, BG rows 8-11), drawn with the page left's bars (`CGearSwap_Create` takes them) on canvases whose
     characters the VBlank sends: the change's characters, the last of the 768 (`CGEAR_SWAP_FIRST_CHAR`: the icons'
-    620-655, the clock's 656-679, the loading screen's 680-767, 88 of them since the user's 81-tile loading screen of
-    2026-12-01: 676-711, 712-735 and 736-767 with 32 before), which no page writes while it loads: at their budgets
-    the pages end at Party 619, DexNav 617, Pocket 616 and Home 511. The pages keep
+    620-661, the clock's 662-685, the loading screen's 686-767, 82 of them since the review of 2026-12-01: 676-711,
+    712-735 and 736-767 with 32 before, 620-655, 656-679 and 680-767 with 88), which no page writes while it loads: at
+    their budgets the pages end at Party 571, DexNav 617, Pocket 616 and Home 511. The pages keep
     their own clock (and the DexNav its status icons) in those same characters, drawing the same pictures there as
     they load; Home's clock stays at 488 and its picture (from 512) loads when it shows. Party sends its slot frames'
     colours (rows 8-11) when it shows. So the status bar never blanks between pages (swap.py, all six directions: the
     status bar's pixels are the same on every frame of each change); the tab bar shows the next page's, its tab lit,
     where `loading.png` is clear. The status icons moved to x 112 and 144 (from 113 and 146) so that each has whole
     cells: as BG tiles the second's last column shared the third's cell and showed in its palette row (two pixels,
-    read from the screen on DexNav and the loading screen). In its next update it asks the field's touch screen to change pages without the sub screen's wipe
+    read from the screen on DexNav and the loading screen). Since the review of 2026-12-01 the first and third are a
+    pixel further out, x 79 and 145 (the user's spacing): no cell has two icons still (the first's left column and the
+    third's right one have cells 9 and 22 to themselves), and their canvas is 14 cells (x 72-183, 42 characters, 6
+    more, from the loading screen's budget, 88 to 82). In its next update it asks the field's touch screen to change pages without the sub screen's wipe
     (the state swan had no use for, `FLD_SUBSCREEN_STATE_UNUSED`): the page left ends and the next starts in one frame,
     as before, but `FieldSubscreen_IsCGearPageChange` tells both to leave those BGs, their registers and the loading
     screen's characters and colours alone. The next page loads around them: its own characters and screens where
@@ -1962,12 +1965,13 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     17 KB. Its letters sit 2 pixels higher in their line than the large font's, so every place it is printed is 2 lower
     than the text's box (`CGEAR_FONT_DROP`, the rule for each layout's y). The Pokémon and type icons' cells put their
     OBJ 11 pixels left of the actor (`CGEAR_ICON_OBJ_LEFT`, as the sub OAM shows), which had Home's status icons and
-    every page's Pokémon icons 5 pixels right. The status icons (x 80, 112, 144) are sprites on Home and Party
+    every page's Pokémon icons 5 pixels right. The status icons (x 79, 112, 145) are sprites on Home, Party and Map
     (OBJ rows 10-13 and 8-11), BG tiles on the bezel's BG on DexNav (whose OBJ rows its icons take).
   - **Home** (`src/ov079/c_gear_sw.c`): the picture and rings as before, with Home's art (above); the status icons as
     sprites in OBJ rows 10-13; no clock, date, battery or title strip (their actors are kept off the screen, their
-    touch areas skipped); the save, help and edit buttons up the right side of the circle (239, 121), (242, 96),
-    (239, 70). Marker places under the bars or at those buttons can't be taken (`CGearSw_IsPlaceCovered`), and a marker
+    touch areas skipped); the save, help and edit buttons up the right side of the circle (236, 121), (240, 96),
+    (236, 70), and since the review of 2026-12-01 three up the left (below). Marker places under the bars or at those
+    buttons can't be taken (`CGearSw_IsPlaceCovered`), and a marker
     saved at one moves to a free place; the yellow marker's first place is the middle. Home's palettes go through its
     palette fade, which the VBlank that shows it sends whole (the art's rows 4-7 and the merged rings' 8-12 with the
     C-Gear's, `startColours`); an event darkens the art with the rings (rows 1-12).
@@ -2004,7 +2008,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     icon sharing one, then BG rows 12-13 on canvases for any past 16; each icon's art centred in its cell, both frames
     together, by `CGearPage_CentreIcon`; only the chosen one moves, over the cursor BG, which scrolls under it; arrows
     page through more than 18), and the method bar: of Grass, Dark Grass, Surf and Fishing the ones the area has
-    (colour shown, grey otherwise), from the left with no gaps, 40 pixels apart so that each icon has whole BG cells
+    (colour shown, grey otherwise; centred since the review of 2026-12-01, below), 40 pixels apart so that each icon
+    has whole BG cells
     (35 apart, two icons shared a cell, whose one palette row showed one icon's last 3 columns in the other's
     colours), then the star for the special method (Rustling, Surf Ripple, Rod Ripple; disabled for Dark Grass or when
     it has none here). **No Pokémon is chosen** when the page opens (after battles, menus and page switches too):
@@ -2023,7 +2028,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   - **Pocket** (2026-12-01, `src/paperwhite2/ov084/paperwhite2_cgear_pocket.c`, the user's mockup of the day): the
     bag's Free Space, every item in the bag's own order (its "All": by name, `BAG_ITEM_NAME_ORDER_INIT`, which
     `include/app/bag_item_order.h` now holds for both), each item's icon on a hexagon of `pocket_marks.png`: the wide
-    one (64 by 32) with the count "×999" for an item the bag stacks, the short one (40 by 32) for a key item, a TM or an
+    one (64 by 32) with the count "x999" (a plain x, as the bag's, since 2026-12-01) for an item the bag stacks, the short one (40 by 32) for a key item, a TM or an
     HM. Up to three rows of as many as fit in the 240 pixels between the arrows, **edge to edge** (the user draws the
     spacing inside the pieces), each row centred and the rows centred between the status bar and the art's bar of the
     bag's pockets (y 144-167; an odd spare row above, under the art's status bar, which reaches y 25: three rows at y
@@ -2100,6 +2105,57 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     (`c-gear-templates/screenshots/art_map.png`), the page again after the start menu, and the twenty changes among
     the five pages frame by frame (swap.py): 0 bezel and 0 status bar pixels changed on any frame, the top screen
     holding 5-11 frames.
+  - **The review of 2026-12-01 (the user's list):**
+    - **The user's art again** (`C-Gear-Party`, `-Pocket`, `-Map`, `-Loading`, `dexnav_marks.png`, `pocket_marks.png`;
+      Home and DexNav unchanged): Party's hexagon cut out again into `party_slot.png` (x 24-127, y 32-71 of the
+      picture; nothing else of it in the slots' area), `pocket_marks.png` cut from 160 to 120 wide (the old bag
+      button's place). Tiles: Home 59 of 181, DexNav 84 of 272, Party 71 + 7 of 150, Pocket 119 of 206, Map 74 of 296,
+      loading 81 of 82, the marks 18 of 32 and 9 of 96; one palette each, no rule broken.
+    - **The status icons** a pixel apart on every page (above, "Changing pages"), the change's copy the same.
+    - **DexNav:** the method bar's icons and the star **centred** across the screen, 40 apart, to the 8 pixel grid
+      (`methodsLeft`; x 40, 80, 120, 160 and the star 200 with four; three from 56 and one from 96, 4 pixels left of
+      the exact middle, which would split cells); with **no Pokémon** here by any method, "No Pokémon Found"
+      (`Dexnav_Text_CGearNoPokemon`) in the middle of the grid's area in the art's colours 1 and 2 and no icons or
+      star (its canvas x 80-175, y 88-103, `CGearDexnav_DrawEmpty`); the methods' **grey copies 8 steps darker**
+      than the Pokédex's (greys 22-27 of 31 to 14-19, the Area rows' entries no coloured icon uses,
+      `CGearDexnav_DarkenGreys`: only on the C-Gear, the Pokédex's Area tab keeps its faint greys); the **info bar's
+      text in the art's colours 5 and 9** (`INFO_TEXT_COLOR`, the user's for that bar), all other text 1 and 2. Its
+      art budget gave the text's 24 characters (296 to 272).
+    - **Party:** the six slots **centred down** between the user's bars (art to y 25, tab bar from y 169): y 37, 77,
+      117 (`SLOT_TOP`), the hexagons y 38-155. The frames' BG (BG1) is scrolled 5 pixels down
+      (`CGearParty_PutFrames`), and every canvas is the cells its text covers at the slot's place, the text placed
+      to the pixel in it (`CELL_ROW`, `CELL_ROWS`): the name rows 1-2 of the slot's grid row, the HP bar row 3, the
+      line and a prestige level rows 4-5, so a slot takes 53 characters (61 before; Party ends at 571). Touch areas
+      follow.
+    - **Home's buttons:** the three right ones centred on the rings' outer circle (its middle (127.5, 95.5), radius
+      112, measured from the screen: x 239.5 at y 96 and 236.6 at y 70 and 121), and three more mirrored up the
+      left (`SIDE_BUTTON_*`): the **trainer card** (19, 70) and the **options** (19, 121) open as the field menu's do,
+      through `PaperWhite2_CGearEvent_Create` (`FIELD_APP_TRAINER_CARD`, `FIELD_APP_CONFIG`, always openable), with the
+      save button's press; the **follower** button (15, 96) switches the follower to the next party member as R did
+      (`PaperWhite2_FollowingRequestCycle`, which the follower's next update takes where a switch can happen, else
+      drops). Their art is the right buttons' plain circle for now (`17.ncer` cells 69 and 70, `18.nanr` animations
+      38 and 39, added at the ends); the user's 16 by 16 icons go centred on them (README, Home 17-19). Marker places
+      left of x 24 can't be taken now (the (16, 96) one). Overlay 79 grew 0x100 (0x4320), the arena 0xe0 smaller
+      (0x3c60).
+    - **L and R change tabs:** L the tab to the left, R to the right (Map, DexNav, Home, Party, Pocket), **stopping
+      at the ends** (`CGearBars_GetKeyedPage`, with the touched tab in each page's update and Home's), only where a
+      touch of a tab would: the C-Gear showing its pages, no event, no edit mode on Home, not while the loading screen
+      shows (a second press then is ignored), not with the start menu open (its own touch screen). R no longer
+      switches the follower (the Home button does), and L no longer did either. The game's options have **no button
+      mode** (BW2 dropped HGSS's; the keys' remap table, `KeyRemap`'s L = A list, is never chosen), so L is always L.
+      Nothing else in the field read L or R (the registered item is Y).
+    - **Pocket:** the count's "x" (above); with the Free Space empty, "No items in Free Space." and "Move items there
+      in the Bag for quick use." centred in the items' area (y 76-95, `CGearPocket_DrawEmpty`; the second line fits
+      whole, x 39-215 on the screen, the bezel clear across at that height, so it kept its words), cleared (the art back) as soon as there is an item. Its art
+      budget gave the text's 90 characters (296 to 206).
+    - **Proof (py-desmume, a copy of the save):** every page at 1:1 with the new art (`review_*.png`), the status
+      icons at x 79-110, 112-143 and 145-176 on all five; the DexNav bar with 4, 3, 2 and 0 methods (the lists
+      changed in RAM as the page redraws: `review_dexnav_methods_*.png`, `review_dexnav_no_pokemon.png`), the greys
+      before and after (`review_dexnav_grey_before_after*.png`); Party with 6 and 3; Pocket empty and with counts;
+      the trainer card and the options opened and B came back to the field on Home; the follower button switched
+      Tepig to Klink and then on; R, R, R from Home: Party, Pocket, Pocket; L five times: Party, Home, DexNav, Map,
+      Map; R twice within 6 frames moved one tab; R with the start menu open did nothing; R while walking changed the
+      tab; every frame of those ten L/R changes and eight tab touches: 0 bezel and 0 status bar pixels changed.
   - **No wireless left on the C-Gear:** in the hack's build the beacons' colors and notices, the call and intrusion
     alerts (`CGearSw_SetAlert`, `ShowAlert`, `UpdateAlert`, `UpdateIntrudeAlert`, `UpdateCallAlert`, `UpdateNotices`,
     `IsCalled`), the communication's darkening (`SetCommDark`, `ClearCommDark`), the sleep callbacks, the touch lock

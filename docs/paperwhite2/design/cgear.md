@@ -140,9 +140,9 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
 
 | | Home | DexNav | Party | Pocket |
 | --- | --- | --- | --- | --- |
-| Overlay | 79 (the C-Gear), 0x4220, now the slot's top | 82, 0x3a40 with Party | 82 | 84 (the beacon view's), 0x3080 with its own host and bars |
+| Overlay | 79 (the C-Gear), 0x4320, now the slot's top | 82, 0x3a40 with Party | 82 | 84 (the beacon view's), 0x3080 with its own host and bars |
 | BG layers | BG0 bezel; BG2 art (text in it), above BG1 picture; BG3 rings and vignette merged | BG0 bezel, icons; BG2 art (text in it); BG1 cursor; BG3 grid | the same, BG1 the slot frames (blended over BG3); BG0 the HP bars and a prestige level | BG0 bezel, arrows, bag button, icons past the OBJ rows, a Repel's steps; BG2 art (counts in it); BG1 the hexagons (blended over BG3); BG3 grid |
-| BG characters (768) | bezel 0-39, merged rings 40-192 (153; off 161), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 296 at most from 40, the rest 282 at most; the clock and status icons in the change's 676-735 | bezel 40, art 104 and slot frames 96 at most, the rest 430 at most; the clock in the change's 712-735 | bezel 40, art 296 at most, grid 64, marks 96, counts 72 (9 canvases), steps 24, BG icons 24: ends at 616 at the budgets; the clock and status icons in the change's 676-735 |
+| BG characters (768) | bezel 0-39, merged rings 40-192 (153; off 161), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 272 at most from 40, grid 64, marks 32, info 56, ball 6, methods 84, "No Pokémon Found" 24, BG icons 40: ends at 617; the clock and status icons in the change's 620-685 | bezel 40, art 85 and slot frames 65 at most, grid 64, the six slots' canvases 318 (53 each): ends at 571; the clock in the change's 662-685 | bezel 40, art 206 at most, grid 64, marks 96, counts 72 (9 canvases), the empty text 90, steps 24, BG icons 24: ends at 616 at the budgets; the clock and status icons in the change's 620-685 |
 | BG palette rows | bezel 0 (1-3 loaded, unused), art 4-7, rings 8-12 (one a panel), picture 13 | 0 bezel, 1 grid, 2 marks, 3 balls, 4-7 art, 8-11 icons, 12-13 Pokémon past the OBJs | 0, 1, 4-7, 8-11 slot frames, 12 the game's colours | 0, 1 grid, 2 marks (hexagons, arrows, button), 3 the game's colours, 4-7 art, 8-11 status icons, 12-13 items past the OBJs |
 | While changing to it | the change's characters 676-767 (status icons, clock, loading screen) and rows 8-11, 14-15, the next art's characters and rows 4-7 | the same | the same | the same |
 | OBJ VRAM (16 KB) | 15.1 KB | 9.7 KB | 6.8 KB (the status icons now sprites) | 9.0 KB (18 icons of 0x200) |
@@ -403,7 +403,34 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   the art's later pages' pictures are in the pages' order instead (Pocket's, Map's, then Pocket's marks), so one
   comparison serves both. Budget 296, the DexNav's: Map ends at 399 at it, far below the change's 620; a map of its
   own will need its characters from there.
-- **Left for later:** the customizable shortcuts;
+- **The review of 2026-12-01 (the user's list; as built, plugins.md, C-Gear, "The review of 2026-12-01"):** decided
+  and why:
+  - **Status icons at 79, 112, 145:** the user's spacing. As BG tiles (DexNav, Pocket, the loading screen) the first's
+    left column and the third's right one each get a cell of their own, so the canvas grew to 14 cells; the 6
+    characters came from the loading screen's budget (88 to 82: the user's is 81), which left every page's end and the
+    change's first character (620) where they were.
+  - **The method bar centred to the 8 pixel grid,** not to the pixel: an icon must have whole BG cells (one palette
+    row a cell), so with 40 apart the bar can only start on a multiple of 8. Four and two methods centre exactly; three
+    and one are 4 pixels left of the middle (rounded down, so the star side isn't cramped against the bar's slant).
+  - **The darker greys only on the C-Gear:** the grey copies (greys 22-27) are the Pokédex Area tab's disabled
+    icons too, meant to be barely there on its white panels; on the user's lighter method bar (22 of 31) they
+    vanished. The C-Gear darkens those entries (no coloured icon uses them) by 8 in its own copy of the rows.
+  - **The texts for nothing here** (the DexNav's "No Pokémon Found", Pocket's empty Free Space) have canvases of their
+    own, their characters from those pages' art budgets (272 and 206: the user's art is 84 and 119), not shared with
+    the counts' or icons' characters, so nothing writes a character another part shows.
+  - **Party at any pixel:** the frames are BG cells, so their layer scrolls by the slots' 5 pixels; the text is drawn
+    in RAM on canvases whose cells are wherever the text falls, the HP bar and a prestige level the same on the bezel's
+    BG, the icons are OBJs: everything moves by exactly 5, nothing rounded. The canvases cover only the rows the text
+    reaches, so the slots take 53 characters each, not 61.
+  - **Home's six buttons:** the circle measured from the screen (rows 40-150 of both sides: the outer ring's middle
+    at x 15.5 / 239.5 at y 96, symmetric about x 127.5 and y 95.5, radius 112), the buttons' circles (19 across, centred
+    on the actor) put where it passes: right x 236 at y 70 and 121, 240 at y 96; left 19 and 15, mirrored. The left
+    ones are placeholders (the right ones' plain circle, cells added at the ends of 17.ncer and 18.nanr); the user's
+    16 by 16 icons will be cells like the right ones' (an icon over the circle).
+  - **L and R stop at the ends** (Map and Pocket): wrapping was as easy, but a held shoulder press past the end
+    changing page would be surprising and the tabs are a row, not a ring. **No button mode to respect:** BW2's options
+    have none (the key remap table's L = A list is never selected), so L and R are both tab keys.
+- **Left for later:** the customizable shortcuts; the left buttons' icons (the user's);
   the Map page's own map; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
   season).

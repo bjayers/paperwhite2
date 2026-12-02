@@ -58,20 +58,31 @@ COMMON = [
     (8, TOUCH, 165, 168, 32, 24, "Party tab, x 165-196"),
     (9, TOUCH, 197, 168, 35, 24, "Pocket tab, x 197-231"),
 ]
-HOME = [
-    (10, OBJ, 80, 4, 32, 16, "season icon (a sprite)"),
+# The status icons as sprites (Home, Party, Map): 32 by 16 at x 79, 112 and 145, y 4
+STATUS_ICONS = [
+    (10, OBJ, 79, 4, 32, 16, "season icon (a sprite)"),
     (11, OBJ, 112, 4, 32, 16, "time of day icon"),
-    (12, OBJ, 144, 4, 32, 16, "weather icon"),
-    (13, TOUCH, 229, 60, 20, 20, "edit button (239, 70), radius 10"),
-    (14, TOUCH, 232, 86, 20, 20, "help (pictures) button (242, 96)"),
-    (15, TOUCH, 229, 111, 20, 20, "save button (239, 121)"),
+    (12, OBJ, 145, 4, 32, 16, "weather icon"),
+]
+# Home's round buttons up the sides, each centred on the rings' outer circle under it (c_gear_sw.c's SIDE_BUTTON_*):
+# (number, x, y, what); a button's circle is 19 across, its touch area radius 10, and its icon 16 by 16 centred on it
+SIDE_BUTTONS = [
+    (13, 236, 70, "edit button"), (14, 240, 96, "help (pictures) button"), (15, 236, 121, "save button"),
+    (17, 19, 70, "trainer card button"), (18, 15, 96, "follower button (switches the follower, as R did)"),
+    (19, 19, 121, "options button"),
+]
+HOME = STATUS_ICONS + [
     (16, TOUCH, 14, 0, 228, 24, "in the edit mode only: the markers' shapes (the status bar, inside the bezel)"),
 ]
+for number, bx, by, what in SIDE_BUTTONS:
+    HOME += [
+        (number, TOUCH, bx - 10, by - 10, 21, 21, f"{what} at ({bx}, {by}), radius 10"),
+        (0, OBJ, bx - 8, by - 8, 16, 16, f"{what}'s icon, 16 by 16 centred on it"),
+    ]
 GRID_X = [20 + 36 * i for i in range(6)]
 GRID_Y = [48 + 32 * j for j in range(3)]
-METHOD_X = [16, 56, 96, 136]
 DEXNAV = [
-    (10, GAME, 80, 0, 96, 24, "the status icons' cells (season, time of day, weather at x 80, 112, 144, y 4, 32 by 16)"),
+    (10, GAME, 72, 0, 112, 24, "the status icons' cells (season, time of day, weather at x 79, 112, 145, y 4, 32 by 16)"),
     (13, FRAME, 0, 24, 256, 24, "the info bar's place"),
     (14, TEXT, 16, 32, 224, 16, "the info bar's text canvas: the area's name from x 19, the chosen Pokemon's name, "
      "share and levels or the chain right-aligned to x 236, letters y 33-42"),
@@ -80,8 +91,11 @@ DEXNAV = [
     (17, GAME, 0, 80, 8, 16, "left arrow (dexnav_marks.png)"),
     (18, GAME, 248, 80, 8, 16, "right arrow"),
     (19, FRAME, 0, 144, 256, 24, "the method bar's place"),
-    (20, GAME, 16, 148, 152, 16, "the area's method icons from x 16, 40 apart (16, 56, 96, 136 with all four)"),
-    (21, GAME, 176, 148, 16, 16, "the star after the last method (x 176 with four; 56, 96 or 136 with fewer)"),
+    (20, GAME, 40, 148, 152, 16, "the area's method icons, 40 apart, centred with the star (x 40, 80, 120, 160 with "
+     "all four; 3 from x 56, 2 from 80, 1 from 96)"),
+    (21, GAME, 200, 148, 16, 16, "the star after the last method (x 200 with four; 176, 160 or 136 with fewer); none "
+     "with no method"),
+    (22, TEXT, 80, 88, 96, 16, "with no Pokemon here (most towns): No Pokemon Found, centred, letters y 93-102"),
 ]
 # Pocket's example layout, as the page lays out the mockup's 12 items (pocket.c's CGearPocket_LayOut): three rows of
 # hexagons edge to edge, each row centred to the 8 pixel grid, the rows centred between the status bar and the bag's
@@ -89,7 +103,9 @@ DEXNAV = [
 POCKET_ROWS = [(40, [(8, True), (72, True), (136, True), (200, False)]), (72, [(32, True), (96, True), (160, True)]),
                (104, [(16, False), (56, False), (96, False), (136, False), (176, True)])]
 POCKET = [
-    (10, GAME, 80, 0, 96, 24, "the status icons' cells (season, time of day, weather at x 80, 112, 144, y 4, 32 by 16)"),
+    (10, GAME, 72, 0, 112, 24, "the status icons' cells (season, time of day, weather at x 79, 112, 145, y 4, 32 by 16)"),
+    (25, TEXT, 8, 72, 240, 24, "with the Free Space empty: No items in Free Space. / Move items there in the Bag for "
+     "quick use., centred, letters y 76-85 and 86-95"),
     (11, FRAME, 0, 24, 256, 120, "the items' area, y 24-143: up to 3 rows of hexagons, 32 high, edge to edge, each "
      "row centred, the rows centred down, an odd spare row above (3 rows at y 40, 72, 104; 2 at 56, 88; 1 at 72)"),
     (17, GAME, 0, 80, 8, 16, "left arrow (pocket_marks.png), with more than one page"),
@@ -115,25 +131,24 @@ for r, (hy, row) in enumerate(POCKET_ROWS):
             POCKET.append((14 if first else 0, TEXT, hx + 32, hy + 8, 32, 16,
                            "the count's canvas (x999 from the hexagon's x 34, letters y 13-22); a Repel's steps "
                            "here too, at 50 or fewer in the game's yellow, 20 or fewer red"))
+# The slots, centred down between the bars (paperwhite2_cgear_party.c's SLOT_TOP): y 37, 77 and 117, 5 pixels under
+# the 8 pixel grid; the canvases are the cells the text covers there
 SLOT_X = [24, 128]
-SLOT_Y = [32, 72, 112]
-PARTY = [
-    (10, OBJ, 80, 4, 32, 16, "season icon (a sprite)"),
-    (11, OBJ, 112, 4, 32, 16, "time of day icon"),
-    (12, OBJ, 144, 4, 32, 16, "weather icon"),
-]
+SLOT_Y = [37, 77, 117]
+PARTY = list(STATUS_ICONS)
 for i, (sx, sy) in enumerate((x, y) for y in SLOT_Y for x in SLOT_X):
     first = i == 0
+    row = sy // 8 * 8
     PARTY += [
-        (13 if first else 0, FRAME, sx, sy, 104, 40, "a slot (104 by 40, at x 24 and 128, y 32, 72 and 112): its "
+        (13 if first else 0, FRAME, sx, sy, 104, 40, "a slot (104 by 40, at x 24 and 128, y 37, 77 and 117): its "
          "frame is party_slot.png, blended over the grid, only where the party has a Pokemon; the whole slot is its "
          "touch area"),
         (14 if first else 0, OBJ, sx + 6, sy - 3, 32, 32, "the Pokemon's icon, its art centred at the slot's (22, 13)"),
-        (15 if first else 0, TEXT, sx + 40, sy, 64, 24, "the nickname's canvas: from the slot's (41, 7)"),
-        (16 if first else 0, TEXT, sx + 16, sy + 24, 80, 16, "the line's canvas: Lv. from the slot's (16, 27), the HP "
+        (15 if first else 0, TEXT, sx + 40, row + 8, 64, 16, "the nickname's canvas: from the slot's (41, 7)"),
+        (16 if first else 0, TEXT, sx + 16, row + 32, 80, 16, "the line's canvas: Lv. from the slot's (16, 27), the HP "
          "right-aligned to its x 89"),
         (17 if first else 0, GAME, sx + 41, sy + 19, 48, 3, "the HP bar, 48 by 3 (game_colours.png)"),
-        (18 if first else 0, GAME, sx + 16, sy + 24, 40, 16, "a prestige level (Lv.107) in gold, over the line's left "
+        (18 if first else 0, GAME, sx + 16, row + 32, 40, 16, "a prestige level (Lv.107) in gold, over the line's left "
          "(game_colours.png)"),
     ]
 
@@ -326,7 +341,7 @@ LOADING = [
     (3, TEXT, 64, 72, 128, 48, "the middle: Loading... (the placeholder's box is 112 by 32 at 72, 80)"),
     (4, TEXT, 32, 8, 48, 16, "the time, drawn into the next page's art (over it if loading.png isn't clear)"),
     (5, TEXT, 184, 8, 48, 16, "the date, the same"),
-    (6, GAME, 80, 0, 96, 24, "the status icons' cells, over loading.png (its pixels there don't show)"),
+    (6, GAME, 72, 0, 112, 24, "the status icons' cells, over loading.png (its pixels there don't show)"),
 ]
 
 
@@ -409,8 +424,8 @@ def templates():
     template("dexnav", COMMON + DEXNAV)
     template("party", COMMON + PARTY)
     template("pocket", COMMON + POCKET)
-    # Map: only its art over the grid so far (a map of its own later)
-    template("map", COMMON)
+    # Map: only its art over the grid so far (a map of its own later), its status icons sprites
+    template("map", COMMON + STATUS_ICONS)
     template("loading", LOADING, loading=True)
     bezel_templates(out)
     folder = install_folder()
