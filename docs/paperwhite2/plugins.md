@@ -2032,11 +2032,11 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     `include/app/bag_item_order.h` now holds for both), each item's icon on a hexagon of `pocket_marks.png`: the wide
     one (64 by 32) with the count "x999" (a plain x, as the bag's, since 2026-12-01) for an item the bag stacks, the short one (40 by 32) for a key item, a TM or an
     HM. Up to three rows of as many as fit in the 240 pixels between the arrows, **edge to edge** (the user draws the
-    spacing inside the pieces), each row centred and the rows centred between the status bar and the art's bar of the
-    bag's pockets (y 144-167; an odd spare row above, under the art's status bar, which reaches y 25: three rows at y
-    40, 72 and 104, two at 56 and 88, one at 72; `CGearPocket_LayOut`), all on
-    the 8 pixel grid since the hexagons are BG cells (BG1, blended over the grid as Party's frames are: BG1 the first
-    target, BG3 the second, 13 + 16 sixteenths); arrows page through more (each page laid out from its first item).
+    spacing inside the pieces), each row centred across the screen and the block of rows centred between the art's
+    status bar (to y 25) and its bar of the bag's pockets (y 144-167), **to the pixel** since 2026-12-02 (below; three
+    rows at y 37, 69 and 101, two at 53 and 85, one at 69; `CGearPocket_LayOut`). The hexagons are BG cells (BG1,
+    blended over the grid as Party's frames are: BG1 the first target, BG3 the second, 13 + 16 sixteenths); arrows page
+    through more (each page laid out from its first item).
     The icons are OBJs placed to the pixel, the art (the icon's upper-left 24 by 24) at the hexagon's (8, 4), one
     loaded an update, the OBJ rows first (16) and BG rows 12-13 past them on the bezel's BG (as the DexNav's), items
     with the same palette file sharing a row. The counts are printed into the art (its colours 1 and 2); a Repel's
@@ -2147,7 +2147,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       mode** (BW2 dropped HGSS's; the keys' remap table, `KeyRemap`'s L = A list, is never chosen), so L is always L.
       Nothing else in the field read L or R (the registered item is Y).
     - **Pocket:** the count's "x" (above); with the Free Space empty, "No items in Free Space." and "Move items there
-      in the Bag for quick use." centred in the items' area (y 76-95, `CGearPocket_DrawEmpty`; the second line fits
+      in the Bag for quick use." centred in the items' area (y 76-92, `CGearPocket_DrawEmpty`; the second line fits
       whole, x 39-215 on the screen, the bezel clear across at that height, so it kept its words), cleared (the art back) as soon as there is an item. Its art
       budget gave the text's 90 characters (296 to 206).
     - **Proof (py-desmume, a copy of the save):** every page at 1:1 with the new art (`review_*.png`), the status
@@ -2190,6 +2190,42 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       options from (236, 121) and back; the save button at (19, 121) saved, and the exported save booted again showed
       "1:32" highlighted in pink (byte 3, the colour 4). Screenshots in `c-gear-templates/screenshots/`:
       `topbar_12hour.png`, `topbar_highlight.png`, `topbar_other_page.png` (Party), `home_buttons_swapped.png`.
+    - **Pocket centred to the pixel** (the user's; before, rows and the block were centred to the 8 pixel grid, up to 4
+      pixels off): the block between the art's status bar (opaque to y 25) and the pockets' bar (from y 144), y 26-143,
+      and each row across the screen. Down, the block's top is (26 + 144 - 32 × rows) / 2, 37, 53 or 69, always 5
+      under the 8 pixel grid since a row moves it 16: BG1 is scrolled 5 down (`LAYER_SHIFT`, as Party's slot frames),
+      its cells' rows the grid's above. Across, a row is a sum of 64 and 40, so its left edge, 128 - width / 2, is on the
+      grid or 4 pixels right of it (an odd number of short hexagons). One scroll can't serve both kinds of row, so the
+      hexagons have **copies 4 pixels right**, made at build time by `cgear_pages.py` (`pocket_marks_packed`, the
+      member's version 8) after the user's 120 by 32: the wide one in 9 cells at tile 15, the short one in 6 at 24, and
+      the four columns where two copies meet in a row (the first's last 4 pixel columns beside the second's first 4:
+      wide-wide, wide-short, short-wide, short-short) from 30. A row 4 off puts each slot's copy and then the meeting
+      column over the cell it shares with the slot before (`CGearPocket_PutHexagon`). The copies cost **5 tiles** (the
+      user's marks 9 to 14; the hexagons' flat middles and mirrored edges dedupe). A per-scanline BG1 scroll (HBlank)
+      was the alternative: it needs an HBlank handler or HDMA on the sub engine, beside the field's own HBlank users,
+      for what the tiles do with 5 characters and no runtime cost, so tiles. Everything else is placed from the slot's
+      pixels: the icons' OBJs; a count's canvas is the 4 by 2 cells from the one under the text's first pixel (the
+      hexagon's x 34 and its letters' y 13), the text printed at its offset in it (x 2 or 6, y 2), a Repel's steps
+      the same on the bezel's BG; an icon past the OBJ rows is a canvas of 4 by 4 cells (3 by 4 before: in a row 4 off
+      its art covers 4 columns), back from its art's last column so that on the grid it stays clear of a wide hexagon's
+      steps (in a row 4 off only a wide one's own steps could share a column, and such a row holds at most four items,
+      so its slots are never the page's 17th or 18th, the BG icons); the touch areas are the hexagons' pixels. The
+      empty Free Space's two lines stay at y 76 (`EMPTY_TEXT_Y` now from the area: their letters' pixels, y 76-92,
+      centred in y 26-143, 50 above and 51 below). The BG icons' 8 more characters came from the marks' budget (96 to
+      88): Pocket still ends at 616 at its budgets. Overlay 84 0x3260 to 0x3380 (its end 0x022255c0, in the slot), the
+      arena unchanged (0x3be0).
+    - **Proof (py-desmume, a copy of the save, the Free Space set in RAM):** with the hexagon layer shown alone for a
+      frame (the sub engine's DISPCNT), every row's left and right margins and the block's top and bottom margins
+      measured, all equal: one row W S (77, 77; block 43, 43), two rows W W S W and W S S (13, 13 and 57, 57; 27, 27),
+      three rows W W S W, W S S W and S S S S S (13, 25, 29 each side; 11, 11), W W S W, S×6 and S S (13, 9, 89), a
+      second page's rows W S S S S, S×6, S S S (17, 9, 69) and the first's S W S S (37); every hexagon's pixels identical
+      to its kind's elsewhere, so no seam at any of the four meeting columns; the counts' letters at the hexagon's x 35,
+      y 13 in every wide one, on the grid or off, "x999" x 35-52 inside its canvas (28-59) off the grid; 17 and 18 key
+      items (the 17th's and 18th's icons on the BG, off the grid and on it) at the same place in the hexagon; paging and
+      Home, Party, DexNav and Map to Pocket and back frame by frame: 0 bezel pixels and 0 status bar pixels changed (the
+      clock's minute aside), the first frame of Pocket already in its final places, the grid seen through the hexagons
+      as before. Screenshots in `c-gear-templates/screenshots/`: `pocket_centred_one_row.png`, `_two_rows`,
+      `_three_rows`, `_mixed`, `_second_page`, `_second_page_2`, `_x999`, `_17_keys`, `_18_keys`, `_empty`.
   - **No wireless left on the C-Gear:** in the hack's build the beacons' colors and notices, the call and intrusion
     alerts (`CGearSw_SetAlert`, `ShowAlert`, `UpdateAlert`, `UpdateIntrudeAlert`, `UpdateCallAlert`, `UpdateNotices`,
     `IsCalled`), the communication's darkening (`SetCommDark`, `ClearCommDark`), the sleep callbacks, the touch lock

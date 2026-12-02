@@ -142,7 +142,7 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
 | --- | --- | --- | --- | --- |
 | Overlay | 79 (the C-Gear), 0x4320, now the slot's top | 82, 0x3a40 with Party | 82 | 84 (the beacon view's), 0x3080 with its own host and bars |
 | BG layers | BG0 bezel; BG2 art (text in it), above BG1 picture; BG3 rings and vignette merged | BG0 bezel, icons; BG2 art (text in it); BG1 cursor; BG3 grid | the same, BG1 the slot frames (blended over BG3); BG0 the HP bars and a prestige level | BG0 bezel, arrows, bag button, icons past the OBJ rows, a Repel's steps; BG2 art (counts in it); BG1 the hexagons (blended over BG3); BG3 grid |
-| BG characters (768) | bezel 0-39, merged rings 40-192 (153; off 161), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 272 at most from 40, grid 64, marks 32, info 56, ball 6, methods 84, "No Pokémon Found" 24, BG icons 40: ends at 617; the clock and status icons in the change's 620-685 | bezel 40, art 85 and slot frames 65 at most, grid 64, the six slots' canvases 318 (53 each): ends at 571; the clock in the change's 662-685 | bezel 40, art 206 at most, grid 64, marks 96, counts 72 (9 canvases), the empty text 90, steps 24, BG icons 24: ends at 616 at the budgets; the clock and status icons in the change's 620-685 |
+| BG characters (768) | bezel 0-39, merged rings 40-192 (153; off 161), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 272 at most from 40, grid 64, marks 32, info 56, ball 6, methods 84, "No Pokémon Found" 24, BG icons 40: ends at 617; the clock and status icons in the change's 620-685 | bezel 40, art 85 and slot frames 65 at most, grid 64, the six slots' canvases 318 (53 each): ends at 571; the clock in the change's 662-685 | bezel 40, art 206 at most, grid 64, marks 88 (the user's 9 and the tool's 5), counts 72 (9 canvases), the empty text 90, steps 24, BG icons 32: ends at 616 at the budgets; the clock and status icons in the change's 620-685 |
 | BG palette rows | bezel 0 (1-3 loaded, unused), art 4-7, rings 8-12 (one a panel), picture 13 | 0 bezel, 1 grid, 2 marks, 3 balls, 4-7 art, 8-11 icons, 12-13 Pokémon past the OBJs | 0, 1, 4-7, 8-11 slot frames, 12 the game's colours | 0, 1 grid, 2 marks (hexagons, arrows, button), 3 the game's colours, 4-7 art, 8-11 status icons, 12-13 items past the OBJs |
 | While changing to it | the change's characters 676-767 (status icons, clock, loading screen) and rows 8-11, 14-15, the next art's characters and rows 4-7 | the same | the same | the same |
 | OBJ VRAM (16 KB) | 15.1 KB | 9.7 KB | 6.8 KB (the status icons now sprites) | 9.0 KB (18 icons of 0x200) |
@@ -312,7 +312,8 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     top, can't be reached in the hack (the log is gone), so it is a shell and Pocket's overlay. Overlay 79 (0x4220)
     is now the slot's top, 0x200 under the beacon view's, so the arena gained.
   - **Hexagons as BG cells, icons as OBJs:** the hexagons tile to the 8 pixel grid (rows and the block centred to
-    within 4 pixels), so their cells are the piece's own and the page's characters stay bounded (marks 96); the icons
+    within 4 pixels; to the pixel since 2026-12-02, below), so their cells are the piece's own and the page's
+    characters stay bounded (marks 96, now 88); the icons
     are OBJs placed to the pixel, the item icons' art (the upper-left 24 by 24 of 32 by 32) at the hexagon's (8, 4).
     Edge to edge: the user tunes the spacing inside the pieces (their placeholders keep 2 pixels clear at the sides,
     1 at the top and bottom).
@@ -336,7 +337,8 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     budgets 135 + 65 (the slot's 13 by 5 cells). Empty slots show the grid only.
   - **Pocket's pockets' bar:** six buttons drawn in the art's bar (y 144-167), measured from the icons (no
     separators); the rows are centred between the status bar and that bar, the spare row above (the art's status bar
-    ends at y 25), so three rows end at y 136. The bag button and its piece are gone.
+    ends at y 25), so three rows end at y 136 (to the pixel since 2026-12-02: y 37-132). The bag button and its piece
+    are gone.
   - **Bezel pixels:** the first Pocket art the user sent had the bezel guide in it (clearing what the bezel hides
     took it from 126 tiles to 116); the version installed (21:12) has only the corner pixels every page has (clearing
     them would take it from 119 to 116): harmless.
@@ -446,6 +448,14 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     every older save meaning the old look. The bars read it every update rather than being told, so every page, Home's
     copy and the change's clock (printed with the page left's bars) agree without new calls between overlays.
   - **Save and options swapped:** the user's; the save keeps its own icon, the options its placeholder circle.
+  - **Pocket centred to the pixel, like Party** (as built, plugins.md, C-Gear, "Pocket centred to the pixel"): down, one
+    scroll of the hexagons' layer serves every row count (the block's top moves 16 a row, so it is always 5 under the
+    grid); across, rows are on the grid or 4 pixels off it, so the 4-off rows take **copies of the hexagons 4 pixels
+    right made at build time** with the columns where two meet. Chosen over making them in RAM when the page loads (the
+    same characters, plus code in overlay 84 and the pixels' work at each load) and over a per-scanline scroll (an
+    HBlank handler or HDMA on the sub engine, beside the field's own HBlank users, for what 5 tiles do). The user's
+    spacing still lives inside the pieces; the copies follow whatever they draw. The BG icons' canvases grew a column
+    (an icon's art covers 4 in a row 4 off), so the marks' budget gave 8 (96 to 88) and Pocket still ends at 616.
 - **Left for later:** the customizable shortcuts; the left buttons' icons (the user's);
   the Map page's own map; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's

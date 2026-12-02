@@ -103,16 +103,25 @@ DEXNAV = [
     (22, TEXT, 80, 88, 96, 16, "with no Pokemon here (most towns): No Pokemon Found, centred, letters y 93-102"),
 ]
 # Pocket's example layout, as the page lays out the mockup's 12 items (pocket.c's CGearPocket_LayOut): three rows of
-# hexagons edge to edge, each row centred to the 8 pixel grid, the rows centred between the status bar and the bag's
-# pocket buttons (an odd spare row above); (x, wide) a row
-POCKET_ROWS = [(40, [(8, True), (72, True), (136, True), (200, False)]), (72, [(32, True), (96, True), (160, True)]),
-               (104, [(16, False), (56, False), (96, False), (136, False), (176, True)])]
+# hexagons edge to edge, each row centred across the screen and the block of rows centred down between the status bar
+# (to y 25) and the bag's pocket buttons (from y 144), to the pixel; a row's kinds (True wide)
+POCKET_AREA_TOP, POCKET_AREA_BOTTOM = 26, 144
+POCKET_KINDS = [[True, True, True, False], [True, True, True], [False, False, False, False, True]]
+POCKET_TOP = (POCKET_AREA_TOP + POCKET_AREA_BOTTOM - 32 * len(POCKET_KINDS)) // 2
+POCKET_ROWS = []
+for r, kinds in enumerate(POCKET_KINDS):
+    x = 128 - sum(64 if wide else 40 for wide in kinds) // 2
+    POCKET_ROWS.append((POCKET_TOP + 32 * r, []))
+    for wide in kinds:
+        POCKET_ROWS[-1][1].append((x, wide))
+        x += 64 if wide else 40
 POCKET = [
     (10, GAME, 72, 0, 112, 24, "the status icons' cells (season, time of day, weather at x 79, 112, 145, y 4, 32 by 16)"),
     (25, TEXT, 8, 72, 240, 24, "with the Free Space empty: No items in Free Space. / Move items there in the Bag for "
-     "quick use., centred, letters y 76-85 and 86-95"),
-    (11, FRAME, 0, 24, 256, 120, "the items' area, y 24-143: up to 3 rows of hexagons, 32 high, edge to edge, each "
-     "row centred, the rows centred down, an odd spare row above (3 rows at y 40, 72, 104; 2 at 56, 88; 1 at 72)"),
+     "quick use., centred, their letters' pixels y 76-92"),
+    (11, FRAME, 0, 26, 256, 118, "the items' area, y 26-143: up to 3 rows of hexagons, 32 high, edge to edge, each "
+     "row centred across the screen and the block centred down, to the pixel (3 rows at y 37, 69, 101; 2 at 53, 85; "
+     "1 at 69; a row's left edge on the 8 pixel grid or 4 pixels right of it)"),
     (17, GAME, 0, 80, 8, 16, "left arrow (pocket_marks.png), with more than one page"),
     (18, GAME, 248, 80, 8, 16, "right arrow"),
 ]
@@ -133,9 +142,10 @@ for r, (hy, row) in enumerate(POCKET_ROWS):
         POCKET.append((13 if first else 0, OBJ, hx + 8, hy + 4, 24, 24,
                        "the item's icon: its art (the icon's upper-left 24 by 24) at the hexagon's (8, 4)"))
         if wide:
-            POCKET.append((14 if first else 0, TEXT, hx + 32, hy + 8, 32, 16,
-                           "the count's canvas (x999 from the hexagon's x 34, letters y 13-22); a Repel's steps "
-                           "here too, at 50 or fewer in the game's yellow, 20 or fewer red"))
+            POCKET.append((14 if first else 0, TEXT, (hx + 34) // 8 * 8, (hy + 13) // 8 * 8, 32, 16,
+                           "the count's place (x999 from the hexagon's x 34, letters y 13-22; its canvas the 4 by 2 "
+                           "cells from the one with the text's first pixel); a Repel's steps here too, at 50 or fewer "
+                           "in the game's yellow, 20 or fewer red"))
 # The slots, centred down between the bars (paperwhite2_cgear_party.c's SLOT_TOP): y 37, 77 and 117, 5 pixels under
 # the 8 pixel grid; the canvases are the cells the text covers there
 SLOT_X = [24, 128]

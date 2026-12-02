@@ -22,7 +22,8 @@ After the PNGs' pieces come two the tool makes from the C-Gear's own graphics (c
 and vignette merged into one layer, with the C-Gear on and off; then the pieces added after them (LATE_PIECES: the
 Pocket page's art, the Map page's, Pocket's marks).
 
-The member: "CGPG", the version (7: the Map page's art after Pocket's, before Pocket's marks), the piece count, then
+The member: "CGPG", the version (8: Pocket's marks with their hexagons' copies 4 pixels right, pocket_marks_packed();
+7 put the Map page's art after Pocket's, before Pocket's marks), the piece count, then
 each piece's offset; a piece is its width and height in tiles, its tile count (with the blank tile 0), its palette
 count, its palettes (16 colors each), its map (a u16 a cell: the tile, 0 for none, with the screen's flip bits 10 and 11
 and the palette in bits 12-15), padded to 4 bytes, and its tiles (32 bytes each, tile 0 blank), each tile and its flips
@@ -42,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 7
+VERSION = 8
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -90,11 +91,42 @@ LATE_PIECES = [
     ("map_art.png", 256, 192, 296, 4, "Map art",
      "The Map page, Map's tab lit, under the bezel; the grid shows where it is transparent (the page has nothing "
      "else yet)."),
-    ("pocket_marks.png", 120, 32, 96, 1, "Pocket marks",
+    ("pocket_marks.png", 120, 32, 88, 1, "Pocket marks",
      "The Pocket page's pieces: the wide hexagon of an item with a count (64 by 32 at 0, 0) and the short one of a key "
      "item, TM or HM (40 by 32 at 64, 0), placed edge to edge (draw the spacing inside them) and blended over the "
-     "grid; the arrows (8 by 16 at 104, 0 and 112, 0), solid."),
+     "grid; the arrows (8 by 16 at 104, 0 and 112, 0), solid. The tool adds the hexagons' copies 4 pixels right "
+     "(for rows centred between the 8 pixel grid's columns), which count in the tiles."),
 ]
+# Pocket's marks as packed: the user's 120 by 32, then the hexagons' copies 4 pixels right, for the rows whose centred
+# left edge is 4 pixels off the 8 pixel grid (a BG cell is on it): the wide one in 9 cells (72 pixels), the short one in
+# 6 (48), each with clear pixels in its first cell's left half and its last cell's right half; then the cells where two
+# such copies meet in a row, the first one's last 4 columns beside the second one's first 4: wide then wide, wide then
+# short, short then wide, short then short. The page (src/paperwhite2/ov084/paperwhite2_cgear_pocket.c, MARK_*_X) puts
+# a row's copies in order and the meeting cells over the shared columns
+POCKET_MARKS = "pocket_marks.png"
+POCKET_HEXAGONS = ((0, 64), (64, 40))
+POCKET_SHIFT = 4
+POCKET_MARKS_WIDTH = 120 + (64 + 8) + (40 + 8) + 4 * 8
+
+
+def pocket_marks_packed(pixels, width=120, height=32):
+    """Pocket's marks' pixels with the shifted hexagons and their meeting cells added at the right (POCKET_MARKS)."""
+    rows = []
+    for y in range(height):
+        row = list(pixels[y * width:(y + 1) * width])
+        for left, size in POCKET_HEXAGONS:
+            row += [0] * POCKET_SHIFT + row[left:left + size] + [0] * (8 - POCKET_SHIFT)
+        for first_left, first_size in POCKET_HEXAGONS:
+            for second_left, _ in POCKET_HEXAGONS:
+                row += (row[first_left + first_size - (8 - POCKET_SHIFT):first_left + first_size] +
+                        row[second_left:second_left + POCKET_SHIFT])
+        rows += row
+    return rows
+
+
+def packed(piece):
+    """The piece as packed: Pocket's marks wider (pocket_marks_packed()), the others as drawn."""
+    return (piece[0], POCKET_MARKS_WIDTH) + piece[2:] if piece[0] == POCKET_MARKS else piece
 # Art for pages not built yet: checked against the rules and listed for the editor, not packed
 FUTURE_PIECES = []
 ALL_PIECES = PIECES + LATE_PIECES + FUTURE_PIECES
@@ -131,7 +163,9 @@ def analyse(piece, path=None):
         raise ArtError(f"{path.name}: must be an indexed PNG") from None
     if (png_width, png_height) != (width, height):
         raise ArtError(f"{path.name}: must be {width} by {height}, not {png_width} by {png_height}")
-    return analyse_pixels(piece, path, pixels, colors)
+    if name == POCKET_MARKS:
+        pixels = pocket_marks_packed(pixels, width, height)
+    return analyse_pixels(packed(piece), path, pixels, colors)
 
 
 def analyse_pixels(piece, path, pixels, colors):
@@ -187,7 +221,7 @@ def analyse_pixels(piece, path, pixels, colors):
 
 def pack_piece(piece, path=None):
     """A piece's bytes in the member, its tile count and its palette count."""
-    return pack_analysed(piece, analyse(piece, path))
+    return pack_analysed(packed(piece), analyse(piece, path))
 
 
 def pack_analysed(piece, analysed):

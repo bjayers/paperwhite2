@@ -2,6 +2,27 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-02: C-Gear: Pocket's hexagons centred to the pixel (ROM session)
+
+The user's request (plugins.md, C-Gear, "Pocket centred to the pixel"; design/cgear.md for the decision):
+- **Down:** the block of rows centred between the art's status bar (to y 25) and the pockets' bar (from y 144): rows
+  at y 37/69/101, 53/85 or 69, always 5 under the 8 pixel grid, so BG1 is scrolled 5 (as Party's frames); the icons,
+  counts, Repel steps and touch areas are placed from the slots' pixels.
+- **Across:** each row centred on the screen; rows with an odd number of short hexagons are 4 pixels off the grid and
+  use copies of the hexagons 4 pixels right, built by `cgear_pages.py` from the user's `pocket_marks.png` (with the
+  columns where two meet): 5 more tiles (marks 9 to 14). Tiles chosen over RAM-built copies and over an HBlank
+  per-line scroll (no sub-engine HBlank code needed). The BG icons' canvases grew to 4×4 (8 characters, from the marks'
+  budget, 96 to 88; Pocket still ends at 616).
+- The empty Free Space's text: its letters (y 76-92) centred within a pixel (unchanged place).
+- Memory: overlay 84 0x3380 (+0x120, in the slot), the DS arena 0x3be0 (unchanged). Build: no warnings,
+  `verify_dsi_rom` intact.
+- Proof (py-desmume, a copy of the save, the Free Space set in RAM): left and right margins equal on every row and the
+  block's top and bottom equal, with 1, 2 and 3 rows of mixed widths and both pages of a two-page set (the hexagon
+  layer alone for a frame); every hexagon's pixels identical to its kind's on the grid (no seam at the four meeting
+  kinds); counts and BG icons at the same place in their hexagons on and off the grid; paging and four page changes
+  into Pocket frame by frame: 0 bezel and 0 status bar pixels changed. Screenshots
+  `c-gear-templates/screenshots/pocket_centred_*.png`.
+
 ## 2026-12-02: C-Gear: the status bar's settings, save and options swapped (ROM session)
 
 The user's small round (plugins.md, C-Gear, "The round of 2026-12-02"; design/cgear.md for the decisions):

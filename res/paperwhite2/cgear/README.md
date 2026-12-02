@@ -22,7 +22,7 @@ with a message naming the problem (and where) when one breaks them.
 | `grid.png` | 256×256 | the scrolling background of DexNav, Party, Pocket and Map (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
 | `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show | 206 | 4 |
-| `pocket_marks.png` | 120×32 | Pocket's pieces: the two hexagons (**blended over the grid**) and the arrows (below) | 96 | 1 |
+| `pocket_marks.png` | 120×32 | Pocket's pieces: the two hexagons (**blended over the grid**) and the arrows (below); the build adds the hexagons' copies 4 pixels right, which count here | 88 | 1 |
 | `map_art.png` | 256×192 | Map, its tab lit: the bars; transparent where the grid shows (the page has nothing else yet) | 296 | 4 |
 | `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
 
@@ -184,17 +184,25 @@ The bag's Free Space, every item in the bag's order (by name, as its "All" shows
 hexagon from `pocket_marks.png`: the **wide** one (64×32) with its count ("x999", a plain x as the bag's) for an item the bag stacks, the
 **short** one (40×32) for a key item, a TM or an HM. The page puts them in up to **three rows**, as many in a row as
 fit in the 240 pixels between the arrows, **edge to edge** (no gap across or down: draw the spacing you want inside
-the hexagons, as clear pixels round them), each row centred across and the rows centred down between the status
-bar and the pockets' buttons, all to the 8×8 grid (a row's or the block's middle may be up to 4 pixels off: the
-spare 8 pixels go above, under your status bar's lower edge at y 25). With more than fit, the
-arrows page through them.
+the hexagons, as clear pixels round them), each row centred across the screen and the block of rows centred down
+between your status bar (opaque to y 25) and the pockets' buttons (from y 144), **to the pixel**. With more than fit,
+the arrows page through them.
+
+How the centring works: the hexagons are 8×8 tiles on a layer of their own. Down, the block's top is 37, 53 or 69 for
+three, two or one rows, always 5 pixels under the 8×8 grid, so the layer is moved 5 pixels down. Across, a row's width
+is a sum of 64s and 40s, so its left edge is on the grid or 4 pixels right of it (with an odd number of short
+hexagons); for those rows the build makes copies of your hexagons 4 pixels right, and where two of them meet it makes
+the tile that holds both halves, from your pixels. So whatever you draw inside the pieces (the spacing, the edges)
+shows the same in every row, and the copies cost a few of the marks' tiles (yours 9, with the copies 14, of 88).
 
 10. The status icons, drawn over the art (orange, x 72-183, y 0-23), as on DexNav.
-11. The items' area, y 24-143: three rows at y 40, 72 and 104 (two at 56 and 88, one at 72).
+11. The items' area, y 26-143: three rows at y 37, 69 and 101 (two at 53 and 85, one at 69); a row of 232 pixels
+    (three wide, one short) from x 12, of 240 (six short) from x 8.
 12. A wide hexagon, 64×32 (the template shows the mockup's twelve items as the page lays them out).
 13. The item's icon, a sprite: its art (the icon's upper-left 24×24) at the hexagon's (8, 4), so in the middle of the
     short one and at the left of the wide one.
-14. The count's canvas, the wide hexagon's x 32-63, y 8-23: "x999" from its x 34, letters y 13-22 (the art's colours
+14. The count, "x999" from the wide hexagon's x 34, letters y 13-22 (its canvas the 4×2 tiles from the one under
+    the text's first pixel, wherever the hexagon is; the art's colours
     1 and 2, from `pocket_art.png`'s palette 1 where the art is transparent). A Repel's count is its **steps left**
     while one lasts: in the art's colours above 50, in the game's yellow at 50 or fewer and red at 20 or fewer
     (`game_colours.png`'s 2 and 3, with 6 as their shadow).
@@ -207,7 +215,7 @@ arrows page through them.
     so and the edges move (`sPocketButtonEdges` in `src/paperwhite2/ov084/paperwhite2_cgear_pocket.c`).
 
 25. With the Free Space empty: "No items in Free Space." and "Move items there in the Bag for quick use." centred
-    in the items' area, letters y 76-85 and 86-95 (a canvas x 8-247, y 72-95, colours 1 and 2), gone as soon as
+    in the items' area, letters y 76-92 (lines 10 apart; a canvas x 8-247, y 72-95, colours 1 and 2), gone as soon as
     there is an item.
 
 Touching an item uses it: a key item the Y button can register does what Y does with it (the Bicycle, the Dowsing
@@ -279,7 +287,8 @@ counts and the arrows stay solid.
 
 - **wide hexagon** 64×32 at (0, 0): an item with a count; the icon's art at its (8, 4), the count from its x 34.
 - **short hexagon** 40×32 at (64, 0): a key item, TM or HM; the icon's art at its (8, 4).
-- The hexagons are placed **edge to edge**, across and down: the space between two is whatever you leave clear inside
+- The hexagons are placed **edge to edge**, across and down, and centred to the pixel (above, "How the centring
+  works"; the build adds their copies 4 pixels right): the space between two is whatever you leave clear inside
   them (yours keep 1 pixel clear at their sides and none at the top and bottom, so rows touch; the old
   placeholders kept 2 and 1).
 - **arrows** 8×16: left at (104, 0), right at (112, 0).

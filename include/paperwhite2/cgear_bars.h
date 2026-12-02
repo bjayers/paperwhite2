@@ -161,7 +161,9 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 // budget (150; the slot's 65 is all of its 13 by 5 cells). Paper White 2: the loading screen's 88 (the user's of
 // 2026-12-01 is 81) came from Party's art (135 to 85), and 6 of those went to the status icons' canvas when the
 // icons moved a pixel out (82); the DexNav's and Pocket's art budgets (296 before) gave 24 and 90 to the texts they
-// show when there is nothing (the user's art is 84 and 119). At their budgets the pages end at Party 571 (40 bezel,
+// show when there is nothing (the user's art is 84 and 119); Pocket's marks (96 before) gave 8 to its BG icons'
+// canvases, a column wider for the rows 4 pixels off the grid (the user's marks are 14 with the tool's copies of the
+// hexagons 4 pixels right). At their budgets the pages end at Party 571 (40 bezel,
 // 150 art and slot, 64 grid, 318 for the six slots' canvases), DexNav 617, Pocket 616 and Home 511 (its picture loads
 // when it shows) and Map 399 (40 bezel, 296 art, 64 grid), all below the change's first (620: the icons 620-661, the
 // clock 662-685, the loading screen 686-767)
@@ -180,7 +182,7 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 #define CGEAR_PARTY_ART_TILES_MAX 85
 #define CGEAR_PARTY_SLOT_TILES_MAX 65
 #define CGEAR_POCKET_ART_TILES_MAX 206
-#define CGEAR_POCKET_MARKS_TILES_MAX 96
+#define CGEAR_POCKET_MARKS_TILES_MAX 88
 #define CGEAR_MAP_ART_TILES_MAX 296
 
 // The BG palette rows every page keeps the same: the bezel's, the art's (CGEAR_ART_PALETTES_MAX), the loading

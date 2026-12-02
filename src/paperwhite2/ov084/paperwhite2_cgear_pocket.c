@@ -43,37 +43,53 @@
 // Paper White 2: the C-Gear's Pocket page: the bag's Free Space as the bag shows it (every item, in the order of their
 // names), each item's icon on a hexagon blended over the grid: a wide one with its count for an item the bag stacks, a
 // short one for a key item, a TM or an HM. Up to three rows of as many as fit, each row centred and the rows centred
-// in the area between the bars, the hexagons edge to edge (their padding is drawn inside them); arrows page through
-// more. A Repel's count is its steps left while one lasts, in the game's yellow at 50 or fewer and red at 20 or fewer.
-// Touching an item uses it by its kind (PaperWhite2_CGearEvent_UseItem); the art's bar of the bag's pockets opens the
-// bag on the pocket touched. See include/paperwhite2/cgear_pages.h
+// in the area between the bars to the pixel, the hexagons edge to edge (their padding is drawn inside them); arrows
+// page through more. A Repel's count is its steps left while one lasts, in the game's yellow at 50 or fewer and red at
+// 20 or fewer. Touching an item uses it by its kind (PaperWhite2_CGearEvent_UseItem); the art's bar of the bag's
+// pockets opens the bag on the pocket touched. See include/paperwhite2/cgear_pages.h
 
 // The bar of the bag's pockets' buttons in the art (tiles), above the tab bar
 #define POCKET_BAR_Y 18
 #define POCKET_BAR_HEIGHT 3
-// The items' area between the status bar and the pockets' bar (tiles) and its rows: the hexagons 4 tiles high, edge to
-// edge, each row centred across and the rows down, to the 8 pixel grid (the hexagons are BG cells); an odd spare row
-// goes above, where the art's status bar is taller than its 3 tiles
-#define AREA_LEFT 1
-#define AREA_WIDTH 30
-#define AREA_TOP (CGEAR_STATUS_BAR_Y + CGEAR_BAR_HEIGHT)
-#define AREA_HEIGHT (POCKET_BAR_Y - AREA_TOP)
+// The items' area (pixels): between the arrows across, and down between the art's status bar (to y 25) and the
+// pockets' bar. The hexagons are edge to edge, each row centred across and the block of rows centred down, to the
+// pixel: a slot's place is in pixels
+#define AREA_LEFT 8
+#define AREA_WIDTH 240
+#define AREA_TOP 26
+#define AREA_BOTTOM (POCKET_BAR_Y * 8)
 #define ROW_COUNT 3
-#define HEX_HEIGHT 4
-#define WIDE_WIDTH 8
-#define SHORT_WIDTH 5
+#define HEX_HEIGHT 32
+#define WIDE_WIDTH 64
+#define SHORT_WIDTH 40
+// The hexagons are BG cells on CGEAR_BG_LAYER. Down, a row is 32 pixels, so the block's top moves by 16 a row and is
+// the same distance under the 8 pixel grid whatever the rows (37, 53 or 69 for three, two or one: 5 under it): the
+// layer is scrolled by LAYER_SHIFT and its cells' rows are the grid's above. Across, a row is a sum of 64 and 40, so
+// its centred left edge is on the grid or 4 pixels right of it: the rows 4 off take the hexagons' copies 4 pixels
+// right (MARK_*_SHIFTED_X), which tools/paperwhite2/cgear_pages.py adds to pocket_marks.png's
+#define LAYER_SHIFT (((AREA_TOP + AREA_BOTTOM - HEX_HEIGHT) / 2) % 8)
+#define HEX_ROWS (HEX_HEIGHT / 8)
+#define LAYER_TOP_ROW (AREA_TOP / 8)
+#define LAYER_ROWS (AREA_BOTTOM / 8 - LAYER_TOP_ROW)
 // The most items a page holds (three rows of short hexagons) and the most with a count (three rows of wide ones)
 #define SLOT_MAX (ROW_COUNT * (AREA_WIDTH / SHORT_WIDTH))
 #define WIDE_MAX (ROW_COUNT * (AREA_WIDTH / WIDE_WIDTH))
 // The Repels, the items whose count can be steps
 #define STEPS_MAX 3
 
-// pocket_marks.png (tiles): the wide hexagon 8 by 4 at 0, 0, the short one 5 by 4 at 8, 0, the arrows 1 by 2 at 13, 0
-// and 14, 0
+// pocket_marks.png as packed (tiles): the wide hexagon 8 by 4 at 0, 0, the short one 5 by 4 at 8, 0, the arrows 1 by 2
+// at 13, 0 and 14, 0; then the tool's: the hexagons 4 pixels right, the wide one 9 by 4 at 15, 0 and the short one 6 by
+// 4 at 24, 0, and the columns where two of those meet in a row (the first's last 4 pixels beside the second's first 4),
+// 1 by 4 from 30, 0: wide then wide, wide then short, short then wide, short then short
 #define MARK_WIDE_X 0
 #define MARK_SHORT_X 8
 #define MARK_ARROW_LEFT_X 13
 #define MARK_ARROW_RIGHT_X 14
+#define MARK_WIDE_SHIFTED_X 15
+#define MARK_SHORT_SHIFTED_X 24
+#define MARK_JOIN_X 30
+#define MARK_JOIN_SHORT_FIRST 2
+#define MARK_JOIN_SHORT_SECOND 1
 
 // The pockets' buttons in the art's bar, from the left in the bag's order (BAG_POCKET_ITEMS to BAG_POCKET_FREE_SPACE):
 // Items, Medicine, TMs & HMs, Berries, Key Items, Free Space. Their edges (pixels) are halfway between the art's icons
@@ -90,31 +106,34 @@ static const u8 sPocketButtonEdges[POCKET_BUTTON_COUNT + 1] = { 24, 67, 96, 127,
 #define ARROW_TOUCH_HEIGHT 48
 
 // In a hexagon (pixels): the icon's 32 by 32 square, its art the upper-left 24 by 24, at 8, 4, so that the art is in
-// the short hexagon's middle and at the wide one's left; on the bezel's BG an icon is a canvas of the art's 3 by 4
-// cells from the hexagon's column 1
+// the short hexagon's middle and at the wide one's left. On the bezel's BG an icon is a canvas of the 4 by 4 cells
+// round its art wherever the hexagon is (the art's 24 pixels from LAYER_SHIFT + 4 down cover 4 rows, and from 8 or
+// 12 across 3 or 4 columns)
 #define ICON_X 8
 #define ICON_Y 4
 #define ICON_TILES 4
 #define ICON_FRAME_SIZE CGEAR_ICON_FRAME_SIZE
-#define ICON_CANVAS_COLUMN 1
-#define ICON_CANVAS_WIDTH 3
-// The count's canvas, a wide hexagon's columns 4-7 of rows 1-2, and its text from the hexagon's x 34, its box from y 11
-// (its middle at the hexagon's), the small font CGEAR_FONT_DROP lower
-#define COUNT_COLUMN 4
-#define COUNT_ROW 1
+#define ICON_ART_SIZE 24
+#define ICON_CANVAS_WIDTH 4
+#define ICON_CANVAS_HEIGHT 4
+// A wide hexagon's count: its text from the hexagon's x 34, its box from y 11 (its middle at the hexagon's), the small
+// font CGEAR_FONT_DROP lower; its canvas the 4 by 2 cells from the one with the text's first pixel (the letters, 10
+// rows from the box's top + CGEAR_FONT_DROP, end in its second row, and "x999" fits in its 32 pixels from x 6)
+#define COUNT_TEXT_LEFT 34
+#define COUNT_TEXT_TOP (11 + CGEAR_FONT_DROP)
 #define COUNT_WIDTH 4
 #define COUNT_HEIGHT 2
-#define COUNT_TEXT_X 2
-#define COUNT_TEXT_Y (11 - COUNT_ROW * 8 + CGEAR_FONT_DROP)
-// With the Free Space empty, two lines in the middle of the items' area (y 24-143) over the art, in its colours 1
-// and 2: their canvas, columns 1-30 of rows 9-11, and the first line's box from the screen's y 74, the lines' block
-// (EMPTY_LINE_HEIGHT each) with its middle at the area's, the small font CGEAR_FONT_DROP lower
+// With the Free Space empty, two lines in the middle of the items' area over the art, in its colours 1 and 2: their
+// canvas, columns 1-30 of rows 9-11, and the lines (EMPTY_LINE_HEIGHT apart) with their letters' pixels in the middle
+// of the area, half a pixel high: the small font's letters start where it is printed, and the second line's
+// descenders end EMPTY_INK_HEIGHT rows from the first's top (the screen's y 76-92)
 #define EMPTY_CANVAS_X 1
 #define EMPTY_CANVAS_Y 9
 #define EMPTY_CANVAS_WIDTH 30
 #define EMPTY_CANVAS_HEIGHT 3
 #define EMPTY_LINE_HEIGHT 10
-#define EMPTY_TEXT_Y (74 + CGEAR_FONT_DROP - EMPTY_CANVAS_Y * 8)
+#define EMPTY_INK_HEIGHT 17
+#define EMPTY_TEXT_Y ((AREA_TOP + AREA_BOTTOM - EMPTY_INK_HEIGHT) / 2 - EMPTY_CANVAS_Y * 8)
 // The Repel's steps: in the art's colours above 50, the game's yellow at 50 or fewer and red at 20 or fewer
 #define STEPS_YELLOW 50
 #define STEPS_RED 20
@@ -146,7 +165,7 @@ enum {
 };
 
 typedef struct {
-    // The item's index in the list, its hexagon's place (tiles) and whether it is wide
+    // The item's index in the list, its hexagon's place (pixels) and whether it is wide
     u16 entry;
     u8 x;
     u8 y;
@@ -270,7 +289,7 @@ static BOOL CGearPocket_IsWide(CGearPocket *pocket, u32 item) {
 }
 
 // Lays out a page from its first item into slots (NULL to count only): up to ROW_COUNT rows of as many as fit, each
-// centred, the rows centred down. Returns how many items it holds
+// centred across and the block of rows down, to the pixel. Returns how many items it holds
 static u32 CGearPocket_LayOut(CGearPocket *pocket, u32 first, CGearPocketSlot *slots) {
     u32 rowStarts[ROW_COUNT + 1];
     u32 rowWidths[ROW_COUNT];
@@ -299,7 +318,7 @@ static u32 CGearPocket_LayOut(CGearPocket *pocket, u32 first, CGearPocketSlot *s
     if (slots == NULL) {
         return index - first;
     }
-    top = AREA_TOP + (AREA_HEIGHT - rows * HEX_HEIGHT + 1) / 2;
+    top = (AREA_TOP + AREA_BOTTOM - rows * HEX_HEIGHT) / 2;
     for (r = 0; r < rows; r++) {
         x = AREA_LEFT + (AREA_WIDTH - rowWidths[r]) / 2;
         for (i = rowStarts[r]; i < rowStarts[r + 1]; i++) {
@@ -340,28 +359,31 @@ static void CGearPocket_DrawText(CGearPocket *pocket, CGearPocketSlot *slot, BOO
     u32 steps = CGearPocket_IsRepel(entry->item) ? CGearPocket_GetSteps(pocket) : 0;
     u16 shown = steps != 0 ? STEPS_SHOWN + steps : entry->count;
     CGearCanvas *count;
+    int x, y;
 
     if (slot->countCanvas == CANVAS_NONE || (shown == slot->shown && !force)) {
         return;
     }
     slot->shown = shown;
     count = &pocket->counts[slot->countCanvas];
+    x = slot->x + COUNT_TEXT_LEFT - count->x * 8;
+    y = slot->y + COUNT_TEXT_TOP - count->y * 8;
     CGearCanvas_Clear(count);
     if (slot->stepsCanvas != CANVAS_NONE) {
         CGearCanvas_Clear(&pocket->steps[slot->stepsCanvas]);
     }
     if (steps == 0) {
         WordSetNumber(context->wordSet, 0, entry->count, 3, NUM_PAD_NONE, TRUE);
-        CGearCanvas_Print(count, context->font, CGearPage_Format(context, Dexnav_Text_CGearPocketCount), COUNT_TEXT_X,
-                          COUNT_TEXT_Y, CGEAR_TEXT_COLOR, FALSE);
+        CGearCanvas_Print(count, context->font, CGearPage_Format(context, Dexnav_Text_CGearPocketCount), x, y,
+                          CGEAR_TEXT_COLOR, FALSE);
     } else {
         WordSetNumber(context->wordSet, 0, steps, 3, NUM_PAD_NONE, TRUE);
         if (steps > STEPS_YELLOW) {
-            CGearCanvas_Print(count, context->font, CGearPage_Format(context, Dexnav_Text_CGearPocketSteps),
-                              COUNT_TEXT_X, COUNT_TEXT_Y, CGEAR_TEXT_COLOR, FALSE);
+            CGearCanvas_Print(count, context->font, CGearPage_Format(context, Dexnav_Text_CGearPocketSteps), x, y,
+                              CGEAR_TEXT_COLOR, FALSE);
         } else {
             CGearCanvas_Print(&pocket->steps[slot->stepsCanvas], context->font,
-                              CGearPage_Format(context, Dexnav_Text_CGearPocketSteps), COUNT_TEXT_X, COUNT_TEXT_Y,
+                              CGearPage_Format(context, Dexnav_Text_CGearPocketSteps), x, y,
                               steps > STEPS_RED ? STEPS_YELLOW_COLOR : STEPS_RED_COLOR, FALSE);
         }
     }
@@ -443,12 +465,34 @@ static void CGearPocket_Clear(CGearPocket *pocket) {
                      EMPTY_CANVAS_X, EMPTY_CANVAS_Y, EMPTY_CANVAS_WIDTH, EMPTY_CANVAS_HEIGHT);
         pocket->emptyShown = FALSE;
     }
-    GFL_BGSysFillScrArea(CGEAR_BG_LAYER, 0, 0, AREA_TOP, 32, AREA_HEIGHT, 0);
+    GFL_BGSysFillScrArea(CGEAR_BG_LAYER, 0, 0, LAYER_TOP_ROW, 32, LAYER_ROWS, 0);
     GFL_BGSysFillScrArea(CGEAR_BG_BEZEL, 0, ARROW_LEFT_COLUMN, ARROW_Y, 1, 2, 0);
     GFL_BGSysFillScrArea(CGEAR_BG_BEZEL, 0, ARROW_RIGHT_COLUMN, ARROW_Y, 1, 2, 0);
     pocket->countsUsed = 0;
     pocket->stepsUsed = 0;
     pocket->slotCount = 0;
+}
+
+// Puts a slot's hexagon on the layer: the piece itself in a row on the 8 pixel grid; in a row 4 pixels off it, its copy
+// 4 pixels right (a cell more), and where it meets the row's slot before, the column the two share
+static void CGearPocket_PutHexagon(CGearPocket *pocket, const CGearPocketSlot *slot, const CGearPocketSlot *before) {
+    u32 x = slot->x / 8;
+    u32 y = (slot->y - LAYER_SHIFT) / 8;
+    u32 width = (slot->wide ? WIDE_WIDTH : SHORT_WIDTH) / 8;
+
+    if (slot->x % 8 == 0) {
+        CGearArt_Put(pocket->marks, CGEAR_BG_LAYER, pocket->marksChar, CGEAR_PAGE_ROW_MARKS, x, y,
+                     slot->wide ? MARK_WIDE_X : MARK_SHORT_X, 0, width, HEX_ROWS);
+        return;
+    }
+    CGearArt_Put(pocket->marks, CGEAR_BG_LAYER, pocket->marksChar, CGEAR_PAGE_ROW_MARKS, x, y,
+                 slot->wide ? MARK_WIDE_SHIFTED_X : MARK_SHORT_SHIFTED_X, 0, width + 1, HEX_ROWS);
+    if (before != NULL && before->y == slot->y) {
+        CGearArt_Put(pocket->marks, CGEAR_BG_LAYER, pocket->marksChar, CGEAR_PAGE_ROW_MARKS, x, y,
+                     MARK_JOIN_X + (before->wide ? 0 : MARK_JOIN_SHORT_FIRST) +
+                         (slot->wide ? 0 : MARK_JOIN_SHORT_SECOND),
+                     0, 1, HEX_ROWS);
+    }
 }
 
 // Shows a page: its hexagons and the arrows from the next VBlank, the slots' text and their icons in the updates after
@@ -469,8 +513,7 @@ static void CGearPocket_ShowPage(CGearPocket *pocket, u32 page) {
     for (i = 0; i < pocket->slotCount; i++) {
         CGearPocketSlot *slot = &pocket->slots[i];
 
-        CGearArt_Put(pocket->marks, CGEAR_BG_LAYER, pocket->marksChar, CGEAR_PAGE_ROW_MARKS, slot->x, slot->y,
-                     slot->wide ? MARK_WIDE_X : MARK_SHORT_X, 0, slot->wide ? WIDE_WIDTH : SHORT_WIDTH, HEX_HEIGHT);
+        CGearPocket_PutHexagon(pocket, slot, i != 0 ? slot - 1 : NULL);
         slot->row = ICON_ROW_NONE;
         slot->countCanvas = CANVAS_NONE;
         slot->stepsCanvas = CANVAS_NONE;
@@ -478,8 +521,8 @@ static void CGearPocket_ShowPage(CGearPocket *pocket, u32 page) {
             CGearCanvas *count = &pocket->counts[pocket->countsUsed];
 
             slot->countCanvas = pocket->countsUsed++;
-            count->x = slot->x + COUNT_COLUMN;
-            count->y = slot->y + COUNT_ROW;
+            count->x = (slot->x + COUNT_TEXT_LEFT) / 8;
+            count->y = (slot->y + COUNT_TEXT_TOP) / 8;
             CGearCanvas_SetArt(count, pocket->context->art, count->x, count->y, CGEAR_ROW_ART);
             if (CGearPocket_IsRepel(pocket->entries[slot->entry].item)) {
                 CGearCanvas *steps = &pocket->steps[pocket->stepsUsed];
@@ -573,8 +616,8 @@ static void CGearPocket_LoadIcon(CGearPocket *pocket, u32 index) {
         proxy.vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DSUB] = row * CGEAR_PALETTE_SIZE;
         ClActor_SetPlttProxy(pocket->icons[index], &proxy);
         ClActor_SetPalette(pocket->icons[index], 0, TRUE);
-        pos.x = slot->x * 8 + ICON_X + CGEAR_ICON_OBJ_LEFT;
-        pos.y = slot->y * 8 + ICON_Y + CGEAR_ICON_OBJ_TOP;
+        pos.x = slot->x + ICON_X + CGEAR_ICON_OBJ_LEFT;
+        pos.y = slot->y + ICON_Y + CGEAR_ICON_OBJ_TOP;
         ClActor_SetSurfacePos(pocket->icons[index], &pos, CLACT_SURFACE_SUB);
         ClActor_SetVisible(pocket->icons[index], TRUE);
     } else {
@@ -585,11 +628,15 @@ static void CGearPocket_LoadIcon(CGearPocket *pocket, u32 index) {
             GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, pocket->iconColours, CGEAR_PALETTE_SIZE,
                                       (CGEAR_PAGE_ROW_POKEMON + canvasIndex) * CGEAR_PALETTE_SIZE);
         }
-        canvas->x = slot->x + ICON_CANVAS_COLUMN;
-        canvas->y = slot->y;
+        // The 4 by 4 cells from the art's first row and back from its last column: in a row on the grid the hexagon's
+        // columns 0-3, clear of a wide one's Repel steps (from column 4); in a row 4 pixels off columns 1-4, which a
+        // wide one's steps would share, but a wide one there has at most three others in its row (an odd number of
+        // short ones), so it is never the page's 17th or 18th item, the only ones on the BG
+        canvas->x = (slot->x + ICON_X + ICON_ART_SIZE - 1) / 8 + 1 - ICON_CANVAS_WIDTH;
+        canvas->y = (slot->y + ICON_Y) / 8;
         CGearCanvas_Clear(canvas);
-        CGearCanvas_DrawImage(canvas, pocket->iconPixels, ICON_TILES, ICON_TILES, 0, ICON_Y,
-                              CGEAR_PAGE_ROW_POKEMON + canvasIndex, context->heapId);
+        CGearCanvas_DrawImage(canvas, pocket->iconPixels, ICON_TILES, ICON_TILES, slot->x + ICON_X - canvas->x * 8,
+                              slot->y + ICON_Y - canvas->y * 8, CGEAR_PAGE_ROW_POKEMON + canvasIndex, context->heapId);
         CGearCanvas_Flush(canvas);
         pocket->iconCanvasSlots[canvasIndex] = index;
         CGearScreens_Queue(CGEAR_BG_BEZEL);
@@ -623,8 +670,8 @@ static int CGearPocket_GetTouched(CGearPocket *pocket) {
     for (i = 0; i < SLOT_MAX; i++) {
         const CGearPocketSlot *slot = &pocket->slots[i];
 
-        CGearPocket_SetTouchRect(&rects[TOUCH_SLOT + i], slot->x * 8, slot->y * 8,
-                                 (slot->wide ? WIDE_WIDTH : SHORT_WIDTH) * 8, HEX_HEIGHT * 8);
+        CGearPocket_SetTouchRect(&rects[TOUCH_SLOT + i], slot->x, slot->y, slot->wide ? WIDE_WIDTH : SHORT_WIDTH,
+                                 HEX_HEIGHT);
         if (i >= pocket->slotCount) {
             rects[TOUCH_SLOT + i].top = TOUCH_RECT_SKIP;
         }
@@ -793,6 +840,8 @@ CGearPocket *CGearPocket_Create(CGearPageContext *context) {
     pocket->marks = CGearArt_Read(context->arc, CGEAR_ART_POCKET_MARKS, context->heapId);
     pocket->marksChar = CGearPage_AllocChars(context, pocket->marks->tileCount - 1);
     CGearArt_LoadTiles(pocket->marks, CGEAR_BG_LAYER, pocket->marksChar);
+    GFL_BGSysMoveBGReq(CGEAR_BG_LAYER, BG_MOVE_SET_X, 0);
+    GFL_BGSysMoveBGReq(CGEAR_BG_LAYER, BG_MOVE_SET_Y, -LAYER_SHIFT);
     // Its colours from the piece, in main RAM: a DMA can't read the stack (DTCM)
     CGearTheme_Apply(pocket->marks->colours, pocket->marks->paletteCount, context->theme);
     GFL_BGSysUploadStdPalette(CGEAR_BG_LAYER, pocket->marks->colours, CGEAR_PALETTE_SIZE,
@@ -817,9 +866,9 @@ CGearPocket *CGearPocket_Create(CGearPageContext *context) {
                          context->heapId);
     }
     for (i = 0; i < BG_ICON_ROWS; i++) {
-        CGearCanvas_Init(&pocket->iconCanvases[i], CGEAR_BG_BEZEL, 0, 0, ICON_CANVAS_WIDTH, ICON_TILES,
-                         CGearPage_AllocChars(context, ICON_CANVAS_WIDTH * ICON_TILES), CGEAR_PAGE_ROW_POKEMON + i,
-                         context->heapId);
+        CGearCanvas_Init(&pocket->iconCanvases[i], CGEAR_BG_BEZEL, 0, 0, ICON_CANVAS_WIDTH, ICON_CANVAS_HEIGHT,
+                         CGearPage_AllocChars(context, ICON_CANVAS_WIDTH * ICON_CANVAS_HEIGHT),
+                         CGEAR_PAGE_ROW_POKEMON + i, context->heapId);
         pocket->iconCanvasSlots[i] = CANVAS_NONE;
     }
 
