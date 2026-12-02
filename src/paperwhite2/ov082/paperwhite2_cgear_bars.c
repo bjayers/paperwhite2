@@ -663,11 +663,11 @@ int CGearBars_GetKeyedPage(u32 page) {
     while (tab < CGEAR_TAB_COUNT - 1 && sTabPages[tab] != page) {
         tab++;
     }
-    if (keys == PAD_BUTTON_L && tab > 0) {
-        return sTabPages[tab - 1];
+    if (keys == PAD_BUTTON_L) {
+        return sTabPages[tab != 0 ? tab - 1 : CGEAR_TAB_COUNT - 1];
     }
-    if (keys == PAD_BUTTON_R && tab < CGEAR_TAB_COUNT - 1) {
-        return sTabPages[tab + 1];
+    if (keys == PAD_BUTTON_R) {
+        return sTabPages[tab != CGEAR_TAB_COUNT - 1 ? tab + 1 : 0];
     }
     return -1;
 }

@@ -2139,8 +2139,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       38 and 39, added at the ends); the user's 16 by 16 icons go centred on them (README, Home 17-19). Marker places
       left of x 24 can't be taken now (the (16, 96) one). Overlay 79 grew 0x100 (0x4320), the arena 0xe0 smaller
       (0x3c60).
-    - **L and R change tabs:** L the tab to the left, R to the right (Map, DexNav, Home, Party, Pocket), **stopping
-      at the ends** (`CGearBars_GetKeyedPage`, with the touched tab in each page's update and Home's), only where a
+    - **L and R change tabs:** L the tab to the left, R to the right (Map, DexNav, Home, Party, Pocket), **wrapping
+      round** since 2026-12-02 (R on Pocket is Map, L on Map is Pocket; they stopped at the ends before)
+      (`CGearBars_GetKeyedPage`, with the touched tab in each page's update and Home's), only where a
       touch of a tab would: the C-Gear showing its pages, no event, no edit mode on Home, not while the loading screen
       shows (a second press then is ignored), not with the start menu open (its own touch screen). R no longer
       switches the follower (the Home button does), and L no longer did either. The game's options have **no button
@@ -2156,7 +2157,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       before and after (`review_dexnav_grey_before_after*.png`); Party with 6 and 3; Pocket empty and with counts;
       the trainer card and the options opened and B came back to the field on Home; the follower button switched
       Tepig to Klink and then on; R, R, R from Home: Party, Pocket, Pocket; L five times: Party, Home, DexNav, Map,
-      Map; R twice within 6 frames moved one tab; R with the start menu open did nothing; R while walking changed the
+      Map (as they stopped then); R twice within 6 frames moved one tab; R with the start menu open did nothing; R while walking changed the
       tab; every frame of those ten L/R changes and eight tab touches: 0 bezel and 0 status bar pixels changed.
   - **The round of 2026-12-02 (the user's):**
     - **The status bar's settings:** in Home's edit mode the status bar has three touch areas, inside the bezel

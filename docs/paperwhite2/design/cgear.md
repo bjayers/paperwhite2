@@ -429,9 +429,10 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     on the actor) put where it passes: right x 236 at y 70 and 121, 240 at y 96; left 19 and 15, mirrored. The left
     ones are placeholders (the right ones' plain circle, cells added at the ends of 17.ncer and 18.nanr); the user's
     16 by 16 icons will be cells like the right ones' (an icon over the circle).
-  - **L and R stop at the ends** (Map and Pocket): wrapping was as easy, but a held shoulder press past the end
-    changing page would be surprising and the tabs are a row, not a ring. **No button mode to respect:** BW2's options
-    have none (the key remap table's L = A list is never selected), so L and R are both tab keys.
+  - **L and R stopped at the ends** (Map and Pocket) at first: a shoulder press past the end changing page seemed
+    surprising and the tabs are a row, not a ring. **They wrap round since 2026-12-02** (the user's: R on Pocket goes
+    to Map, L on Map to Pocket), the rest as it was. **No button mode to respect:** BW2's options have none (the key
+    remap table's L = A list is never selected), so L and R are both tab keys.
 - **The round of 2026-12-02 (the user's; as built, plugins.md, C-Gear, "The round of 2026-12-02"):**
   - **Three touch areas on the status bar, only in the edit mode:** the time (24 or 12 hours), the status icons (the
     markers' shapes, as the whole bar did) and the date (the letters white or the theme's highlight). They reuse the

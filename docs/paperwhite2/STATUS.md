@@ -2,6 +2,14 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-02: C-Gear: L and R wrap round the tabs (ROM session)
+
+The user's: L and R now wrap round the five tabs (Map, DexNav, Home, Party, Pocket): R on Pocket goes to Map, L on Map
+to Pocket (`CGearBars_GetKeyedPage`; plugins.md, C-Gear, "L and R change tabs"). Everything else as before (only where
+a tab touch would work; two quick presses move one tab). No size change (overlays 79 0x43a0, 82 0x3c80, 84 0x3380, the
+arena 0x3be0). Proof (py-desmume, a copy of the save, booted fresh): R on Pocket showed Map, L on Map Pocket, then L
+to Party and R back to Pocket, every frame: 0 bezel and 0 status bar pixels changed.
+
 ## 2026-12-02: C-Gear: Pocket's hexagons centred to the pixel (ROM session)
 
 The user's request (plugins.md, C-Gear, "Pocket centred to the pixel"; design/cgear.md for the decision):

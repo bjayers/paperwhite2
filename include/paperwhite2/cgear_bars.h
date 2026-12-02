@@ -329,8 +329,8 @@ Font *CGearBars_GetFont(CGearBars *bars);
 // yet, with no sound)
 int CGearBars_GetTouchedPage(void);
 // The page of the tab left of page's for L, right of it for R, pressed this frame (the tabs' order, Map, DexNav, Home,
-// Party, Pocket: stopping at the ends), or -1 for none (neither, both, or past an end). The game's options have no
-// button mode, so L is always L (the keys' L = A table, KeyRemap's, is never chosen)
+// Party, Pocket, wrapping round: L on Map is Pocket, R on Pocket is Map), or -1 for none (neither or both). The game's
+// options have no button mode, so L is always L (the keys' L = A table, KeyRemap's, is never chosen)
 int CGearBars_GetKeyedPage(u32 page);
 // The season, the time of day and the weather group shown now
 void CGearBars_GetConditions(GameData *gameData, u8 *season, u8 *period, u8 *weatherGroup);
