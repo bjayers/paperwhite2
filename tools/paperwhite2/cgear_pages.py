@@ -60,10 +60,10 @@ PIECES = [
      "where it is transparent, to the pixel."),
     ("dexnav_art.png", 256, 192, 296, 4, "DexNav art",
      "The DexNav page, DexNav's tab lit, under the bezel; the grid shows where it is transparent."),
-    ("party_art.png", 256, 192, 135, 4, "Party art",
+    ("party_art.png", 256, 192, 85, 4, "Party art",
      "The Party page's solid parts, Party's tab lit, under the bezel: the bars (the slots' frame is "
      "party_slot.png); the slot frames and then the grid show where it is transparent."),
-    ("loading.png", 256, 192, 32, 2, "Loading",
+    ("loading.png", 256, 192, 88, 2, "Loading",
      "Shown over the next page's art while the touch screen changes pages: keep it transparent over the bars (the "
      "status bar, with the time, date and icons the game draws, and the tab bar) and where the art should show."),
     ("grid.png", 256, 256, 64, 1, "Pages' grid",
@@ -98,10 +98,10 @@ FUTURE_PIECES = [
      "The Map tab's page (no page yet: kept for when it has one), Map's tab lit, under the bezel."),
 ]
 ALL_PIECES = PIECES + LATE_PIECES + FUTURE_PIECES
-# Party's art and slot piece share the touch screen's characters that Party's art had alone (CGEAR_PARTY_ART_TILES_MAX
-# plus CGEAR_PARTY_SLOT_TILES_MAX; the slot's 65 is all its 13 by 5 cells)
+# Party's art and slot piece share Party's characters (CGEAR_PARTY_ART_TILES_MAX, 85 since the loading screen took 50
+# of its 135, plus CGEAR_PARTY_SLOT_TILES_MAX; the slot's 65 is all its 13 by 5 cells)
 PARTY_PIECES = ("party_art.png", "party_slot.png")
-PARTY_BUDGET = 200
+PARTY_BUDGET = 150
 
 
 class ArtError(Exception):

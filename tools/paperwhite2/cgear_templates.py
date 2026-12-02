@@ -7,7 +7,8 @@ include/paperwhite2/cgear_bars.h); res/paperwhite2/cgear/README.md describes eac
 
     cgear_templates.py templates      # res/paperwhite2/cgear/templates/: the pages, the loading screen, the bezel
     cgear_templates.py placeholders   # rewrites the placeholder art in res/paperwhite2/cgear/: the grid and the
-                                      # marks (the pages' art and the loading screen are the user's and stay)
+                                      # game's colours (the pages' art, the loading screen and the marks are the
+                                      # user's and stay; a missing marks sheet gets its placeholder)
 
 A page's template is 256 by 192, the page as the touch screen shows it: the 8 by 8 tile grid, the bezel's opaque area
 (res/graphics/c_gear/09.nscr, which every page keeps on top) in dark grey, and each region boxed in its layer's
@@ -209,9 +210,10 @@ def pocket_marks():
 
 
 def placeholders():
-    """The placeholder art: the grid, the marks and the game's colors. The pages' art, Party's slot and the loading
-    screen are the user's (2026-12-01) and stay."""
-    save("pocket_marks.png", 120, 32, *pocket_marks())
+    """The placeholder art: the grid and the game's colors, and the marks where they are missing. The pages' art, Party's
+    slot, the loading screen and the marks are the user's (2026-12-01) and stay."""
+    if not (ART / "pocket_marks.png").exists():
+        save("pocket_marks.png", 120, 32, *pocket_marks())
     # The grid: the summary screen's (ARCID_P_STATUS screen 73 over characters 12, sub palette 2's row 2)
     save("grid.png", WIDTH, 256, *summary_grid())
     # The marks: the cursor (32 by 32), the arrows (8 by 16), the star off, on and disabled (16 by 16)
@@ -237,9 +239,10 @@ def placeholders():
                 put(48 + x, y, 4)
                 put(48 + x, 16 + y, 5)
                 put(32 + x, 16 + y, 6)
-    save("dexnav_marks.png", 64, 32, marks,
-         [(0, 0, 0), (248, 248, 248), (60, 72, 104), (240, 240, 240), (150, 150, 160), (255, 255, 255),
-          (80, 80, 88)] + [(0, 0, 0)] * 6 + THEME)
+    if not (ART / "dexnav_marks.png").exists():
+        save("dexnav_marks.png", 64, 32, marks,
+             [(0, 0, 0), (248, 248, 248), (60, 72, 104), (240, 240, 240), (150, 150, 160), (255, 255, 255),
+              (80, 80, 88)] + [(0, 0, 0)] * 6 + THEME)
     # The game's colors: 1-4 the HP bar's green, yellow, red and empty part, 5 and 6 a prestige level's letters and
     # shadow (the party list's plates' gold and black, archive 75's palette 0's 13 and 7)
     save("game_colours.png", 8, 8, bytearray(64), [(0, 0, 0), (88, 232, 96), (248, 208, 48), (240, 72, 64),
@@ -319,7 +322,7 @@ def template(name, regions, loading=False):
 # page's art, which shows where it is clear), and its middle
 LOADING = [
     (1, FRAME, 0, 0, 256, 24, "the status bar's place: keep loading.png clear here, the next page's art shows"),
-    (2, FRAME, 0, 168, 256, 24, "the tab bar's place, the next page's tab lit: keep loading.png clear here"),
+    (2, FRAME, 0, 168, 256, 24, "the tab bar's place: clear shows the next page's, its tab lit; or draw your own"),
     (3, TEXT, 64, 72, 128, 48, "the middle: Loading... (the placeholder's box is 112 by 32 at 72, 80)"),
     (4, TEXT, 32, 8, 48, 16, "the time, drawn into the next page's art (over it if loading.png isn't clear)"),
     (5, TEXT, 184, 8, 48, 16, "the date, the same"),

@@ -2,6 +2,24 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-01: C-Gear pages: the user's loading screen (88 tiles) and marks (ROM session)
+
+- **Loading screen:** the user's `C-Gear-Loading.png` (81 tiles, 56 of them its plain tab bar; the status bar clear)
+  installed as `loading.png`. Its budget is 88 (`CGEAR_LOADING_TILES_MAX`), from Party's art budget cut 135 → 85
+  (the user agreed; their art is 71): Party's budget is now 150 with the slot's 65. The change's characters moved
+  down: status icons 620-655, clock 656-679, loading screen 680-767. At their budgets the pages end at Party 619,
+  DexNav 617, Pocket 616, Home 511, all below 620 (design/cgear.md, "The loading screen's budget raised").
+- **Marks:** the user's `dexnav_marks.png` (18 of 32 tiles) and `pocket_marks.png` (drawn 160x32 with the old bag
+  button's placeholder at x 128-159, cut to 120x32; the pieces where the game takes them, the hexagons now fill y
+  0-31 so the rows touch). `cgear_templates.py placeholders` no longer overwrites the marks (only writes a missing
+  sheet).
+- **Proof (py-desmume, a copy of the save, a fresh boot of this build):** the twelve changes among Home, DexNav,
+  Party and Pocket frame by frame: 0 bezel and 0 status bar pixels changed on any frame, the loading frame shows the
+  user's tab bar and spinner (`art_loading.png`). DexNav: a selection, 30 entries forced (arrows, page 2), the star
+  disabled (Route 4), on and off (the grass list copied into the shaking grass's in RAM): `art_dexnav_marks*.png`;
+  Pocket with three rows and four pages: `art_pocket_marks*.png`. Build: no warnings, `verify_dsi_rom` intact, the
+  arena 0x3d40.
+
 ## 2026-12-01: C-Gear pages: the user's art in, Party's frame a piece a slot, Pocket's pockets' bar (ROM session)
 
 - **Installed (the user's `C-Gear-*.png`):** `home_art.png` 59 of 181 tiles, `dexnav_art.png` 84 of 296,
@@ -28,7 +46,8 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   `c-gear-templates/screenshots/art_*.png`. Build: no warnings, `verify_dsi_rom` intact, the arena 0x3d40 (overlay
   82 0x3a40, 84 0x3080).
 - **Next:** whether the loading screen's bars should be clear (to keep the time, date and lit tab through a
-  change), `pocket_marks.png` (the hexagons and arrows), `dexnav_marks.png` (the star being drawn). The DexNav's info bar text
+  change; done, see above), `pocket_marks.png` (the hexagons and arrows), `dexnav_marks.png` (the star being drawn)
+  (both in, see above). The DexNav's info bar text
   is the art's colour 1 (white) on its light grey bar: low contrast, the user's call.
 
 ## 2026-12-01: C-Gear pages: Pocket, the fifth tab, and the bag opened on an item (ROM session)

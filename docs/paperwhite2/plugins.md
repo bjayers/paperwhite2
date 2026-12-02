@@ -1918,7 +1918,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     bars have the five tabs at the same separators (`cgear_templates.py placeholders` leaves `home_art.png`, the
     user's, alone now).
   - **Changing pages** (`CGearSwap`, `FieldSubscreen_ChangeCGearPage`): the page left reads the loading screen and the
-    next page's art and, in one VBlank (a task), sends their characters (the loading screen's to 736-767, the art's
+    next page's art and, in one VBlank (a task), sends their characters (the loading screen's to 680-767, the art's
     where the next page keeps it) and colours (rows 14-15, 4-7), puts the bezel and the loading screen on the bezel's
     BG and the next page's art on the art's BG, with the loading screen's cells in the bezel's own cells there instead
     (under the bezel, so that it shows through the bezel's clear pixels: before, the next art's bars and the backdrop
@@ -1928,7 +1928,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     drawn into the next page's art and the season, time of day and weather icons on the bezel's BG (as the DexNav
     draws them, BG rows 8-11), drawn with the page left's bars (`CGearSwap_Create` takes them) on canvases whose
     characters the VBlank sends: the change's characters, the last of the 768 (`CGEAR_SWAP_FIRST_CHAR`: the icons'
-    676-711, the clock's 712-735, the loading screen's 736-767), which no page writes while it loads. The pages keep
+    620-655, the clock's 656-679, the loading screen's 680-767, 88 of them since the user's 81-tile loading screen of
+    2026-12-01: 676-711, 712-735 and 736-767 with 32 before), which no page writes while it loads: at their budgets
+    the pages end at Party 619, DexNav 617, Pocket 616 and Home 511. The pages keep
     their own clock (and the DexNav its status icons) in those same characters, drawing the same pictures there as
     they load; Home's clock stays at 488 and its picture (from 512) loads when it shows. Party sends its slot frames'
     colours (rows 8-11) when it shows. So the status bar never blanks between pages (swap.py, all six directions: the
@@ -1991,8 +1993,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     and 2 (`CGearCanvas`'s own row, `CGEAR_ROW_ART`). The frames' characters follow the art's
     (`CGearPages_LoadPanels`, at the page's start, where nothing shown reads them) and their colours go in BG rows
     8-11 (`CGEAR_PAGE_ROW_PANELS`: the status icons' on DexNav, OBJs on Party); the art and the frames share Party's
-    200 tiles, 135 and 65 (`CGEAR_PARTY_ART_TILES_MAX`, `CGEAR_PARTY_SLOT_TILES_MAX`: 65 is all of the slot's 13 by
-    5 cells, so the slot can't be over). The blend is set with the
+    150 tiles, 85 and 65 (`CGEAR_PARTY_ART_TILES_MAX`, `CGEAR_PARTY_SLOT_TILES_MAX`: 65 is all of the slot's 13 by
+    5 cells, so the slot can't be over; the art's was 135 until the loading screen took 50, the user's art is 71). The blend is set with the
     rest in the VBlank that shows the page (`CGearPages_SetBlend`), given back after the event darkening, and turned
     off by the loading screen's VBlank, which also hides BG1 (swap.py: the blend and the layers change in the same
     frame, both ways); Home sets its picture's own, DexNav none.

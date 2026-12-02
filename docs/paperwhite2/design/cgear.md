@@ -375,7 +375,27 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     the date, the icons and the lit tab show; a grid with a period of 8 or 16 (1 to 4 tiles) and the vignette only at
     the edges the bezel mostly covers; a spinner small (16 by 16 or 24 by 24) or symmetric (mirrored quarters store
     once). Or a clear middle with a small spinner: the backdrop (dark grey) shows round it.
-- **Left for later:** the loading screen's art (above); the customizable shortcuts;
+- **The loading screen's budget raised (2026-12-01, the user's `C-Gear-Loading.png`):** 81 tiles (56 of them its
+  own tab bar, plain with no tab raised; the status bar clear, the grid at an 8 pixel period and the spinner in the
+  middle), installed as `loading.png`. The user agreed to cut Party's art: its budget went from 135 to 85 (their
+  art is 71), which frees exactly the 50 that, with the 6 free before (670-675), give the loading screen 88 (32 + 56,
+  7 to spare). The change's characters moved down: the icons 620-655, the clock 656-679, the loading screen 680-767
+  (`CGEAR_LOADING_TILES_MAX` 88; the clock's and icons' starts follow from it). The pages' ends at their budgets:
+  Party 619 (40 bezel, 85 art and 65 slot, 64 grid, 6 × 61 for the slots' canvases), DexNav 617 (40, 296 art, 64
+  grid, 32 marks, the info 56, the ball 6, the methods 84, two icon rows 40), Pocket 616, Home 511 (its picture,
+  from 512, loads when it shows; while a change runs BG1 is off): all below 620, so nothing a page writes while it
+  loads reaches the change's characters (`CGearPage_AllocChars` hands them out in order from the art's end; the
+  page's clock and the DexNav's and Pocket's icons are in the change's own characters, the same pictures). Proof
+  (swap.py, py-desmume, the twelve directions among Home, DexNav, Party and Pocket frame by frame): 0 of the bezel's
+  2868 pixels and 0 of the status bar's (x 32-223, y 0-23) differ on any frame; the loading frame shows the user's
+  tab bar and spinner (`c-gear-templates/screenshots/art_loading.png`).
+- **The user's marks (2026-12-01):** `dexnav_marks.png` (18 tiles of 32: the cursor 32×32 with rounded corners, the
+  arrows, the star in a new yellow when on) and `pocket_marks.png`, drawn at 160×32 with the old bag button's
+  placeholder at x 128-159, cut to the game's 120×32 (the pieces where the game takes them: the wide hexagon x 1-62,
+  the short x 65-102, both y 0-31, so rows touch; the arrows at 107-110 and 113-116). Both one palette, no tile
+  mixing palettes. Screenshots `art_dexnav_marks*.png` (the star disabled on Route 4, and on and off with the grass
+  list copied into the shaking grass's in RAM; 30 entries forced for the arrows) and `art_pocket_marks*.png`.
+- **Left for later:** the customizable shortcuts;
   the Map tab's page; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
   season).

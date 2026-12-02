@@ -4,7 +4,7 @@ The C-Gear's touch screen is a watch of pages (Home, DexNav, Party, Pocket; `doc
 page's look is **one picture of the whole screen** that you draw, with its own tab lit; the game draws the moving
 parts (text, icons, the cursor, HP bars) over it, and the C-Gear's bezel always on top. The pages' art and Party's
 slot are yours (2026-12-01: `C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket` and `-Map`, Party's hexagon cut out into
-`party_slot.png`); `loading.png` is your redrawn `C-Gear-Load.png`; the grid and the marks are still placeholders. Replace the PNGs, keeping their
+`party_slot.png`); `loading.png` is your `C-Gear-Loading.png`, the marks your `dexnav_marks.png` and `pocket_marks.png` (the latter cut to 120×32); the grid is still a placeholder. Replace the PNGs, keeping their
 sizes, and build. The editor's **Graphics & Palettes →
 Sprite sheets** lists every file ("C-Gear: ..."), checks a replacement against the rules below and writes it here;
 `tools/paperwhite2/cgear_pages.py tiles` prints every file's tiles and palettes against its limits, and the build stops
@@ -16,9 +16,9 @@ with a message naming the problem (and where) when one breaks them.
 | --- | --- | --- | --- | --- |
 | `home_art.png` | 256×192 | Home: the bars (or whatever frame you like), Home's tab lit; transparent where the background picture and the C-Gear's rings show | 181 | 4 |
 | `dexnav_art.png` | 256×192 | DexNav, its tab lit: the bars, the info bar, the method bar; transparent where the grid shows | 296 | 4 |
-| `party_art.png` | 256×192 | Party, its tab lit: the solid parts (the bars); transparent where the slots' frames and the grid show | 135 | 4 |
+| `party_art.png` | 256×192 | Party, its tab lit: the solid parts (the bars); transparent where the slots' frames and the grid show | 85 | 4 |
 | `party_slot.png` | 104×40 | One slot's frame, put at each slot that has a Pokémon, **blended over the grid** (below) | 65 | 4 |
-| `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the bars (below) | 32 | 2 |
+| `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the status bar (below) | 88 | 2 |
 | `grid.png` | 256×256 | DexNav's and Party's scrolling background (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
 | `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show | 296 | 4 |
@@ -39,7 +39,7 @@ at every slot that has a Pokémon (an empty slot shows none) and blended over th
 screen's panels are: 13/16 of the frame plus all of the grid, so the grid's lines show through the frames and
 brighten them (dark frames look lit, light ones go to white). The text, the Pokémon icons, the HP bars and a prestige
 level over the frames stay solid, and so does whatever `party_art.png` has (where both are opaque, the art covers the
-frame). They share Party's **200** tiles: 135 for the art, 65 for the slot (all of its 13×5 cells, so it can never be
+frame). They share Party's **150** tiles: 85 for the art (135 until the loading screen took 50), 65 for the slot (all of its 13×5 cells, so it can never be
 over), `cgear_pages.py tiles` gives each and the two together. The blend's weights are `PANEL_EVA` and `PANEL_EVB` in
 `src/paperwhite2/ov082/paperwhite2_cgear_pages.c` (13 and 16, the summary's; 10 and 6 is a true mix):
 `c-gear-templates/screenshots/party_blend_13_16.png`, `party_blend_10_6.png` and `party_blend_off.png` show them.
@@ -183,11 +183,12 @@ When a tab is touched, the page left hides its moving parts and shows `loading.p
 one frame; the next page loads behind it (the top screen pauses a few frames while it loads, as before) and replaces
 it, whole, in one frame. The bezel never leaves the screen. Draw "Loading..." (or anything) in the middle.
 
-**Keep `loading.png` transparent over the bars** (the status bar, y 0-23, and the tab bar, y 168-191): the next
-page's bars show there, its tab lit, and the game draws the status bar's contents on them as the page will: the time
-and the date into the art (2 and 3 on the page templates; an opaque `loading.png` there covers them) and the season,
-time of day and weather icons over everything (x 80-175, y 0-23: `loading.png`'s pixels in those cells don't show).
-So the status bar stays the same through the change, with no blank frame (`templates/loading.png`, 4-6).
+**Keep `loading.png` transparent over the status bar** (y 0-23): the next page's bar shows there, and the game
+draws its contents on it as the page will: the time and the date into the art (2 and 3 on the page templates; an
+opaque `loading.png` there covers them) and the season, time of day and weather icons over everything (x 80-175,
+y 0-23: `loading.png`'s pixels in those cells don't show). So the status bar stays the same through the change, with
+no blank frame (`templates/loading.png`, 4-6). The tab bar (y 168-191) is yours to choose: clear, the next page's
+shows with its tab lit; drawn, yours shows (yours is a plain bar with no tab raised).
 
 **What you control** (`templates/loading.png`): every pixel the bezel doesn't cover. Dark grey is the bezel's (yours
 never shows there); white and pink are yours. In the pink pixels, the clear pixels of the cells the bezel shares
@@ -199,14 +200,14 @@ with the screen, your art is drawn **under** the bezel and shows through it. Whe
   (the cell holds your tile in place of the art's); where the whole cell is transparent, the art shows as elsewhere.
 
 So to hide the next page's middle completely, make `loading.png` opaque there (a flat colour costs one tile). Two
-palettes, the theme's slots as above, no text slots, 32 tiles (its characters, with the status bar's time, date and
-icons, are the ones no page touches while it loads).
+palettes, the theme's slots as above, no text slots, 88 tiles (its characters, with the status bar's time, date and
+icons, are the ones no page touches while it loads: the last 148 of the 768).
 
-32 tiles is tight, so draw for it: a grid with a period of **8 or 16** (one with a period of 6 doesn't line up with
-the tiles and makes most of them different), shading only at the edges, and a spinner that is small (16×16 or 24×24)
-or symmetric (mirrored quarters are stored once). Or leave the middle clear round a small spinner: the backdrop shows
-there. (The first `C-Gear-Load.png` of 2026-12-01 was 205 tiles; why the budget can't simply grow:
-`docs/paperwhite2/design/cgear.md`, "The loading screen's budget". The redrawn one, installed, is 24.)
+88 tiles came from Party's art (135 to 85): yours, `C-Gear-Loading.png` of 2026-12-01, is 81 (56 of them the tab
+bar). Draw for the budget: a grid with a period of **8 or 16** (one with a period of 6 doesn't line up with the tiles
+and makes most of them different), shading only at the edges, and a spinner that is small (16×16 or 24×24) or
+symmetric (mirrored quarters are stored once). (The first `C-Gear-Load.png` was 205 tiles; what more would take:
+`docs/paperwhite2/design/cgear.md`, "The loading screen's budget".)
 
 ## The other pieces
 
@@ -234,7 +235,8 @@ counts and the arrows stay solid.
 - **wide hexagon** 64×32 at (0, 0): an item with a count; the icon's art at its (8, 4), the count from its x 34.
 - **short hexagon** 40×32 at (64, 0): a key item, TM or HM; the icon's art at its (8, 4).
 - The hexagons are placed **edge to edge**, across and down: the space between two is whatever you leave clear inside
-  them (the placeholders keep 2 pixels clear at their sides and 1 at the top and bottom).
+  them (yours keep 1 pixel clear at their sides and none at the top and bottom, so rows touch; the old
+  placeholders kept 2 and 1).
 - **arrows** 8×16: left at (104, 0), right at (112, 0).
 - x 104-119 of y 16-31 is unused: leave it transparent.
 
@@ -254,7 +256,7 @@ counts and the arrows stay solid.
   12-14, 0 where it is clear). Put it on a layer of its own above your art as a guide.
 - `bezel_cells.png`: the bezel over the bars' rows, the cells your art shares with it outlined in red.
 
-`cgear_templates.py placeholders` writes the placeholders again: the grid, the marks and the game's colours (the pages' art, the slot and the loading screen are yours and stay).
+`cgear_templates.py placeholders` writes the placeholders again: the grid and the game's colours, and a marks sheet only when it is missing (the pages' art, the slot, the loading screen and the marks are yours and stay).
 
 ## Exporting from Aseprite
 
