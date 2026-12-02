@@ -160,7 +160,8 @@ a.pal-file-button { color: inherit; text-decoration: none; }
 .cgart-lines li { margin: 2px 0; }
 .cgart-ok { color: var(--ok, #3a3); }
 .cgart-warn { color: var(--warning, #b8860b); }
-.cgart-previews { display: flex; flex-wrap: wrap; gap: 24px; }
+.cgart-grid.wide { grid-template-columns: 110px 1fr; }
+.cgart-grid .pal-images { margin-top: 0; }
 .cgart-canvas { cursor: default; background: #101010; }
 .cgart-group { padding: 8px 10px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
 .cgart-dragging { outline: 3px dashed var(--accent); outline-offset: -3px; }

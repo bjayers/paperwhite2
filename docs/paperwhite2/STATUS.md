@@ -2,6 +2,28 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-02: C-Gear: the user's left button icons, and the editor's C-Gear import (ROM session)
+
+**The icons** (plugins.md, C-Gear, "The left buttons' icons"; design/cgear.md, "The user's button icons"): the user's
+`TrainerID.png`, `Follower.png` and `Settings.png` on the trainer card, follower and options buttons, each built as the
+right ones are: its own tiles at the end of `16.png` (384-395), a cell of the icon over the circle and a pressed cell
+in palette row 1 (17.ncer 69-74), its own animations (18.nanr 38-43). The icons were already in the buttons' row 0
+colours, so nothing was approximated; the pressed look is the original's (the same tiles in the darker row), so no
+second drawing. Overlay 79 0x43c0 (+0x20 by alignment, one ternary), the arena 0x3bc0. Proof (py-desmume, booted fresh,
+a copy of the save): `c-gear-templates/screenshots/home_icons.png` (boy), `home_icons_girl.png` (the gender byte set
+in RAM), `home_icons_pressed_follower.png`; each left button's pressed frame, the trainer card and options opened.
+
+**The import** (editor/README.md, "C-Gear"; res/paperwhite2/cgear/README.md, "Importing in the editor"): Graphics &
+Palettes → **C-Gear** takes the user's working files (a dropped PNG's name picks the target: the six pages, the marks,
+the grid, the six buttons), does the steps by hand before (Party's slot cut out into `party_slot.png` and cleared from
+the art, a 160-wide `pocket_marks.png` cropped to 120, an icon's colours matched to the buttons' row), runs the build's
+checks, previews the touch screen, and Applies, Undoes or Restores from the last commit (a button: only its icon).
+`tools/paperwhite2/cgear_import.py` does the work (`cgear_sprites.py button` for the icons). Checks: typecheck, `npm
+test` (294 pass, `tests/cgear-art.test.ts` new), `npx vite build`; Playwright on a scratch copy (port 7433, stopped
+by PID, the copy removed): Party, the marks and an icon imported and applied, an over-budget Home refused, Undo and
+Restore (and the API's restore of one button keeping another's change, a foreign file refused). Next: the user
+re-imports their tweaks there; `cgear_templates.py templates` again would refresh the README copy in c-gear-templates.
+
 ## 2026-12-02: C-Gear: the last polish round, and Party's status badges (ROM session)
 
 The user's list (plugins.md, C-Gear, "The last polish round"; design/cgear.md, the same): the **DexNav's cursor

@@ -178,7 +178,9 @@ export function CGearArtPage() {
   if (error) return <div className="pal-empty pal-error">{error}</div>;
   if (!targets) return <div className="pal-empty muted">Reading the C-Gear's targets…</div>;
 
-  const scaleOf = (width: number) => (width <= 32 ? zoom * 3 : width <= 120 ? zoom * 2 : zoom);
+  // Buttons and pieces larger than the pages; a button's Home beside its four buttons at 1:1
+  const scaleOf = (width: number) =>
+    width <= 120 ? zoom * 2 : target?.group === "button" ? 1 : zoom;
   const previews = (check: CGearArtCheck | null) => check && (
     <div className="pal-images">
       {check.previews.map((p) => (
@@ -195,7 +197,7 @@ export function CGearArtPage() {
   const last = history[history.length - 1];
 
   return (
-    <div className={`pal-editor${dragging ? " cgart-dragging" : ""}`}
+    <div className={`pal-editor cgart${dragging ? " cgart-dragging" : ""}`}
          onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
       <div className="pal-list">
         <div className="pal-list-tools">
@@ -277,18 +279,16 @@ export function CGearArtPage() {
 
             <section className="pal-panel cgart-section">
               <h3>Preview <span className="muted">as the touch screen shows it, the bezel on top</span></h3>
-              <div className="cgart-previews">
+              <div className="cgart-grid wide">
+                {result && result.previews.length > 0 && <>
+                  <span className="cgart-label">With the import</span>
+                  {previews(result)}
+                </>}
+                <span className="cgart-label">In the game's files now</span>
                 <div>
-                  <h4>In the game's files now</h4>
                   {current ? previews(current) : <p className="muted">Reading…</p>}
                   {current && lines(current.checks, "muted")}
                 </div>
-                {result && result.previews.length > 0 && (
-                  <div>
-                    <h4>With {chosen?.file ?? "the import"}</h4>
-                    {previews(result)}
-                  </div>
-                )}
               </div>
             </section>
 
