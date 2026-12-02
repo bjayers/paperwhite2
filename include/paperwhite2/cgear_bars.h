@@ -311,8 +311,8 @@ void CGearBars_Update(CGearBars *bars);
 // The pages' font: the game's small font (CGEAR_FONT_FILE), on the field font's maps (GFL_FontCreateWithMaps), which
 // the bars make and free
 Font *CGearBars_GetFont(CGearBars *bars);
-// The page (CGEAR_PAGE_*) of the tab touched this frame, or -1 for none or a tab with no page (Map and the fifth,
-// which do nothing yet, with no sound)
+// The page (CGEAR_PAGE_*) of the tab touched this frame, or -1 for none or a tab with no page (Map, which does nothing
+// yet, with no sound)
 int CGearBars_GetTouchedPage(void);
 // The season, the time of day and the weather group shown now
 void CGearBars_GetConditions(GameData *gameData, u8 *season, u8 *period, u8 *weatherGroup);

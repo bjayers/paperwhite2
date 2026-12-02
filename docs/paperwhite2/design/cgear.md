@@ -138,16 +138,16 @@ obtained-and-on setting); the story's own power-on event is unchanged.
 The user's design (mockup of 2026-11-30, three screens): the C-Gear as a watch of pages with a status bar and a tab
 bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are `res/paperwhite2/cgear/README.md`.
 
-| | Home | DexNav | Party |
-| --- | --- | --- | --- |
-| Overlay | 79 (the C-Gear), 0x4080 | 82, 0x3780 with Party | 82 |
-| BG layers | BG0 bezel; BG2 art (text in it), above BG1 picture; BG3 rings and vignette merged | BG0 bezel, icons; BG2 art (text in it); BG1 cursor; BG3 grid | the same, BG1 the slot frames (blended over BG3); BG0 the HP bars and a prestige level |
-| BG characters (768) | bezel 0-39, merged rings 40-192 (153; off 161), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 296 at most from 40, the rest 282 at most; the clock and status icons in the change's 676-735 | bezel 40, art 104 and slot frames 96 at most, the rest 430 at most; the clock in the change's 712-735 |
-| BG palette rows | bezel 0 (1-3 loaded, unused), art 4-7, rings 8-12 (one a panel), picture 13 | 0 bezel, 1 grid, 2 marks, 3 balls, 4-7 art, 8-11 icons, 12-13 Pokémon past the OBJs | 0, 1, 4-7, 8-11 slot frames, 12 the game's colours |
-| While changing to it | the change's characters 676-767 (status icons, clock, loading screen) and rows 8-11, 14-15, the next art's characters and rows 4-7 | the same | the same |
-| OBJ VRAM (16 KB) | 15.1 KB | 9.7 KB | 6.8 KB (the status icons now sprites) |
-| OBJ palette rows | the C-Gear's 0-8, status icons 10-13 | 16 icon rows | 6 icon rows, status icons 8-11 |
-| `HEAPID_FIELD_MENU` free (placeholders; at the budgets) | 18.8 KB; 13.3 KB | 24.4 KB; 14.8 KB | 25.9 KB (2026-12-01, with the frames' layer); 19.3 KB |
+| | Home | DexNav | Party | Pocket |
+| --- | --- | --- | --- | --- |
+| Overlay | 79 (the C-Gear), 0x4220, now the slot's top | 82, 0x3a00 with Party | 82 | 84 (the beacon view's), 0x3120 with its own host and bars |
+| BG layers | BG0 bezel; BG2 art (text in it), above BG1 picture; BG3 rings and vignette merged | BG0 bezel, icons; BG2 art (text in it); BG1 cursor; BG3 grid | the same, BG1 the slot frames (blended over BG3); BG0 the HP bars and a prestige level | BG0 bezel, arrows, bag button, icons past the OBJ rows, a Repel's steps; BG2 art (counts in it); BG1 the hexagons (blended over BG3); BG3 grid |
+| BG characters (768) | bezel 0-39, merged rings 40-192 (153; off 161), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 296 at most from 40, the rest 282 at most; the clock and status icons in the change's 676-735 | bezel 40, art 104 and slot frames 96 at most, the rest 430 at most; the clock in the change's 712-735 | bezel 40, art 296 at most, grid 64, marks 96, counts 72 (9 canvases), steps 24, BG icons 24: ends at 616 at the budgets; the clock and status icons in the change's 676-735 |
+| BG palette rows | bezel 0 (1-3 loaded, unused), art 4-7, rings 8-12 (one a panel), picture 13 | 0 bezel, 1 grid, 2 marks, 3 balls, 4-7 art, 8-11 icons, 12-13 Pokémon past the OBJs | 0, 1, 4-7, 8-11 slot frames, 12 the game's colours | 0, 1 grid, 2 marks (hexagons, arrows, button), 3 the game's colours, 4-7 art, 8-11 status icons, 12-13 items past the OBJs |
+| While changing to it | the change's characters 676-767 (status icons, clock, loading screen) and rows 8-11, 14-15, the next art's characters and rows 4-7 | the same | the same | the same |
+| OBJ VRAM (16 KB) | 15.1 KB | 9.7 KB | 6.8 KB (the status icons now sprites) | 9.0 KB (18 icons of 0x200) |
+| OBJ palette rows | the C-Gear's 0-8, status icons 10-13 | 16 icon rows | 6 icon rows, status icons 8-11 | 16 icon rows (shared by palette file) |
+| `HEAPID_FIELD_MENU` free (placeholders; at the budgets) | 18.8 KB; 13.3 KB | 24.4 KB; 14.8 KB | 25.9 KB (2026-12-01, with the frames' layer); 19.3 KB | 32.9 KB with 18 items, the least while changing from Home 13.9 KB; about 21 KB at the budgets (the art and marks kept: +11.8 KB) |
 
 - **Why overlay 82:** a new overlay isn't possible in this build, and the field's touch screen modes share one slot
   after overlay 36 whose top is the beacon view's end (overlay 84, wireless only too). The Union Room's touch screen
@@ -304,7 +304,31 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   recolouring the five rings and the bezel, and dark; the art's opaque pixels are the same under every picture; the
   six changes (Home, DexNav, Party both ways) keep the bezel whole on every frame, the top screen holding 8-10 frames
   (as before).
-- **Left for later:** the user's art and pixel tweaks; the customizable shortcuts; the Map and fifth tabs' pages; DexNav
+- **Pocket (2026-12-01):** the user's mockup: the bag's Free Space, an icon on a hexagon each (wide with a count,
+  short for key items and TMs), three rows centred, the hexagons blended over the grid like Party's frames. Decided
+  and why:
+  - **The overlay:** overlay 82 had 0xa40 bytes under the slot's top (0x4420) and the page is 0x2520 of its own
+    (0x3120 with the host's and the bars' copies): the beacon view (84), the slot's other wireless-only mode and its
+    top, can't be reached in the hack (the log is gone), so it is a shell and Pocket's overlay. Overlay 79 (0x4220)
+    is now the slot's top, 0x200 under the beacon view's, so the arena gained.
+  - **Hexagons as BG cells, icons as OBJs:** the hexagons tile to the 8 pixel grid (rows and the block centred to
+    within 4 pixels), so their cells are the piece's own and the page's characters stay bounded (marks 96); the icons
+    are OBJs placed to the pixel, the item icons' art (the upper-left 24 by 24 of 32 by 32) at the hexagon's (8, 4).
+    Edge to edge: the user tunes the spacing inside the pieces (their placeholders keep 2 pixels clear at the sides,
+    1 at the top and bottom).
+  - **Palettes:** up to 18 items a page (three rows of six short hexagons), 16 OBJ rows and 2 BG rows past them as the
+    DexNav does; items with one palette file (the TMs of a type, a few others) share a row, so 18 distinct palettes
+    are the worst case (proved with 18 key items: 2 icons on the BG, their cells and colours never mismatched).
+  - **The order:** the bag's Free Space with every item shown, sorted by name (`BagItemList_SortByName`); the table
+    moved to a header both include, the same bytes in the bag.
+  - **A touch by kind**, reusing the game's paths: the Y button's direct shortcut event for registrable key items; the
+    bag's own steps for Repels, the Escape Rope and Honey (their messages from two global scripts); the party screen
+    in the bag's modes (5, 6, 16) for items with a field use, back to the field after; else the bag on the item (a new
+    param, `BagProcessData`'s `openItem`). No kind fell back to opening the bag.
+  - **Repel steps:** read every update, redrawn only when they change; yellow and red are `game_colours.png`'s HP
+    yellow and red on the bezel's BG (row 3), above 50 the art's own text colours.
+- **Left for later:** the user's art and pixel tweaks (Pocket's hexagons, button place); the customizable shortcuts;
+  the Map tab's page; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
   season).
 

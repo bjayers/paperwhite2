@@ -18,7 +18,7 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
 | Ambients and wanderers (overworld wild Pokémon) | Done, small gaps |
 | Following Pokémon and their dialogue and gifts | Done as systems (loose ends below); the content is the user's to write |
 | The editor | Done for everything built so far; later pages follow their features |
-| New screens: DexNav, Pokédex pages, C-Gear | Done; the DexNav's new UI and chains designed (the user's layout next); the C-Gear's pages (Home, DexNav, Party) built and polished, whole-page art with a loading screen between pages and the bezel always shown, placeholder art (specs and templates ready for the user's), see-through bars prototyped (off, the user to decide), Party's slot frames blended over the grid, the status bar kept through page changes; two ideas not designed (berry picker, interaction menu) |
+| New screens: DexNav, Pokédex pages, C-Gear | Done; the DexNav's new UI and chains designed (the user's layout next); the C-Gear's pages (Home, DexNav, Party, Pocket) built and polished, whole-page art with a loading screen between pages and the bezel always shown, placeholder art (specs and templates ready for the user's), see-through bars prototyped (off, the user to decide), Party's slot frames blended over the grid, the status bar kept through page changes, Pocket (the bag's Free Space, each item used by its kind, the bag openable on an item); two ideas not designed (berry picker, interaction menu) |
 | Join Avenue offline | Believed done |
 | Pokémon Center attendants | Done (Day Care, Training Services, Wonder Trade) |
 | Forms (the Spiky-eared Pichu and others), new species, new moves and abilities | Done as systems; content grows with the user's art |
@@ -70,8 +70,11 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
      prestige levels in gold on Party, the art's per-piece specs); on 2026-12-01 whole-page art (one picture a page,
      its tab lit, theme colours from the bezel, text drawn into it) and a loading screen between pages with the bezel
      always on the screen (no black wipe); the same day five tabs (Map, DexNav, Home, Party, a fifth) after the user's
-     tab bar and Home's art above the background picture (the rings and vignette merged into one layer); the user's
-     art and tweaks, customizable shortcuts and the Map and fifth tabs' pages next.
+     tab bar and Home's art above the background picture (the rings and vignette merged into one layer); and the fifth
+     tab's page, **Pocket** (the bag's Free Space on hexagons, a touch uses the item as Y or the bag would, the bag
+     button; overlay 84, the beacon view's, now a shell; the bag can open on a pocket and item). The user's art and
+     tweaks (Pocket's hexagons and the bag button's place among them), customizable shortcuts and the Map tab's page
+     next.
    - **Season globe: the Season app is done** (plugins.md, Season app; STATUS.md 2026-10-28). The map per Pokémon
      Center and the art for the dynamic options were not checked in this audit.
    - **Berry picker and the wild-Pokémon interaction menu: wanted, not designed yet** (no design doc, no code).

@@ -1,6 +1,6 @@
 # The C-Gear's pages: art
 
-The C-Gear's touch screen is a watch of pages (Home, DexNav, Party; `docs/paperwhite2/plugins.md`, C-Gear). Each
+The C-Gear's touch screen is a watch of pages (Home, DexNav, Party, Pocket; `docs/paperwhite2/plugins.md`, C-Gear). Each
 page's look is **one picture of the whole screen** that you draw, with its own tab lit; the game draws the moving
 parts (text, icons, the cursor, HP bars) over it, and the C-Gear's bezel always on top. The art here is placeholder art
 after the mockup of 2026-11-30: replace the PNGs, keeping their sizes, and build. The editor's **Graphics & Palettes →
@@ -19,6 +19,8 @@ with a message naming the problem (and where) when one breaks them.
 | `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the bars (below) | 32 | 2 |
 | `grid.png` | 256×256 | DexNav's and Party's scrolling background (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
+| `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars; transparent where the hexagons and the grid show | 296 | 4 |
+| `pocket_marks.png` | 160×32 | Pocket's pieces: the two hexagons (**blended over the grid**), the arrows and the bag button (below) | 96 | 1 |
 | `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
 
 The method and condition icons are the Pokédex Area sheet's (`res/paperwhite2/pokedex_art/area_icons.png`), the
@@ -48,7 +50,8 @@ The plan: **one palette of 16 colours per page** works for everything; more are 
   show it (Home's customize changes them at once): **13 the bezel's highlight** (its colour 1; the male default blue
   is (32, 115, 180)), **14 its main tone** (colour 2, (16, 98, 164)), **15 its shade** (colour 8, (8, 74, 148)).
   Draw with them for anything that should follow the C-Gear's colour; the values you put there are only for your
-  preview. Every palette of the page arts, `party_panels.png`, `loading.png`, `grid.png` and `dexnav_marks.png` has
+  preview. Every palette of the page arts, `party_panels.png`, `loading.png`, `grid.png`, `dexnav_marks.png` and
+  `pocket_marks.png` has
   them.
 - **1 and 2 are the text's letters and shadow** in the page arts: the game prints the text into your art with
   colours 1 and 2 of the palette under it (text where the art is transparent takes palette 1's). Choose any colours;
@@ -62,8 +65,8 @@ The plan: **one palette of 16 colours per page** works for everything; more are 
   each tile that mixes two.
 - **The game's own colours** never take your slots: the HP bars' green, yellow, red and empty part and a prestige
   level's gold letters and black shadow are drawn **over** the art in a palette of their own (`game_colours.png`: 1-4
-  the HP bar's, 5 and 6 the prestige level's, the party list's (238, 172, 0) and (0, 0, 0)), as are the icons, the ball,
-  the arrows and the star. Their places are on the templates in orange: leave them plain or draw what may show around
+  the HP bar's, 5 and 6 the prestige level's, the party list's (238, 172, 0) and (0, 0, 0); a Repel's steps on Pocket
+  in the HP bar's yellow and red with 6 as their shadow), as are the icons, the ball, the arrows and the star. Their places are on the templates in orange: leave them plain or draw what may show around
   them.
 
 ## Tiles
@@ -87,9 +90,9 @@ font, lines 10 pixels apart; each text place is its canvas (the cells the game r
 3. The date ("Nov 30"), a canvas x 184-231, y 8-23: letters from x 190, y 9-18.
 4. The tab bar's place, y 168-191: draw this page's tab lit and the others not.
 5-9. The tabs' touch areas, y 168-191, from the left: Map x 24-58, DexNav x 59-90, Home x 91-164 (from y 167, the
-   raised tab), Party x 165-196 and the fifth x 197-231. They follow your tab bar's separators (x 59, 90, 165 and
-   196); the outer two start where your outer tabs' slanted edges are at the bar's middle. Map and the fifth have no
-   page yet: touching them does nothing (no sound). If you move the separators, say so and the touch areas move.
+   raised tab), Party x 165-196 and Pocket x 197-231. They follow your tab bar's separators (x 59, 90, 165 and
+   196); the outer two start where your outer tabs' slanted edges are at the bar's middle. Map has no page yet:
+   touching it does nothing (no sound). If you move the separators, say so and the touch areas move.
 
 The bezel covers the corners (x 0-32 at y 0 narrowing to x 0-13 at y 23, the same mirrored on the right and upside
 down at the bottom) and the screen's edge at y 40-55 and 136-151 (`templates/bezel.png`); your art under its opaque
@@ -137,6 +140,39 @@ markers can't be dragged under the bars' rows.
 18. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 16-55, y 24-39); the line
     leaves that place empty then.
 
+**Pocket** (`pocket_art.png`, the pieces in `pocket_marks.png`)
+
+The bag's Free Space, every item in the bag's order (by name, as its "All" shows them). Each item is its icon on a
+hexagon from `pocket_marks.png`: the **wide** one (64×32) with its count ("×999") for an item the bag stacks, the
+**short** one (40×32) for a key item, a TM or an HM. The page puts them in up to **three rows**, as many in a row as
+fit in the 240 pixels between the arrows, **edge to edge** (no gap across or down: draw the spacing you want inside
+the hexagons, as clear pixels round them), each row centred across and the rows centred down between the bars, all
+to the 8×8 grid (a row's or the block's middle may be up to 4 pixels off the screen's). With more than fit, the
+arrows page through them.
+
+10. The status icons, drawn over the art (orange, x 80-175, y 0-23), as on DexNav.
+11. The items' area, y 24-167: three rows at y 48, 80 and 112 (two at 64 and 96, one at 80).
+12. A wide hexagon, 64×32 (the template shows the mockup's twelve items as the page lays them out).
+13. The item's icon, a sprite: its art (the icon's upper-left 24×24) at the hexagon's (8, 4), so in the middle of the
+    short one and at the left of the wide one.
+14. The count's canvas, the wide hexagon's x 32-63, y 8-23: "×999" from its x 34, letters y 13-22 (the art's colours
+    1 and 2, from `pocket_art.png`'s palette 1 where the art is transparent). A Repel's count is its **steps left**
+    while one lasts: in the art's colours above 50, in the game's yellow at 50 or fewer and red at 20 or fewer
+    (`game_colours.png`'s 2 and 3, with 6 as their shadow).
+15. A short hexagon, 40×32.
+17-18. The arrows (`pocket_marks.png`'s), 8×16 at (0, 80) and (248, 80), with more than one page; touch x 0-7 and
+    248-255, y 64-111.
+19. The bag button (`pocket_marks.png`'s, solid on the bezel's BG), 32×24 at (208, 144): opens the bag on the Free
+    Space. It is a placeholder: where you want it is one pair of numbers (`BAG_BUTTON_X`, `BAG_BUTTON_Y` in
+    `src/paperwhite2/ov084/paperwhite2_cgear_pocket.c`, in tiles), with its touch area the same. Free for it: the
+    whole band y 24-47 under the status bar, y 144-167 above the tab bar, and the sides of rows that don't fill
+    the width (the template shows the widest case).
+
+Touching an item uses it: a key item the Y button can register does what Y does with it (the Bicycle, the Dowsing
+MCHN, the rods, the Exp. Share, the DexNav, the Town Map, the Xtransceiver, the Medal Box...); a Repel, an Escape
+Rope or Honey is used as the bag uses it; medicine, berries, TMs, HMs, evolution stones and the like open the party
+screen to choose a Pokémon; anything else opens the bag with the cursor on it.
+
 **Loading** (`loading.png`)
 
 When a tab is touched, the page left hides its moving parts and shows `loading.png` **over the next page's art** in
@@ -179,12 +215,26 @@ across and down. Keep it low in contrast under the icons.
   **disabled** at (32, 16) (no special method here, or Dark Grass).
 - x 40-47 of the bottom half is unused: leave it transparent.
 
+### `pocket_marks.png`
+
+One palette (the theme's slots as above; 1 and 2 are plain colours of its own here). The hexagons are on a layer of
+their own **blended over the grid** as Party's frames are (13/16 of the hexagon plus all of the grid); the icons, the
+counts, the arrows and the bag button stay solid.
+
+- **wide hexagon** 64×32 at (0, 0): an item with a count; the icon's art at its (8, 4), the count from its x 34.
+- **short hexagon** 40×32 at (64, 0): a key item, TM or HM; the icon's art at its (8, 4).
+- The hexagons are placed **edge to edge**, across and down: the space between two is whatever you leave clear inside
+  them (the placeholders keep 2 pixels clear at their sides and 1 at the top and bottom).
+- **arrows** 8×16: left at (104, 0), right at (112, 0).
+- **bag button** 32×24 at (128, 0).
+- The rest (x 120-127, and x 128-159 of y 24-31) is unused: leave it transparent.
+
 ## Templates
 
 `templates/` (from `tools/paperwhite2/cgear_templates.py templates`, which also copies them with this README into
 `c-gear-templates` in the folder the hack's build copies `paperwhite2.nds` to):
 
-- `home.png`, `dexnav.png`, `party.png`: each page at 1:1 on the 8×8 grid, the bezel's opaque area in dark grey, and
+- `home.png`, `dexnav.png`, `party.png`, `pocket.png`: each page at 1:1 on the 8×8 grid, the bezel's opaque area in dark grey, and
   every place boxed with its number: **red** the bars and frames the art is expected to have, **blue** the text the game
   prints into the art (its canvas), **orange** what the game draws over the art in its own colours, **green** sprites,
   **yellow** touch areas; on `party.png` the slots' red frames are `party_panels.png`'s.
@@ -208,9 +258,9 @@ across and down. Keep it low in contrast under the icons.
 
 ## How it is layered (every page the same)
 
-The bezel's BG (top) holds the bezel, and on DexNav and Party the icons and the game's colours; it also shows the
+The bezel's BG (top) holds the bezel, and on DexNav, Party and Pocket the icons and the game's colours; it also shows the
 loading screen while the pages change (in the bezel's own cells the loading screen is on the art's BG, under the
 bezel). The art's BG holds your page art with the text drawn into it. Under them: Home's background picture and
 the rings with their vignette (one layer), the DexNav's cursor and
-the grid, or Party's `party_panels.png` (blended) and the grid. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
+the grid, Party's `party_panels.png` (blended) and the grid, or Pocket's hexagons (blended) and the grid. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
 are 40 apart so that each has whole cells, and the chosen Pokémon's ball has cells of its own.

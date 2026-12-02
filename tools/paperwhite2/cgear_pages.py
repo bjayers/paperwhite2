@@ -72,7 +72,8 @@ PIECES = [
      "disabled (16 by 16 at 32, 16), off (48, 0) and on (48, 16)."),
     ("game_colours.png", 8, 8, 0, 1, "Game colors",
      "Only its palette counts: the game's own colors, drawn over the art in a palette row of their own: 1-4 the "
-     "Party HP bar's green, yellow, red and empty part, 5 and 6 a prestige level's gold letters and black shadow."),
+     "Party HP bar's green, yellow, red and empty part, 5 and 6 a prestige level's gold letters and black shadow "
+     "(Pocket's Repel steps in 2 and 3, 6 their shadow)."),
     ("party_panels.png", 256, 192, 96, 4, "Party panels",
      "The Party page's six slot frames, under party_art.png and blended over the grid as the summary screen's panels "
      "are (the grid adds to them); the text, icons and HP bars over them stay solid. Transparent elsewhere."),

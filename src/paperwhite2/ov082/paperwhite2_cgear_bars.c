@@ -87,7 +87,7 @@ static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 80, 112, 144 };
 #define BARS_WORDS 2
 #define BARS_WORD_LENGTH 16
 
-// The tab bar's touch areas, from the left (CGEAR_TAB_COUNT): Map, DexNav, Home, Party and the fifth, between the tab
+// The tab bar's touch areas, from the left (CGEAR_TAB_COUNT): Map, DexNav, Home, Party and Pocket, between the tab
 // bar art's separators at x 59, 90, 165 and 196 (the outer tabs each take theirs), the outer ones from where the
 // outer tabs' slanted edges are at the bar's middle (x 24 and 231); Home's raised tab from y 167
 // clang-format off

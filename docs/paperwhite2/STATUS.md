@@ -2,6 +2,45 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-01: C-Gear pages: Pocket, the fifth tab, and the bag opened on an item (ROM session)
+
+- **Built (the user's mockup):** the fifth tab (x 197-231) opens **Pocket**: the bag's Free Space in the bag's own
+  order (every item, by name), each item's icon on a hexagon from `pocket_marks.png` (wide 64x32 with "×999" for
+  stackable items, short 40x32 for key items, TMs and HMs), up to three rows edge to edge (the spacing is the user's,
+  inside the pieces), each row centred and the rows centred between the bars, on the 8 px grid; the hexagons blended
+  over the grid like Party's frames; icons OBJs placed to the pixel (16 OBJ rows, then BG rows 12-13, shared by
+  palette file), one an update; arrows page through more; a Repel's count is its steps left while one lasts (white
+  above 50, yellow at 50 or fewer, red at 20 or fewer, redrawn only when it changes); a bag button opens the bag on
+  the Free Space. Placeholder art `pocket_art.png` (five-tab bar, Pocket lit) and `pocket_marks.png` (both hexagons,
+  arrows, button), the Pocket template, the README's Pocket section and `pocket_marks.png`'s, the editor's Sprite
+  sheets (from `cgear_pages.py list`); art member version 5.
+- **A touch, by kind (none fell back to the bag):** registrable key items run their Y shortcut (the Y button's direct
+  event, `paperWhite2Shortcut`); a Repel, the Escape Rope and Honey are used as the bag uses them (taken; the Repel's
+  messages are global scripts 10146-10147, `global-scripts.md` updated); items with a field use outside the Key Items
+  open the party screen in the bag's mode (5, 6 for TMs/HMs, 16 for evolution items) and go back to the field
+  (`PAPERWHITE2_POKELIST_USE_ITEM_PARAM`, `pocketItemUse`); anything else opens the bag on it.
+- **The bag's new parameter:** `FIELD_APP_BAG` with `PAPERWHITE2_BAG_ITEM_PARAM` plus an item opens the Free Space
+  (every item shown) or the item's pocket with the cursor on it (`BagProcessData`'s `openItem`,
+  `ItemMenu_PaperWhite2_ShowOpenItem`); a plain pocket param still opens a pocket; no param is the bag as before.
+- **Where:** overlay 84 (the beacon view's, unreachable: now a shell under `PAPERWHITE2`, `wireless-shells.md`),
+  0x3120 with its own copies of the pages' host and bars (`CGEAR_PAGES_POCKET`); overlay 82 had only 0xa40 left. The
+  slot's top is now overlay 79's 0x4220: the arena 0x3d40 (0x3c60 before; overlay 12 +0xc0, overlay 36 +0x60).
+  `HEAPID_FIELD_MENU` on Pocket 32.9 KB free (18 items, placeholders), 13.9 KB at the least while changing from Home.
+  The Free Space's name order is shared through `include/app/bag_item_order.h` (the bag's table, the same bytes).
+- **Proof (py-desmume, a copy of the save, items put in the Free Space in RAM):** 1, 7, 10, 12, 52 (five pages) and
+  18 key items (2 icons on the BG); Bicycle, Town Map, Exp. Share, Repel, Honey, Escape Rope (blocked in town), Potion
+  (party screen, healed, back to the field ×3), TM, evolution stone, Poké Ball and the bag button (bag on the Free
+  Space, cursor on the ball); Repel steps 100/45/22/20 and worn off; paging frame by frame: 0 OBJs whose characters or
+  colours changed while shown, BG icons never mismatched; swaps Home, DexNav, Party to and from Pocket: the bezel and
+  the status bar unchanged on every frame (top screen held 6-9 frames); `quick.py`'s pass (with the five tabs'
+  positions) as before. Screenshots `c-gear-templates/screenshots/pocket_*.png`. Build: no warnings,
+  `verify_dsi_rom` intact.
+- **Next:** the user's Pocket art (the two hexagons, the arrows, the button) and where the bag button goes: free now
+  are y 24-47 under the status bar, y 144-167 above the tab bar (the placeholder is at 208-239, 144-167) and the
+  sides of rows that don't fill the width; `BAG_BUTTON_X`/`BAG_BUTTON_Y` in `paperwhite2_cgear_pocket.c` move it.
+  Not proved in the emulator: the Escape Rope's success in a cave, Rare Candy's evolution through Pocket (both are
+  the bag's own paths after the party screen).
+
 ## 2026-12-01: C-Gear pages: five tabs, Home's art above the picture, shapes from the status bar (ROM session)
 
 - **Five tabs:** the touch areas follow the user's tab bar (their `home_art.png`, uncommitted in the main checkout,

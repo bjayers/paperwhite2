@@ -176,7 +176,7 @@ def band(mask, top, height, color_of):
 THEME = [(32, 115, 180), (16, 98, 164), (8, 74, 148)]
 # The text's letters and shadow, colors 1 and 2 of every page's palette
 TEXT_COLORS = [(248, 248, 248), (16, 16, 24)]
-# The tabs' tones from the left (Map, DexNav, Home, Party, the fifth): yellow, cyan, magenta, green, grey, the
+# The tabs' tones from the left (Map, DexNav, Home, Party, Pocket): yellow, cyan, magenta, green, grey, the
 # not-shown tabs at 5/8 of them; their edges, the user's tab bar's separators (the touch areas'); each page's tab
 TAB_TONES = [(248, 216, 72), (104, 212, 248), (232, 104, 240), (104, 240, 88), (176, 176, 192)]
 TAB_EDGES = [0, 59, 91, 165, 197, 256]

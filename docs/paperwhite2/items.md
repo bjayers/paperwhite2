@@ -5,7 +5,10 @@ original item does, so the item list keeps its size and order. An item's data, n
 `res/items/<item>/data.json`, named after its constant. Its icon is in `src/system/pml_item.c`'s table, its bag use in
 `src/ov142/itemmenu.c`'s `sItemMenuFieldUses`, and its Y button shortcut in `src/system/shortcut_util.c` and
 `src/ov012/event_shortcut_menu.c`. Every change to original code is an `#ifdef PAPERWHITE2` hook. The debug menu's
-Give key items (`sDebugKeyItems`, plugins.md) gives all the key items below.
+Give key items (`sDebugKeyItems`, plugins.md) gives all the key items below. The C-Gear's Pocket page (plugins.md,
+C-Gear, Pocket) uses the Free Space's items by the same paths: a registrable key item through its Y shortcut, a Repel,
+the Escape Rope and Honey as the bag uses them, an item with a field use outside the Key Items through the party screen
+in the bag's mode for it, and anything else (a key item with only a bag use among them) by opening the bag on it.
 
 The Y button's shortcuts are saved in `ShortcutSave`, which has 36 slots. With the Exp. Share, the DexNav and the
 Version Key, 36 shortcuts can be registered at once (`include/system/shortcut_util.h`), so the slots are full. One more

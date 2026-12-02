@@ -1853,10 +1853,10 @@ docs/paperwhite2/design/dexnav.md ("As built").
 
 The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so far:
 
-- **Pages (2026-11-30; whole-page art and the loading screen 2026-12-01):** the touch screen is a watch of pages,
-  Home, DexNav and Party, each one picture of the whole screen drawn by the user with its own tab lit (the time, the
+- **Pages (2026-11-30; whole-page art and the loading screen 2026-12-01; Pocket 2026-12-01):** the touch screen is a
+  watch of pages, Home, DexNav, Party and Pocket, each one picture of the whole screen drawn by the user with its own tab lit (the time, the
   date and the season, time of day and weather icons of the Area tab's sheet over it; five tabs from the left: Map,
-  DexNav, Home (raised, in the middle), Party and a fifth, Map and the fifth with no page yet). Tapping a tab saves the page in `CGearSettings`' unused bytes (`page`; the DexNav page's
+  DexNav, Home (raised, in the middle), Party and Pocket, Map with no page yet). Tapping a tab saves the page in `CGearSettings`' unused bytes (`page`; the DexNav page's
   method in `dexnavMethod`), shows the loading screen over the next page's art and changes the touch screen to it
   without a wipe; the page comes back after battles, menus and saving, as the C-Gear did. The C-Gear's own startup (the
   power-on event) is always Home. Before the C-Gear is had the touch screen stays NoGear's. Design and limits:
@@ -1909,9 +1909,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     `paperwhite2_cgear_bars.c`, shared by Home's copy) follow the art's separators, the index-4 lines at x 59, 90,
     165 and 196: Map x 24-58, DexNav 59-90, Home 91-164 (y 167-191), Party 165-196, the fifth 197-231 (y 168-191; the
     outer ones from the slanted outer edges at the bar's middle). `CGearBars_GetTouchedPage` gives the tab's page
-    (`sTabPages`), -1 for Map and the fifth, which do nothing yet: no page, no loading screen, no sound (a refused
-    sound would suggest something is broken rather than not there yet). py-desmume: Map and the fifth change nothing
-    on Home, DexNav or Party; DexNav, Home and Party change pages from each. The DexNav and Party placeholders' tab
+    (`sTabPages`), -1 for Map, which does nothing yet: no page, no loading screen, no sound (a refused sound would
+    suggest something is broken rather than not there yet); the fifth is Pocket (below). py-desmume: Map and the fifth
+    (before Pocket) changed nothing on Home, DexNav or Party; DexNav, Home and Party change pages from each. The DexNav and Party placeholders' tab
     bars have the five tabs at the same separators (`cgear_templates.py placeholders` leaves `home_art.png`, the
     user's, alone now).
   - **Changing pages** (`CGearSwap`, `FieldSubscreen_ChangeCGearPage`): the page left reads the loading screen and the
@@ -1973,8 +1973,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     the game's colours; a slot whose Pokémon changed hides its icon and loads the new one in the next update; touching
     one opens its summary (`FIELD_APP_POKESTATUS` with `CGEAR_SUMMARY_SLOT_PARAM` plus the slot,
     `FieldAppCall_CreatePStatusParam`). The slots check the party every 30 frames (poison while walking). The real party
-    screen's and the bag's Medicine buttons are left out: the party screen is the blue marker on Home already, and the
-    bag opened on a pocket needs a new app param. The level is the party list's (`PaperWhite2_GetShownLevel`): a
+    screen's and the bag's Medicine buttons are left out: the party screen is the blue marker on Home already (the bag
+    can now open on a pocket or an item, Pocket below, if the button is wanted). The level is the party list's (`PaperWhite2_GetShownLevel`): a
     prestige level in the plates' gold and black (`CGEAR_GAME_PRESTIGE_COLOR`, `game_colours.png`'s 5 and 6, archive
     75's palette 0's 13 and 7).
   - **Party's blended slot frames (2026-12-01):** the frames are `party_panels.png`, on BG1 (free on Party) under the
@@ -2013,6 +2013,65 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     (`paperwhite2_cgear_dexnav_data.c`, `cgear_dexnav_names.h`), built again when the zone, the area, the season,
     the time of day or the weather changes (checked every 30 frames); icons load one a frame. A dust cloud's items
     aren't shown.
+  - **Pocket** (2026-12-01, `src/paperwhite2/ov084/paperwhite2_cgear_pocket.c`, the user's mockup of the day): the
+    bag's Free Space, every item in the bag's own order (its "All": by name, `BAG_ITEM_NAME_ORDER_INIT`, which
+    `include/app/bag_item_order.h` now holds for both), each item's icon on a hexagon of `pocket_marks.png`: the wide
+    one (64 by 32) with the count "×999" for an item the bag stacks, the short one (40 by 32) for a key item, a TM or an
+    HM. Up to three rows of as many as fit in the 240 pixels between the arrows, **edge to edge** (the user draws the
+    spacing inside the pieces), each row centred and the rows centred between the bars (`CGearPocket_LayOut`), all on
+    the 8 pixel grid since the hexagons are BG cells (BG1, blended over the grid as Party's frames are: BG1 the first
+    target, BG3 the second, 13 + 16 sixteenths); arrows page through more (each page laid out from its first item).
+    The icons are OBJs placed to the pixel, the art (the icon's upper-left 24 by 24) at the hexagon's (8, 4), one
+    loaded an update, the OBJ rows first (16) and BG rows 12-13 past them on the bezel's BG (as the DexNav's), items
+    with the same palette file sharing a row. The counts are printed into the art (its colours 1 and 2); a Repel's
+    count is the encounter save's steps left while one lasts (`repelSteps`, read every update, drawn only when it
+    changes): above 50 in the art's colours, at 50 or fewer in `game_colours.png`'s yellow and at 20 or fewer its red,
+    on the bezel's BG (BG row 3, the DexNav's balls' row). The Free Space and the counts are read again every 30
+    updates (a page change when items came or went, the counts' text otherwise); the page is made again after the bag,
+    the party screen or any app. The status icons are BG tiles as on DexNav (its OBJ rows are the icons').
+    - **A touch** (`CGearPocket_UseItem`, by the item's kind): a key item the Y button can register
+      (`ShortcutUtil_GetItemShortcut`) starts its shortcut exactly as Y does with one registered: the direct call's
+      event (`EventShortcutCallDirect_Callback`), which takes the shortcut from `ShortcutMenuWork`'s new
+      `paperWhite2Shortcut`, with its own checks and "can't use it here" messages (the Bicycle, the Super Rod, the
+      Dowsing MCHN, the Town Map, the Xtransceiver, the Medal Box, the Pal Pad, the Gracidea, the DNA Splicers, the
+      Reveal Glass, the Exp. Share, the DexNav, the Version Key); a Repel is used as the bag uses it (its steps set, the
+      item taken, "<player> used the Repel!" or "The effects of the last Repel are still lingering." from global scripts
+      10146 and 10147); the Escape Rope and Honey take one and run their common events where the player may
+      (`PlayerActionPerms` 3 and 4, as the bag's), else the field's "There's a time and place" (script 0x7d6); an item
+      with a field use outside the Key Items (the bag shows Use only for those: medicine, berries, vitamins, TMs and
+      HMs, evolution stones) opens the party screen in the bag's mode for it, 6 for a TM or HM, 16 for an evolution
+      item, 5 otherwise (`PAPERWHITE2_POKELIST_USE_ITEM_PARAM` plus the item, `FieldAppCall_CreatePokeListParam`), and
+      everything after it that would go back to the bag goes back to the field (`FieldAppCallWork`'s `pocketItemUse`:
+      the party's results 0, 3 and 10, the evolution demo's); anything else (Poké Balls, held items, mail, the Light
+      Stone...) opens the bag on it. Where the bag can't be used (the Black Tower and White Treehollow) such a touch
+      plays the refused sound; in the Union Room and zones 150-151 (the bag's other modes) every non-key item opens the
+      bag, which says what can't be used.
+    - **The bag on an item** (`PAPERWHITE2_BAG_ITEM_PARAM` plus the item, `FieldAppCall_CreateBagParam`):
+      `BagProcessData`'s new `openItem`; the bag opens on the Free Space with every item shown when the item is there
+      (else its own pocket) and `ItemMenu_PaperWhite2_ShowOpenItem` puts the cursor on it, the list scrolled as far as
+      it can to show it. The bag button opens the bag on the Free Space (the existing pocket param,
+      `BAG_POCKET_FREE_SPACE`). The bag's normal opening (no param) is unchanged.
+    - **Where it lives:** overlay 82 had 0xa40 bytes left under the slot's top, too few for a third page, so Pocket is
+      overlay 84, the beacon view's, which the hack can't reach (the C-Gear's log is gone, `design/entralink.md`):
+      its four files are a shell under `PAPERWHITE2` (`beacon_view.c` keeps five empty entry points; the others build
+      nothing). Overlays 82 and 84 never load together, so overlay 84 has its own copies of the pages' host and bars
+      (`paperwhite2_cgear_pocket_pages.c`, `paperwhite2_cgear_pocket_bars.c`, the same source under the names
+      `CGEAR_PAGES_POCKET` gives them, as Home's bars are), and `FieldSubscreen` loads it for the Pocket page
+      (`OVERLAY_CGEAR_POCKET`). Overlay 84 is 0x3120 from overlay 83's end, under overlay 79's 0x4220 (now the
+      slot's top: the beacon view had been it), so the arena gained 0xe0 overall (overlay 12 +0xc0, overlay 36 +0x60,
+      the slot 0x200 lower).
+    - **Proof (py-desmume, the save copy, items put in the Free Space in RAM):** 1 item (one row at y 80), 7 (two
+      rows at 64 and 96), 10 and 12 (three rows), 52 (five pages), 18 key items with their own palettes (16 OBJ rows
+      and 2 BG icons); each kind touched: the Bicycle (rides), the Town Map (opens), the Exp. Share (turned off, its
+      message), a Repel (message, 5 to 4, its steps shown), Honey (taken, Sweet Scent: "nothing here"), the Escape
+      Rope in a town ("time and place", not taken), a Potion (the party screen, HP 53 to 73, back to the field with
+      the count one less), a TM (the party's teach mode), an evolution stone (its mode, "UNABLE!"), a Poké Ball and
+      the bag button (the bag on the Free Space, the cursor on the ball); the Repel's steps 100 white, 45 and 22
+      yellow, 21 to 20 red as the player walks, the count back when it wore off; icons frame by frame while paging
+      fast and slowly (562 frames, 0 OBJs whose characters or colours changed while shown; the BG icons' cells and
+      colours never mismatched); changes Home, Party and DexNav to and from Pocket, every frame: the bezel and the
+      status bar never change (top screen held 6-9 frames, as the other pages). Screenshots
+      `c-gear-templates/screenshots/pocket_*.png`.
   - **No wireless left on the C-Gear:** in the hack's build the beacons' colors and notices, the call and intrusion
     alerts (`CGearSw_SetAlert`, `ShowAlert`, `UpdateAlert`, `UpdateIntrudeAlert`, `UpdateCallAlert`, `UpdateNotices`,
     `IsCalled`), the communication's darkening (`SetCommDark`, `ClearCommDark`), the sleep callbacks, the touch lock

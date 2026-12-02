@@ -115,6 +115,9 @@ HACK_SCRIPTS = {
            "at the hub (`SCRID_ENTRALINK_RUN_ENEMY`, src/paperwhite2/ov012/paperwhite2_entralink_run.c)",
     10201: "The debug menu that START opens in the field (`SCRID_PAPERWHITE2_DEBUG_MENU`, src/ov036/fieldmap_event.c), "
            "with its submenus as labeled blocks, under PAPERWHITE2_DEBUG_MENU",
+    10146: "A Repel used from the C-Gear's Pocket page: the player used the item 0x8000 (`SCRID_CGEAR_REPEL_USED`, "
+           "include/paperwhite2/cgear_event.h)",
+    10147: "A Repel touched on the C-Gear's Pocket page while one lasts (`SCRID_CGEAR_REPEL_LINGERS`)",
     10851: "The user's: the Pokémon Center lottery girl's daily gift, a random item by chance tiers "
            "(`EVENT_FLAG_DAILY_0x0af0`), from the Centers' events",
     10852: "The user's: the seasonal NPC spawns, a map script that hides flags 500-599's NPCs and shows a random few of "
