@@ -89,14 +89,14 @@ enum {
     CGEAR_ART_GRID,
     CGEAR_ART_DEXNAV_MARKS,
     CGEAR_ART_GAME_COLOURS,
-    // Party's slot frames, under its art and blended over the grid (after the others, so that their numbers stay)
-    CGEAR_ART_PARTY_PANELS,
+    // Party's slot frame, put at each slot with a Pokémon, under its art and blended over the grid (after the others,
+    // so that their numbers stay)
+    CGEAR_ART_PARTY_SLOT,
     // Home's rings and vignette merged into one layer, with the C-Gear on and off (the tool makes them from the
     // C-Gear's own graphics, tools/paperwhite2/cgear_pages_rings.py): five palettes, one for each panel's cells
     CGEAR_ART_RINGS_ON,
     CGEAR_ART_RINGS_OFF,
-    // The Pocket page's whole picture, and its marks: the two hexagons (blended over the grid), the arrows and the bag
-    // button
+    // The Pocket page's whole picture, and its marks: the two hexagons (blended over the grid) and the arrows
     CGEAR_ART_POCKET,
     CGEAR_ART_POCKET_MARKS,
     CGEAR_ART_COUNT,
@@ -138,7 +138,7 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 //   and the game's own colours (HP bars, a prestige level); the loading screen while the pages change;
 // - the art's BG (BG2, screen 0x6800, priority 1): the page's art with its text drawn in, on Home above the picture;
 // - BG1 (screen 0x7800): Home's background picture (its characters from 0x4000, priority 2, blended over BG3), the
-//   DexNav's cursor, Party's slot frames (party_panels.png, blended over the grid);
+//   DexNav's cursor, Party's slot frames (party_slot.png at each slot with a Pokémon, blended over the grid);
 // - BG3 (screen 0x6000): Home's rings and vignette merged into one layer, the pages' grid.
 #define CGEAR_BG_BEZEL 4
 #define CGEAR_BG_LAYER 5
@@ -152,8 +152,8 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 // while it loads. Home has the bezel's and the merged rings' characters in the C-Gear's sheet's place
 // (CGEAR_HOME_SHEET_TILES), its art and its canvases up to 512, the picture from 512 (loaded when Home shows). The
 // pages have their art from the bezel's end and their own characters up to the change's, whose clock (and the DexNav's
-// status icons) are theirs too: the same pictures in the same places. Party's art and its slot frames share Party's
-// budget (200)
+// status icons) are theirs too: the same pictures in the same places. Party's art and its slot piece share Party's
+// budget (200; the slot's 65 is all of its 13 by 5 cells)
 #define CGEAR_BEZEL_TILES 40
 #define CGEAR_CHARS_MAX 768
 #define CGEAR_LOADING_TILES_MAX 32
@@ -166,8 +166,8 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 #define CGEAR_HOME_ART_TILES_MAX 181
 #define CGEAR_PAGE_ART_FIRST_CHAR CGEAR_BEZEL_TILES
 #define CGEAR_DEXNAV_ART_TILES_MAX 296
-#define CGEAR_PARTY_ART_TILES_MAX 104
-#define CGEAR_PARTY_PANELS_TILES_MAX 96
+#define CGEAR_PARTY_ART_TILES_MAX 135
+#define CGEAR_PARTY_SLOT_TILES_MAX 65
 #define CGEAR_POCKET_ART_TILES_MAX 296
 #define CGEAR_POCKET_MARKS_TILES_MAX 96
 

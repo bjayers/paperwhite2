@@ -2,6 +2,35 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-01: C-Gear pages: the user's art in, Party's frame a piece a slot, Pocket's pockets' bar (ROM session)
+
+- **Installed (the user's `C-Gear-*.png`):** `home_art.png` 59 of 181 tiles, `dexnav_art.png` 84 of 296,
+  `party_art.png` 71 of 135 with `party_slot.png` 7 of 65 (78 of Party's 200), `pocket_art.png` 119 of 296 (the
+  21:12 version, without the bezel guide), `map_art.png` 74 (stored for the Map page: checked by `cgear_pages.py
+  tiles`, listed for the editor, not packed). One palette each, 0 clear. Art member version 6.
+- **Party:** the user's one hexagon (x 25-126, y 33-70) is cut out into `party_slot.png` (the slot, 104x40 at 24, 32)
+  and removed from `party_art.png`; the page puts it at each slot that has a Pokémon (`CGearParty_PutFrames`), so
+  empty slots show only the grid. `party_panels.png` is gone; budgets 135 + 65.
+- **Pocket:** the art's bar at y 144-167 holds the six pockets' buttons, Items, Medicine, TMs & HMs, Berries, Key
+  Items, Free Space (`sPocketButtonEdges` 24, 67, 96, 127, 158, 188, 232: halfway between the icons, no separators in
+  the art); each opens the bag on its pocket. The placeholder bag button and its piece are gone (`pocket_marks.png`
+  120x32). The rows are centred between the status bar and that bar, the spare row above: three at y 40/72/104, two
+  56/88, one 72.
+- **Loading:** the first `C-Gear-Load.png` was 205 tiles against 32 (design/cgear.md, "The loading screen's
+  budget": 38 at most as things are; 158 with Party's art budget cut to 80; 128 more from the hidden BGs' screens,
+  unproved); the user redrew it (8 px grid, smaller spinner): 24 of 32, installed as `loading.png`. It is opaque
+  over both bars, so during a change the time, the date and the tab bar are hidden and the status icons show on a
+  dark plate of the next page's bar (`art_loading.png`); the bezel never changes.
+- **Proof (py-desmume, a copy of the save):** Home, DexNav (none chosen and one chosen), Party with 6 and with 3 (no
+  frames past the third), Pocket with two and three rows (40/72/104, all above the bar), each of the six buttons
+  opened the bag on its pocket, a Party slot opened its summary; 12 changes (every ordered pair of the four pages): 0
+  bezel and 0 status bar pixels changed on any frame, top screen held 6-10 frames. Screenshots
+  `c-gear-templates/screenshots/art_*.png`. Build: no warnings, `verify_dsi_rom` intact, the arena 0x3d40 (overlay
+  82 0x3a40, 84 0x3080).
+- **Next:** whether the loading screen's bars should be clear (to keep the time, date and lit tab through a
+  change), `pocket_marks.png` (the hexagons and arrows), `dexnav_marks.png` (the star being drawn). The DexNav's info bar text
+  is the art's colour 1 (white) on its light grey bar: low contrast, the user's call.
+
 ## 2026-12-01: C-Gear pages: Pocket, the fifth tab, and the bag opened on an item (ROM session)
 
 - **Built (the user's mockup):** the fifth tab (x 197-231) opens **Pocket**: the bag's Free Space in the bag's own

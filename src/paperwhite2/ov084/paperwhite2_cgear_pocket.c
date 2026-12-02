@@ -45,15 +45,19 @@
 // short one for a key item, a TM or an HM. Up to three rows of as many as fit, each row centred and the rows centred
 // in the area between the bars, the hexagons edge to edge (their padding is drawn inside them); arrows page through
 // more. A Repel's count is its steps left while one lasts, in the game's yellow at 50 or fewer and red at 20 or fewer.
-// Touching an item uses it by its kind (PaperWhite2_CGearEvent_UseItem); the bag button opens the bag on the Free
-// Space. See include/paperwhite2/cgear_pages.h
+// Touching an item uses it by its kind (PaperWhite2_CGearEvent_UseItem); the art's bar of the bag's pockets opens the
+// bag on the pocket touched. See include/paperwhite2/cgear_pages.h
 
-// The items' area between the bars (tiles) and its rows: the hexagons 4 tiles high, edge to edge, each row centred
-// across and the rows down, to the 8 pixel grid (the hexagons are BG cells)
+// The bar of the bag's pockets' buttons in the art (tiles), above the tab bar
+#define POCKET_BAR_Y 18
+#define POCKET_BAR_HEIGHT 3
+// The items' area between the status bar and the pockets' bar (tiles) and its rows: the hexagons 4 tiles high, edge to
+// edge, each row centred across and the rows down, to the 8 pixel grid (the hexagons are BG cells); an odd spare row
+// goes above, where the art's status bar is taller than its 3 tiles
 #define AREA_LEFT 1
 #define AREA_WIDTH 30
 #define AREA_TOP (CGEAR_STATUS_BAR_Y + CGEAR_BAR_HEIGHT)
-#define AREA_HEIGHT (CGEAR_TAB_BAR_Y - AREA_TOP)
+#define AREA_HEIGHT (POCKET_BAR_Y - AREA_TOP)
 #define ROW_COUNT 3
 #define HEX_HEIGHT 4
 #define WIDE_WIDTH 8
@@ -65,19 +69,17 @@
 #define STEPS_MAX 3
 
 // pocket_marks.png (tiles): the wide hexagon 8 by 4 at 0, 0, the short one 5 by 4 at 8, 0, the arrows 1 by 2 at 13, 0
-// and 14, 0, the bag button 4 by 3 at 16, 0
+// and 14, 0
 #define MARK_WIDE_X 0
 #define MARK_SHORT_X 8
 #define MARK_ARROW_LEFT_X 13
 #define MARK_ARROW_RIGHT_X 14
-#define MARK_BAG_X 16
-#define BAG_WIDTH 4
-#define BAG_HEIGHT 3
 
-// The bag button's place (tiles), on the bezel's BG: the bottom right of the items' area, above the tab bar, under the
-// third row. Move it with the art
-#define BAG_BUTTON_X 26
-#define BAG_BUTTON_Y 18
+// The pockets' buttons in the art's bar, from the left in the bag's order (BAG_POCKET_ITEMS to BAG_POCKET_FREE_SPACE):
+// Items, Medicine, TMs & HMs, Berries, Key Items, Free Space. Their edges (pixels) are halfway between the art's icons
+// (their middles at x 52, 81, 111, 143, 173 and 203), the outer ones where the bar's slanted ends are at its middle
+#define POCKET_BUTTON_COUNT (BAG_POCKET_FREE_SPACE + 1)
+static const u8 sPocketButtonEdges[POCKET_BUTTON_COUNT + 1] = { 24, 67, 96, 127, 158, 188, 232 };
 
 // The arrows' cells on the bezel's BG, at the screen's edges, and their touch areas (pixels)
 #define ARROW_Y 10
@@ -129,8 +131,8 @@
 enum {
     TOUCH_ARROW_LEFT,
     TOUCH_ARROW_RIGHT,
-    TOUCH_BAG,
-    TOUCH_SLOT,
+    TOUCH_POCKET,
+    TOUCH_SLOT = TOUCH_POCKET + POCKET_BUTTON_COUNT,
     TOUCH_COUNT = TOUCH_SLOT + SLOT_MAX,
 };
 
@@ -285,7 +287,7 @@ static u32 CGearPocket_LayOut(CGearPocket *pocket, u32 first, CGearPocketSlot *s
     if (slots == NULL) {
         return index - first;
     }
-    top = AREA_TOP + (AREA_HEIGHT - rows * HEX_HEIGHT) / 2;
+    top = AREA_TOP + (AREA_HEIGHT - rows * HEX_HEIGHT + 1) / 2;
     for (r = 0; r < rows; r++) {
         x = AREA_LEFT + (AREA_WIDTH - rowWidths[r]) / 2;
         for (i = rowStarts[r]; i < rowStarts[r + 1]; i++) {
@@ -569,7 +571,10 @@ static int CGearPocket_GetTouched(CGearPocket *pocket) {
         rects[TOUCH_ARROW_LEFT].top = TOUCH_RECT_SKIP;
         rects[TOUCH_ARROW_RIGHT].top = TOUCH_RECT_SKIP;
     }
-    CGearPocket_SetTouchRect(&rects[TOUCH_BAG], BAG_BUTTON_X * 8, BAG_BUTTON_Y * 8, BAG_WIDTH * 8, BAG_HEIGHT * 8);
+    for (i = 0; i < POCKET_BUTTON_COUNT; i++) {
+        CGearPocket_SetTouchRect(&rects[TOUCH_POCKET + i], sPocketButtonEdges[i], POCKET_BAR_Y * 8,
+                                 sPocketButtonEdges[i + 1] - sPocketButtonEdges[i], POCKET_BAR_HEIGHT * 8);
+    }
     for (i = 0; i < SLOT_MAX; i++) {
         const CGearPocketSlot *slot = &pocket->slots[i];
 
@@ -595,9 +600,9 @@ static BOOL CGearPocket_Touch(CGearPocket *pocket, CGearPageRequest *request) {
                                          pocket->pageCount);
         return FALSE;
     }
-    if (touched == TOUCH_BAG) {
+    if (touched < TOUCH_SLOT) {
         request->appId = FIELD_APP_BAG;
-        request->appParam = BAG_POCKET_FREE_SPACE;
+        request->appParam = BAG_POCKET_ITEMS + touched - TOUCH_POCKET;
         return TRUE;
     }
     request->appId = CGEAR_REQUEST_ITEM;
@@ -739,7 +744,7 @@ CGearPocket *CGearPocket_Create(CGearPageContext *context) {
     pocket->bag = GameData_GetBag(context->gameData);
     pocket->encount = SaveControl_GetEncountSave(GameData_GetSaveControl(context->gameData));
 
-    // The marks: the hexagons on the BG under the art, the arrows and the bag button on the bezel's BG
+    // The marks: the hexagons on the BG under the art, the arrows on the bezel's BG
     pocket->marks = CGearArt_Read(context->arc, CGEAR_ART_POCKET_MARKS, context->heapId);
     pocket->marksChar = CGearPage_AllocChars(context, pocket->marks->tileCount - 1);
     CGearArt_LoadTiles(pocket->marks, CGEAR_BG_LAYER, pocket->marksChar);
@@ -747,8 +752,6 @@ CGearPocket *CGearPocket_Create(CGearPageContext *context) {
     CGearTheme_Apply(pocket->marks->colours, pocket->marks->paletteCount, context->theme);
     GFL_BGSysUploadStdPalette(CGEAR_BG_LAYER, pocket->marks->colours, CGEAR_PALETTE_SIZE,
                               CGEAR_PAGE_ROW_MARKS * CGEAR_PALETTE_SIZE);
-    CGearArt_Put(pocket->marks, CGEAR_BG_BEZEL, pocket->marksChar, CGEAR_PAGE_ROW_MARKS, BAG_BUTTON_X, BAG_BUTTON_Y,
-                 MARK_BAG_X, 0, BAG_WIDTH, BAG_HEIGHT);
     gameColours = CGearArt_Read(context->arc, CGEAR_ART_GAME_COLOURS, HEAPID_TAIL(context->heapId));
     GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, gameColours->colours, CGEAR_PALETTE_SIZE,
                               CGEAR_PAGE_ROW_POCKET_GAME * CGEAR_PALETTE_SIZE);

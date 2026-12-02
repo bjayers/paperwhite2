@@ -1853,7 +1853,8 @@ docs/paperwhite2/design/dexnav.md ("As built").
 
 The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so far:
 
-- **Pages (2026-11-30; whole-page art and the loading screen 2026-12-01; Pocket 2026-12-01):** the touch screen is a
+- **Pages (2026-11-30; whole-page art and the loading screen 2026-12-01; Pocket 2026-12-01; the user's art
+  2026-12-01):** the touch screen is a
   watch of pages, Home, DexNav, Party and Pocket, each one picture of the whole screen drawn by the user with its own tab lit (the time, the
   date and the season, time of day and weather icons of the Area tab's sheet over it; five tabs from the left: Map,
   DexNav, Home (raised, in the middle), Party and Pocket, Map with no page yet). Tapping a tab saves the page in `CGearSettings`' unused bytes (`page`; the DexNav page's
@@ -1867,8 +1868,10 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     so the pages cost the DS arena nothing up to that slot's size. `FieldSubscreen_GetCGear` is NULL on the other
     pages. A new overlay isn't possible (Memory, above).
   - **The art** (`include/paperwhite2/cgear_bars.h`, `src/paperwhite2/ov082/paperwhite2_cgear_bars.c`): one member of
-    the C-Gear's archive (`tools/paperwhite2/cgear_pages.py`, version 3): each page's whole picture (`home_art.png`,
-    `dexnav_art.png`, `party_art.png`; Party's slot frames a layer of their own, `party_panels.png`), `loading.png`, the grid, the DexNav's marks and the game's own colours, each
+    the C-Gear's archive (`tools/paperwhite2/cgear_pages.py`, version 6): each page's whole picture (`home_art.png`,
+    `dexnav_art.png`, `party_art.png`, `pocket_art.png`: the user's since 2026-12-01; Party's slot frame a piece of
+    its own, `party_slot.png`), `loading.png`, the grid, the DexNav's and Pocket's marks and the game's own colours
+    (`map_art.png`, the Map tab's, is checked and listed but not packed until Map has a page), each
     up to its palettes (blocks of 16 in the PNG, each tile in one; the page arts 4, the loading screen 2) and its
     budget of different tiles (flips and the same pattern in another palette once), read one piece at a time
     (`CGearArt_Read`). Every palette's **13-15 are the theme's**: the bezel's colours 1, 2 and 8 as the skin and the
@@ -1967,7 +1970,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     saved at one moves to a free place; the yellow marker's first place is the middle. Home's palettes go through its
     palette fade, which the VBlank that shows it sends whole (the art's rows 4-7 and the merged rings' 8-12 with the
     C-Gear's, `startColours`); an event darkens the art with the rings (rows 1-12).
-  - **Party** (`paperwhite2_cgear_party.c`): six slots (the frames `party_panels.png`'s, below), each the Pokémon's icon (its own
+  - **Party** (`paperwhite2_cgear_party.c`): six slots (each with a Pokémon framed by `party_slot.png`, below), each the Pokémon's icon (its own
     colours, both frames, animated, its art centred), nickname, level, HP bar and HP after the mockup in the small font;
     the nickname and the line (level, HP) printed into the art, the HP bar and a prestige level on the bezel's BG in
     the game's colours; a slot whose Pokémon changed hides its icon and loads the new one in the next update; touching
@@ -1977,7 +1980,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     can now open on a pocket or an item, Pocket below, if the button is wanted). The level is the party list's (`PaperWhite2_GetShownLevel`): a
     prestige level in the plates' gold and black (`CGEAR_GAME_PRESTIGE_COLOR`, `game_colours.png`'s 5 and 6, archive
     75's palette 0's 13 and 7).
-  - **Party's blended slot frames (2026-12-01):** the frames are `party_panels.png`, on BG1 (free on Party) under the
+  - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
+    (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
+    none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the
     art, blended over the grid as the summary screen's panels are (`p_sta_sys.c`: the panels' BG the first target
     over the grid, 13/16 plus 16/16, which adds them): BG1 the first target, BG3 the second, `PANEL_EVA`/`PANEL_EVB`
     (13, 16) in `paperwhite2_cgear_pages.c`. The bars (`party_art.png`) and the text printed into it (BG2), the HP
@@ -1986,7 +1991,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     and 2 (`CGearCanvas`'s own row, `CGEAR_ROW_ART`). The frames' characters follow the art's
     (`CGearPages_LoadPanels`, at the page's start, where nothing shown reads them) and their colours go in BG rows
     8-11 (`CGEAR_PAGE_ROW_PANELS`: the status icons' on DexNav, OBJs on Party); the art and the frames share Party's
-    200 tiles, 104 and 96 (`CGEAR_PARTY_ART_TILES_MAX`, `CGEAR_PARTY_PANELS_TILES_MAX`). The blend is set with the
+    200 tiles, 135 and 65 (`CGEAR_PARTY_ART_TILES_MAX`, `CGEAR_PARTY_SLOT_TILES_MAX`: 65 is all of the slot's 13 by
+    5 cells, so the slot can't be over). The blend is set with the
     rest in the VBlank that shows the page (`CGearPages_SetBlend`), given back after the event darkening, and turned
     off by the loading screen's VBlank, which also hides BG1 (swap.py: the blend and the layers change in the same
     frame, both ways); Home sets its picture's own, DexNav none.
@@ -2018,7 +2024,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     `include/app/bag_item_order.h` now holds for both), each item's icon on a hexagon of `pocket_marks.png`: the wide
     one (64 by 32) with the count "×999" for an item the bag stacks, the short one (40 by 32) for a key item, a TM or an
     HM. Up to three rows of as many as fit in the 240 pixels between the arrows, **edge to edge** (the user draws the
-    spacing inside the pieces), each row centred and the rows centred between the bars (`CGearPocket_LayOut`), all on
+    spacing inside the pieces), each row centred and the rows centred between the status bar and the art's bar of the
+    bag's pockets (y 144-167; an odd spare row above, under the art's status bar, which reaches y 25: three rows at y
+    40, 72 and 104, two at 56 and 88, one at 72; `CGearPocket_LayOut`), all on
     the 8 pixel grid since the hexagons are BG cells (BG1, blended over the grid as Party's frames are: BG1 the first
     target, BG3 the second, 13 + 16 sixteenths); arrows page through more (each page laid out from its first item).
     The icons are OBJs placed to the pixel, the art (the icon's upper-left 24 by 24) at the hexagon's (8, 4), one
@@ -2049,8 +2057,14 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     - **The bag on an item** (`PAPERWHITE2_BAG_ITEM_PARAM` plus the item, `FieldAppCall_CreateBagParam`):
       `BagProcessData`'s new `openItem`; the bag opens on the Free Space with every item shown when the item is there
       (else its own pocket) and `ItemMenu_PaperWhite2_ShowOpenItem` puts the cursor on it, the list scrolled as far as
-      it can to show it. The bag button opens the bag on the Free Space (the existing pocket param,
-      `BAG_POCKET_FREE_SPACE`). The bag's normal opening (no param) is unchanged.
+      it can to show it. The bag's normal opening (no param) is unchanged.
+    - **The pockets' bar (the user's art, 2026-12-01):** `pocket_art.png` has a bar at y 144-167 with the bag's six
+      pockets' icons (Items, Medicine, TMs & HMs, Berries, Key Items, Free Space) and no separators: their touch
+      areas' edges are halfway between the icons' middles (x 52, 81, 111, 143, 173, 203), the outer ones at the bar's
+      slanted ends at its middle (`sPocketButtonEdges`: 24, 67, 96, 127, 158, 188, 232); each opens the bag on its
+      pocket (the existing pocket param, `BAG_POCKET_ITEMS` to `BAG_POCKET_FREE_SPACE`, in the bag's order). The
+      placeholder bag button (its piece in `pocket_marks.png`, now 120 by 32, and its touch area) is gone.
+      py-desmume: each of the six opened the bag on its pocket (the bag's pocket name read on the screen).
     - **Where it lives:** overlay 82 had 0xa40 bytes left under the slot's top, too few for a third page, so Pocket is
       overlay 84, the beacon view's, which the hack can't reach (the C-Gear's log is gone, `design/entralink.md`):
       its four files are a shell under `PAPERWHITE2` (`beacon_view.c` keeps five empty entry points; the others build

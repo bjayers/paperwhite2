@@ -51,7 +51,7 @@
 // How much the screen darkens while an event runs
 #define DARK_BRIGHTNESS (-6)
 
-// Party's slot frames (party_panels.png, on CGEAR_BG_LAYER) blended over the grid as the summary screen's panels are
+// Party's slot frames (party_slot.png at each slot with a Pokémon, on CGEAR_BG_LAYER) blended over the grid as the summary screen's panels are
 // (p_sta_sys.c): PANEL_EVA sixteenths of the frames plus PANEL_EVB of the grid, 13 and 16 there, which adds the two
 // (the sum is held at white). The bars, the text and the HP bars (the art's and the bezel's BGs) and the icons (OBJs)
 // aren't the blend's first target, so they stay solid. 10 and 6 make it a true mix
@@ -217,20 +217,23 @@ static void CGearPages_LoadBezelColours(CGearPages *pages, ArcTool *arc) {
                               CGEAR_ROW_BEZEL * CGEAR_PALETTE_SIZE);
 }
 
-// Party's slot frames on CGEAR_BG_LAYER, under the art: their characters after the art's; their colours
-// (CGEAR_PAGE_ROW_PANELS) go with the art's when the page shows (CGearPages_Show)
+#ifndef CGEAR_PAGES_POCKET
+// Party's slot frames on CGEAR_BG_LAYER, under the art, at each slot with a Pokémon: the frame's characters after the
+// art's; its colours (CGEAR_PAGE_ROW_PANELS) go with the art's when the page shows (CGearPages_Show)
 static void CGearPages_LoadPanels(CGearPages *pages) {
     CGearPageContext *context = &pages->context;
-    CGearArtPiece *panels = CGearArt_Read(context->arc, CGEAR_ART_PARTY_PANELS, HEAPID_TAIL(context->heapId));
+    CGearArtPiece *panels = CGearArt_Read(context->arc, CGEAR_ART_PARTY_SLOT, HEAPID_TAIL(context->heapId));
     u32 firstChar = CGearPage_AllocChars(context, panels->tileCount - 1);
 
     CGearArt_LoadTiles(panels, CGEAR_BG_LAYER, firstChar);
     CGearArt_GetColours(panels, pages->panelColours, context->theme);
     DC_FlushRange(pages->panelColours, sizeof(pages->panelColours));
     pages->panelPalettes = panels->paletteCount;
-    CGearArt_Put(panels, CGEAR_BG_LAYER, firstChar, CGEAR_PAGE_ROW_PANELS, 0, 0, 0, 0, panels->width, panels->height);
+    // Paper White 2: one frame a slot, not a whole layer (the user's art, 2026-12-01): empty slots show none
+    CGearParty_PutFrames(context, panels, firstChar, CGEAR_PAGE_ROW_PANELS);
     GFL_HeapFree(panels);
 }
+#endif
 
 // The BGs, the bezel, the page's art and the grid
 static void CGearPages_InitBG(CGearPages *pages) {
@@ -263,9 +266,11 @@ static void CGearPages_InitBG(CGearPages *pages) {
     CGearArt_Put(pages->art, CGEAR_BG_ART, CGEAR_PAGE_ART_FIRST_CHAR, CGEAR_ROW_ART, 0, 0, 0, 0, pages->art->width,
                  pages->art->height);
     context->nextChar = CGEAR_PAGE_ART_FIRST_CHAR + pages->art->tileCount - 1;
+#ifndef CGEAR_PAGES_POCKET
     if (pages->shown == CGEAR_PAGE_PARTY) {
         CGearPages_LoadPanels(pages);
     }
+#endif
 
     // The grid, the whole BG
     grid = CGearArt_Read(arc, CGEAR_ART_GRID, HEAPID_TAIL(context->heapId));

@@ -6,7 +6,8 @@ pixels, as the C files have them (src/paperwhite2/ov082/paperwhite2_cgear_*.c, s
 include/paperwhite2/cgear_bars.h); res/paperwhite2/cgear/README.md describes each file.
 
     cgear_templates.py templates      # res/paperwhite2/cgear/templates/: the pages, the loading screen, the bezel
-    cgear_templates.py placeholders   # rewrites the placeholder art in res/paperwhite2/cgear/ (overwrites the art!)
+    cgear_templates.py placeholders   # rewrites the placeholder art in res/paperwhite2/cgear/: the grid and the
+                                      # marks (the pages' art and the loading screen are the user's and stay)
 
 A page's template is 256 by 192, the page as the touch screen shows it: the 8 by 8 tile grid, the bezel's opaque area
 (res/graphics/c_gear/09.nscr, which every page keeps on top) in dark grey, and each region boxed in its layer's
@@ -82,18 +83,24 @@ DEXNAV = [
     (21, GAME, 176, 148, 16, 16, "the star after the last method (x 176 with four; 56, 96 or 136 with fewer)"),
 ]
 # Pocket's example layout, as the page lays out the mockup's 12 items (pocket.c's CGearPocket_LayOut): three rows of
-# hexagons edge to edge, each row centred to the 8 pixel grid, the rows centred between the bars; (x, wide) a row
-POCKET_ROWS = [(48, [(8, True), (72, True), (136, True), (200, False)]), (80, [(32, True), (96, True), (160, True)]),
-               (112, [(16, False), (56, False), (96, False), (136, False), (176, True)])]
+# hexagons edge to edge, each row centred to the 8 pixel grid, the rows centred between the status bar and the bag's
+# pocket buttons (an odd spare row above); (x, wide) a row
+POCKET_ROWS = [(40, [(8, True), (72, True), (136, True), (200, False)]), (72, [(32, True), (96, True), (160, True)]),
+               (104, [(16, False), (56, False), (96, False), (136, False), (176, True)])]
 POCKET = [
     (10, GAME, 80, 0, 96, 24, "the status icons' cells (season, time of day, weather at x 80, 112, 144, y 4, 32 by 16)"),
-    (11, FRAME, 0, 24, 256, 144, "the items' area, y 24-167: up to 3 rows of hexagons, 32 high, edge to edge, each "
-     "row centred, the rows centred down (3 rows at y 48, 80, 112; 2 at 64, 96; 1 at 80)"),
+    (11, FRAME, 0, 24, 256, 120, "the items' area, y 24-143: up to 3 rows of hexagons, 32 high, edge to edge, each "
+     "row centred, the rows centred down, an odd spare row above (3 rows at y 40, 72, 104; 2 at 56, 88; 1 at 72)"),
     (17, GAME, 0, 80, 8, 16, "left arrow (pocket_marks.png), with more than one page"),
     (18, GAME, 248, 80, 8, 16, "right arrow"),
-    (19, TOUCH, 208, 144, 32, 24, "the bag button (pocket_marks.png's, on the bezel's BG): opens the bag on the Free "
-     "Space; BAG_BUTTON_X and BAG_BUTTON_Y in paperwhite2_cgear_pocket.c"),
 ]
+# The bag's pockets' buttons, y 144-167, from the left (POCKET_BUTTON_EDGES in paperwhite2_cgear_pocket.c): each opens
+# the bag on its pocket; their edges halfway between the art's icons, the outer ones at the bar's slanted ends
+POCKET_BUTTON_EDGES = [24, 67, 96, 127, 158, 188, 232]
+for k, title in enumerate(("Items", "Medicine", "TMs & HMs", "Berries", "Key Items", "Free Space")):
+    left, right = POCKET_BUTTON_EDGES[k], POCKET_BUTTON_EDGES[k + 1]
+    POCKET.append((19 + k, TOUCH, left, 144, right - left, 24,
+                   f"the {title} button, x {left}-{right - 1}, y 144-167: opens the bag on {title}"))
 for r, (hy, row) in enumerate(POCKET_ROWS):
     for k, (hx, wide) in enumerate(row):
         first = r == 0 and k == 0
@@ -118,7 +125,8 @@ for i, (sx, sy) in enumerate((x, y) for y in SLOT_Y for x in SLOT_X):
     first = i == 0
     PARTY += [
         (13 if first else 0, FRAME, sx, sy, 104, 40, "a slot (104 by 40, at x 24 and 128, y 32, 72 and 112): its "
-         "frame is party_panels.png's, blended over the grid; the whole slot is its touch area"),
+         "frame is party_slot.png, blended over the grid, only where the party has a Pokemon; the whole slot is its "
+         "touch area"),
         (14 if first else 0, OBJ, sx + 6, sy - 3, 32, 32, "the Pokemon's icon, its art centred at the slot's (22, 13)"),
         (15 if first else 0, TEXT, sx + 40, sy, 64, 24, "the nickname's canvas: from the slot's (41, 7)"),
         (16 if first else 0, TEXT, sx + 16, sy + 24, 80, 16, "the line's canvas: Lv. from the slot's (16, 27), the HP "
@@ -174,83 +182,11 @@ def band(mask, top, height, color_of):
 
 # The default skin's theme colors (the bezel's 1, 2 and 8: 04.pal's row 0), which the placeholders' slots 13-15 show
 THEME = [(32, 115, 180), (16, 98, 164), (8, 74, 148)]
-# The text's letters and shadow, colors 1 and 2 of every page's palette
-TEXT_COLORS = [(248, 248, 248), (16, 16, 24)]
-# The tabs' tones from the left (Map, DexNav, Home, Party, Pocket): yellow, cyan, magenta, green, grey, the
-# not-shown tabs at 5/8 of them; their edges, the user's tab bar's separators (the touch areas'); each page's tab
-TAB_TONES = [(248, 216, 72), (104, 212, 248), (232, 104, 240), (104, 240, 88), (176, 176, 192)]
-TAB_EDGES = [0, 59, 91, 165, 197, 256]
-PAGE_TABS = [2, 1, 3, 4]
-SLOT_X = [24, 128]
-SLOT_Y = [32, 72, 112]
-
-# A 5 by 7 font for the loading placeholder's "Loading..."
-LETTERS = {
-    "L": ["1....", "1....", "1....", "1....", "1....", "1....", "11111"],
-    "o": [".....", ".....", ".111.", "1...1", "1...1", "1...1", ".111."],
-    "a": [".....", ".....", ".111.", "....1", ".1111", "1...1", ".1111"],
-    "d": ["....1", "....1", ".1111", "1...1", "1...1", "1...1", ".1111"],
-    "i": ["..1..", ".....", ".11..", "..1..", "..1..", "..1..", ".111."],
-    "n": [".....", ".....", "1111.", "1...1", "1...1", "1...1", "1...1"],
-    "g": [".....", ".1111", "1...1", "1...1", ".1111", "....1", ".111."],
-    ".": [".....", ".....", ".....", ".....", ".....", ".11..", ".11.."],
-}
-
-
-def page_palette(own):
-    """A page's one palette: 0 transparent, 1 and 2 the text's, the page's own colors from 3, 13-15 the theme's."""
-    colors = [(0, 0, 0)] + TEXT_COLORS + list(own)
-    assert len(colors) <= 13
-    return colors + [(0, 0, 0)] * (13 - len(colors)) + THEME
-
-
-def page_art(page):
-    """A page's whole art after the mockup of 2026-11-30, its tab lit: the status bar at the top (dark grey, a line of
-    the theme's main tone under it), the tab bar at the bottom, and the page's own bars or slots; each page one
-    palette (the user's plan: index 0 transparent, 13-15 the theme, the rest the art's own)."""
-    own = [(43, 47, 58)] + [tuple(c * 5 // 8 for c in t) for t in TAB_TONES] + [TAB_TONES[PAGE_TABS[page]]]
-    status, dim, lit = 3, 4, 9
-    pixels = bytearray(WIDTH * HEIGHT)
-    for y in range(24):
-        for x in range(WIDTH):
-            pixels[y * WIDTH + x] = 14 if y == 23 else status
-    for y in range(168, 192):
-        for x in range(WIDTH):
-            for i in range(len(TAB_TONES)):
-                if TAB_EDGES[i] <= x < TAB_EDGES[i + 1]:
-                    pixels[y * WIDTH + x] = lit if i == PAGE_TABS[page] else dim + i
-    if page == 1:
-        # The DexNav's info bar and method bar: light grey, a darker line on the grid's side
-        own += [(152, 148, 164), (120, 116, 132)]
-        for y in range(24, 48):
-            for x in range(WIDTH):
-                pixels[y * WIDTH + x] = 11 if y == 47 else 10
-        for y in range(144, 168):
-            for x in range(WIDTH):
-                pixels[y * WIDTH + x] = 11 if y == 144 else 10
-    return pixels, page_palette(own)
-
-
-def party_panels():
-    """Party's slot frames, the layer blended over the grid: a dark hexagon with a teal outline, 100 by 36 inside
-    each 104 by 40 slot, transparent elsewhere (party_art.png has the bars)."""
-    pixels = bytearray(WIDTH * HEIGHT)
-    for sy in SLOT_Y:
-        for sx in SLOT_X:
-            for y in range(2, 38):
-                inset = 2 + abs(y - 19.5) // 2
-                for x in range(104):
-                    if inset <= x < 104 - inset:
-                        edge = x < inset + 1 or x >= 103 - inset or y in (2, 37)
-                        pixels[(sy + y) * WIDTH + sx + x] = 3 if edge else 4
-    return pixels, page_palette([(80, 168, 184), (28, 32, 40)])
-
-
 def pocket_marks():
     """Pocket's pieces after the mockup: the wide (64 by 32) and short (40 by 32) hexagons, dark with a teal outline,
     2 pixels clear at their sides and 1 at the top and bottom (the spacing between them, which the page doesn't add),
-    the arrows (8 by 16) and the bag button (32 by 24): a box in the theme's tones with a bag drawn in it."""
-    width = 160
+    and the arrows (8 by 16)."""
+    width = 120
     pixels = bytearray(width * 32)
 
     def put(x, y, index):
@@ -268,55 +204,14 @@ def pocket_marks():
         for x in range(across):
             put(104 + 6 - x, y, 1)
             put(112 + 1 + x, y, 1)
-    for y in range(24):
-        for x in range(32):
-            edge = x in (0, 31) or y in (0, 23)
-            put(128 + x, y, 15 if edge else 14)
-    bag = ["....####....", "...#....#...", "..########..", ".#........#.", "#..........#", "#....##....#",
-           "#..........#", "#..........#", ".##########."]
-    for y, row in enumerate(bag):
-        for x, c in enumerate(row):
-            if c == "#":
-                put(128 + 10 + x, 7 + y, 1)
     colors = [(0, 0, 0), (248, 248, 248), (16, 16, 24), (80, 168, 184), (28, 32, 40)] + [(0, 0, 0)] * 8 + THEME
     return pixels, colors
 
 
-def loading_art():
-    """The loading placeholder: the page's middle (between the bars) in the grid's dark blue-grey, with a box in the
-    theme's colors and "Loading..." in the text's white in the middle."""
-    colors = [(0, 0, 0), (248, 248, 248), (16, 16, 24), (32, 40, 52), (24, 30, 40)] + [(0, 0, 0)] * 8 + THEME
-    pixels = bytearray(WIDTH * HEIGHT)
-    for y in range(24, 168):
-        for x in range(WIDTH):
-            pixels[y * WIDTH + x] = 3
-    left, top, width, height = 72, 80, 112, 32
-    for y in range(top, top + height):
-        for x in range(left, left + width):
-            edge = x in (left, left + width - 1) or y in (top, top + height - 1)
-            pixels[y * WIDTH + x] = 14 if edge else 4
-    text = "Loading..."
-    across = len(text) * 6 - 1
-    x0, y0 = left + (width - across) // 2, top + (height - 7) // 2
-    for k, ch in enumerate(text):
-        for j, row in enumerate(LETTERS[ch]):
-            for i, bit in enumerate(row):
-                if bit == "1":
-                    pixels[(y0 + j + 1) * WIDTH + x0 + k * 6 + i + 1] = 2
-                    pixels[(y0 + j) * WIDTH + x0 + k * 6 + i] = 1
-    return pixels, colors
-
-
 def placeholders():
-    """The placeholder art: each page's whole art, Party's slot frames, the loading screen, the grid, the marks and the
-    game's colors."""
-    # Home's art is the user's own now (home_art.png): only the other pages' placeholders
-    for page, name in enumerate(("home_art.png", "dexnav_art.png", "party_art.png", "pocket_art.png")):
-        if page != 0:
-            save(name, WIDTH, HEIGHT, *page_art(page))
-    save("pocket_marks.png", 160, 32, *pocket_marks())
-    save("party_panels.png", WIDTH, HEIGHT, *party_panels())
-    save("loading.png", WIDTH, HEIGHT, *loading_art())
+    """The placeholder art: the grid, the marks and the game's colors. The pages' art, Party's slot and the loading
+    screen are the user's (2026-12-01) and stay."""
+    save("pocket_marks.png", 120, 32, *pocket_marks())
     # The grid: the summary screen's (ARCID_P_STATUS screen 73 over characters 12, sub palette 2's row 2)
     save("grid.png", WIDTH, 256, *summary_grid())
     # The marks: the cursor (32 by 32), the arrows (8 by 16), the star off, on and disabled (16 by 16)
@@ -501,7 +396,8 @@ def install_folder():
 
 
 # Files this tool copied to the templates' folder before the pages' art became whole pages, removed from there
-OLD_COPIES = ["status_bar.png", "tab_bar.png", "dexnav_bar.png", "dexnav_methods.png", "party_slot.png", "text.png"]
+# (not party_slot.png, the old template's name, which is now the user's slot art)
+OLD_COPIES = ["status_bar.png", "tab_bar.png", "dexnav_bar.png", "dexnav_methods.png", "text.png"]
 
 
 def templates():

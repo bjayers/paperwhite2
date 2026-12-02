@@ -64,7 +64,7 @@ enum {
     // Pocket's game colours (the Repel's steps), in the DexNav's balls' row
     CGEAR_PAGE_ROW_POCKET_GAME = CGEAR_PAGE_ROW_BALLS,
     CGEAR_PAGE_ROW_ICONS = CGEAR_ROW_STATUS_ICONS,
-    // Party's slot frames (party_panels.png, up to CGEAR_PANELS_PALETTES_MAX), in the rows of the status icons, which
+    // Party's slot frame (party_slot.png, up to CGEAR_PANELS_PALETTES_MAX), in the rows of the status icons, which
     // are OBJs there: sent when Party shows, since the loading screen's status icons are in them until then
     CGEAR_PAGE_ROW_PANELS = CGEAR_PAGE_ROW_ICONS,
     // The game's own colours on Party (the HP bars, a prestige level), the Pokémon icons past the OBJs' on DexNav
@@ -138,6 +138,9 @@ void CGearParty_Free(CGearParty *party);
 BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request);
 // Whether every slot is drawn
 BOOL CGearParty_IsReady(CGearParty *party);
+// Puts the slot's frame (party_slot.png, its tiles from firstChar) on CGEAR_BG_LAYER at each slot that has a Pokémon,
+// in row; the caller sends the screen
+void CGearParty_PutFrames(CGearPageContext *context, const CGearArtPiece *frame, u32 firstChar, u32 row);
 
 // The DexNav page (paperwhite2_cgear_dexnav.c)
 typedef struct CGearDexnav CGearDexnav;

@@ -2,8 +2,10 @@
 
 The C-Gear's touch screen is a watch of pages (Home, DexNav, Party, Pocket; `docs/paperwhite2/plugins.md`, C-Gear). Each
 page's look is **one picture of the whole screen** that you draw, with its own tab lit; the game draws the moving
-parts (text, icons, the cursor, HP bars) over it, and the C-Gear's bezel always on top. The art here is placeholder art
-after the mockup of 2026-11-30: replace the PNGs, keeping their sizes, and build. The editor's **Graphics & Palettes →
+parts (text, icons, the cursor, HP bars) over it, and the C-Gear's bezel always on top. The pages' art and Party's
+slot are yours (2026-12-01: `C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket` and `-Map`, Party's hexagon cut out into
+`party_slot.png`); `loading.png` is your redrawn `C-Gear-Load.png`; the grid and the marks are still placeholders. Replace the PNGs, keeping their
+sizes, and build. The editor's **Graphics & Palettes →
 Sprite sheets** lists every file ("C-Gear: ..."), checks a replacement against the rules below and writes it here;
 `tools/paperwhite2/cgear_pages.py tiles` prints every file's tiles and palettes against its limits, and the build stops
 with a message naming the problem (and where) when one breaks them.
@@ -14,13 +16,14 @@ with a message naming the problem (and where) when one breaks them.
 | --- | --- | --- | --- | --- |
 | `home_art.png` | 256×192 | Home: the bars (or whatever frame you like), Home's tab lit; transparent where the background picture and the C-Gear's rings show | 181 | 4 |
 | `dexnav_art.png` | 256×192 | DexNav, its tab lit: the bars, the info bar, the method bar; transparent where the grid shows | 296 | 4 |
-| `party_art.png` | 256×192 | Party, its tab lit: the solid parts (the bars); transparent where the slots' frames and the grid show | 104 | 4 |
-| `party_panels.png` | 256×192 | Party's six slots' frames, **blended over the grid** (below); transparent elsewhere | 96 | 4 |
+| `party_art.png` | 256×192 | Party, its tab lit: the solid parts (the bars); transparent where the slots' frames and the grid show | 135 | 4 |
+| `party_slot.png` | 104×40 | One slot's frame, put at each slot that has a Pokémon, **blended over the grid** (below) | 65 | 4 |
 | `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the bars (below) | 32 | 2 |
 | `grid.png` | 256×256 | DexNav's and Party's scrolling background (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
-| `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars; transparent where the hexagons and the grid show | 296 | 4 |
-| `pocket_marks.png` | 160×32 | Pocket's pieces: the two hexagons (**blended over the grid**), the arrows and the bag button (below) | 96 | 1 |
+| `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show | 296 | 4 |
+| `pocket_marks.png` | 120×32 | Pocket's pieces: the two hexagons (**blended over the grid**) and the arrows (below) | 96 | 1 |
+| `map_art.png` | 256×192 | The Map tab's page, kept for when it has one (no page yet: checked and listed, not built in) | 296 | 4 |
 | `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
 
 The method and condition icons are the Pokédex Area sheet's (`res/paperwhite2/pokedex_art/area_icons.png`), the
@@ -31,12 +34,13 @@ don't draw it (use `templates/bezel.png` as a guide layer and hide it when expor
 under the art. The cursor, arrows and star change state and move. The icons, the HP bars and a prestige level need
 colours your art palette shouldn't have to give up (next section).
 
-**Party's two layers:** `party_art.png` is drawn solid, `party_panels.png` under it is blended over the scrolling grid
-the way the summary screen's panels are: 13/16 of the panel plus all of the grid, so the grid's lines show through
-the frames and brighten them (dark panels look lit, light ones go to white). The text, the Pokémon icons, the HP bars
-and a prestige level over the frames stay solid, and so does whatever `party_art.png` has (where both are opaque,
-the art covers the panel). They share Party's **200** tiles: 104 for the art, 96 for the panels (`cgear_pages.py
-tiles` gives each and the two together). The blend's weights are `PANEL_EVA` and `PANEL_EVB` in
+**Party's two layers:** `party_art.png` is drawn solid; `party_slot.png`, one slot's frame (104×40), is put under it
+at every slot that has a Pokémon (an empty slot shows none) and blended over the scrolling grid the way the summary
+screen's panels are: 13/16 of the frame plus all of the grid, so the grid's lines show through the frames and
+brighten them (dark frames look lit, light ones go to white). The text, the Pokémon icons, the HP bars and a prestige
+level over the frames stay solid, and so does whatever `party_art.png` has (where both are opaque, the art covers the
+frame). They share Party's **200** tiles: 135 for the art, 65 for the slot (all of its 13×5 cells, so it can never be
+over), `cgear_pages.py tiles` gives each and the two together. The blend's weights are `PANEL_EVA` and `PANEL_EVB` in
 `src/paperwhite2/ov082/paperwhite2_cgear_pages.c` (13 and 16, the summary's; 10 and 6 is a true mix):
 `c-gear-templates/screenshots/party_blend_13_16.png`, `party_blend_10_6.png` and `party_blend_off.png` show them.
 
@@ -50,14 +54,14 @@ The plan: **one palette of 16 colours per page** works for everything; more are 
   show it (Home's customize changes them at once): **13 the bezel's highlight** (its colour 1; the male default blue
   is (32, 115, 180)), **14 its main tone** (colour 2, (16, 98, 164)), **15 its shade** (colour 8, (8, 74, 148)).
   Draw with them for anything that should follow the C-Gear's colour; the values you put there are only for your
-  preview. Every palette of the page arts, `party_panels.png`, `loading.png`, `grid.png`, `dexnav_marks.png` and
+  preview. Every palette of the page arts, `party_slot.png`, `loading.png`, `grid.png`, `dexnav_marks.png` and
   `pocket_marks.png` has
   them.
 - **1 and 2 are the text's letters and shadow** in the page arts: the game prints the text into your art with
   colours 1 and 2 of the palette under it (text where the art is transparent takes palette 1's). Choose any colours;
-  they are your own art colours too. On Party the slots' text is over `party_panels.png`, where `party_art.png` is
+  they are your own art colours too. On Party the slots' text is over `party_slot.png`, where `party_art.png` is
   normally transparent, so it is printed in **`party_art.png`'s palette 1's colours 1 and 2** (the art's BG holds the
-  text, over the panels); `party_panels.png`'s 1 and 2 are plain colours of its own.
+  text, over the frames); `party_slot.png`'s 1 and 2 are plain colours of its own.
 - **3 to 12 are yours** (and 1 and 2, used as you like elsewhere): ten more colours.
 - **Several palettes** (up to the table's number): the PNG's palette laid out in **blocks of 16** (indices 0-15
   palette 1, 16-31 palette 2, ...), each with the same slots (16, 32 and 48 transparent; 29-31, 45-47, 61-63 the
@@ -126,12 +130,12 @@ markers can't be dragged under the bars' rows.
 21. The star, 16×16 at y 148 after the last method (x 56, 96, 136 or 176). The touch areas are the icons (32 wide,
     y 144-167) and the star (24 wide from 4 left of it); touching the chosen Pokémon's name opens its Pokédex page.
 
-**Party** (`party_art.png`, the frames in `party_panels.png`)
+**Party** (`party_art.png`, the frame in `party_slot.png`)
 
 10-12. The status icons, sprites, as on Home.
-13. A slot, 104×40, at x 24 and 128, y 32, 72 and 112 (only as many as the party has): draw its frame in
-    `party_panels.png` (blended over the grid; anything solid in `party_art.png`); the whole slot is its touch area
-    (the summary). The frames show for every slot, also past the party's end.
+13. A slot, 104×40, at x 24 and 128, y 32, 72 and 112 (only as many as the party has): its frame is
+    `party_slot.png` (blended over the grid; anything solid in `party_art.png`), the same piece at every slot, put
+    only where the party has a Pokémon; the whole slot is its touch area (the summary).
 14. The Pokémon's icon, a sprite 32×32, its art centred at the slot's (22, 13).
 15. The nickname, a canvas at the slot's (40, 0), 64×24: letters from the slot's (41, 7).
 16. The line, a canvas at the slot's (16, 24), 80×16: "Lv.22" from the slot's (16, 27), the HP ("53/77")
@@ -146,12 +150,13 @@ The bag's Free Space, every item in the bag's order (by name, as its "All" shows
 hexagon from `pocket_marks.png`: the **wide** one (64×32) with its count ("×999") for an item the bag stacks, the
 **short** one (40×32) for a key item, a TM or an HM. The page puts them in up to **three rows**, as many in a row as
 fit in the 240 pixels between the arrows, **edge to edge** (no gap across or down: draw the spacing you want inside
-the hexagons, as clear pixels round them), each row centred across and the rows centred down between the bars, all
-to the 8×8 grid (a row's or the block's middle may be up to 4 pixels off the screen's). With more than fit, the
+the hexagons, as clear pixels round them), each row centred across and the rows centred down between the status
+bar and the pockets' buttons, all to the 8×8 grid (a row's or the block's middle may be up to 4 pixels off: the
+spare 8 pixels go above, under your status bar's lower edge at y 25). With more than fit, the
 arrows page through them.
 
 10. The status icons, drawn over the art (orange, x 80-175, y 0-23), as on DexNav.
-11. The items' area, y 24-167: three rows at y 48, 80 and 112 (two at 64 and 96, one at 80).
+11. The items' area, y 24-143: three rows at y 40, 72 and 104 (two at 56 and 88, one at 72).
 12. A wide hexagon, 64×32 (the template shows the mockup's twelve items as the page lays them out).
 13. The item's icon, a sprite: its art (the icon's upper-left 24×24) at the hexagon's (8, 4), so in the middle of the
     short one and at the left of the wide one.
@@ -162,11 +167,10 @@ arrows page through them.
 15. A short hexagon, 40×32.
 17-18. The arrows (`pocket_marks.png`'s), 8×16 at (0, 80) and (248, 80), with more than one page; touch x 0-7 and
     248-255, y 64-111.
-19. The bag button (`pocket_marks.png`'s, solid on the bezel's BG), 32×24 at (208, 144): opens the bag on the Free
-    Space. It is a placeholder: where you want it is one pair of numbers (`BAG_BUTTON_X`, `BAG_BUTTON_Y` in
-    `src/paperwhite2/ov084/paperwhite2_cgear_pocket.c`, in tiles), with its touch area the same. Free for it: the
-    whole band y 24-47 under the status bar, y 144-167 above the tab bar, and the sides of rows that don't fill
-    the width (the template shows the widest case).
+19-24. The bag's pockets' buttons, your art's bar at y 144-167 (no separators: their edges are halfway between your
+    icons, the outer ones at the bar's slanted ends): Items x 24-66, Medicine 67-95, TMs & HMs 96-126, Berries
+    127-157, Key Items 158-187 and Free Space 188-231; each opens the bag on its pocket. If you move the icons, say
+    so and the edges move (`sPocketButtonEdges` in `src/paperwhite2/ov084/paperwhite2_cgear_pocket.c`).
 
 Touching an item uses it: a key item the Y button can register does what Y does with it (the Bicycle, the Dowsing
 MCHN, the rods, the Exp. Share, the DexNav, the Town Map, the Xtransceiver, the Medal Box...); a Repel, an Escape
@@ -198,6 +202,12 @@ So to hide the next page's middle completely, make `loading.png` opaque there (a
 palettes, the theme's slots as above, no text slots, 32 tiles (its characters, with the status bar's time, date and
 icons, are the ones no page touches while it loads).
 
+32 tiles is tight, so draw for it: a grid with a period of **8 or 16** (one with a period of 6 doesn't line up with
+the tiles and makes most of them different), shading only at the edges, and a spinner that is small (16×16 or 24×24)
+or symmetric (mirrored quarters are stored once). Or leave the middle clear round a small spinner: the backdrop shows
+there. (The first `C-Gear-Load.png` of 2026-12-01 was 205 tiles; why the budget can't simply grow:
+`docs/paperwhite2/design/cgear.md`, "The loading screen's budget". The redrawn one, installed, is 24.)
+
 ## The other pieces
 
 ### `grid.png`
@@ -219,15 +229,14 @@ across and down. Keep it low in contrast under the icons.
 
 One palette (the theme's slots as above; 1 and 2 are plain colours of its own here). The hexagons are on a layer of
 their own **blended over the grid** as Party's frames are (13/16 of the hexagon plus all of the grid); the icons, the
-counts, the arrows and the bag button stay solid.
+counts and the arrows stay solid.
 
 - **wide hexagon** 64×32 at (0, 0): an item with a count; the icon's art at its (8, 4), the count from its x 34.
 - **short hexagon** 40×32 at (64, 0): a key item, TM or HM; the icon's art at its (8, 4).
 - The hexagons are placed **edge to edge**, across and down: the space between two is whatever you leave clear inside
   them (the placeholders keep 2 pixels clear at their sides and 1 at the top and bottom).
 - **arrows** 8×16: left at (104, 0), right at (112, 0).
-- **bag button** 32×24 at (128, 0).
-- The rest (x 120-127, and x 128-159 of y 24-31) is unused: leave it transparent.
+- x 104-119 of y 16-31 is unused: leave it transparent.
 
 ## Templates
 
@@ -237,7 +246,7 @@ counts, the arrows and the bag button stay solid.
 - `home.png`, `dexnav.png`, `party.png`, `pocket.png`: each page at 1:1 on the 8×8 grid, the bezel's opaque area in dark grey, and
   every place boxed with its number: **red** the bars and frames the art is expected to have, **blue** the text the game
   prints into the art (its canvas), **orange** what the game draws over the art in its own colours, **green** sprites,
-  **yellow** touch areas; on `party.png` the slots' red frames are `party_panels.png`'s.
+  **yellow** touch areas; on `party.png` the slots' red frames are `party_slot.png`'s.
 - `loading.png`: the bars every page's art has (they show where the loading screen is clear), its middle, the
   bezel's opaque pixels in dark grey and in pink the bezel's cells' clear pixels, which the loading screen covers from
   under the bezel; everything but the dark grey is yours.
@@ -245,7 +254,7 @@ counts, the arrows and the bag button stay solid.
   12-14, 0 where it is clear). Put it on a layer of its own above your art as a guide.
 - `bezel_cells.png`: the bezel over the bars' rows, the cells your art shares with it outlined in red.
 
-`cgear_templates.py placeholders` writes the placeholders again (over the art here).
+`cgear_templates.py placeholders` writes the placeholders again: the grid, the marks and the game's colours (the pages' art, the slot and the loading screen are yours and stay).
 
 ## Exporting from Aseprite
 
@@ -262,5 +271,5 @@ The bezel's BG (top) holds the bezel, and on DexNav, Party and Pocket the icons 
 loading screen while the pages change (in the bezel's own cells the loading screen is on the art's BG, under the
 bezel). The art's BG holds your page art with the text drawn into it. Under them: Home's background picture and
 the rings with their vignette (one layer), the DexNav's cursor and
-the grid, Party's `party_panels.png` (blended) and the grid, or Pocket's hexagons (blended) and the grid. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
+the grid, Party's `party_slot.png` frames (blended) and the grid, or Pocket's hexagons (blended) and the grid. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
 are 40 apart so that each has whole cells, and the chosen Pokémon's ball has cells of its own.

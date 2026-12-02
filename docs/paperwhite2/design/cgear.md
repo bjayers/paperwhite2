@@ -140,7 +140,7 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
 
 | | Home | DexNav | Party | Pocket |
 | --- | --- | --- | --- | --- |
-| Overlay | 79 (the C-Gear), 0x4220, now the slot's top | 82, 0x3a00 with Party | 82 | 84 (the beacon view's), 0x3120 with its own host and bars |
+| Overlay | 79 (the C-Gear), 0x4220, now the slot's top | 82, 0x3a40 with Party | 82 | 84 (the beacon view's), 0x3080 with its own host and bars |
 | BG layers | BG0 bezel; BG2 art (text in it), above BG1 picture; BG3 rings and vignette merged | BG0 bezel, icons; BG2 art (text in it); BG1 cursor; BG3 grid | the same, BG1 the slot frames (blended over BG3); BG0 the HP bars and a prestige level | BG0 bezel, arrows, bag button, icons past the OBJ rows, a Repel's steps; BG2 art (counts in it); BG1 the hexagons (blended over BG3); BG3 grid |
 | BG characters (768) | bezel 0-39, merged rings 40-192 (153; off 161), art 307-487 (181), clock 488-511, picture 512-766 | bezel 40, art 296 at most from 40, the rest 282 at most; the clock and status icons in the change's 676-735 | bezel 40, art 104 and slot frames 96 at most, the rest 430 at most; the clock in the change's 712-735 | bezel 40, art 296 at most, grid 64, marks 96, counts 72 (9 canvases), steps 24, BG icons 24: ends at 616 at the budgets; the clock and status icons in the change's 676-735 |
 | BG palette rows | bezel 0 (1-3 loaded, unused), art 4-7, rings 8-12 (one a panel), picture 13 | 0 bezel, 1 grid, 2 marks, 3 balls, 4-7 art, 8-11 icons, 12-13 Pokémon past the OBJs | 0, 1, 4-7, 8-11 slot frames, 12 the game's colours | 0, 1 grid, 2 marks (hexagons, arrows, button), 3 the game's colours, 4-7 art, 8-11 status icons, 12-13 items past the OBJs |
@@ -327,7 +327,55 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     param, `BagProcessData`'s `openItem`). No kind fell back to opening the bag.
   - **Repel steps:** read every update, redrawn only when they change; yellow and red are `game_colours.png`'s HP
     yellow and red on the bezel's BG (row 3), above 50 the art's own text colours.
-- **Left for later:** the user's art and pixel tweaks (Pocket's hexagons, button place); the customizable shortcuts;
+- **The user's art (2026-12-01):** Home, DexNav, Party, Pocket and Map (`C-Gear-*.png`), one palette each (0
+  clear, 1 and 2 the text's, 13-15 the theme's, as the README asks). Tiles: Home 59 of 181, DexNav 84 of 296, Party
+  71 + 7 (the slot) of 200, Pocket 119 of 296, Map 74 (kept as `map_art.png`, checked, not packed). What changed for
+  it:
+  - **Party's frame a piece a slot:** the user drew one hexagon at slot 0 (x 25-126, y 33-70, inside the slot's
+    104 by 40 at 24, 32), so it is `party_slot.png` (that rect), put by the page at every slot with a Pokémon; the
+    budgets 135 + 65 (the slot's 13 by 5 cells). Empty slots show the grid only.
+  - **Pocket's pockets' bar:** six buttons drawn in the art's bar (y 144-167), measured from the icons (no
+    separators); the rows are centred between the status bar and that bar, the spare row above (the art's status bar
+    ends at y 25), so three rows end at y 136. The bag button and its piece are gone.
+  - **Bezel pixels:** the first Pocket art the user sent had the bezel guide in it (clearing what the bezel hides
+    took it from 126 tiles to 116); the version installed (21:12) has only the corner pixels every page has (clearing
+    them would take it from 119 to 116): harmless.
+- **The loading screen's budget (2026-12-01, the user's first `C-Gear-Load.png`; they redrew it the same evening
+  with an 8 pixel grid and a smaller spinner, 24 tiles, installed):** the first was 205 different tiles (201
+  with the bezel-hidden pixels cleared) against 32: its grid has a 6 pixel period (8 and 6 make 9 phases of tile, and
+  the vignette's shading makes most of them distinct: 116 tiles in the middle without the spinner), the spinner 32
+  (eight spokes over the 6 pixel grid, so no mirror dedupes) and its own bars 61. The numbers:
+  - **what the loading screen's characters must be:** ones no page writes while it loads behind it, and not the
+    change's clock and icons (676-735). Today the pages end, at their budgets, at Party 669 (40 bezel, 200 art and
+    slot, 64 grid, 366 for the six slots' canvases), DexNav 617, Pocket 616 and Home 511 (its picture loads when it
+    shows): so 670-675 are free too, **38 at most** without other changes;
+  - **lowering the pages' budgets:** each tile taken from the page that ends last gives one. Party is the floor: its
+    canvases and grid are 430 of its 669, so even with its art and slot at the user's 78 (a budget of 80) it ends at
+    549 and the loading screen could have **158** (768 - 60 - 550); DexNav's and Pocket's art would have to come
+    down to 228 and 229 (the user's 84 and 119 fit);
+  - **the hidden BGs' screens:** while the loading screen shows only BG0 and BG2 are on; BG1's and BG3's screens
+    (0x7800 and 0x6000, 64 characters' worth each, character numbers 960-1023 and 768-831, which a text BG's 10-bit
+    tile number reaches) are written by nobody until the next page shows (`GFL_BGSysCreateBG` clears only the RAM
+    buffer, the pages queue their screens until they show, Home queues its own in `CGearSw_Show`), and that VBlank
+    sends both screens with the rest: **128 more**, to be proved frame by frame in py-desmume before relying on it;
+  - so **205 is reachable only with both** (158 + 128 = 286), and only by taking Party's art budget to about 80;
+  - **BG3 can't give more characters** (every BG shares the one 768-character block; 32 KB of VRAM bank H, four
+    screens included), but it could show the pages' grid under a loading screen that is clear in the middle, if the
+    grid's 4 tiles had characters of their own in the change's area (a small code change): the user's grid would
+    then cost nothing;
+  - **an opaque status bar in `loading.png` (the user's redrawn one is opaque everywhere):** the time and date are drawn into the next page's art (BG2), so
+    the loading screen's tiles on BG0 hide them; the status icons' cells (x 80-175, y 0-23) are written over the
+    loading screen's on BG0, so there the next page's bar shows through with the icons: a hole in the loading
+    screen's bar, no time or date. The status bar only stays the same through a change where `loading.png` is clear.
+    Seen with the user's loading screen (`c-gear-templates/screenshots/art_loading.png`): the grid over the whole
+    screen, the three status icons on a dark plate of the next page's bar (x 80-175, y 0-23), no time or date, no tab
+    bar; the bezel unchanged on every frame, the status bar's pixels differ through the change (swap.py: about 1620
+    of x 32-223, y 0-23) and come back with the page.
+  - **What fits 32:** the status bar (y 0-23) and the tab bar (y 168-191) clear, so the next page's bars, the time,
+    the date, the icons and the lit tab show; a grid with a period of 8 or 16 (1 to 4 tiles) and the vignette only at
+    the edges the bezel mostly covers; a spinner small (16 by 16 or 24 by 24) or symmetric (mirrored quarters store
+    once). Or a clear middle with a small spinner: the backdrop (dark grey) shows round it.
+- **Left for later:** the loading screen's art (above); the customizable shortcuts;
   the Map tab's page; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
   season).

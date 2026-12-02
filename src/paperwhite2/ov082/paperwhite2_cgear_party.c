@@ -22,7 +22,7 @@
 #include "text/system/dexnav.h"
 
 // Paper White 2: the C-Gear's Party page: a slot for each party Pokémon with its icon, nickname, level, HP bar and HP;
-// touching one opens its summary. The slots' frames are the page's art; the nickname, level and HP are drawn into the
+// touching one opens its summary. A slot with a Pokémon has a frame, party_slot.png, under the art; the nickname, level and HP are drawn into the
 // art in its text colours, the HP bar and a prestige level (the party list's gold and black, paperwhite2/prestige.h)
 // over it on the bezel's BG in the game's colours. See include/paperwhite2/cgear_pages.h
 
@@ -202,6 +202,16 @@ static BOOL CGearParty_ReadSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
     }
     party->shown[slot] = now;
     return TRUE;
+}
+
+void CGearParty_PutFrames(CGearPageContext *context, const CGearArtPiece *frame, u32 firstChar, u32 row) {
+    u32 count = PokeParty_GetPkmCount(GameData_GetParty(context->gameData));
+    u32 i;
+
+    for (i = 0; i < count; i++) {
+        CGearArt_Put(frame, CGEAR_BG_LAYER, firstChar, row, sSlotX[i] / 8, sSlotY[i] / 8, 0, 0, SLOT_WIDTH_TILES,
+                     SLOT_HEIGHT_TILES);
+    }
 }
 
 CGearParty *CGearParty_Create(CGearPageContext *context) {
