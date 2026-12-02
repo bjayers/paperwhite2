@@ -441,7 +441,7 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     ones reaching the bezel's inner edge at x 24 and 231 as the tab bar's outer tabs do.
   - **12 hours without AM or PM** (the user's): the time of day icon says which. **Left-aligned** as the 24 hours: the
     small font is proportional, so right-aligning would move the colon with every hour anyway, and the 24 hours keep
-    exactly their pixels.
+    exactly their pixels. (Centred since the last polish round, below.)
   - **The theme's highlight (13) for the letters, not a new colour:** every palette of the art already has it, filled
     from the bezel as the skin and gender show it, so the colour follows the player's skin on every page and in the
     change's copy with nothing sent; the shadow stays the art's 2.
@@ -457,6 +457,19 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     HBlank handler or HDMA on the sub engine, beside the field's own HBlank users, for what 5 tiles do). The user's
     spacing still lives inside the pieces; the copies follow whatever they draw. The BG icons' canvases grew a column
     (an icon's art covers 4 in a row 4 off), so the marks' budget gave 8 (96 to 88) and Pocket still ends at 616.
+- **The last polish round (2026-12-02, the user's; as built, plugins.md, C-Gear, "The last polish round"):**
+  - **The DexNav's cursor blended like Party's frames:** the same weights and the same layer (BG1 over BG3), so the
+    one `CGearPages_SetBlend` covers DexNav, Party and Pocket and every path that sets or restores the blend (the
+    page's show, the event darkening, the loading screen) needed no change.
+  - **The remembered method is the user's choice, the shown one follows the area:** a choice is a touch; entering an
+    area never writes the save. The star's state is **part of the choice** (one byte, as before), not remembered per
+    method: Rustling chosen stays Rustling where an area has it and falls back to its own plain Grass first where it
+    hasn't, which keeps one rule ("show the choice, else the closest thing to it, else the first") and no new save
+    bytes. Touching the method shown in place of the choice makes it the choice (the only way to choose it there).
+  - **The time centred, and the hour unpadded in both modes:** centred on the slot "23:20" fills, so the usual 24-hour
+    look keeps its pixels; "09:05" would have filled the slot anyway, and the user's "9:05" asked for the unpadded
+    hour. One print function serves every page, Home and the change, so they can't disagree. Overlay 79 stayed at
+    0x43a0 by spelling the arithmetic unsigned (the first spelling cost the arena 0x20).
 - **Left for later:** the customizable shortcuts; the left buttons' icons (the user's);
   the Map page's own map; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's

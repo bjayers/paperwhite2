@@ -93,8 +93,9 @@ font, lines 10 pixels apart; each text place is its canvas (the cells the game r
 **Every page**
 
 1. The status bar's place, y 0-23 (the art's own; draw any shape).
-2. The time, a canvas x 32-79, y 8-23: letters from x 40, y 9-18 ("23:20", or in 12 hours "11:20", 1 to 12 with no
-   AM or PM, left-aligned from x 40 too; Home's edit mode switches, 20 below).
+2. The time, a canvas x 32-79, y 8-23: letters y 9-18, **centred** in the slot that "23:20" fills (letters x 40-61):
+   "23:20" there, "9:05" at 42-58, "1:32" at 43-58 (the hour unpadded in 24 hours too; 12 hours 1 to 12 with no AM
+   or PM; Home's edit mode switches, 20 below).
 3. The date ("Nov 30"), a canvas x 184-231, y 8-23: letters from x 190, y 9-18. The time's and the date's letters
    are your colour 1 (white), or the theme's highlight, **13**, when the player chooses it (Home's edit mode, 21
    below); the shadow stays 2 either way, so keep 13 readable on the bar under the text too.
@@ -147,9 +148,11 @@ markers can't be dragged under the bars' rows.
     x 19; on the right, ending at x 236,
     the chosen Pokémon's name, share ("27.7%") and levels ("Lv. 11 - 17"), or with none chosen the chain ("Chain:
     Caterpie ×12"). The area's name is left out while it would meet the right-hand text.
-15. The chosen Pokémon's ball, 16×16 at y 27, in whole cells left of its name (its x follows the name).
+15. The chosen Pokémon's ball, 16×16 at y 29 (centred on the bar, y 26-46), in whole cells left of its name (its x
+    follows the name).
 16. The 6×3 icons, 32×32 each, 36 apart across and 32 down from (20, 48), sprites; the cursor (`dexnav_marks.png`)
-    behind the chosen one.
+    behind the chosen one, **blended over the grid** as Party's frames are (13/16 of the cursor plus all of the grid),
+    the icons solid.
 17-18. The arrows, 8×16 at (0, 80) and (248, 80), when the method has more than 18 Pokémon.
 19. The method bar's place, y 144-167.
 20. The area's method icons, 32×16 at y 148, 40 apart, the icons and the star centred across the screen to the

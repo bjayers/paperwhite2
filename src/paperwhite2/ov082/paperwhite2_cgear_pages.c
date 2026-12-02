@@ -52,17 +52,19 @@
 // How much the screen darkens while an event runs
 #define DARK_BRIGHTNESS (-6)
 
-// Party's slot frames (party_slot.png at each slot with a Pokémon, on CGEAR_BG_LAYER) blended over the grid as the
-// summary screen's panels are (p_sta_sys.c): PANEL_EVA sixteenths of the frames plus PANEL_EVB of the grid, 13 and 16
-// there, which adds the two (the sum is held at white). The bars, the text and the HP bars (the art's and the bezel's
-// BGs) and the icons (OBJs) aren't the blend's first target, so they stay solid. 10 and 6 make it a true mix
+// Party's slot frames (party_slot.png at each slot with a Pokémon, on CGEAR_BG_LAYER), Pocket's hexagons and the
+// DexNav's cursor (both on CGEAR_BG_LAYER too) blended over the grid as the summary screen's panels are (p_sta_sys.c):
+// PANEL_EVA sixteenths of the layer plus PANEL_EVB of the grid, 13 and 16 there, which adds the two (the sum is held
+// at white). The bars, the text, the HP bars, the balls and the method bar (the art's and the bezel's BGs) and the
+// icons (OBJs) aren't the blend's first target, so they stay solid. 10 and 6 make it a true mix
 #define PANEL_EVA 13
 #define PANEL_EVB 16
 
 #define SCREEN_SIZE 0x800
 #define ACTOR_MAX 32
 
-// A prototype for the user to judge, off (0): 1 shows the DexNav page's art seen through, blended over the cursor and
+// A prototype for the user to judge, off (0), from before the DexNav's cursor blended (2026-12-02; it now reaches only
+// the Map page): 1 shows the DexNav page's art seen through, blended over the cursor and
 // the grid (EVA sixteenths of the art, EVB of what is under it), with its text kept solid by the two windows, blending
 // off inside them: WIN0 over the status bar's time-to-date strip, WIN1 over the info bar's text. The bezel, the icons
 // (BG0) and the OBJs aren't the blend's first target, so they stay solid. docs/paperwhite2/design/cgear.md,
@@ -305,11 +307,11 @@ static void CGearPages_InitActors(CGearPages *pages) {
     GFL_ArcToolFree(arc);
 }
 
-// The page's blend: Party's slot frames and Pocket's hexagons over the grid; none on DexNav, or with SEE_THROUGH_ART
-// its art seen through, and the windows that keep its text solid. Set when the page shows and again after an event's
-// darkening
+// The page's blend: Party's slot frames, Pocket's hexagons and the DexNav's cursor (BG1 on each) over the grid; none
+// on Map, or with SEE_THROUGH_ART its art seen through, and the windows that keep its text solid. Set when the page
+// shows and again after an event's darkening
 static void CGearPages_SetBlend(CGearPages *pages) {
-    if (pages->shown == CGEAR_PAGE_PARTY || pages->shown == CGEAR_PAGE_POCKET) {
+    if (pages->shown != CGEAR_PAGE_MAP) {
         G2x_SetBlendAlpha_(REG_DB_BLDCNT_ADDR, GX_BLEND_PLANEMASK_BG1, GX_BLEND_PLANEMASK_BG3, PANEL_EVA, PANEL_EVB);
         return;
     }

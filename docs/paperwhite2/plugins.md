@@ -2002,7 +2002,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     5 cells, so the slot can't be over; the art's was 135 until the loading screen took 50, the user's art is 71). The blend is set with the
     rest in the VBlank that shows the page (`CGearPages_SetBlend`), given back after the event darkening, and turned
     off by the loading screen's VBlank, which also hides BG1 (swap.py: the blend and the layers change in the same
-    frame, both ways); Home sets its picture's own, DexNav none.
+    frame, both ways); Home sets its picture's own, the DexNav its cursor's (since 2026-12-02, below), Map none.
   - **DexNav** (`paperwhite2_cgear_dexnav.c`): the info bar (its text printed into the art; the area; on the right
     the chosen Pokémon's caught, seen or not seen ball (on the bezel's BG), name, share and levels, or with none chosen the chain, "Chain: Caterpie ×12", nothing at 0;
     the area's name left out while it would come within 8 pixels of the right-hand text, both measured), a 6 by 3 grid
@@ -2227,6 +2227,47 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       clock's minute aside), the first frame of Pocket already in its final places, the grid seen through the hexagons
       as before. Screenshots in `c-gear-templates/screenshots/`: `pocket_centred_one_row.png`, `_two_rows`,
       `_three_rows`, `_mixed`, `_second_page`, `_second_page_2`, `_x999`, `_17_keys`, `_18_keys`, `_empty`.
+  - **The last polish round (2026-12-02, the user's):**
+    - **The DexNav's cursor blended** over the grid as Party's frames and Pocket's hexagons are: BG1 (the cursor's
+      layer) the first target, BG3 (the grid) the second, `PANEL_EVA`/`PANEL_EVB` (13 + 16); the icons (OBJs), the
+      info bar, the ball, the method bar (BG0) and the art and its text (BG2) aren't first targets, so they stay
+      solid. `CGearPages_SetBlend` sets it on every page but Map (`pages->shown != CGEAR_PAGE_MAP`), so the
+      loading screen's VBlank turns it off and the event darkening gives it back as for Party. The off
+      `SEE_THROUGH_ART` prototype now reaches only Map.
+    - **The method remembered is the user's choice** (`CGearSettings`' `dexnavMethod`, the method plus one with
+      `SETTING_SPECIAL`): only a touch of a method or the star changes it (`CGearDexnav_ShowMethod`), also a touch of
+      the method already shown when it was shown in place of another choice (on a water-only route the Surf shown for
+      a Grass choice: touching it makes Surf the choice). Entering an area (`CGearDexnav_ChooseMethod`, from the page's
+      start and its 30-frame zone check): the choice if it has Pokémon here; else its plain method (the special one
+      is part of the choice: Rustling chosen, a grass area without it shows Grass, and Rustling again where it is);
+      else the first method that has, **without changing the choice**. The old code also only saved on a touch, but
+      a touch of the shown method did nothing, and a special choice unavailable went to the first method, not its
+      own plain one; the user's "back on grass it stays on Surf" wasn't reproduced from the code (it follows a Surf
+      choice, which now is what the user asked: Surf chosen stays Surf wherever there's water).
+    - **The info bar's ball 2 lower** (`BALL_Y` 3 to 5 in its 2 by 3 cell canvas on the bezel's BG): y 29-44, its
+      art's rows y 31-42 in the middle of the bar's light band (y 26-46).
+    - **The time centred** in the slot "23:20" fills (letters x 40-61): `CGearBars_PrintClock` prints from
+      `(TIME_TEXT_X * 2 + TIME_SLOT_WIDTH - width) / 2` (`TIME_SLOT_WIDTH` 22, the small font's width of "23:20"), so
+      "23:20" keeps its pixels, "9:05" is at x 42-58 and "1:32" at 43-58 (the middles 50 and 50.5, the slot's 50.5).
+      **The hour is unpadded in 24 hours too** ("9:05", not "09:05", as the user wrote it). One function prints the
+      clock for every page, Home's copy and the page change's copy, so all show it the same. Unsigned arithmetic and
+      one modulo for 12 hours (`(hour + 11) % 12 + 1`) kept overlay 79 at 0x43a0: the first spelling (a signed
+      halving and the old `if`) put its constructors' end 8 bytes past 0x...f80 and the overlay at 0x43c0, the arena
+      0x20 smaller. The edit mode's touch areas are unchanged.
+    - **The DexNav art again** (`C-Gear-DexNav.png`, one pixel: x 71, y 176 from colour 6 to 7, and palette entry 10,
+      unused, changed): 84 of 272 tiles, one palette.
+    - **Cost:** overlay 79 0x43a0 (unchanged, 0x80 under the 0x4420 ceiling), 82 0x3c80 to 0x3cc0, 84 0x3380 to
+      0x33a0 (its copy of the bars and pages), the arena 0x3be0 unchanged.
+    - **Proof (py-desmume, a copy of the save, booted fresh):** the cursor over the grid's lines with the icon solid
+      (`final_dexnav_cursor_blend.png`); the ball's art y 31-42 against the bar's y 26-46
+      (`final_dexnav_ball_centred.png`); the method with the lists set in RAM as `CGearDexnav_ChooseMethod` starts
+      (entering by leaving the page and by the 30-frame zone check): Grass chosen (byte 1), water only Surf (byte 1),
+      grass only Grass, both Grass; Surf chosen (byte 3): grass only Grass, both Surf, water Surf; Grass chosen, on
+      water only the shown Surf touched: byte 3; Grass and the star (17): water only Surf, both Rustling, no Rustling
+      Grass (byte 17 throughout); Fishing chosen on Route 4 (byte 4), saved with the save button, the exported save
+      booted again: byte 4 and Fishing shown (`final_dexnav_method_*.png`). The time: letters x 40-61 ("23:20"), 42-58
+      ("9:05"), 43-58 ("1:32", 12 hours) on Home and Party (`final_clock_*.png`), and twelve tab changes frame by
+      frame with 1:32 and 9:05: 0 status bar pixels changed on any frame.
   - **No wireless left on the C-Gear:** in the hack's build the beacons' colors and notices, the call and intrusion
     alerts (`CGearSw_SetAlert`, `ShowAlert`, `UpdateAlert`, `UpdateIntrudeAlert`, `UpdateCallAlert`, `UpdateNotices`,
     `IsCalled`), the communication's darkening (`SetCommDark`, `ClearCommDark`), the sleep callbacks, the touch lock

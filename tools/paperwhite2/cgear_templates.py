@@ -49,8 +49,8 @@ TEXT, GAME, OBJ, TOUCH, FRAME = "text", "game", "obj", "touch", "frame"
 # Every page's regions: (number, layer, x, y, width, height, what). The numbers are the README's
 COMMON = [
     (1, FRAME, 0, 0, 256, 24, "the status bar's place (the art's own; the old status bar was here)"),
-    (2, TEXT, 32, 8, 48, 16, "the time's canvas: text from x 40 (24 or 12 hours), letters y 9-18, in the art's "
-     "colors 1 (or the theme's 13, as chosen) and 2"),
+    (2, TEXT, 32, 8, 48, 16, "the time's canvas: text centred in the slot 23:20 fills (letters x 40-61; 24 or 12 "
+     "hours), letters y 9-18, in the art's colors 1 (or the theme's 13, as chosen) and 2"),
     (3, TEXT, 184, 8, 48, 16, "the date's canvas (Nov 30): text from x 190, letters y 9-18, colors as the time's"),
     (4, FRAME, 0, 168, 256, 24, "the tab bar's place: draw this page's tab lit and the others not"),
     (5, TOUCH, 24, 168, 35, 24, "Map tab, x 24-58"),
@@ -91,8 +91,10 @@ DEXNAV = [
     (13, FRAME, 0, 24, 256, 24, "the info bar's place"),
     (14, TEXT, 16, 32, 224, 16, "the info bar's text canvas: the area's name from x 19, the chosen Pokemon's name, "
      "share and levels or the chain right-aligned to x 236, letters y 33-42"),
-    (15, GAME, 112, 24, 16, 24, "the chosen Pokemon's ball, 16 by 16 at y 27, left of its name (its x moves with the name)"),
-    (16, OBJ, 20, 48, 212, 96, "6 by 3 icons, 32 by 32 each, 36 apart across and 32 down; the cursor behind the chosen one"),
+    (15, GAME, 112, 24, 16, 24, "the chosen Pokemon's ball, 16 by 16 at y 29 (centred on the bar), left of its name "
+     "(its x moves with the name)"),
+    (16, OBJ, 20, 48, 212, 96, "6 by 3 icons, 32 by 32 each, 36 apart across and 32 down; the cursor behind the "
+     "chosen one, blended over the grid"),
     (17, GAME, 0, 80, 8, 16, "left arrow (dexnav_marks.png)"),
     (18, GAME, 248, 80, 8, 16, "right arrow"),
     (19, FRAME, 0, 144, 256, 24, "the method bar's place"),

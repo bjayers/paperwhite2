@@ -79,8 +79,10 @@
 #define BAR_TEXT_Y (7 + CGEAR_FONT_DROP + (INFO_BAR_Y - INFO_CANVAS_Y) * 8)
 #define BAR_RIGHT_X 220
 #define BAR_GAP 8
+// The ball's 16 by 16 on a canvas of 2 by 3 cells from the bar's row (the screen's y 24), at its y 5: y 29-44 on the
+// screen, the middle of the bar (y 3 had it 2 pixels high, Paper White 2, 2026-12-02)
 #define BALL_SIZE_TILES 2
-#define BALL_Y 3
+#define BALL_Y 5
 #define BALL_CANVAS_HEIGHT 3
 // Paper White 2: the info bar's text in the art's colours 5 (letters) and 9 (shadow), the user's for that bar
 // (2026-12-01); every other text of the pages is in 1 and 2
@@ -274,7 +276,10 @@ static void CGearDexnav_ListEntries(CGearDexnav *dexnav) {
     dexnav->page = 0;
 }
 
-// The method shown: the saved one if it has Pokémon here, else the first one that has
+// The method shown. Paper White 2 (2026-12-02): the saved one is the user's choice, the method and whether its special
+// one, which only a touch of a method or the star changes (CGearDexnav_Touch): shown wherever it has Pokémon; where
+// only its plain method has, that; else the first method that has, without changing the choice, so that the next
+// area that has it shows it again
 static void CGearDexnav_ChooseMethod(CGearDexnav *dexnav) {
     u32 saved = dexnav->settings->dexnavMethod;
     u32 i;
@@ -283,6 +288,10 @@ static void CGearDexnav_ChooseMethod(CGearDexnav *dexnav) {
         dexnav->method = ((saved & ~SETTING_SPECIAL) - 1) % METHOD_COUNT;
         dexnav->special = (saved & SETTING_SPECIAL) != 0;
         if (CGearDexnav_HasPokemon(CGearDexnav_GetMethod(dexnav, dexnav->method, dexnav->special))) {
+            return;
+        }
+        dexnav->special = FALSE;
+        if (CGearDexnav_HasPokemon(CGearDexnav_GetMethod(dexnav, dexnav->method, FALSE))) {
             return;
         }
     }
@@ -296,8 +305,8 @@ static void CGearDexnav_ChooseMethod(CGearDexnav *dexnav) {
     dexnav->method = 0;
 }
 
-static void CGearDexnav_SaveMethod(CGearDexnav *dexnav) {
-    dexnav->settings->dexnavMethod = (dexnav->method + 1) | (dexnav->special ? SETTING_SPECIAL : 0);
+static u32 CGearDexnav_GetSetting(u32 method, BOOL special) {
+    return (method + 1) | (special ? SETTING_SPECIAL : 0);
 }
 
 // Builds the lists for where the player is now, as the DexNav app would show them
@@ -695,17 +704,25 @@ static int CGearDexnav_GetTouched(CGearDexnav *dexnav) {
     return GFL_HIDGetTouchPressedRect(rects);
 }
 
-// Shows another method, or the special one of the same
+// The user chose a method, or the special one of the same: it becomes the saved choice (also when it was shown
+// already, in place of another choice this area hasn't), and shows if it isn't shown
 static void CGearDexnav_ShowMethod(CGearDexnav *dexnav, u32 method, BOOL special) {
+    u32 setting = CGearDexnav_GetSetting(method, special);
+
     if (!CGearDexnav_HasPokemon(CGearDexnav_GetMethod(dexnav, method, special))) {
         GFL_SndSEPlay(SEQ_SE_SYS_100);
         return;
     }
+    if (setting == dexnav->settings->dexnavMethod && method == dexnav->method && special == dexnav->special) {
+        return;
+    }
     GFL_SndSEPlay(SEQ_SE_MSCL_07);
-    dexnav->method = method;
-    dexnav->special = special;
-    CGearDexnav_SaveMethod(dexnav);
-    CGearDexnav_DrawAll(dexnav);
+    dexnav->settings->dexnavMethod = setting;
+    if (method != dexnav->method || special != dexnav->special) {
+        dexnav->method = method;
+        dexnav->special = special;
+        CGearDexnav_DrawAll(dexnav);
+    }
 }
 
 // Chooses an entry of the page shown. Every icon shows its first frame from this update, so that the next one can
@@ -754,11 +771,7 @@ static BOOL CGearDexnav_Touch(CGearDexnav *dexnav, CGearPageRequest *request) {
         return FALSE;
     }
     if (touched < TOUCH_STAR) {
-        u32 method = dexnav->shownMethods[touched - TOUCH_METHOD];
-
-        if (method != dexnav->method || dexnav->special) {
-            CGearDexnav_ShowMethod(dexnav, method, FALSE);
-        }
+        CGearDexnav_ShowMethod(dexnav, dexnav->shownMethods[touched - TOUCH_METHOD], FALSE);
     } else if (touched == TOUCH_STAR) {
         CGearDexnav_ShowMethod(dexnav, dexnav->method, !dexnav->special);
     } else if (touched == TOUCH_ARROW_LEFT || touched == TOUCH_ARROW_RIGHT) {
