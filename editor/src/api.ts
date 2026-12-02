@@ -5,7 +5,7 @@ import { WRITE_HEADER, type BuildState, type DataFile, type Entry, type ScanMatc
 import { schemaPart, splitSchemaId, type Schema } from "../shared/schema.ts";
 import type { Usage, UsageKind } from "../server/usage.ts";
 import type { SpriteMark, SpriteMarkResult, SpriteSave, SpriteSaveResult } from "../server/spriteEditor.ts";
-import type { ArtReport, ItemIconCheck, ItemIcons, SpriteSheet, SpriteSheetCheck, TypeIconCheck, TypeIcons } from "../shared/api.ts";
+import type { ArtReport, CGearArtCheck, CGearArtTarget, ItemIconCheck, ItemIcons, SpriteSheet, SpriteSheetCheck, TypeIconCheck, TypeIcons } from "../shared/api.ts";
 
 /** Whether a request failed because what it asked for isn't there (the server's 404: a file deleted on disk). */
 export function isNotFound(e: unknown): boolean {
@@ -522,6 +522,15 @@ export const api = {
   /** Converts a PNG or .cgb into a C-Gear picture and adds it; the tool's report. */
   cgearPictureImport: (name: string, file: string, data: string) =>
     request<{ message: string }>("POST", "/api/cgear-pictures/import", { name, file, data }),
+  /** The C-Gear's import targets: page art, pieces and Home's side buttons (cgear_import.py). */
+  cgearArtTargets: () => request<CGearArtTarget[]>("GET", "/api/cgear-art/targets"),
+  /** A PNG checked as a C-Gear target (without data, the files as they are); with write, its files written. */
+  cgearArtCheck: (target: string, data?: string, write = false) =>
+    request<CGearArtCheck>("POST", "/api/cgear-art/check", { target, data, write }),
+  /** A target's files put back: from `files` (Undo, the contents an import returned) or else as the last commit has
+   * them; the report of the files as they are then, with what they were before. */
+  cgearArtRestore: (target: string, files?: Record<string, string>) =>
+    request<CGearArtCheck>("POST", "/api/cgear-art/restore", { target, files }),
   cgearPictureOrder: (pictures: string[]) => request<{ pictures: string[] }>("PUT", "/api/cgear-pictures/order", { pictures }),
   cgearPictureRemove: (name: string) =>
     request<{ pictures: string[] }>("DELETE", `/api/cgear-pictures?name=${encodeURIComponent(name)}`),

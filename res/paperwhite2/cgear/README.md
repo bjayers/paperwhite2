@@ -124,11 +124,11 @@ pixels never shows.
     **follower** button at (15, 96) (switches the follower to the next party member, as R did; L and R now change
     the tabs).
 19. The **options** button, at the right side's bottom, (236, 121) (on the left until 2026-12-02).
-    The trainer card, follower and options buttons are the right buttons' plain circle for now; **your icons** go on
-    them as the others' do: 16×16 each, centred on the button (its top left at the button's x - 8, y - 8: (11, 62),
-    (7, 88) and (228, 113)), in the buttons' sprite colours (the save, help and edit icons' sheet,
-    `res/graphics/c_gear/16.png`; send them as 16×16 PNGs and they become the buttons' cells, a pressed copy each in
-    the pressed palette).
+    Every button is a **16×16 icon** centred on the buttons' circle (its top left at the button's x - 8, y - 8: the
+    trainer card (11, 62), the follower (7, 88), the options (228, 113)), in the buttons' sprite colours (row 0 of
+    `res/graphics/c_gear/14.pal`, the girl's `15.pal`: draw with 1-15, 0 clear); pressed, the game shows the same icon
+    in the pressed row (darker), so there is nothing more to draw. Yours are in (`TrainerID.png`, `Follower.png`,
+    `Settings.png`); the editor's **Graphics & Palettes → C-Gear** imports any of the six (below).
 20. In the edit mode only, the time's part of the status bar (x 24-78, y 0-23) switches the time between 24 and 12
     hours, on every page; saved.
 21. In the edit mode only, the date's part (x 177-231, y 0-23) switches the time's and the date's letters between
@@ -324,7 +324,23 @@ counts and the arrows stay solid.
 3. Hide the bezel guide layer (and any template layer), then **File → Export As...** a PNG of the exact size
    (256×192 for the pages and the loading screen). Aseprite writes an indexed PNG with its palette, which is what the
    check reads; only the indices matter, and each colour is rounded to the DS's 5 bits a channel.
-4. Check it on the editor's Sprite sheets page (or `cgear_pages.py check FILE --piece home_art`), then build.
+4. Import it on the editor's **Graphics & Palettes → C-Gear** page (drop it there; the file's name chooses what it
+   is, below), or check it with `cgear_pages.py check FILE --piece home_art`, then build.
+
+## Importing in the editor
+
+**Graphics & Palettes → C-Gear** takes your working files as they are and writes the files here: drop a PNG on the
+page (or **Import PNG…**), and its name chooses the target (`C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket`, `-Map`,
+`-Loading`, `dexnav_marks.png`, `pocket_marks.png`, `grid.png`; the buttons `TrainerID.png`, `Follower.png`,
+`Settings.png`, and names with edit, wallpaper or help, save or power), which you can change. It does the steps by hand
+before: **Party**'s working file has the slot's hexagon at x 24-127, y 32-71, which becomes `party_slot.png` and is
+cleared from `party_art.png`; a **`pocket_marks.png` 160 wide** is cut to its left 120 (it says what it left out); a
+**button's icon** has its colours matched to the buttons' row. Then it runs the build's checks (above: the palettes'
+blocks, the tiles' budgets; and warns of opaque pixels where the README asks for clear ones) and shows the page as the
+touch screen will (over the grid or the rings, Party's slots blended, the bezel on top; a button normal and pressed in
+the boy's and the girl's colours and on Home). **Apply** writes the files, **Undo** writes back what they were, and
+**Restore from the last commit** puts back the committed ones (a button: only its icon). `tools/paperwhite2/
+cgear_import.py check TARGET --png PNG` does the same on the command line.
 
 ## How it is layered (every page the same)
 

@@ -32,7 +32,12 @@ scrolls up while it shows the screen (below).
 
 The C-Gear's pages' art (`res/paperwhite2/cgear/`, README there) is not a target: each page is one whole indexed
 PNG with its palettes laid out in blocks of 16 (fixed theme and text slots), which the build packs as it is
-(`tools/paperwhite2/cgear_pages.py`), listed on the editor's Sprite sheets page.
+(`tools/paperwhite2/cgear_pages.py`), listed on the editor's Sprite sheets page. The editor's **Graphics & Palettes →
+C-Gear** page imports them as the user draws them (`tools/paperwhite2/cgear_import.py`): a page's working file
+(`C-Gear-Party.png` cut into the art and `party_slot.png`), the marks (`pocket_marks.png` cropped to 120), the grid,
+and Home's six side buttons' 16×16 icons (into `res/graphics/c_gear/16.png` through `cgear_sprites.py`, matched to the
+buttons' palette row), each checked, previewed as the touch screen shows it, written, and undone or restored from the
+last commit there.
 
 Another screen is a new entry: its palette, its sheet and screen files, the depth and the limits, all from the code
 that loads it.

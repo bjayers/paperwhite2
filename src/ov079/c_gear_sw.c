@@ -589,10 +589,14 @@ static const u8 sDarkActors[] = {
 #define SIDE_BUTTON_LEFT_X (255 - SIDE_BUTTON_RIGHT_X)
 #define SIDE_BUTTON_LEFT_MIDDLE_X (255 - SIDE_BUTTON_RIGHT_MIDDLE_X)
 #define SIDE_BUTTON_RADIUS 10
-// The left buttons' placeholder, the plain circle of the right ones (17.ncer's cells 69 and 70, 18.nanr's animations
-// 38 and 39), until the user's icons
-#define ANIM_PLAIN_BUTTON 38
-#define ANIM_PLAIN_BUTTON_PRESSED 39
+// The user's icons of the trainer card, the follower's switch and the options, on the right buttons' circle, each with
+// its pressed animation (the same icon in the pressed palette): 18.nanr's animations 38-43, 17.ncer's cells 69-74
+#define ANIM_TRAINER_CARD_BUTTON 38
+#define ANIM_TRAINER_CARD_BUTTON_PRESSED 39
+#define ANIM_FOLLOWER_BUTTON 40
+#define ANIM_FOLLOWER_BUTTON_PRESSED 41
+#define ANIM_OPTIONS_BUTTON 42
+#define ANIM_OPTIONS_BUTTON_PRESSED 43
 // The status bar's three touch areas in the edit mode, inside the bezel (y 0-23): the time (toggles 24 and 12 hours),
 // the status icons (cycle the markers' shapes, as the title strip did) and the date (toggles the letters' colour,
 // white or the theme's highlight); each reaches the bezel's inner edge or the icons
@@ -1623,7 +1627,7 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
     case TOUCH_FOLLOWER:
         // Paper White 2: switches the follower as R did, at once (the follower's next update)
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
-        CGearSw_SetActorAnim(work->actors[ACTOR_FOLLOWER], ANIM_PLAIN_BUTTON_PRESSED);
+        CGearSw_SetActorAnim(work->actors[ACTOR_FOLLOWER], ANIM_FOLLOWER_BUTTON_PRESSED);
         PaperWhite2_FollowingRequestCycle();
         break;
     case TOUCH_OPTIONS:
@@ -1703,9 +1707,9 @@ static const CGearSwActorData sActorData[ACTOR_COUNT - ACTOR_CLOCK] = {
     { 6, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_LOW_Y, 1, 1, 0 },
     { 8, SIDE_BUTTON_RIGHT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, 1, 1, 0 },
     { 10, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_HIGH_Y, 1, 1, 0 },
-    { ANIM_PLAIN_BUTTON, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_HIGH_Y, 1, 1, 0 },
-    { ANIM_PLAIN_BUTTON, SIDE_BUTTON_LEFT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, 1, 1, 0 },
-    { ANIM_PLAIN_BUTTON, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_LOW_Y, 1, 1, 0 },
+    { ANIM_TRAINER_CARD_BUTTON, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_HIGH_Y, 1, 1, 0 },
+    { ANIM_FOLLOWER_BUTTON, SIDE_BUTTON_LEFT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, 1, 1, 0 },
+    { ANIM_OPTIONS_BUTTON, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_LOW_Y, 1, 1, 0 },
     { 12, 35, 160, 1, 1, 0 }, { 3, 128, 96, 1, 7, 0 },
 #else
     { 1, 48, 22, 1, 2, 0 },   { 5, 208, 22, 1, 2, 0 },  { 21, 128, 10, 1, 1, 0 }, { 6, 200, 180, 1, 1, 0 },
@@ -3463,7 +3467,8 @@ static GameEvent *CGearSw_CreateEvent(CGearSw *work, u32 action) {
     case ACTION_OPTIONS:
         work->effect = EFFECT_BUTTON;
         work->buttonActor = action == ACTION_TRAINER_CARD ? ACTOR_TRAINER_CARD : ACTOR_OPTIONS;
-        work->buttonAnim = ANIM_PLAIN_BUTTON_PRESSED;
+        work->buttonAnim =
+            action == ACTION_TRAINER_CARD ? ANIM_TRAINER_CARD_BUTTON_PRESSED : ANIM_OPTIONS_BUTTON_PRESSED;
         break;
 #endif
     }

@@ -12,11 +12,22 @@ The skins' markers are a 32 by 32 shape, different in each skin (`shape.png` in 
 the same in all ten (`labels/red.png`, 48 by 16, and `yellow.png`, `blue.png`, `green.png` and `purple.png`, 32 by
 16), imported into every skin. The red label is two objects, which the tool joins and splits.
 
+Home's six side buttons (BUTTONS) are each a 16 by 16 icon over the buttons' shared circle, in palette row 0 of
+14.pal/15.pal, and the same tiles in row 1 when pressed. `button NAME --png PNG` puts a 16 by 16 indexed PNG into a
+button's icon: each color the PNG uses is matched to row 0's colors (to the DS's 5 bits an axis; its own index where
+that index already has the color, else the first entry with it, else the nearest, which the report names), index 0
+transparent. It prints a JSON report and, with --preview DIR, writes the button as the game shows it (boy.png,
+boy_pressed.png, girl.png, girl_pressed.png, 32 by 32) and the icon as mapped (icon.png); --write saves the tiles.
+Without --png it previews the button as it is. The editor's Graphics & Palettes → C-Gear page uses it.
+
     tools/paperwhite2/cgear_sprites.py export DIR
     tools/paperwhite2/cgear_sprites.py import DIR
+    tools/paperwhite2/cgear_sprites.py buttons
+    tools/paperwhite2/cgear_sprites.py button NAME [--png PNG | --sheet SHEET] [--preview DIR] [--write]
 """
 
 import argparse
+import json
 import struct
 import sys
 from pathlib import Path
@@ -43,9 +54,26 @@ MAIN_CELLS = {
     53: "marker_base_ir", 54: "lamp_ir", 55: "lamp_ir", 56: "marker_base_wireless", 57: "lamp_wireless",
     58: "lamp_wireless", 59: "marker_base_online", 60: "lamp_online", 61: "lamp_online", 62: "touch",
     63: "marker_base_green", 64: "lamp_green", 65: "lamp_green", 66: "marker_base_purple", 67: "lamp_purple",
-    68: "lamp_purple",
+    68: "lamp_purple", 69: "trainer_card", 70: "trainer_card_pressed", 71: "follower", 72: "follower_pressed",
+    73: "options", 74: "options_pressed",
 }
 SKIN_CELLS = {1: "red", 2: "yellow", 3: "blue", 4: "green", 5: "purple"}
+
+# Home's side buttons (src/ov079/c_gear_sw.c's sActorData): name, title, where it is, its cell and its pressed cell in
+# 17.ncer. A cell's first object is the 16 by 16 icon, its second the 32 by 32 circle all six share; the pressed cell
+# is the same objects in palette row 1
+BUTTONS = [
+    ("edit", "Edit", "right, top (236, 70)", 24, 27),
+    ("wallpaper", "Toggle wallpaper", "right, middle (240, 96)", 23, 26),
+    ("options", "Options", "right, bottom (236, 121)", 73, 74),
+    ("trainer_card", "Trainer Card", "left, top (19, 70)", 69, 70),
+    ("follower", "Follower", "left, middle (15, 96)", 71, 72),
+    ("save", "Save", "left, bottom (19, 121)", 22, 25),
+]
+# Each button's middle on the screen (SIDE_BUTTON_* in c_gear_sw.c)
+BUTTON_CENTRES = {"edit": (236, 70), "wallpaper": (240, 96), "options": (236, 121), "trainer_card": (19, 70),
+                  "follower": (15, 96), "save": (19, 121)}
+ICON_SIZE = 16
 
 
 def read_cells(path):
@@ -93,9 +121,10 @@ class Sheet:
     def set(self, tile, x, y, value):
         self.pixels[self._offset(tile, x, y)] = value
 
-    def save(self):
+    def save(self, path=None):
+        """Writes the sheet if it changed (to path, or where it was read from); whether it wrote."""
         if bytes(self.pixels) != self.original:
-            self.path.write_bytes(write_indexed_png(self.width, self.height, bytes(self.pixels), self.colors))
+            (path or self.path).write_bytes(write_indexed_png(self.width, self.height, bytes(self.pixels), self.colors))
             return True
         return False
 
@@ -204,12 +233,149 @@ def import_(source):
             print(f"Updated {sheet_path.relative_to(ROOT)}")
 
 
+def to_5bit(color):
+    return tuple(v >> 3 for v in color[:3])
+
+
+class SpriteError(Exception):
+    pass
+
+
+def map_icon(pixels, colors, row):
+    """An icon's pixels as indices of the palette row (16 colors), what each index became, and a note for each color
+    with no exact match: index 0 stays transparent; any other color takes its own index where the row has that color
+    there, else the row's first entry with the color (1-15, on the DS's 5 bits an axis), else the nearest one."""
+    target = [to_5bit(c) for c in row]
+    colors = list(colors) + [(0, 0, 0)] * 256
+    mapping, shown, notes = {0: 0}, [], []
+    for value in sorted(set(pixels) - {0}):
+        color = to_5bit(colors[value])
+        hex_color = "#%02x%02x%02x" % tuple(colors[value][:3])
+        if value < 16 and target[value] == color:
+            mapping[value] = value
+        else:
+            exact = next((i for i in range(1, 16) if target[i] == color), None)
+            if exact is not None:
+                mapping[value] = exact
+            else:
+                mapping[value] = min(range(1, 16), key=lambda i: sum((a - b) ** 2 for a, b in zip(target[i], color)))
+                notes.append(f"index {value} {hex_color} has no match in the buttons' palette: it takes entry "
+                             f"{mapping[value]} (#%02x%02x%02x), the nearest" % tuple(row[mapping[value]][:3]))
+        shown.append(f"{value} {hex_color} → {mapping[value]}")
+    return bytes(mapping[v] for v in pixels), shown, notes
+
+
+def button_entry(name):
+    entry = next((b for b in BUTTONS if b[0] == name), None)
+    if entry is None:
+        raise SpriteError(f"no button {name} (one of {', '.join(b[0] for b in BUTTONS)})")
+    return entry
+
+
+def cell_pixels(sheet, objects, size=32):
+    """A cell's pixels as the game shows it, size by size from its top left (-size / 2, -size / 2), each its palette
+    row * 16 + its color (0 clear); the first object in front."""
+    pixels = bytearray(size * size)
+    half = size // 2
+    for x0, y0, w, h, tile, palette, hflip, vflip in reversed(objects):
+        for y in range(h):
+            for x in range(w):
+                value = sheet.get(*object_tile(tile, w, w - 1 - x if hflip else x, h - 1 - y if vflip else y))
+                if value and 0 <= y0 + half + y < size and 0 <= x0 + half + x < size:
+                    pixels[(y0 + half + y) * size + x0 + half + x] = palette * 16 + value
+    return bytes(pixels)
+
+
+def render_cell(sheet, objects, colors):
+    """A cell as the game shows it, 32 by 32 from its top left (-16, -16), as an indexed PNG in all of colors."""
+    return write_indexed_png(32, 32, cell_pixels(sheet, objects), colors)
+
+
+def button_report(name, png=None, preview=None, source_sheet=None):
+    """A side button with a new icon from png (or, from source_sheet, the icon that sheet has, such as the last
+    commit's), or as it is: a report (title, the colors' mapping, notes, whether it changes, a message) and the sheet
+    with the icon in it. With preview, writes the button normal and pressed in the boy's and the girl's palettes and
+    the icon as mapped."""
+    _, title, _, cell, pressed = button_entry(name)
+    sheet = Sheet(GRAPHICS / "16.png")
+    cells = read_cells(GRAPHICS / "17.ncer")
+    tile = cells[cell][0][4]
+    boy = read_palette(GRAPHICS / "14.pal")
+    girl = read_palette(GRAPHICS / "15.pal")
+    report = {"button": name, "title": title, "mapping": [], "notes": []}
+    icon = None
+    if png is not None:
+        try:
+            width, height, pixels, colors = read_indexed_png(png)
+        except (OSError, ValueError):
+            raise SpriteError("the icon must be an indexed PNG (Aseprite: Sprite → Color Mode → Indexed), index 0 "
+                              "transparent") from None
+        if (width, height) != (ICON_SIZE, ICON_SIZE):
+            raise SpriteError(f"the icon must be {ICON_SIZE} by {ICON_SIZE}, not {width} by {height}")
+        icon, report["mapping"], report["notes"] = map_icon(pixels, colors, boy[:16])
+    elif source_sheet is not None:
+        other = Sheet(source_sheet)
+        if (tile + 4) * 64 > other.width * other.height:
+            raise SpriteError(f"{source_sheet.name} has no tiles {tile}-{tile + 3}")
+        icon = bytes(other.get(*object_tile(tile, ICON_SIZE, x, y)) for y in range(ICON_SIZE) for x in range(ICON_SIZE))
+    if icon is not None:
+        for y in range(ICON_SIZE):
+            for x in range(ICON_SIZE):
+                sheet.set(*object_tile(tile, ICON_SIZE, x, y), icon[y * ICON_SIZE + x])
+        if not any(icon):
+            report["notes"].append("the icon is all transparent: the button shows its plain circle")
+    current = bytes(sheet.get(*object_tile(tile, ICON_SIZE, x, y)) for y in range(ICON_SIZE) for x in range(ICON_SIZE))
+    if preview is not None:
+        preview.mkdir(parents=True, exist_ok=True)
+        for sex, colors in (("boy", boy), ("girl", girl)):
+            (preview / f"{sex}.png").write_bytes(render_cell(sheet, cells[cell], colors))
+            (preview / f"{sex}_pressed.png").write_bytes(render_cell(sheet, cells[pressed], colors))
+        (preview / "icon.png").write_bytes(write_indexed_png(ICON_SIZE, ICON_SIZE, current, boy[:16]))
+    others = [b[1] for b in BUTTONS if b[0] != name and cells[b[3]][0][4] == tile]
+    if others:
+        report["notes"].append(f"its tiles are shared with {', '.join(others)}, which change too")
+    report["changed"] = bytes(sheet.pixels) != sheet.original
+    if icon is None:
+        report["message"] = f"{title}: as it is (16.png's tiles {tile}-{tile + 3})"
+    elif not report["changed"]:
+        report["message"] = f"{title}: the same as the game's icon; nothing to write"
+    else:
+        report["message"] = (f"{title}: fits; it goes in res/graphics/c_gear/16.png's tiles {tile}-{tile + 3}, the "
+                             "pressed button the same tiles in palette row 1")
+    return report, sheet
+
+
+def button(name, png=None, preview=None, write=False, source_sheet=None):
+    """button_report() printed as JSON, the sheet saved with write."""
+    try:
+        report, sheet = button_report(name, png, preview, source_sheet)
+    except SpriteError as error:
+        sys.exit(f"cgear_sprites.py: {error}")
+    report["written"] = bool(write and report["changed"] and sheet.save())
+    print(json.dumps(report))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("action", choices=("export", "import"))
-    parser.add_argument("dir", type=Path)
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("export").add_argument("dir", type=Path)
+    commands.add_parser("import").add_argument("dir", type=Path)
+    commands.add_parser("buttons")
+    command = commands.add_parser("button")
+    command.add_argument("name")
+    command.add_argument("--png", type=Path)
+    command.add_argument("--preview", type=Path)
+    command.add_argument("--write", action="store_true")
+    command.add_argument("--sheet", type=Path, help="the button's icon from this sheet (such as the last commit's)")
     args = parser.parse_args()
-    export(args.dir) if args.action == "export" else import_(args.dir)
+    if args.action == "export":
+        export(args.dir)
+    elif args.action == "import":
+        import_(args.dir)
+    elif args.action == "buttons":
+        print(json.dumps([{"name": n, "title": t, "place": p} for n, t, p, _, _ in BUTTONS]))
+    else:
+        button(args.name, args.png, args.preview, args.write, args.sheet)
 
 
 if __name__ == "__main__":

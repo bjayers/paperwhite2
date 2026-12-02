@@ -8,7 +8,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { basename, extname, join, resolve, sep } from "node:path";
 import { fileText, parseJson, setIn, JsonSyntaxError } from "../shared/json.ts";
 import { splitSchemaId } from "../shared/schema.ts";
-import { WRITE_HEADER, type DataFile, type ItemIconCheck, type TypeIconCheck,type SpriteSheet, type ProjectInfo, type SaveRequest, type SaveResult, type ServerEvent } from "../shared/api.ts";
+import { WRITE_HEADER, type CGearArtCheck, type CGearArtTarget, type DataFile, type ItemIconCheck, type TypeIconCheck,type SpriteSheet, type ProjectInfo, type SaveRequest, type SaveResult, type ServerEvent } from "../shared/api.ts";
 import { Builder } from "./build.ts";
 import { narcMember } from "./narc.ts";
 import { Git } from "./git.ts";
@@ -251,6 +251,67 @@ const routes: Record<string, Handler> = {
       const run = await python.tool(CGEAR_PICTURES_TOOL, ["import", path, body.name]);
       if (run.code !== 0) return error(res, 400, run.stderr.trim().split("\n").pop()?.replace(/^cgear_pictures\.py: /, "") || "Not imported");
       json(res, { message: run.stdout.trim() });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+  // The C-Gear's art imports (tools/paperwhite2/cgear_import.py): each page's working file, the marks, the grid and
+  // Home's six side buttons' icons
+  "GET /api/cgear-art/targets": async (_req, res) => json(res, await cgearArtTargets()),
+  // A PNG checked as a target ({ target, data?: base64 PNG, write? }; without data, the files as they are): the tool's
+  // steps (Party's slot cut out, the marks cropped, an icon's colors matched), checks and previews; with write and a
+  // PNG that passes, the files written, and their bytes before for Undo
+  "POST /api/cgear-art/check": async (req, res) => {
+    const body = (await readJson(req)) as { target: string; data?: string; write?: boolean };
+    const target = (await cgearArtTargets()).find((t) => t.name === body.target);
+    if (!target) return error(res, 404, "No such C-Gear target");
+    const dir = mkdtempSync(join(tmpdir(), "paperwhite-cgear-art-"));
+    try {
+      const args = ["check", target.name, "--preview", join(dir, "preview")];
+      if (body.data !== undefined) {
+        writeFileSync(join(dir, "import.png"), Buffer.from(body.data, "base64"));
+        args.push("--png", join(dir, "import.png"), "--out", join(dir, "out"));
+      }
+      const report = await cgearArtRun(args);
+      if (!report) return error(res, 500, "cgear_import.py failed");
+      json(res, await cgearArtResult(target, report, !!body.write && report.ok));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+  // A target's files put back ({ target, files?: { path: base64 } }): Undo's contents (only the target's files), or
+  // without them the last commit's (a Home button: its icon from the last commit's 16.png, the other buttons kept)
+  "POST /api/cgear-art/restore": async (req, res) => {
+    const body = (await readJson(req)) as { target: string; files?: Record<string, string> };
+    const target = (await cgearArtTargets()).find((t) => t.name === body.target);
+    if (!target) return error(res, 404, "No such C-Gear target");
+    const dir = mkdtempSync(join(tmpdir(), "paperwhite-cgear-art-"));
+    try {
+      const contents: Record<string, Buffer> = {};
+      if (body.files) {
+        for (const [path, data] of Object.entries(body.files)) {
+          if (!target.files.includes(path)) return error(res, 400, `${path} isn't one of ${target.title}'s files`);
+          contents[path] = Buffer.from(data, "base64");
+        }
+      } else if (target.group === "button") {
+        writeFileSync(join(dir, "head.png"), await git.show("HEAD", target.files[0]));
+        const report = await cgearArtRun(["check", target.name, "--sheet", join(dir, "head.png"), "--out", join(dir, "out")]);
+        if (!report?.ok) return error(res, 400, report?.errors.join("; ") || "cgear_import.py failed");
+        for (const file of report.files) contents[file.path] = readFileSync(file.file);
+      } else {
+        for (const path of target.files) contents[path] = await git.show("HEAD", path);
+      }
+      const previous: Record<string, string> = {};
+      for (const [path, data] of Object.entries(contents)) {
+        const old = readFileSync(project.abs(path));
+        if (old.equals(data)) continue;
+        previous[path] = old.toString("base64");
+        await project.writeAtomic(path, data);
+      }
+      const report = await cgearArtRun(["check", target.name, "--preview", join(dir, "preview")]);
+      if (!report) return error(res, 500, "cgear_import.py failed");
+      const result = await cgearArtResult(target, report, false);
+      json(res, { ...result, files: Object.keys(previous), written: Object.keys(previous).length > 0, previous });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -1116,6 +1177,52 @@ async function spriteSheets(): Promise<SpriteSheet[]> {
     if (run.code === 0) listed.push(...(JSON.parse(run.stdout) as SpriteSheet[]));
   }
   return [...SPRITE_SHEETS, ...listed];
+}
+
+const CGEAR_IMPORT_TOOL = "tools/paperwhite2/cgear_import.py";
+
+interface CGearArtReport {
+  ok: boolean;
+  target: string;
+  title?: string;
+  steps: string[];
+  checks: string[];
+  notes: string[];
+  errors: string[];
+  previews: { file: string; caption: string; width: number; height: number }[];
+  files: { path: string; file: string }[];
+  unchanged: string[];
+}
+
+/** The C-Gear's import targets, as the tool lists them. */
+async function cgearArtTargets(): Promise<CGearArtTarget[]> {
+  const run = await python.tool(CGEAR_IMPORT_TOOL, ["targets"]);
+  return run.code === 0 ? (JSON.parse(run.stdout) as CGearArtTarget[]) : [];
+}
+
+/** cgear_import.py's report (its JSON on stdout), or null when it failed. */
+async function cgearArtRun(args: string[]): Promise<CGearArtReport | null> {
+  const run = await python.tool(CGEAR_IMPORT_TOOL, args);
+  if (run.code !== 0) return null;
+  return JSON.parse(run.stdout.trim().split("\n").pop() ?? "null") as CGearArtReport;
+}
+
+/** A report for the page: its previews read in, and with write its files written (only the target's), with their
+ * bytes before. */
+async function cgearArtResult(target: CGearArtTarget, report: CGearArtReport, write: boolean): Promise<CGearArtCheck> {
+  const previews = report.previews.filter((p) => existsSync(p.file))
+    .map((p) => ({ caption: p.caption, width: p.width, height: p.height, png: readFileSync(p.file).toString("base64") }));
+  const previous: Record<string, string> = {};
+  if (write) {
+    for (const file of report.files) {
+      if (!target.files.includes(file.path)) throw new Error(`${file.path} isn't one of ${target.title}'s files`);
+      previous[file.path] = readFileSync(project.abs(file.path)).toString("base64");
+      await project.writeAtomic(file.path, readFileSync(file.file));
+    }
+  }
+  return { ok: report.ok, target: report.target, title: report.title, steps: report.steps, checks: report.checks,
+    notes: report.notes, errors: report.errors, previews, files: report.files.map((f) => f.path),
+    unchanged: report.unchanged, written: write && report.files.length > 0, previous: write ? previous : undefined };
 }
 
 const CGEAR_PICTURES_TOOL = "tools/paperwhite2/cgear_pictures.py";

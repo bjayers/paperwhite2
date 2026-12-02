@@ -1,0 +1,162 @@
+// The C-Gear page's imports (tools/paperwhite2/cgear_import.py and shared/cgearArt.ts): a file's name chooses its
+// target, Party's working file is cut into the art and the slot, a 160-wide pocket_marks.png is cropped to 120, the
+// build's checks refuse what can't pack, and a button's icon is matched to the buttons' palette. Fixtures are made in
+// a scratch folder and the tool writes only there (--out); res/ is only read.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import type { CGearArtTarget } from "../shared/api.ts";
+import { guessTarget, nameKey, sizeFits } from "../shared/cgearArt.ts";
+
+const ROOT = resolve(import.meta.dirname, "../..");
+const TOOL = join(ROOT, "tools/paperwhite2/cgear_import.py");
+const scratch = () => mkdtempSync(join(tmpdir(), "cgear-art-test-"));
+
+const targets = () => JSON.parse(execFileSync("python3", ["-I", TOOL, "targets"], { cwd: ROOT, encoding: "utf8" })) as CGearArtTarget[];
+
+interface Report {
+  ok: boolean; steps: string[]; checks: string[]; notes: string[]; errors: string[];
+  files: { path: string; file: string }[]; previews: { file: string; caption: string }[]; unchanged: string[];
+}
+
+const check = (target: string, png: string, out: string, ...extra: string[]): Report => {
+  const run = spawnSync("python3", ["-I", TOOL, "check", target, "--png", png, "--out", out, ...extra], { cwd: ROOT, encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+  return JSON.parse(run.stdout) as Report;
+};
+
+/** Runs Python with the checkout's tools importable (fixtures are written and read with the build's own PNG code). */
+const py = (code: string, ...args: string[]) =>
+  execFileSync("python3", ["-I", "-c", `import sys; sys.path.insert(0, ${JSON.stringify(ROOT)})\n${code}`, ...args],
+               { cwd: ROOT, encoding: "utf8" });
+
+/** Writes an indexed PNG whose pixel (x, y) is the Python expression `pixel` (x, y and w, h in scope). */
+const fixture = (path: string, w: number, h: number, pixel: string, colors = "[(0, 0, 0)] + [(i * 16, 255 - i * 16, 128) for i in range(1, 16)]") =>
+  py(`from pathlib import Path
+from tools.data.nitro_2d import write_indexed_png
+w, h = ${w}, ${h}
+px = bytes((${pixel}) for y in range(h) for x in range(w))
+Path(sys.argv[1]).write_bytes(write_indexed_png(w, h, px, ${colors}))`, path);
+
+/** A PNG's size and its pixels' distinct values inside a rectangle and outside it, from the build's reader. */
+const inspect = (path: string, rect = [0, 0, 0, 0]) => JSON.parse(py(`import json
+from pathlib import Path
+from tools.data.nitro_2d import read_indexed_png
+w, h, px, _ = read_indexed_png(Path(sys.argv[1]))
+x0, y0, rw, rh = ${JSON.stringify(rect)}
+inside = sorted({px[y * w + x] for y in range(h) for x in range(w) if x0 <= x < x0 + rw and y0 <= y < y0 + rh})
+outside = sorted({px[y * w + x] for y in range(h) for x in range(w) if not (x0 <= x < x0 + rw and y0 <= y < y0 + rh)})
+print(json.dumps({"w": w, "h": h, "inside": inside, "outside": outside}))`, path)) as { w: number; h: number; inside: number[]; outside: number[] };
+
+test("every target is listed with its files, and the names the user's files have choose them", () => {
+  const list = targets();
+  const names = list.map((t) => t.name);
+  for (const name of ["home", "dexnav", "party", "pocket", "map", "loading", "dexnav_marks", "pocket_marks", "grid",
+                      "button_edit", "button_wallpaper", "button_save", "button_trainer_card", "button_follower", "button_options"]) {
+    assert.ok(names.includes(name), name);
+  }
+  assert.deepEqual(list.find((t) => t.name === "party")!.files,
+                   ["res/paperwhite2/cgear/party_art.png", "res/paperwhite2/cgear/party_slot.png"]);
+  const guess = (file: string, size?: [number, number]) => guessTarget(file, list, size)?.name ?? null;
+  assert.equal(guess("C-Gear-Home.png"), "home");
+  assert.equal(guess("C-Gear-DexNav.png"), "dexnav");
+  assert.equal(guess("C-Gear-Party.png"), "party");
+  assert.equal(guess("C-Gear-Pocket.png"), "pocket");
+  assert.equal(guess("C-Gear-Map.png"), "map");
+  assert.equal(guess("C-Gear-Loading.png"), "loading");
+  assert.equal(guess("dexnav_marks.png"), "dexnav_marks");
+  assert.equal(guess("pocket_marks.png"), "pocket_marks");
+  assert.equal(guess("C:\\art\\TrainerID.png"), "button_trainer_card");
+  assert.equal(guess("Follower.png"), "button_follower");
+  assert.equal(guess("Settings.png"), "button_options");
+  assert.equal(guess("save icon.png"), "button_save");
+  assert.equal(guess("untitled.png", [256, 256]), "grid");
+  assert.equal(guess("untitled.png", [256, 192]), null);
+  assert.equal(nameKey("C:/x/Pocket Marks.PNG"), "pocket-marks");
+  assert.ok(sizeFits(list.find((t) => t.name === "pocket_marks")!, [160, 32]));
+});
+
+test("Party's working file: the slot's hexagon is cut out into party_slot.png and cleared from the art", () => {
+  const dir = scratch();
+  const png = join(dir, "C-Gear-Party.png");
+  // 5 in the slot's place, 1 in the top bar, clear elsewhere
+  fixture(png, 256, 192, "5 if 24 <= x < 128 and 32 <= y < 72 else (1 if y < 8 else 0)");
+  const report = check("party", png, join(dir, "out"), "--preview", join(dir, "preview"));
+  assert.ok(report.ok, report.errors.join("; "));
+  assert.match(report.steps[0], /x 24-127, y 32-71/);
+  assert.deepEqual(report.files.map((f) => f.path).sort(),
+                   ["res/paperwhite2/cgear/party_art.png", "res/paperwhite2/cgear/party_slot.png"]);
+  const slot = inspect(report.files.find((f) => f.path.endsWith("party_slot.png"))!.file);
+  assert.deepEqual([slot.w, slot.h, slot.outside], [104, 40, [5]]);
+  const art = inspect(report.files.find((f) => f.path.endsWith("party_art.png"))!.file, [24, 32, 104, 40]);
+  assert.deepEqual([art.w, art.h, art.inside, art.outside], [256, 192, [0], [0, 1]]);
+  assert.ok(report.checks.some((c) => /Party together: .* of 150 tiles/.test(c)), report.checks.join("; "));
+  assert.ok(report.previews.some((p) => p.caption === "The touch screen"));
+});
+
+test("a 160-wide pocket_marks.png is cut to the game's 120, saying what it left out", () => {
+  const dir = scratch();
+  const png = join(dir, "pocket_marks.png");
+  fixture(png, 160, 32, "3 if x >= 150 or (x < 8 and y < 8) else 0");
+  const report = check("pocket_marks", png, join(dir, "out"));
+  assert.ok(report.ok, report.errors.join("; "));
+  assert.match(report.steps[0], /left 120 by 32 .*; x 120-159 had 320 opaque pixels, left out/);
+  const out = inspect(report.files[0].file);
+  assert.deepEqual([out.w, out.h, out.outside], [120, 32, [0, 3]]);
+});
+
+test("the build's checks: a tile mixing palettes, a budget passed, a wrong size, opaque pixels over the status bar", () => {
+  const dir = scratch();
+  const mixed = join(dir, "C-Gear-Home.png");
+  fixture(mixed, 256, 192, "(1 if x % 2 else 17) if x < 8 and y < 8 else 0", "[(0, 0, 0)] * 32");
+  let report = check("home", mixed, join(dir, "out"));
+  assert.ok(!report.ok);
+  assert.match(report.errors[0], /mix colors of different palettes.*\(0, 0\)/);
+  assert.equal(report.files.length, 0);
+
+  const noise = join(dir, "busy.png");
+  fixture(noise, 256, 192, "hash((x, y)) % 15 + 1");
+  report = check("home", noise, join(dir, "out"));
+  assert.ok(!report.ok);
+  assert.match(report.errors[0], /different tiles, 181 at most/);
+
+  report = check("map", join(dir, "out", "missing.png").replace("missing.png", "x.png"), join(dir, "out"));
+  assert.ok(!report.ok);
+
+  const small = join(dir, "small.png");
+  fixture(small, 64, 32, "0");
+  report = check("dexnav", small, join(dir, "out"));
+  assert.match(report.errors[0], /is 64 by 32; DexNav must be 256 by 192/);
+
+  const loading = join(dir, "C-Gear-Loading.png");
+  fixture(loading, 256, 192, "1 if y < 4 and x < 8 else 0");
+  report = check("loading", loading, join(dir, "out"));
+  assert.ok(report.ok, report.errors.join("; "));
+  assert.match(report.notes[0], /32 opaque pixels in the status bar/);
+});
+
+test("a button's icon: colors matched to the buttons' palette, the nearest named, the wrong size refused", () => {
+  const dir = scratch();
+  const icon = join(dir, "Follower.png");
+  // The buttons' row 0 (14.pal): 1 is (41, 197, 246), 3 (0, 82, 115); index 4 here is a color the row doesn't have
+  fixture(icon, 16, 16, "1 if x < 4 else (3 if x < 8 else (4 if x < 10 else 0))",
+          "[(0, 0, 0), (41, 197, 246), (0, 0, 0), (0, 82, 115), (250, 10, 10)] + [(0, 0, 0)] * 11");
+  const report = check("button_follower", icon, join(dir, "out"), "--preview", join(dir, "preview"));
+  assert.ok(report.ok, report.errors.join("; "));
+  assert.match(report.steps[0], /1 #29c5f6 → 1, 3 #005273 → 3, 4 #fa0a0a → \d+/);
+  assert.match(report.notes[0], /index 4 #fa0a0a has no match in the buttons' palette/);
+  assert.deepEqual(report.files.map((f) => f.path), ["res/graphics/c_gear/16.png"]);
+  assert.deepEqual(report.previews.map((p) => p.caption), ["Boy", "Boy, pressed", "Girl", "Girl, pressed", "On Home (the boy's colors)"]);
+
+  const wrong = join(dir, "big.png");
+  fixture(wrong, 32, 32, "1");
+  const refused = check("button_save", wrong, join(dir, "out2"));
+  assert.ok(!refused.ok);
+  assert.match(refused.errors[0], /must be 16 by 16, not 32 by 32/);
+
+  writeFileSync(join(dir, "not.png"), "not a png");
+  assert.ok(!check("button_edit", join(dir, "not.png"), join(dir, "out3")).ok);
+});

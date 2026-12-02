@@ -2136,8 +2136,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       through `PaperWhite2_CGearEvent_Create` (`FIELD_APP_TRAINER_CARD`, `FIELD_APP_CONFIG`, always openable), with the
       save button's press; the **follower** button (15, 96) switches the follower to the next party member as R did
       (`PaperWhite2_FollowingRequestCycle`, which the follower's next update takes where a switch can happen, else
-      drops). Their art is the right buttons' plain circle for now (`17.ncer` cells 69 and 70, `18.nanr` animations
-      38 and 39, added at the ends); the user's 16 by 16 icons go centred on them (README, Home 17-19). Marker places
+      drops). Their art is the user's icons since 2026-12-02 (below, "The left buttons' icons"). Marker places
       left of x 24 can't be taken now (the (16, 96) one). Overlay 79 grew 0x100 (0x4320), the arena 0xe0 smaller
       (0x3c60).
     - **L and R change tabs:** L the tab to the left, R to the right (Map, DexNav, Home, Party, Pocket), **wrapping
@@ -2358,6 +2357,17 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   `res/graphics/c_gear/17.ncer`, used by nothing else) keep only the icon: their second object, the circle, is cut
   (count 1, bounds -8..7 by 5..12). The right-hand circle stays as a new actor, `ACTOR_RIGHT_CIRCLE`, showing the clock's
   colonless frame, which is the bare circle; the DS's wireless icon still shows there (`GFL_NetMoveIcon(200, 10)`).
+- **The left buttons' icons (2026-12-02):** the user's `TrainerID.png`, `Follower.png` and `Settings.png` (16 by
+  16) on the trainer card (19, 70), follower (15, 96) and options (236, 121) buttons, built as the right ones are: the
+  icon's tiles at the end of `res/graphics/c_gear/16.png` (384-387, 388-391, 392-395), a cell of the icon over the
+  buttons' circle (`17.ncer` 69, 71, 73, palette row 0) and its pressed cell (70, 72, 74, the same objects in row 1,
+  the pressed palette, as the right buttons' 25-27 are), animations 38-43 of `18.nanr` (`ANIM_*_BUTTON` and
+  `_PRESSED` in `c_gear_sw.c`). The icons were in row 0's colours (1-3) already, so their indices stayed; no colour was
+  approximated. `cgear_sprites.py button NAME --png PNG [--write]` puts any button's icon in (the editor's Graphics &
+  Palettes → C-Gear page does it with previews). Overlay 79 0x43c0 (+0x20, one more ternary), the arena 0x3bc0.
+  Proof (py-desmume, booted fresh, a copy of the save): Home with the three icons, each button's pressed frame in the
+  pressed row, the trainer card and the options opened from them, and Home in the girl's palette
+  (`c-gear-templates/screenshots/home_icons.png`, `home_icons_girl.png`, `home_icons_pressed_follower.png`).
 - **Sprite art:** `tools/paperwhite2/cgear_sprites.py export DIR` writes each object of the C-Gear's cells as its own
   PNG, as it shows (the sheets store an object's tiles in a row, so small ones are scrambled in `16.png` and the
   skins' `19-28.png`), named by what it is and its first tile, with previews of the whole cells; `import DIR` puts the

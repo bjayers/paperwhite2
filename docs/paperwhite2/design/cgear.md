@@ -427,8 +427,10 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   - **Home's six buttons:** the circle measured from the screen (rows 40-150 of both sides: the outer ring's middle
     at x 15.5 / 239.5 at y 96, symmetric about x 127.5 and y 95.5, radius 112), the buttons' circles (19 across, centred
     on the actor) put where it passes: right x 236 at y 70 and 121, 240 at y 96; left 19 and 15, mirrored. The left
-    ones are placeholders (the right ones' plain circle, cells added at the ends of 17.ncer and 18.nanr); the user's
-    16 by 16 icons will be cells like the right ones' (an icon over the circle).
+    ones were placeholders (the right ones' plain circle, cells added at the ends of 17.ncer and 18.nanr) until the
+    user's 16 by 16 icons (2026-12-02): each button is built as the right ones are, a cell of its icon over the shared
+    circle and a pressed cell of the same objects in palette row 1, with its own two animations (below, "The user's
+    button icons").
   - **L and R stopped at the ends** (Map and Pocket) at first: a shoulder press past the end changing page seemed
     surprising and the tabs are a row, not a ring. **They wrap round since 2026-12-02** (the user's: R on Pocket goes
     to Map, L on Map to Pocket), the rest as it was. **No button mode to respect:** BW2's options have none (the key
@@ -449,6 +451,16 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     every older save meaning the old look. The bars read it every update rather than being told, so every page, Home's
     copy and the change's clock (printed with the page left's bars) agree without new calls between overlays.
   - **Save and options swapped:** the user's; the save keeps its own icon, the options its placeholder circle.
+  - **The user's button icons (2026-12-02):** the trainer card's, the follower's and the options' icons
+    (`TrainerID.png`, `Follower.png`, `Settings.png`, 16 by 16) are new tiles at the end of `16.png` (384-395, 0x180
+    bytes of OBJ VRAM: Home's 15.1 KB becomes 15.5 of 16), so nothing the other cells show is reused; the right
+    buttons' icons are tiles of their own too. The pressed look is the original's: no pressed copy of the art, the same
+    tiles in palette row 1, whose 1-15 are the normal row's darker (the boy's blue to teal, the girl's pink to mauve),
+    so a new icon needs no second drawing. The user drew in row 0's colours exactly (1-3), so nothing was
+    approximated; an import maps any colour to row 0 (its own index where the colour is there, else the first entry
+    with it, else the nearest, named). Code: three pairs of animations in place of the shared placeholder pair (38-43),
+    one more ternary in `CGearSw_CreateEvent` (+8 bytes, so overlay 79 0x43a0 to 0x43c0 and the arena 0x3be0 to
+    0x3bc0 by the 0x20 alignment).
   - **Pocket centred to the pixel, like Party** (as built, plugins.md, C-Gear, "Pocket centred to the pixel"): down, one
     scroll of the hexagons' layer serves every row count (the block's top moves 16 a row, so it is always 5 under the
     grid); across, rows are on the grid or 4 pixels off it, so the 4-off rows take **copies of the hexagons 4 pixels

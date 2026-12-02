@@ -146,3 +146,21 @@ a.pal-file-button { color: inherit; text-decoration: none; }
 .tier-layout input[type="number"] { width: 56px; }
 .tier-glyphs { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .tier-sample { image-rendering: pixelated; background: repeating-conic-gradient(#6d7f6d 0 25%, #627262 0 50%) 0 0 / 16px 16px; border-radius: 4px; }
+
+/* The C-Gear page (CGearArtPage.tsx): boxed sections with a label column, as the Ambients panel */
+.cgart-body { flex: 1; overflow: auto; padding: 12px 16px 48px; display: flex; flex-direction: column; gap: 14px; }
+.cgart-about { margin: 0; max-width: 900px; }
+.cgart-section h3 { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.cgart-section h3 .muted { font-weight: normal; font-size: 12px; }
+.cgart-section h4 { margin: 0 0 4px; font-size: 13px; }
+.cgart-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.cgart-grid { display: grid; grid-template-columns: 72px 1fr; column-gap: 12px; row-gap: 12px; align-items: start; }
+.cgart-label { color: var(--muted); font-size: 12px; text-align: right; padding-top: 3px; }
+.cgart-lines { margin: 0; padding-left: 18px; }
+.cgart-lines li { margin: 2px 0; }
+.cgart-ok { color: var(--ok, #3a3); }
+.cgart-warn { color: var(--warning, #b8860b); }
+.cgart-previews { display: flex; flex-wrap: wrap; gap: 24px; }
+.cgart-canvas { cursor: default; background: #101010; }
+.cgart-group { padding: 8px 10px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.cgart-dragging { outline: 3px dashed var(--accent); outline-offset: -3px; }

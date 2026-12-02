@@ -278,3 +278,35 @@ export interface ArtReport {
   rows_changed: number[];
   written?: boolean;
 }
+
+/** A C-Gear import target (GET /api/cgear-art/targets, tools/paperwhite2/cgear_import.py targets): a page's art, a
+ * piece or a Home side button's icon, the PNG sizes it takes, the res/ files it writes and the file names it is known
+ * by (lowercase parts, for choosing the target from a dropped file's name). */
+export interface CGearArtTarget {
+  name: string;
+  title: string;
+  group: "page" | "piece" | "button";
+  sizes: [number, number][];
+  files: string[];
+  hints: string[];
+  description: string;
+}
+
+/** A C-Gear import's check (POST /api/cgear-art/check): the steps the tool did, its checks, notes (warnings) and
+ * errors, its previews (base64 PNGs), and with write the files written and their contents before, for Undo. */
+export interface CGearArtCheck {
+  ok: boolean;
+  target: string;
+  title?: string;
+  steps: string[];
+  checks: string[];
+  notes: string[];
+  errors: string[];
+  previews: { caption: string; width: number; height: number; png: string }[];
+  /** The files the import would write (or wrote) */
+  files: string[];
+  unchanged: string[];
+  written: boolean;
+  /** With write: each written file's bytes before (base64), which Undo writes back */
+  previous?: Record<string, string>;
+}

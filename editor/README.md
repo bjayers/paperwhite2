@@ -96,7 +96,7 @@ what it reads, including the scripts' gifts and static battles and the swarm tab
 
 ## Graphics & Palettes
 
-The game's 2D art (`src/modules/palettes/`), in six pages. The art itself is drawn in an image editor such as
+The game's 2D art (`src/modules/palettes/`), in seven pages. The art itself is drawn in an image editor such as
 Aseprite; these turn it into the game's files and set its colors.
 
 ### Screens
@@ -125,6 +125,36 @@ to 16 colors with index 0 clear: **Import PNG** takes an indexed PNG or an RGB(A
 transparency (more, a color index past 15 or another size is refused; a picture with no clear pixel is warned about),
 the palette's 16 colors are edited on the page (the picture is checked again with each change), and **Apply** writes
 the PNG. A ground marker's top is toward the north, as the player sees it.
+
+### C-Gear
+
+The C-Gear's art as the user draws it (`src/modules/palettes/CGearArtPage.tsx`, `tools/paperwhite2/cgear_import.py`,
+`res/paperwhite2/cgear/README.md`), one target at a time, listed in three groups: **Pages** (Home, DexNav, Party, Pocket,
+Map, Loading), **Pieces** (the DexNav's and Pocket's marks, the pages' grid) and **Home's side buttons** (Edit, Toggle
+wallpaper, Options, Trainer Card, Follower, Save). Drop a PNG anywhere on the page, or **Import PNG…**: its file name
+chooses the target (`C-Gear-Party.png`, `pocket_marks.png`, `TrainerID.png`, `Settings.png`...; `shared/cgearArt.ts`
+from the tool's hints, else its size where only one target has it), and the **Target** chooser changes it. Then, in
+boxed sections:
+
+- **Import**: the file, the target, the **Steps** the tool did (Party's working file: the slot's hexagon at x 24-127,
+  y 32-71 cut out into `party_slot.png` and cleared from `party_art.png`; a 160-wide `pocket_marks.png` cut to the
+  game's 120, saying how many opaque pixels it left out; a button's icon: each colour matched to the buttons' palette
+  row, 14.pal/15.pal row 0, its own index where the colour is there, else the first entry with it, else the nearest,
+  named) and the **Check**: the build's own (`cgear_pages.py`: a size, palettes in blocks of 16, each tile in one block,
+  each piece's tile budget, Party's art and slot together), warnings where the README asks for clear pixels (the
+  loading screen over the status bar, the marks' unused corners), or "the same as the game's files". **Apply to the
+  game's files** writes them; the next build packs them.
+- **Preview**: in the game's files now and with the import, as the touch screen shows it: a page over the grid (Home
+  over the rings, with its six buttons; the loading screen over DexNav's art), Party's slots blended over the grid at
+  their six places, the bezel on top; a piece on a checkerboard; a button normal and pressed in the boy's and the girl's
+  colours (the pressed look is the same icon in the pressed row) and on Home.
+- **History**: **Undo** writes back the files as they were before this session's last Apply or Restore (the server
+  returns their bytes with each write and takes back only the target's files); **Restore from the last commit** puts
+  back the committed files (a button: only its icon, from the last commit's `16.png`, so the other buttons stay).
+
+The server's `GET /api/cgear-art/targets`, `POST /api/cgear-art/check` and `POST /api/cgear-art/restore` run the
+tool with its `--out` folder in a scratch directory and write through the project, never the tool itself.
+`tests/cgear-art.test.ts` checks the file names, the cut-out, the crop, the checks and an icon's colours on fixtures.
 
 ### Item icons
 
