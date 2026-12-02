@@ -44,9 +44,9 @@
 // Paper White 2: the Following Pokémon's follower in the field, ported from Pokeweb's field.c (its base package). The
 // follower is a field actor of the party member's follower code that doesn't run a move of its own: each frame it
 // walks the player's trail (paperwhite2_following_trail.c), with the swap when the player steps back onto it, the stand
-// beside the player, the ball that a large follower stays in under a floor or indoors, L and R to switch it, and A in
-// front of it to talk to it (paperwhite2_following_interaction.c), from the field's event checks. Its state lives here
-// and goes with overlay 36; what must outlive the field is a resident token. The scene
+// beside the player, the ball that a large follower stays in under a floor or indoors, the C-Gear's follower button to
+// switch it, and A in front of it to talk to it (paperwhite2_following_interaction.c), from the field's event checks.
+// Its state lives here and goes with overlay 36; what must outlive the field is a resident token. The scene
 // (paperwhite2_following_scene.c) keeps the follower waiting through events and recalls it when one needs its place;
 // the ball effects are paperwhite2_following_effects.c.
 // The original's FollowingDebug, a block of values for its emulator tests, isn't ported; the last reason that kept the
@@ -95,7 +95,7 @@
 // A terrain layer whose class is this has no tile
 #define TILE_CLASS_NONE 0xff
 
-// The steps of a switch by L or R that cover the party
+// The steps of a switch that cover the party
 #define FOLLOWER_SELECT_STEPS FOLLOWING_PARTY_CAPACITY
 
 // A 64-pixel body is 56 world units tall. A walkable layer over its feet lower than that (a bridge, an upper walkway)
@@ -199,7 +199,7 @@ static u8 sShownNow;
 static u8 sReveal;
 static s32 sConfigState;
 static BOOL sEventsReady;
-// A choice by L or R lives only in the field code; the party's data is untouched. The last safe tile of the follower
+// A switch's choice lives only in the field code; the party's data is untouched. The last safe tile of the follower
 // is kept for the recall and the send-out
 static VecFx32 sCyclePose;
 static u16 sCycleFace;
@@ -228,7 +228,7 @@ static u8 sReturnHold;
 // TRUE after something stepped onto the resting ball: the trail restarts and the ball stays away until the hold places
 // it again
 static u8 sBallOff;
-// The party slot a fresh map would bring out. Indoors, L and R still offer it as its ball when it is large
+// The party slot a fresh map would bring out. Indoors, a switch still offers it as its ball when it is large
 static s32 sLeadSlot = -1;
 static u8 sPage[FOLLOWING_REGISTRY_PAGE];
 // The best registry row FindFollowerRow found: its bytes, as many as a row has at most
@@ -1429,7 +1429,7 @@ static void Move(FieldActor *actor) {
         VecFx32 ball;
 
         // The blocked step's recall. The trail keeps recording and the hidden actor keeps its pose, so a release or a
-        // switch by L or R sends it out from there
+        // switch sends it out from there
         if (!(actor->flags & FOLLOWING_ACTOR_FLAG_HIDDEN) && sFollower.state == FOLLOWING_STATE_FOLLOWING) {
             FollowingEffects_Recall(actor);
         }
@@ -1773,9 +1773,9 @@ static u16 GetFollowerCode(MMSys *system, const FollowingPokemon *mon) {
     return first < end ? fallback : 0;
 }
 
-// The party member that follows: the lead, or for direction (1 for L, -1 for R) the next from the current one, or the
-// one that L or R chose while it can still follow. With snapshot, also what the talk's reactions read of it and of the
-// player, but for the zone, which the talk adds
+// The party member that follows: the lead, or for direction (1 the next, -1 the one before) the next from the current
+// one, or the one a switch chose while it can still follow. With snapshot, also what the talk's reactions read of it
+// and of the player, but for the zone, which the talk adds
 static BOOL SelectFollower(GameData *gameData, FollowingPokemon *out, s32 direction, s32 *chosenSlot,
                            FollowingReactionSnapshot *snapshot) {
     PokeParty *party = GameData_GetParty(gameData);
@@ -1809,8 +1809,8 @@ static BOOL SelectFollower(GameData *gameData, FollowingPokemon *out, s32 direct
         mons[i].personality = PokeParty_GetParam(pkm, PKM_PARAM_PID, NULL);
         mons[i].trainer = PokeParty_GetParam(pkm, PKM_PARAM_ID, NULL);
         mons[i].shiny = PokeParty_IsRare(pkm);
-        // An added species without a follower is passed over as an Egg is: the next party member follows, and L and R
-        // step past it. Its code would be 0, which stops every follower as a registry that can't be read does
+        // An added species without a follower is passed over as an Egg is: the next party member follows, and a switch
+        // steps past it. Its code would be 0, which stops every follower as a registry that can't be read does
         if (PAPERWHITE2_SPECIES_ADDED_COUNT != 0 && !HasFollowerRows(mons[i].species)) {
             mons[i].egg = TRUE;
         }
@@ -1949,8 +1949,17 @@ static void SetVariation(u16 code, const FollowingPokemon *mon) {
     PaperWhite2_ActorPalettes_Set(ACTOR_PALETTE_FOLLOWER, code, mon->species, mon->personality, mon->shiny);
 }
 
+// Paper White 2: a switch the C-Gear's follower button asked for (PaperWhite2_FollowingRequestCycle), the next party
+// member as R did before L and R changed the C-Gear's pages (2026-12-01); the follower's update takes it in its next
+// frame, or drops it
+static s8 sCycleRequest;
+
+void PaperWhite2_FollowingRequestCycle(void) {
+    sCycleRequest = 1;
+}
+
 static void CycleFollower(GameData *gameData) {
-    u32 keys = GCTX_HIDGetPressedKeys() & (PAD_BUTTON_L | PAD_BUTTON_R);
+    s32 step = sCycleRequest;
     FieldActor *actor;
     BOOL barred;
     BOOL held;
@@ -1968,16 +1977,15 @@ static void CycleFollower(GameData *gameData) {
     FieldActor *keep;
     u32 i;
 
-    // Both shoulders together have no direction
-    if (keys != PAD_BUTTON_R && keys != PAD_BUTTON_L) {
+    if (step == 0) {
         return;
     }
     if (!IsOwned() || sPlayer == NULL || FollowingTalk_IsActive() || FollowingEffects_IsBusy()) {
         return;
     }
     actor = sFollower.actor;
-    // Where a large follower is barred, L or R brings out a small one, or the lead as its ball, and a large one in its
-    // ball can still be switched out. Under a floor, L and R are locked while the ball waits on the trail
+    // Where a large follower is barred, a switch brings out a small one, or the lead as its ball, and a large one in
+    // its ball can still be switched out. Under a floor, switches are locked while the ball waits on the trail
     barred = IsLargeBarred();
     if (!barred && GetRestBall() != NULL) {
         FollowingEffects_Cue(&actor->wPos);
@@ -2008,7 +2016,7 @@ static void CycleFollower(GameData *gameData) {
     // SelectFollower steps from the current pick; a large one skipped becomes the pick for the next step. Six steps
     // cover the party
     for (i = 0; i < FOLLOWER_SELECT_STEPS; i++) {
-        if (!SelectFollower(gameData, &next, keys == PAD_BUTTON_R ? 1 : -1, &slot, NULL)) {
+        if (!SelectFollower(gameData, &next, step, &slot, NULL)) {
             code = 0;
             break;
         }
@@ -2182,7 +2190,7 @@ static void SyncBall(GameData *gameData) {
     FollowingEffects_SetBall(ball);
 }
 
-// Before the actors' update: the field's checks, the choice of the follower, its actor's creation, and L and R
+// Before the actors' update: the field's checks, the choice of the follower, its actor's creation, and a switch
 static void UpdateBefore(MMSys *system) {
     Field *field;
     BOOL ownTalk;
@@ -2564,6 +2572,8 @@ static void UpdateTerrain(void) {
 void PaperWhite2_FollowingUpdate(MMSys *system) {
     FollowingEffects_Tick();
     UpdateBefore(system);
+    // A switch asked for is taken by this update or not at all
+    sCycleRequest = 0;
     FldActSys_Update(system);
     UpdateTerrain();
     if (IsOwned()) {

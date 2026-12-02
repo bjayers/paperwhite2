@@ -7,6 +7,7 @@
 #include "gfl/clact.h"
 #include "gfl/gx_layers.h"
 #include "gfl/heap.h"
+#include "gfl/key.h"
 #include "gfl/msg.h"
 #include "gfl/rtc_cache.h"
 #include "gfl/str.h"
@@ -57,15 +58,16 @@ static const u8 sThemeIndices[CGEAR_THEME_COUNT] = { 1, 2, 8 };
 #define AREA_ICON_WIDTH 4
 #define AREA_ICON_HEIGHT 2
 
-// The status bar's three icons: the season, the time of day and the weather, at their top left corners (pixels), each
-// in whole 8 by 8 columns, so that as BG tiles no cell has two icons (113 and 146 put the second's last column in the
-// third's cell, in its palette row)
+// The status bar's three icons: the season, the time of day and the weather, at their top left corners (pixels), so
+// that as BG tiles no cell has two icons (113 and 146 put the second's last column in the third's cell, in its palette
+// row). Paper White 2: the user's spacing of 2026-12-01, the season a pixel left of 80 and the weather a pixel right of
+// 144: the first's left column and the third's right one each have a cell of their own (columns 9 and 22)
 #define STATUS_ICON_COUNT 3
-static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 80, 112, 144 };
+static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 79, 112, 145 };
 #define STATUS_ICON_Y 4
-// The icons' canvas on the bezel's BG, columns 10 to 21 of the bar
-#define ICON_CANVAS_X 10
-#define ICON_CANVAS_WIDTH 12
+// The icons' canvas on the bezel's BG, columns 9 to 22 of the bar (CGEAR_BARS_ICON_CHARS)
+#define ICON_CANVAS_X 9
+#define ICON_CANVAS_WIDTH 14
 // The type icons' cells for the sub engine's 32 KB 1D mapping: a 32 by 16 OBJ CGEAR_ICON_OBJ_LEFT left of its actor
 // and 8 above it
 #define TYPE_ICON_MAPPING_32K 0
@@ -625,6 +627,22 @@ int CGearBars_GetTouchedPage(void) {
         return -1;
     }
     return sTabPages[tab];
+}
+
+int CGearBars_GetKeyedPage(u32 page) {
+    u32 keys = GCTX_HIDGetPressedKeys() & (PAD_BUTTON_L | PAD_BUTTON_R);
+    u32 tab = 0;
+
+    while (tab < CGEAR_TAB_COUNT - 1 && sTabPages[tab] != page) {
+        tab++;
+    }
+    if (keys == PAD_BUTTON_L && tab > 0) {
+        return sTabPages[tab - 1];
+    }
+    if (keys == PAD_BUTTON_R && tab < CGEAR_TAB_COUNT - 1) {
+        return sTabPages[tab + 1];
+    }
+    return -1;
 }
 
 // ------------------------------------------------------------------------------------------------ Changing pages

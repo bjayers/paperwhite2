@@ -7,7 +7,7 @@
 #include "struct_decls.h"
 
 // Paper White 2: the Following Pokémon's follower in the field: the party member that follows, its actor, which walks
-// the player's trail, L and R to switch it, and the hooks in the field's routines that run it
+// the player's trail, the C-Gear's follower button to switch it, and the hooks in the field's routines that run it
 // (src/paperwhite2/ov036/paperwhite2_following_field.c), ported from Pokeweb's field.c
 // (docs/paperwhite2/following-pokemon.md)
 
@@ -74,6 +74,9 @@ BOOL FollowingField_IsFirstBody(void);
 BOOL PaperWhite2_FollowingGetSelection(FollowingPokemon *pokemon, FieldActor **actor);
 // The species of the Pokémon that follows the player, or 0 with none (the debug menu's Info)
 u16 PaperWhite2_FollowingGetSpecies(void);
+// Switches the follower to the next party member that can follow, as R did before L and R changed the C-Gear's pages
+// (the C-Gear Home's follower button): taken by the follower's next update where a switch can happen, else dropped
+void PaperWhite2_FollowingRequestCycle(void);
 // The tile under the follower, as its terrain update last read it on a grid map, or TILE_TYPE_NONE with none out or
 // on rails (the conditions' follower terrain)
 u32 PaperWhite2_FollowingGetTile(void);

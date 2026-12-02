@@ -9,7 +9,7 @@
 
 // Whether the player can open the app now: the Pokédex (and a species' page) once it is had, the party (and a
 // summary) once there is a Pokémon, the bag but in the Black Tower and White Treehollow, the DexNav with the Poké
-// Radar, the map with the Town Map, and saving where the field menu has Save
+// Radar, the map with the Town Map, saving where the field menu has Save, and the trainer card and the options always
 BOOL PaperWhite2_CGearEvent_CanOpen(GameSystem *gsys, s32 appId);
 // Opens the app and then does what it chose, as the field menu does: a field move, an item's event, or the field
 GameEvent *PaperWhite2_CGearEvent_Create(GameSystem *gsys, Field *field, s32 appId);

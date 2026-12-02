@@ -55,6 +55,7 @@
 #include "paperwhite2/cgear_bars.h"
 #include "paperwhite2/cgear_event.h"
 #include "paperwhite2/cgear_pages.h"
+#include "paperwhite2/following_field.h"
 #endif
 
 // The C-Gear, the field's touch screen while it is on, named after the ROM's "c_gear_sw.c" ("sw" is probably swan,
@@ -114,6 +115,9 @@ enum {
     ACTION_MAP,
     // Paper White 2: the power button saves
     ACTION_SAVE,
+    // Paper White 2: the left side's top and bottom buttons open the trainer card and the options
+    ACTION_TRAINER_CARD,
+    ACTION_OPTIONS,
 #endif
 };
 
@@ -128,6 +132,12 @@ enum {
     TOUCH_RADAR,
     TOUCH_LOG,
     TOUCH_SKIN,
+#ifdef PAPERWHITE2
+    // Paper White 2: the left side's buttons, after the original's in sCGearSwButtonRects
+    TOUCH_TRAINER_CARD,
+    TOUCH_FOLLOWER,
+    TOUCH_OPTIONS,
+#endif
     TOUCH_COLOR,
 };
 
@@ -148,6 +158,12 @@ enum {
     ACTOR_POWER,
     ACTOR_HELP,
     ACTOR_EDIT,
+#ifdef PAPERWHITE2
+    // Paper White 2: the left side's buttons: the trainer card, the follower's switch and the options
+    ACTOR_TRAINER_CARD,
+    ACTOR_FOLLOWER,
+    ACTOR_OPTIONS,
+#endif
     ACTOR_RADAR,
     ACTOR_LOGO,
     ACTOR_NOTICE,
@@ -560,15 +576,43 @@ static const u8 sDarkActors[] = {
 #endif
 };
 
+#ifdef PAPERWHITE2
+// Paper White 2: the buttons up the sides, each centred on the circle line under it (the rings' outer circle, its
+// middle at x 127.5, y 95.5, radius 112: at y 96 x 15.5 and 239.5, at y 70 and 121 x 18.4 and 236.6, measured on the
+// screen): up the right side save (power), help and edit, up the left the trainer card, the follower's switch and the
+// options, the left's places the right's mirrored (x' = 255 - x)
+#define SIDE_BUTTON_LOW_Y 121
+#define SIDE_BUTTON_MIDDLE_Y 96
+#define SIDE_BUTTON_HIGH_Y 70
+#define SIDE_BUTTON_RIGHT_X 236
+#define SIDE_BUTTON_RIGHT_MIDDLE_X 240
+#define SIDE_BUTTON_LEFT_X (255 - SIDE_BUTTON_RIGHT_X)
+#define SIDE_BUTTON_LEFT_MIDDLE_X (255 - SIDE_BUTTON_RIGHT_MIDDLE_X)
+#define SIDE_BUTTON_RADIUS 10
+// The left buttons' placeholder, the plain circle of the right ones (17.ncer's cells 69 and 70, 18.nanr's animations
+// 38 and 39), until the user's icons
+#define ANIM_PLAIN_BUTTON 38
+#define ANIM_PLAIN_BUTTON_PRESSED 39
+#endif
+
 // clang-format off
 #ifdef PAPERWHITE2
 // Paper White 2: the power (save), help and edit buttons up the right side; the clock's circles, the survey and the log
 // are gone, so their places are skipped; the title strip's place is the status bar's, inside the bezel (it cycles the
-// markers' shapes while editing, CGearSw_GetTouchedButton)
-static const TouchRect sCGearSwButtonRects[8] = {
-    { TOUCH_RECT_SKIP, 0, 0, 0 },        { TOUCH_RECT_SKIP, 0, 0, 0 },       { TOUCH_RECT_CIRCLE, 239, 121, 10 },
-    { TOUCH_RECT_CIRCLE, 242, 96, 10 },  { TOUCH_RECT_CIRCLE, 239, 70, 10 }, { TOUCH_RECT_SKIP, 0, 0, 0 },
-    { TOUCH_RECT_SKIP, 0, 0, 0 },        { 0, 23, 14, 241 },
+// markers' shapes while editing, CGearSw_GetTouchedButton); then the trainer card, the follower's switch and the
+// options up the left side
+static const TouchRect sCGearSwButtonRects[] = {
+    { TOUCH_RECT_SKIP, 0, 0, 0 },
+    { TOUCH_RECT_SKIP, 0, 0, 0 },
+    { TOUCH_RECT_CIRCLE, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_LOW_Y, SIDE_BUTTON_RADIUS },
+    { TOUCH_RECT_CIRCLE, SIDE_BUTTON_RIGHT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, SIDE_BUTTON_RADIUS },
+    { TOUCH_RECT_CIRCLE, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_HIGH_Y, SIDE_BUTTON_RADIUS },
+    { TOUCH_RECT_SKIP, 0, 0, 0 },
+    { TOUCH_RECT_SKIP, 0, 0, 0 },
+    { 0, 23, 14, 241 },
+    { TOUCH_RECT_CIRCLE, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_HIGH_Y, SIDE_BUTTON_RADIUS },
+    { TOUCH_RECT_CIRCLE, SIDE_BUTTON_LEFT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, SIDE_BUTTON_RADIUS },
+    { TOUCH_RECT_CIRCLE, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_LOW_Y, SIDE_BUTTON_RADIUS },
 };
 #else
 static const TouchRect sCGearSwButtonRects[8] = {
@@ -607,6 +651,10 @@ static s32 CGearSw_GetActionApp(u32 action) {
         return FIELD_APP_DEXNAV;
     case ACTION_SAVE:
         return FIELD_APP_SAVE;
+    case ACTION_TRAINER_CARD:
+        return FIELD_APP_TRAINER_CARD;
+    case ACTION_OPTIONS:
+        return FIELD_APP_CONFIG;
     }
     return FIELD_APP_TOWNMAP;
 }
@@ -1471,12 +1519,13 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
         CGearSw_DragMarker(work);
         return;
     }
-    if (!GFL_HIDIsTouchPressed()) {
-        return;
-    }
 #ifdef PAPERWHITE2
-    // Paper White 2: a page's tab shows that page (paperwhite2/cgear_pages.h)
+    // Paper White 2: a page's tab, or L or R for the tab left or right of Home's, shows that page
+    // (paperwhite2/cgear_pages.h)
     touched = CGearBars_GetTouchedPage();
+    if (touched < 0) {
+        touched = CGearBars_GetKeyedPage(CGEAR_PAGE_HOME);
+    }
     if (touched > CGEAR_PAGE_HOME && !work->editing && work->visible && FieldSubscreen_IsReady(work->subscreen)) {
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
         work->settings->page = touched;
@@ -1488,6 +1537,9 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
         return;
     }
 #endif
+    if (!GFL_HIDIsTouchPressed()) {
+        return;
+    }
     touched = CGearSw_GetTouchedButton(work);
     if (touched == TOUCH_RECT_NONE) {
         touched = CGearSw_GetTouchedColorButton(work);
@@ -1552,6 +1604,20 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
         work->touchAction = ACTION_POWER_OFF;
 #endif
         break;
+#ifdef PAPERWHITE2
+    case TOUCH_TRAINER_CARD:
+        work->touchAction = ACTION_TRAINER_CARD;
+        break;
+    case TOUCH_FOLLOWER:
+        // Paper White 2: switches the follower as R did, at once (the follower's next update)
+        GFL_SndSEPlay(SEQ_SE_MSCL_07);
+        CGearSw_SetActorAnim(work->actors[ACTOR_FOLLOWER], ANIM_PLAIN_BUTTON_PRESSED);
+        PaperWhite2_FollowingRequestCycle();
+        break;
+    case TOUCH_OPTIONS:
+        work->touchAction = ACTION_OPTIONS;
+        break;
+#endif
     case TOUCH_SKIN:
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
         work->skin++;
@@ -1609,8 +1675,14 @@ static const CGearSwActorData sActorData[ACTOR_COUNT - ACTOR_CLOCK] = {
     { 1, 48, 22, 1, 2, 0 },   { 5, 48, 22, 1, 1, 0 },   { 1, 208, 22, 1, 2, 0 },
     { 0, 201, 13, 1, 1, 0 },  { 0, 207, 13, 1, 1, 0 },  { 0, 201, 23, 1, 1, 0 },  { 0, 207, 23, 1, 1, 0 },
     { 21, 128, 10, 1, 1, 0 },
-    // Paper White 2: the buttons up the right side of the circle, under the status bar: edit, help and save (power)
-    { 6, 239, 121, 1, 1, 0 }, { 8, 242, 96, 1, 1, 0 },  { 10, 239, 70, 1, 1, 0 },
+    // Paper White 2: the buttons up the right side of the circle, under the status bar: save (power), help and edit;
+    // up the left side the trainer card, the follower's switch and the options
+    { 6, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_LOW_Y, 1, 1, 0 },
+    { 8, SIDE_BUTTON_RIGHT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, 1, 1, 0 },
+    { 10, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_HIGH_Y, 1, 1, 0 },
+    { ANIM_PLAIN_BUTTON, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_HIGH_Y, 1, 1, 0 },
+    { ANIM_PLAIN_BUTTON, SIDE_BUTTON_LEFT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, 1, 1, 0 },
+    { ANIM_PLAIN_BUTTON, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_LOW_Y, 1, 1, 0 },
     { 12, 35, 160, 1, 1, 0 }, { 3, 128, 96, 1, 7, 0 },
 #else
     { 1, 48, 22, 1, 2, 0 },   { 5, 208, 22, 1, 2, 0 },  { 21, 128, 10, 1, 1, 0 }, { 6, 200, 180, 1, 1, 0 },
@@ -2250,16 +2322,17 @@ static void CGearSw_PlaceMarker(CGearSw *work, int marker, int pos) {
 // middle, its original place being under the tab bar
 static const u8 sDefaultMarkerPos[MARKER_COUNT] = { 12, 21, 42, 18, 15 };
 
-// Paper White 2: the places a marker can't take: under the status bar or the tab bar, or at the buttons up the right
-// side
+// Paper White 2: the places a marker can't take: under the status bar or the tab bar, or at the buttons up the sides
 #define MARKER_TOP_MIN 36
 #define MARKER_BOTTOM_MAX 156
+#define MARKER_LEFT_MIN 24
 #define MARKER_RIGHT_MAX 232
 
 static BOOL CGearSw_IsPlaceCovered(u32 pos) {
     const CGearSwMarkerPos *place = &sMarkerPositions[pos];
 
-    return place->y < MARKER_TOP_MIN || place->y > MARKER_BOTTOM_MAX || place->x > MARKER_RIGHT_MAX;
+    return place->y < MARKER_TOP_MIN || place->y > MARKER_BOTTOM_MAX || place->x < MARKER_LEFT_MIN ||
+           place->x > MARKER_RIGHT_MAX;
 }
 
 // A marker without a place yet takes its default, or the first place that no marker placed before it is near
@@ -3107,7 +3180,9 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
         }
         break;
     case ACTION_SAVE:
-        if (PaperWhite2_CGearEvent_CanOpen(work->gsys, FIELD_APP_SAVE)) {
+    case ACTION_TRAINER_CARD:
+    case ACTION_OPTIONS:
+        if (PaperWhite2_CGearEvent_CanOpen(work->gsys, CGearSw_GetActionApp(work->touchAction))) {
             GFL_SndSEPlay(SEQ_SE_MSCL_07);
             event = CGearSw_CreateEvent(work, work->touchAction);
         } else {
@@ -3360,6 +3435,14 @@ static GameEvent *CGearSw_CreateEvent(CGearSw *work, u32 action) {
         work->buttonActor = ACTOR_POWER;
         work->buttonAnim = 7;
         break;
+#ifdef PAPERWHITE2
+    case ACTION_TRAINER_CARD:
+    case ACTION_OPTIONS:
+        work->effect = EFFECT_BUTTON;
+        work->buttonActor = action == ACTION_TRAINER_CARD ? ACTOR_TRAINER_CARD : ACTOR_OPTIONS;
+        work->buttonAnim = ANIM_PLAIN_BUTTON_PRESSED;
+        break;
+#endif
     }
     return event;
 }
@@ -3427,6 +3510,8 @@ static GameEventReturnCode CGearSw_EventMain(GameEvent *event, u32 *state, void 
     case ACTION_DEXNAV:
     case ACTION_MAP:
     case ACTION_SAVE:
+    case ACTION_TRAINER_CARD:
+    case ACTION_OPTIONS:
         next = PaperWhite2_CGearEvent_Create(work->gsys, field, CGearSw_GetActionApp(eventData->action));
         break;
 #endif

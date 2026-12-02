@@ -106,6 +106,15 @@ static const u8 sPocketButtonEdges[POCKET_BUTTON_COUNT + 1] = { 24, 67, 96, 127,
 #define COUNT_HEIGHT 2
 #define COUNT_TEXT_X 2
 #define COUNT_TEXT_Y (11 - COUNT_ROW * 8 + CGEAR_FONT_DROP)
+// With the Free Space empty, two lines in the middle of the items' area (y 24-143) over the art, in its colours 1
+// and 2: their canvas, columns 1-30 of rows 9-11, and the first line's box from the screen's y 74, the lines' block
+// (EMPTY_LINE_HEIGHT each) with its middle at the area's, the small font CGEAR_FONT_DROP lower
+#define EMPTY_CANVAS_X 1
+#define EMPTY_CANVAS_Y 9
+#define EMPTY_CANVAS_WIDTH 30
+#define EMPTY_CANVAS_HEIGHT 3
+#define EMPTY_LINE_HEIGHT 10
+#define EMPTY_TEXT_Y (74 + CGEAR_FONT_DROP - EMPTY_CANVAS_Y * 8)
 // The Repel's steps: in the art's colours above 50, the game's yellow at 50 or fewer and red at 20 or fewer
 #define STEPS_YELLOW 50
 #define STEPS_RED 20
@@ -179,6 +188,9 @@ struct CGearPocket {
     u32 marksChar;
     CGearCanvas counts[WIDE_MAX];
     CGearCanvas steps[STEPS_MAX];
+    // The empty Free Space's text, and whether it shows
+    CGearCanvas empty;
+    u8 emptyShown;
     CGearCanvas iconCanvases[BG_ICON_ROWS];
     u8 iconCanvasSlots[BG_ICON_ROWS];
     ClActor *icons[SLOT_MAX];
@@ -361,16 +373,42 @@ static void CGearPocket_DrawText(CGearPocket *pocket, CGearPocketSlot *slot, BOO
     CGearScreens_Queue(CGEAR_BG_BEZEL);
 }
 
+// The empty Free Space's two lines, centred, while it has no item (the page's clear puts the art back once it has one,
+// before the counts that may take those cells)
+static void CGearPocket_DrawEmpty(CGearPocket *pocket, BOOL force) {
+    static const u16 lines[] = { Dexnav_Text_CGearPocketEmpty, Dexnav_Text_CGearPocketEmptyHint };
+    CGearPageContext *context = pocket->context;
+    CGearCanvas *canvas = &pocket->empty;
+    u32 i;
+
+    if (pocket->entryCount != 0 || (pocket->emptyShown && !force)) {
+        return;
+    }
+    pocket->emptyShown = TRUE;
+    CGearCanvas_Clear(canvas);
+    for (i = 0; i < NELEMS(lines); i++) {
+        const StrBuf *text = CGearPage_Format(context, lines[i]);
+
+        CGearCanvas_Print(canvas, context->font, text,
+                          (EMPTY_CANVAS_WIDTH * 8 - (int)GFL_FontGetBlockWidth(text, context->font, 0)) / 2,
+                          EMPTY_TEXT_Y + i * EMPTY_LINE_HEIGHT, CGEAR_TEXT_COLOR, FALSE);
+    }
+    CGearCanvas_Flush(canvas);
+    CGearScreens_Queue(CGEAR_BG_ART);
+}
+
 static void CGearPocket_DrawTexts(CGearPocket *pocket, BOOL force) {
     u32 i;
 
     for (i = 0; i < pocket->slotCount; i++) {
         CGearPocket_DrawText(pocket, &pocket->slots[i], force);
     }
+    CGearPocket_DrawEmpty(pocket, force);
 }
 
 // Clears what the page shown drew: the icons (hidden, their BG canvases' cells cleared), the counts' and steps' cells
-// (the art back in them), the hexagons and the arrows. On the screen from the next VBlank
+// and the empty Free Space's text (the art back in them), the hexagons and the arrows. On the screen from the next
+// VBlank
 static void CGearPocket_Clear(CGearPocket *pocket) {
     const CGearArtPiece *art = pocket->context->art;
     u32 i;
@@ -397,6 +435,13 @@ static void CGearPocket_Clear(CGearPocket *pocket) {
         CGearCanvas *canvas = &pocket->steps[i];
 
         GFL_BGSysFillScrArea(CGEAR_BG_BEZEL, 0, canvas->x, canvas->y, COUNT_WIDTH, COUNT_HEIGHT, 0);
+    }
+    if (pocket->emptyShown) {
+        GFL_BGSysFillScrArea(CGEAR_BG_ART, 0, EMPTY_CANVAS_X, EMPTY_CANVAS_Y, EMPTY_CANVAS_WIDTH, EMPTY_CANVAS_HEIGHT,
+                             0);
+        CGearArt_Put(art, CGEAR_BG_ART, CGEAR_PAGE_ART_FIRST_CHAR, CGEAR_ROW_ART, EMPTY_CANVAS_X, EMPTY_CANVAS_Y,
+                     EMPTY_CANVAS_X, EMPTY_CANVAS_Y, EMPTY_CANVAS_WIDTH, EMPTY_CANVAS_HEIGHT);
+        pocket->emptyShown = FALSE;
     }
     GFL_BGSysFillScrArea(CGEAR_BG_LAYER, 0, 0, AREA_TOP, 32, AREA_HEIGHT, 0);
     GFL_BGSysFillScrArea(CGEAR_BG_BEZEL, 0, ARROW_LEFT_COLUMN, ARROW_Y, 1, 2, 0);
@@ -762,6 +807,10 @@ CGearPocket *CGearPocket_Create(CGearPageContext *context) {
         CGearCanvas_Init(&pocket->counts[i], CGEAR_BG_ART, 0, 0, COUNT_WIDTH, COUNT_HEIGHT,
                          CGearPage_AllocChars(context, COUNT_WIDTH * COUNT_HEIGHT), CGEAR_ROW_ART, context->heapId);
     }
+    CGearCanvas_Init(&pocket->empty, CGEAR_BG_ART, EMPTY_CANVAS_X, EMPTY_CANVAS_Y, EMPTY_CANVAS_WIDTH,
+                     EMPTY_CANVAS_HEIGHT, CGearPage_AllocChars(context, EMPTY_CANVAS_WIDTH * EMPTY_CANVAS_HEIGHT),
+                     CGEAR_ROW_ART, context->heapId);
+    CGearCanvas_SetArt(&pocket->empty, context->art, EMPTY_CANVAS_X, EMPTY_CANVAS_Y, CGEAR_ROW_ART);
     for (i = 0; i < STEPS_MAX; i++) {
         CGearCanvas_Init(&pocket->steps[i], CGEAR_BG_BEZEL, 0, 0, COUNT_WIDTH, COUNT_HEIGHT,
                          CGearPage_AllocChars(context, COUNT_WIDTH * COUNT_HEIGHT), CGEAR_PAGE_ROW_POCKET_GAME,
@@ -820,6 +869,7 @@ void CGearPocket_Free(CGearPocket *pocket) {
     for (i = 0; i < WIDE_MAX; i++) {
         CGearCanvas_Free(&pocket->counts[i]);
     }
+    CGearCanvas_Free(&pocket->empty);
     GFL_ArcToolFree(pocket->iconArc);
     GFL_HeapFree(pocket->entries);
     GFL_HeapFree(pocket->marks);

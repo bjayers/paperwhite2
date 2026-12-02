@@ -527,7 +527,11 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
     if (!active || pages->requested || !pages->visible || !FieldSubscreen_IsReady(pages->subscreen)) {
         return;
     }
+    // A tab, or L or R for the tab left or right of this page's
     touched = CGearBars_GetTouchedPage();
+    if (touched < 0) {
+        touched = CGearBars_GetKeyedPage(pages->shown);
+    }
     if (touched >= 0 && touched != pages->shown) {
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
         pages->settings->page = touched;

@@ -58,12 +58,12 @@ PIECES = [
     ("home_art.png", 256, 192, 181, 4, "Home art",
      "Home's whole page, Home's tab lit, under the bezel, over the C-Gear's background picture and rings, which show "
      "where it is transparent, to the pixel."),
-    ("dexnav_art.png", 256, 192, 296, 4, "DexNav art",
+    ("dexnav_art.png", 256, 192, 272, 4, "DexNav art",
      "The DexNav page, DexNav's tab lit, under the bezel; the grid shows where it is transparent."),
     ("party_art.png", 256, 192, 85, 4, "Party art",
      "The Party page's solid parts, Party's tab lit, under the bezel: the bars (the slots' frame is "
      "party_slot.png); the slot frames and then the grid show where it is transparent."),
-    ("loading.png", 256, 192, 88, 2, "Loading",
+    ("loading.png", 256, 192, 82, 2, "Loading",
      "Shown over the next page's art while the touch screen changes pages: keep it transparent over the bars (the "
      "status bar, with the time, date and icons the game draws, and the tab bar) and where the art should show."),
     ("grid.png", 256, 256, 64, 1, "Pages' grid",
@@ -84,7 +84,7 @@ PIECES = [
 # The pieces after the merged rings, in the member's order (CGEAR_ART_POCKET on): the later pages' pictures in the
 # pages' order (CGearArt_GetPagePiece), then Pocket's marks
 LATE_PIECES = [
-    ("pocket_art.png", 256, 192, 296, 4, "Pocket art",
+    ("pocket_art.png", 256, 192, 206, 4, "Pocket art",
      "The Pocket page (the bag's Free Space), Pocket's tab lit, under the bezel: the bars; the hexagons "
      "(pocket_marks.png) and then the grid show where it is transparent."),
     ("map_art.png", 256, 192, 296, 4, "Map art",

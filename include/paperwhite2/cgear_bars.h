@@ -37,6 +37,7 @@
 #define CGearBars_Free CGearHomeBars_Free
 #define CGearBars_Update CGearHomeBars_Update
 #define CGearBars_GetTouchedPage CGearHomeBars_GetTouchedPage
+#define CGearBars_GetKeyedPage CGearHomeBars_GetKeyedPage
 #define CGearBars_GetConditions CGearHomeBars_GetConditions
 #define CGearBars_GetFont CGearHomeBars_GetFont
 #define CGearScreens_Queue CGearHomeScreens_Queue
@@ -66,6 +67,7 @@
 #define CGearBars_Free CGearPocketBars_Free
 #define CGearBars_Update CGearPocketBars_Update
 #define CGearBars_GetTouchedPage CGearPocketBars_GetTouchedPage
+#define CGearBars_GetKeyedPage CGearPocketBars_GetKeyedPage
 #define CGearBars_GetConditions CGearPocketBars_GetConditions
 #define CGearBars_GetFont CGearPocketBars_GetFont
 #define CGearScreens_Queue CGearPocketScreens_Queue
@@ -157,13 +159,15 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 // pages have their art from the bezel's end and their own characters up to the change's, whose clock (and the DexNav's
 // status icons) are theirs too: the same pictures in the same places. Party's art and its slot piece share Party's
 // budget (150; the slot's 65 is all of its 13 by 5 cells). Paper White 2: the loading screen's 88 (the user's of
-// 2026-12-01 is 81) came from Party's art (135 to 85): at their budgets the pages end at Party 619 (40 bezel, 150 art
-// and slot, 64 grid, 366 for the six slots' canvases), DexNav 617, Pocket 616 and Home 511 (its picture loads when it
-// shows) and Map 399 (40 bezel, 296 art, 64 grid), all below the change's first (620: the icons 620-655, the clock
-// 656-679, the loading screen 680-767)
+// 2026-12-01 is 81) came from Party's art (135 to 85), and 6 of those went to the status icons' canvas when the
+// icons moved a pixel out (82); the DexNav's and Pocket's art budgets (296 before) gave 24 and 90 to the texts they
+// show when there is nothing (the user's art is 84 and 119). At their budgets the pages end at Party 571 (40 bezel,
+// 150 art and slot, 64 grid, 318 for the six slots' canvases), DexNav 617, Pocket 616 and Home 511 (its picture loads
+// when it shows) and Map 399 (40 bezel, 296 art, 64 grid), all below the change's first (620: the icons 620-661, the
+// clock 662-685, the loading screen 686-767)
 #define CGEAR_BEZEL_TILES 40
 #define CGEAR_CHARS_MAX 768
-#define CGEAR_LOADING_TILES_MAX 88
+#define CGEAR_LOADING_TILES_MAX 82
 #define CGEAR_LOADING_FIRST_CHAR (CGEAR_CHARS_MAX - CGEAR_LOADING_TILES_MAX)
 #define CGEAR_SWAP_CLOCK_FIRST_CHAR (CGEAR_LOADING_FIRST_CHAR - CGEAR_BARS_CHARS)
 #define CGEAR_SWAP_ICONS_FIRST_CHAR (CGEAR_SWAP_CLOCK_FIRST_CHAR - CGEAR_BARS_ICON_CHARS)
@@ -172,10 +176,10 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 #define CGEAR_HOME_ART_FIRST_CHAR CGEAR_HOME_SHEET_TILES
 #define CGEAR_HOME_ART_TILES_MAX 181
 #define CGEAR_PAGE_ART_FIRST_CHAR CGEAR_BEZEL_TILES
-#define CGEAR_DEXNAV_ART_TILES_MAX 296
+#define CGEAR_DEXNAV_ART_TILES_MAX 272
 #define CGEAR_PARTY_ART_TILES_MAX 85
 #define CGEAR_PARTY_SLOT_TILES_MAX 65
-#define CGEAR_POCKET_ART_TILES_MAX 296
+#define CGEAR_POCKET_ART_TILES_MAX 206
 #define CGEAR_POCKET_MARKS_TILES_MAX 96
 #define CGEAR_MAP_ART_TILES_MAX 296
 
@@ -308,7 +312,7 @@ typedef struct {
 
 // The characters of the clock's and the date's canvases, and the status icons' on the bezel's BG
 #define CGEAR_BARS_CHARS 24
-#define CGEAR_BARS_ICON_CHARS 36
+#define CGEAR_BARS_ICON_CHARS 42
 // The status icons' palette rows (the Area tab's sheet's, tools/paperwhite2/pokedex_area.py)
 #define CGEAR_STATUS_ICON_ROWS 4
 
@@ -322,6 +326,10 @@ Font *CGearBars_GetFont(CGearBars *bars);
 // The page (CGEAR_PAGE_*) of the tab touched this frame, or -1 for none or a tab with no page (Map, which does nothing
 // yet, with no sound)
 int CGearBars_GetTouchedPage(void);
+// The page of the tab left of page's for L, right of it for R, pressed this frame (the tabs' order, Map, DexNav, Home,
+// Party, Pocket: stopping at the ends), or -1 for none (neither, both, or past an end). The game's options have no
+// button mode, so L is always L (the keys' L = A table, KeyRemap's, is never chosen)
+int CGearBars_GetKeyedPage(u32 page);
 // The season, the time of day and the weather group shown now
 void CGearBars_GetConditions(GameData *gameData, u8 *season, u8 *period, u8 *weatherGroup);
 

@@ -53,6 +53,10 @@ BOOL PaperWhite2_CGearEvent_CanOpen(GameSystem *gsys, s32 appId) {
         return BagSave_GetItemCountByID(bag, ITEM_POKE_RADAR, HEAPID_GAMEEVENT) != 0;
     case FIELD_APP_TOWNMAP:
         return BagSave_GetItemCountByID(bag, ITEM_TOWN_MAP, HEAPID_GAMEEVENT) != 0;
+    // The trainer card and the options, from Home's left buttons, as the field menu always has them
+    case FIELD_APP_TRAINER_CARD:
+    case FIELD_APP_CONFIG:
+        return TRUE;
     case FIELD_APP_SAVE: {
         // Where the field menu has no Save
         u16 zoneId = PlayerState_GetZoneID(GSYS_GetPlayerState(gsys));

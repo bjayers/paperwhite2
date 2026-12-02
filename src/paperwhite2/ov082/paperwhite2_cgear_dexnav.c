@@ -82,11 +82,25 @@
 #define BALL_SIZE_TILES 2
 #define BALL_Y 3
 #define BALL_CANVAS_HEIGHT 3
-// The method bar: the icons of the methods the area has, from its left with no gaps, then the star (the screen's x 16,
-// 56, 96, 136 and 176 for all four), METHOD_STEP apart. Each icon is on whole cells of its own, since a BG cell has one
-// palette row: 35 apart, two icons shared a cell, which showed one's last 3 columns in the other's colours
-#define METHOD_FIRST_X 0
+// Paper White 2: the info bar's text in the art's colours 5 (letters) and 9 (shadow), the user's for that bar
+// (2026-12-01); every other text of the pages is in 1 and 2
+#define INFO_TEXT_COLOR PRINT_COLOR(5, 9, 0)
+// With no Pokémon here by any method (most towns), "No Pokémon Found" in the middle of the grid's area (y 48-143),
+// over the art in its colours 1 and 2: its canvas, columns 10-21 of rows 11-12, and the text's box from the screen's
+// y 91 (its middle at the area's), the small font CGEAR_FONT_DROP lower
+#define EMPTY_CANVAS_X 10
+#define EMPTY_CANVAS_Y 11
+#define EMPTY_CANVAS_WIDTH 12
+#define EMPTY_CANVAS_HEIGHT 2
+#define EMPTY_TEXT_Y (91 + CGEAR_FONT_DROP - EMPTY_CANVAS_Y * 8)
+// The method bar: the icons of the methods the area has with no gaps, then the star, METHOD_STEP apart, centred
+// across the screen (the star's 16 pixels counted), to the 8 pixel grid: each icon is on whole cells of its own, since
+// a BG cell has one palette row (35 apart, two icons shared a cell, which showed one's last 3 columns in the other's
+// colours). Centred exactly, four and two methods start at the screen's x 40 and 80; three and one would be at 60 and
+// 100, so they start at 56 and 96, 4 pixels left of the middle
 #define METHOD_STEP 40
+#define METHOD_STAR_WIDTH 16
+#define SCREEN_MIDDLE_X 128
 #define METHOD_ICON_WIDTH 4
 #define METHOD_ICON_HEIGHT 2
 #define METHOD_ICON_Y 4
@@ -107,6 +121,13 @@
 // The Area sheet's method icons, and their grey copies after the sheet's 25 (paperwhite2_bars.c)
 #define AREA_ICONS_FILE 163
 #define AREA_ICON_GREY 25
+// The grey copies' colours (tools/paperwhite2/pokedex_area.py's GREY_DARK to GREY_LIGHT: greys 22 to 27 of 31, which
+// no coloured icon uses), barely there on the Pokédex's white panels. Paper White 2: on the C-Gear's method bar, the
+// user's lighter grey of 2026-12-01 ((180, 179, 193), 22 of 31), they are this much darker, so that a method not shown
+// still reads
+#define AREA_GREY_DARK 22
+#define AREA_GREY_LIGHT 27
+#define METHOD_GREY_DARKEN 8
 #define AREA_ICON_SIZE 0x100
 #define AREA_ICON_ROWS_OFFSET 0x80
 #define AREA_ICON_TILES_OFFSET ((AREA_ICON_ROWS_OFFSET + AREA_ICON_GREY * 2 + 3) & ~3)
@@ -183,6 +204,9 @@ struct CGearDexnav {
     CGearCanvas info;
     CGearCanvas ball;
     CGearCanvas methods;
+    CGearCanvas empty;
+    // The method bar's first icon (pixels in its canvas)
+    u16 methodsLeft;
     CGearArtPiece *marks;
     u8 ballShown;
     CGearCanvas iconCanvases[BG_ICON_ROWS];
@@ -314,22 +338,22 @@ static void CGearDexnav_DrawInfo(CGearDexnav *dexnav) {
         right -= CGearCanvas_Print(canvas, context->font,
                                    CGearPage_Format(context, entry->minLevel == entry->maxLevel ? Dexnav_Text_Level
                                                                                                 : Dexnav_Text_Levels),
-                                   right, BAR_TEXT_Y, CGEAR_TEXT_COLOR, TRUE) +
+                                   right, BAR_TEXT_Y, INFO_TEXT_COLOR, TRUE) +
                  BAR_GAP;
         WordSetNumber(context->wordSet, 0, entry->share / 10, 3, NUM_PAD_NONE, TRUE);
         WordSetNumber(context->wordSet, 1, entry->share % 10, 1, NUM_PAD_NONE, TRUE);
         right -= CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_CGearShare), right,
-                                   BAR_TEXT_Y, CGEAR_TEXT_COLOR, TRUE) +
+                                   BAR_TEXT_Y, INFO_TEXT_COLOR, TRUE) +
                  BAR_GAP;
         dexnav->nameRight = BAR_CANVAS_X * 8 + right;
         if (entry->seen) {
             WordSet_LoadSpeciesName(context->wordSet, 0, entry->species);
             right -= CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_Name), right,
-                                       BAR_TEXT_Y, CGEAR_TEXT_COLOR, TRUE);
+                                       BAR_TEXT_Y, INFO_TEXT_COLOR, TRUE);
             dexnav->nameTouchable = TRUE;
         } else {
             right -= CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_Unknown), right,
-                                       BAR_TEXT_Y, CGEAR_TEXT_COLOR, TRUE);
+                                       BAR_TEXT_Y, INFO_TEXT_COLOR, TRUE);
         }
         dexnav->nameLeft = BAR_CANVAS_X * 8 + right;
         // The ball in whole cells of the bezel's BG left of the name, in the balls' colours
@@ -345,12 +369,12 @@ static void CGearDexnav_DrawInfo(CGearDexnav *dexnav) {
         WordSet_LoadSpeciesName(context->wordSet, 0, dexnav->chainSpecies);
         WordSetNumber(context->wordSet, 1, dexnav->chainCount, 3, NUM_PAD_NONE, TRUE);
         right -= CGearCanvas_Print(canvas, context->font, CGearPage_Format(context, Dexnav_Text_CGearChain), right,
-                                   BAR_TEXT_Y, CGEAR_TEXT_COLOR, TRUE);
+                                   BAR_TEXT_Y, INFO_TEXT_COLOR, TRUE);
     }
     loadLocationNameToStrbuf(context->wordSet, 0, ZoneData_GetPlaceNameID(dexnav->zone));
     area = CGearPage_Format(context, Dexnav_Text_Name);
     if (AREA_NAME_X + (int)GFL_FontGetBlockWidth(area, context->font, 0) + BAR_GAP <= right) {
-        CGearCanvas_Print(canvas, context->font, area, AREA_NAME_X, BAR_TEXT_Y, CGEAR_TEXT_COLOR, FALSE);
+        CGearCanvas_Print(canvas, context->font, area, AREA_NAME_X, BAR_TEXT_Y, INFO_TEXT_COLOR, FALSE);
     }
     CGearCanvas_Flush(canvas);
     CGearScreens_Queue(CGEAR_BG_ART);
@@ -358,12 +382,30 @@ static void CGearDexnav_DrawInfo(CGearDexnav *dexnav) {
 }
 
 // The method bar's place of the k-th icon shown, or of the star after the last (pixels in its canvas)
-static int CGearDexnav_GetMethodX(u32 k) {
-    return METHOD_FIRST_X + k * METHOD_STEP;
+static int CGearDexnav_GetMethodX(CGearDexnav *dexnav, u32 k) {
+    return dexnav->methodsLeft + k * METHOD_STEP;
 }
 
-// The method bar: the icons of the methods the area has Pokémon by (or by their special method), from the left with no
-// gaps, the shown one in colour and the others grey; the star after them
+// "No Pokémon Found" in the middle of the grid's area while no method has Pokémon here, else the art
+static void CGearDexnav_DrawEmpty(CGearDexnav *dexnav) {
+    CGearPageContext *context = dexnav->context;
+    CGearCanvas *canvas = &dexnav->empty;
+    const StrBuf *text;
+
+    CGearCanvas_Clear(canvas);
+    if (dexnav->shownMethodCount == 0) {
+        text = CGearPage_Format(context, Dexnav_Text_CGearNoPokemon);
+        CGearCanvas_Print(canvas, context->font, text,
+                          (EMPTY_CANVAS_WIDTH * 8 - (int)GFL_FontGetBlockWidth(text, context->font, 0)) / 2,
+                          EMPTY_TEXT_Y, CGEAR_TEXT_COLOR, FALSE);
+    }
+    CGearCanvas_Flush(canvas);
+    CGearScreens_Queue(CGEAR_BG_ART);
+}
+
+// The method bar: the icons of the methods the area has Pokémon by (or by their special method) with no gaps, the
+// shown one in colour and the others grey, and the star after them, centred; with none, neither (the grid's area says
+// so, CGearDexnav_DrawEmpty)
 static void CGearDexnav_DrawMethods(CGearDexnav *dexnav) {
     CGearPageContext *context = dexnav->context;
     CGearCanvas *canvas = &dexnav->methods;
@@ -374,19 +416,27 @@ static void CGearDexnav_DrawMethods(CGearDexnav *dexnav) {
     CGearCanvas_Clear(canvas);
     dexnav->shownMethodCount = 0;
     for (i = 0; i < METHOD_COUNT; i++) {
-        BOOL shown = i == dexnav->method;
-        u32 icon = sMethodIcons[i] + (shown ? 0 : AREA_ICON_GREY);
-
-        if (!CGearDexnav_HasPokemon(CGearDexnav_GetMethod(dexnav, i, FALSE)) &&
-            !CGearDexnav_HasPokemon(CGearDexnav_GetMethod(dexnav, i, TRUE))) {
-            continue;
+        if (CGearDexnav_HasPokemon(CGearDexnav_GetMethod(dexnav, i, FALSE)) ||
+            CGearDexnav_HasPokemon(CGearDexnav_GetMethod(dexnav, i, TRUE))) {
+            dexnav->shownMethods[dexnav->shownMethodCount++] = i;
         }
-        CGearCanvas_DrawImage(canvas, dexnav->methodIcons[i], METHOD_ICON_WIDTH, METHOD_ICON_HEIGHT,
-                              CGearDexnav_GetMethodX(dexnav->shownMethodCount), METHOD_ICON_Y,
-                              CGEAR_PAGE_ROW_ICONS + rows[icon], context->heapId);
-        dexnav->shownMethods[dexnav->shownMethodCount++] = i;
     }
-    starX = CGearDexnav_GetMethodX(dexnav->shownMethodCount);
+    dexnav->methodsLeft =
+        (SCREEN_MIDDLE_X - (dexnav->shownMethodCount * METHOD_STEP + METHOD_STAR_WIDTH) / 2) / 8 * 8 - BAR_CANVAS_X * 8;
+    CGearDexnav_DrawEmpty(dexnav);
+    if (dexnav->shownMethodCount == 0) {
+        CGearCanvas_Flush(canvas);
+        return;
+    }
+    for (i = 0; i < dexnav->shownMethodCount; i++) {
+        u32 method = dexnav->shownMethods[i];
+        u32 icon = sMethodIcons[method] + (method == dexnav->method ? 0 : AREA_ICON_GREY);
+
+        CGearCanvas_DrawImage(canvas, dexnav->methodIcons[method], METHOD_ICON_WIDTH, METHOD_ICON_HEIGHT,
+                              CGearDexnav_GetMethodX(dexnav, i), METHOD_ICON_Y, CGEAR_PAGE_ROW_ICONS + rows[icon],
+                              context->heapId);
+    }
+    starX = CGearDexnav_GetMethodX(dexnav, dexnav->shownMethodCount);
     if (!CGearDexnav_HasPokemon(CGearDexnav_GetMethod(dexnav, dexnav->method, TRUE))) {
         CGearCanvas_DrawPiece(canvas, dexnav->marks, MARK_STAR_DISABLED_X, 2, 2, 2, starX, METHOD_ICON_Y,
                               CGEAR_PAGE_ROW_MARKS, context->heapId);
@@ -616,15 +666,19 @@ static int CGearDexnav_GetTouched(CGearDexnav *dexnav) {
     u32 i;
 
     for (i = 0; i < METHOD_COUNT; i++) {
-        CGearDexnav_SetTouchRect(&rects[TOUCH_METHOD + i], BAR_CANVAS_X * 8 + CGearDexnav_GetMethodX(i),
+        CGearDexnav_SetTouchRect(&rects[TOUCH_METHOD + i], BAR_CANVAS_X * 8 + CGearDexnav_GetMethodX(dexnav, i),
                                  METHOD_BAR_Y * 8, METHOD_ICON_WIDTH * 8, 24);
         if (i >= dexnav->shownMethodCount) {
             rects[TOUCH_METHOD + i].top = TOUCH_RECT_SKIP;
         }
     }
     CGearDexnav_SetTouchRect(&rects[TOUCH_STAR],
-                             BAR_CANVAS_X * 8 + CGearDexnav_GetMethodX(dexnav->shownMethodCount) - 4, METHOD_BAR_Y * 8,
-                             24, 24);
+                             BAR_CANVAS_X * 8 + CGearDexnav_GetMethodX(dexnav, dexnav->shownMethodCount) - 4,
+                             METHOD_BAR_Y * 8, 24, 24);
+    // No star with no method
+    if (dexnav->shownMethodCount == 0) {
+        rects[TOUCH_STAR].top = TOUCH_RECT_SKIP;
+    }
     CGearDexnav_SetTouchRect(&rects[TOUCH_ARROW_LEFT], 0, GRID_Y + 16, 18, 64);
     CGearDexnav_SetTouchRect(&rects[TOUCH_ARROW_RIGHT], 238, GRID_Y + 16, 18, 64);
     CGearDexnav_SetTouchRect(&rects[TOUCH_NAME], dexnav->nameLeft, INFO_BAR_Y * 8,
@@ -737,6 +791,25 @@ static BOOL CGearDexnav_Touch(CGearDexnav *dexnav, CGearPageRequest *request) {
 
 // ------------------------------------------------------------------------------------------------ The page
 
+// The Area sheet's rows with the grey copies' colours METHOD_GREY_DARKEN darker, over the bars' (the status icons'
+// colours, which use none of them, stay as they are): the method bar's grey icons show on the bar
+static void CGearDexnav_DarkenGreys(CGearDexnav *dexnav) {
+    u16 *colours = (u16 *)dexnav->areaIconHeader;
+    u32 i;
+
+    for (i = 0; i < AREA_ICON_ROWS_OFFSET / sizeof(u16); i++) {
+        u32 grey = colours[i] & 0x1f;
+
+        if (colours[i] == (grey | grey << 5 | grey << 10) && grey >= AREA_GREY_DARK && grey <= AREA_GREY_LIGHT) {
+            grey -= METHOD_GREY_DARKEN;
+            colours[i] = grey | grey << 5 | grey << 10;
+        }
+    }
+    DC_FlushRange(dexnav->areaIconHeader, AREA_ICON_ROWS_OFFSET);
+    GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, dexnav->areaIconHeader, AREA_ICON_ROWS_OFFSET,
+                              CGEAR_PAGE_ROW_ICONS * CGEAR_PALETTE_SIZE);
+}
+
 CGearDexnav *CGearDexnav_Create(CGearPageContext *context, CGearSettings *settings) {
     CGearDexnav *dexnav =
         GFL_HeapAllocate(context->heapId, sizeof(CGearDexnav), TRUE, "paperwhite2_cgear_dexnav.c", __LINE__);
@@ -770,6 +843,10 @@ CGearDexnav *CGearDexnav_Create(CGearPageContext *context, CGearSettings *settin
                      context->heapId);
     CGearCanvas_Init(&dexnav->methods, CGEAR_BG_BEZEL, BAR_CANVAS_X, METHOD_BAR_Y, BAR_CANVAS_WIDTH, 3,
                      CGearPage_AllocChars(context, BAR_CANVAS_WIDTH * 3), CGEAR_PAGE_ROW_MARKS, context->heapId);
+    CGearCanvas_Init(&dexnav->empty, CGEAR_BG_ART, EMPTY_CANVAS_X, EMPTY_CANVAS_Y, EMPTY_CANVAS_WIDTH,
+                     EMPTY_CANVAS_HEIGHT, CGearPage_AllocChars(context, EMPTY_CANVAS_WIDTH * EMPTY_CANVAS_HEIGHT),
+                     CGEAR_ROW_ART, context->heapId);
+    CGearCanvas_SetArt(&dexnav->empty, context->art, EMPTY_CANVAS_X, EMPTY_CANVAS_Y, CGEAR_ROW_ART);
     for (i = 0; i < BG_ICON_ROWS; i++) {
         CGearCanvas_Init(&dexnav->iconCanvases[i], CGEAR_BG_BEZEL, 0, 0, ICON_CANVAS_WIDTH, ICON_TILES,
                          CGearPage_AllocChars(context, ICON_CANVAS_WIDTH * ICON_TILES), CGEAR_PAGE_ROW_POKEMON + i,
@@ -777,6 +854,7 @@ CGearDexnav *CGearDexnav_Create(CGearPageContext *context, CGearSettings *settin
         dexnav->iconCanvasCells[i] = ICON_ROW_NONE;
     }
     GFL_ArcSysReadRange(dexnav->areaIconHeader, ARCID_POKEDEX_GRA, AREA_ICONS_FILE, 0, AREA_ICON_TILES_OFFSET);
+    CGearDexnav_DarkenGreys(dexnav);
     GFL_ArcSysReadRange(dexnav->balls, ARCID_POKEDEX_GRA, EVO_BALLS_FILE, 0, sizeof(dexnav->balls));
     GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, dexnav->balls, CGEAR_PALETTE_SIZE,
                               CGEAR_PAGE_ROW_BALLS * CGEAR_PALETTE_SIZE);
@@ -816,6 +894,7 @@ void CGearDexnav_Free(CGearDexnav *dexnav) {
     for (i = 0; i < BG_ICON_ROWS; i++) {
         CGearCanvas_Free(&dexnav->iconCanvases[i]);
     }
+    CGearCanvas_Free(&dexnav->empty);
     CGearCanvas_Free(&dexnav->methods);
     CGearCanvas_Free(&dexnav->ball);
     CGearCanvas_Free(&dexnav->info);

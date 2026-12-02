@@ -22,43 +22,74 @@
 #include "text/system/dexnav.h"
 
 // Paper White 2: the C-Gear's Party page: a slot for each party Pokémon with its icon, nickname, level, HP bar and HP;
-// touching one opens its summary. A slot with a Pokémon has a frame, party_slot.png, under the art; the nickname, level and HP are drawn into the
-// art in its text colours, the HP bar and a prestige level (the party list's gold and black, paperwhite2/prestige.h)
-// over it on the bezel's BG in the game's colours. See include/paperwhite2/cgear_pages.h
+// touching one opens its summary. A slot with a Pokémon has a frame, party_slot.png, under the art; the nickname, level
+// and HP are drawn into the art in its text colours, the HP bar and a prestige level (the party list's gold and black,
+// paperwhite2/prestige.h) over it on the bezel's BG in the game's colours. See include/paperwhite2/cgear_pages.h
 
 #define SLOT_COUNT 6
 #define SLOT_WIDTH_TILES 13
 #define SLOT_HEIGHT_TILES 5
-// Each slot's top left corner (pixels): two columns, three rows, 104 by 40 (the art's frame inside it)
+#define SLOT_HEIGHT (SLOT_HEIGHT_TILES * 8)
+// Each slot's top left corner (pixels): two columns, three rows, 104 by 40 (party_slot.png's hexagon inside it, its
+// rows 1-38). Paper White 2: the block of six centred down between the user's bars of 2026-12-01 (the status bar's
+// art to y 25, the tab bar's from y 169, so y 26-168), the hexagons' 118 rows from y 38: 12 rows clear above them and
+// 13 below (the middle is half a pixel off). The slots are SLOT_TOP_SHIFT under the 8 pixel grid; the frames' BG is
+// scrolled by it and everything else is placed to the pixel (the canvases below)
+#define SLOT_TOP 37
+#define SLOT_TOP_SHIFT (SLOT_TOP % 8)
 static const u8 sSlotX[SLOT_COUNT] = { 24, 128, 24, 128, 24, 128 };
-static const u8 sSlotY[SLOT_COUNT] = { 32, 32, 72, 72, 112, 112 };
-// The canvases of a slot (tiles from its corner) and the places in them (pixels), after the mockup in the small font:
-// the nickname right of the icon, the HP bar under it, and the level under the icon with the HP right-aligned under the
-// bar. The text's y is its box's, the small font CGEAR_FONT_DROP lower. Over the art: the nickname's canvas, columns
-// 5-12 of rows 0-2 (the name from the slot's 41, 7), and the line's, columns 2-11 of rows 3-4 (the level from 16, 27,
-// the HP right-aligned to 89). On the bezel's BG in the game's colours: the HP bar's, columns 5-11 of row 2 (the bar
-// at 41, 19, 48 by 3), and a prestige level's, columns 2-6 of rows 3-4
-#define NAME_COLUMN 5
-#define NAME_WIDTH 8
-#define NAME_HEIGHT 3
-#define NAME_X 1
-#define NAME_Y (5 + CGEAR_FONT_DROP)
-#define LINE_COLUMN 2
-#define LINE_ROW 3
-#define LINE_WIDTH 10
-#define LINE_HEIGHT 2
-#define LEVEL_X 0
-#define LEVEL_Y (25 + CGEAR_FONT_DROP - LINE_ROW * 8)
-#define HP_RIGHT_X 73
-#define HP_COLUMN 5
-#define HP_ROW 2
-#define HP_WIDTH 7
-#define HP_BAR_X 1
-#define HP_BAR_Y 3
+static const u8 sSlotY[SLOT_COUNT] = {
+    SLOT_TOP,
+    SLOT_TOP,
+    SLOT_TOP + SLOT_HEIGHT,
+    SLOT_TOP + SLOT_HEIGHT,
+    SLOT_TOP + SLOT_HEIGHT * 2,
+    SLOT_TOP + SLOT_HEIGHT * 2,
+};
+// The places in a slot (pixels from its corner), after the mockup in the small font: the nickname right of the icon,
+// the HP bar under it, and the level under the icon with the HP right-aligned under the bar; each text's y is its
+// box's, the small font CGEAR_FONT_DROP lower, its letters TEXT_HEIGHT rows from there. Over the art: the nickname from
+// the slot's 41, 7, the line's level from 16, 27 and the HP right-aligned to 89. On the bezel's BG in the game's
+// colours: the HP bar at 41, 19, 48 by 3, and a prestige level where the line's level is. Each is drawn on a canvas of
+// the cells its pixels cover at the slot's place: with SLOT_TOP_SHIFT 5 the name's are rows 1-2 from the slot's grid
+// row (its top's), the HP bar's row 3, the line's and a prestige level's rows 4-5, so a slot takes 5 rows of cells
+// (its row 5 is the next slot's grid row, whose row 0 that slot leaves free) and 53 characters
+#define TEXT_HEIGHT 10
+#define NAME_LEFT 41
+#define NAME_TOP (5 + CGEAR_FONT_DROP)
+#define LINE_LEFT 16
+#define LINE_TOP (25 + CGEAR_FONT_DROP)
+#define HP_RIGHT 89
+#define HP_BAR_LEFT 41
+#define HP_BAR_TOP 19
 #define HP_BAR_WIDTH 48
 #define HP_BAR_HEIGHT 3
+// A canvas's first row and its rows (from the slot's grid row) for pixels from top, height rows, of a slot
+#define CELL_ROW(top) ((SLOT_TOP_SHIFT + (top)) / 8)
+#define CELL_ROWS(top, height) (CELL_ROW((top) + (height) - 1) - CELL_ROW(top) + 1)
+#define NAME_COLUMN 5
+#define NAME_WIDTH 8
+#define NAME_ROW CELL_ROW(NAME_TOP)
+#define NAME_HEIGHT CELL_ROWS(NAME_TOP, TEXT_HEIGHT)
+#define LINE_COLUMN 2
+#define LINE_WIDTH 10
+#define LINE_ROW CELL_ROW(LINE_TOP)
+#define LINE_HEIGHT CELL_ROWS(LINE_TOP, TEXT_HEIGHT)
+#define HP_COLUMN 5
+#define HP_WIDTH 7
+#define HP_ROW CELL_ROW(HP_BAR_TOP)
+#define HP_HEIGHT CELL_ROWS(HP_BAR_TOP, HP_BAR_HEIGHT)
 #define PRESTIGE_WIDTH 5
-#define SLOT_CHARS (NAME_WIDTH * NAME_HEIGHT + LINE_WIDTH * LINE_HEIGHT + HP_WIDTH + PRESTIGE_WIDTH * LINE_HEIGHT)
+// The places in the canvases
+#define NAME_X (NAME_LEFT - NAME_COLUMN * 8)
+#define NAME_Y (SLOT_TOP_SHIFT + NAME_TOP - NAME_ROW * 8)
+#define LEVEL_X (LINE_LEFT - LINE_COLUMN * 8)
+#define LEVEL_Y (SLOT_TOP_SHIFT + LINE_TOP - LINE_ROW * 8)
+#define HP_RIGHT_X (HP_RIGHT - LINE_COLUMN * 8)
+#define HP_BAR_X (HP_BAR_LEFT - HP_COLUMN * 8)
+#define HP_BAR_Y (SLOT_TOP_SHIFT + HP_BAR_TOP - HP_ROW * 8)
+#define SLOT_CHARS                                                                                                     \
+    (NAME_WIDTH * NAME_HEIGHT + LINE_WIDTH * LINE_HEIGHT + HP_WIDTH * HP_HEIGHT + PRESTIGE_WIDTH * LINE_HEIGHT)
 // The icon's center, from the slot's corner: its art centred there (CGearPage_CentreIcon)
 #define ICON_CENTER_X 22
 #define ICON_CENTER_Y 13
@@ -208,6 +239,8 @@ void CGearParty_PutFrames(CGearPageContext *context, const CGearArtPiece *frame,
     u32 count = PokeParty_GetPkmCount(GameData_GetParty(context->gameData));
     u32 i;
 
+    // The frames' cells on the 8 pixel grid, the BG scrolled down to the slots' place
+    GFL_BGSysMoveBGReq(CGEAR_BG_LAYER, BG_MOVE_SET_Y, -SLOT_TOP_SHIFT);
     for (i = 0; i < count; i++) {
         CGearArt_Put(frame, CGEAR_BG_LAYER, firstChar, row, sSlotX[i] / 8, sSlotY[i] / 8, 0, 0, SLOT_WIDTH_TILES,
                      SLOT_HEIGHT_TILES);
@@ -242,17 +275,17 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
         u32 y = sSlotY[i] / 8;
         u32 slotChar = CGearPage_AllocChars(context, SLOT_CHARS);
 
-        CGearCanvas_Init(&party->names[i], CGEAR_BG_ART, x + NAME_COLUMN, y, NAME_WIDTH, NAME_HEIGHT, slotChar,
-                         CGEAR_ROW_ART, context->heapId);
-        CGearCanvas_SetArt(&party->names[i], context->art, x + NAME_COLUMN, y, CGEAR_ROW_ART);
+        CGearCanvas_Init(&party->names[i], CGEAR_BG_ART, x + NAME_COLUMN, y + NAME_ROW, NAME_WIDTH, NAME_HEIGHT,
+                         slotChar, CGEAR_ROW_ART, context->heapId);
+        CGearCanvas_SetArt(&party->names[i], context->art, x + NAME_COLUMN, y + NAME_ROW, CGEAR_ROW_ART);
         slotChar += NAME_WIDTH * NAME_HEIGHT;
         CGearCanvas_Init(&party->lines[i], CGEAR_BG_ART, x + LINE_COLUMN, y + LINE_ROW, LINE_WIDTH, LINE_HEIGHT,
                          slotChar, CGEAR_ROW_ART, context->heapId);
         CGearCanvas_SetArt(&party->lines[i], context->art, x + LINE_COLUMN, y + LINE_ROW, CGEAR_ROW_ART);
         slotChar += LINE_WIDTH * LINE_HEIGHT;
-        CGearCanvas_Init(&party->hpBars[i], CGEAR_BG_BEZEL, x + HP_COLUMN, y + HP_ROW, HP_WIDTH, 1, slotChar,
+        CGearCanvas_Init(&party->hpBars[i], CGEAR_BG_BEZEL, x + HP_COLUMN, y + HP_ROW, HP_WIDTH, HP_HEIGHT, slotChar,
                          CGEAR_PAGE_ROW_GAME, context->heapId);
-        slotChar += HP_WIDTH;
+        slotChar += HP_WIDTH * HP_HEIGHT;
         CGearCanvas_Init(&party->prestige[i], CGEAR_BG_BEZEL, x + LINE_COLUMN, y + LINE_ROW, PRESTIGE_WIDTH,
                          LINE_HEIGHT, slotChar, CGEAR_PAGE_ROW_GAME, context->heapId);
         setup.x = sSlotX[i] + ICON_CENTER_X - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_LEFT;
@@ -342,7 +375,7 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
     }
     for (i = 0; i < party->count; i++) {
         rects[i].top = sSlotY[i];
-        rects[i].bottom = sSlotY[i] + SLOT_HEIGHT_TILES * 8 - 1;
+        rects[i].bottom = sSlotY[i] + SLOT_HEIGHT - 1;
         rects[i].left = sSlotX[i];
         rects[i].right = sSlotX[i] + SLOT_WIDTH_TILES * 8 - 1;
     }
