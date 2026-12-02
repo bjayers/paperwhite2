@@ -978,6 +978,25 @@ static void ItemMenu_StateSelectItem(ItemMenuWork *work) {
 
 // The list
 #ifdef PAPERWHITE2
+// Paper White 2: puts the cursor of the pocket the bag opens on on an item (the C-Gear's Pocket page opens the bag on
+// one, BagProcessData's openItem): the item's row, the list scrolled to keep it in view as far as it can
+static void ItemMenu_PaperWhite2_ShowOpenItem(ItemMenuWork *work, u32 item) {
+    u32 count = BagItemList_CountShown(&work->itemList, work->pocket);
+    u32 i;
+
+    for (i = 0; i < count; i++) {
+        if (BagItemList_GetItem(&work->itemList, work->pocket, i)->item == item) {
+            s16 scroll = count > ITEMMENU_LIST_ROWS ? i : 0;
+
+            if (count > ITEMMENU_LIST_ROWS && scroll > count - ITEMMENU_LIST_ROWS) {
+                scroll = count - ITEMMENU_LIST_ROWS;
+            }
+            BagCursor_SetPocketPosition(work->cursor, work->pocket, i - scroll, scroll);
+            return;
+        }
+    }
+}
+
 // Paper White 2: whether the bag shows a pocket: all of them, but an Entralink run's bag only its Items, Medicine and
 // Berries pockets, and its Key Items pocket while it holds the Dowsing MCHN (paperwhite2/entralink_run_state.h)
 static BOOL ItemMenu_IsPocketShown(ItemMenuWork *work, s32 pocket) {
@@ -2297,6 +2316,11 @@ static BOOL ItemMenuProc_Init(GameProc *proc, u32 *state, void *param, void *dat
     // Paper White 2: an Entralink run's bag opens on a pocket it has
     if (!ItemMenu_IsPocketShown(work, work->pocket)) {
         work->pocket = BAG_POCKET_ITEMS;
+    }
+#endif
+#ifdef PAPERWHITE2
+    if (bag->openItem != ITEM_NONE) {
+        ItemMenu_PaperWhite2_ShowOpenItem(work, bag->openItem);
     }
 #endif
     for (pocket = 0; pocket < 6; pocket++) {

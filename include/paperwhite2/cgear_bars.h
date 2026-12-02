@@ -9,10 +9,11 @@
 // Paper White 2: what every page of the C-Gear shares (docs/paperwhite2/plugins.md, C-Gear): the touch screen's
 // layout, the art (each page's whole picture, res/paperwhite2/cgear/), canvases of BG tiles to draw text and icons on,
 // the status bar's clock, date and icons and the tabs, and the loading screen that shows while the pages change. The
-// code is src/paperwhite2/ov082/paperwhite2_cgear_bars.c, compiled into the pages' overlay (82) and, for Home, into the
-// C-Gear's own (79) by src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c: the two overlays share one place in memory
-// and never load together, so each has its copy, Home's under the names CGEAR_BARS_HOME gives it, so that the link has
-// each name once
+// code is src/paperwhite2/ov082/paperwhite2_cgear_bars.c, compiled into the pages' overlay (82), for Home into the
+// C-Gear's own (79) by src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c and for Pocket into the beacon view's (84)
+// by src/paperwhite2/ov084/paperwhite2_cgear_pocket_bars.c: the overlays share one place in memory and never load
+// together, so each has its copy, Home's under the names CGEAR_BARS_HOME gives it and Pocket's under those
+// CGEAR_PAGES_POCKET gives it, so that the link has each name once
 
 #ifdef CGEAR_BARS_HOME
 #define CGearArt_Read CGearHomeArt_Read
@@ -43,6 +44,35 @@
 #define CGearSwap_Create CGearHomeSwap_Create
 #define CGearSwap_IsShown CGearHomeSwap_IsShown
 #define CGearSwap_Free CGearHomeSwap_Free
+#elif defined(CGEAR_PAGES_POCKET)
+#define CGearArt_Read CGearPocketArt_Read
+#define CGearArt_GetMap CGearPocketArt_GetMap
+#define CGearArt_LoadTiles CGearPocketArt_LoadTiles
+#define CGearArt_GetColours CGearPocketArt_GetColours
+#define CGearArt_Put CGearPocketArt_Put
+#define CGearArt_BufferBezel CGearPocketArt_BufferBezel
+#define CGearTheme_Read CGearPocketTheme_Read
+#define CGearTheme_Apply CGearPocketTheme_Apply
+#define CGearCanvas_Init CGearPocketCanvas_Init
+#define CGearCanvas_Free CGearPocketCanvas_Free
+#define CGearCanvas_SetArt CGearPocketCanvas_SetArt
+#define CGearCanvas_Clear CGearPocketCanvas_Clear
+#define CGearCanvas_Print CGearPocketCanvas_Print
+#define CGearCanvas_DrawImage CGearPocketCanvas_DrawImage
+#define CGearCanvas_Fill CGearPocketCanvas_Fill
+#define CGearCanvas_DrawPiece CGearPocketCanvas_DrawPiece
+#define CGearCanvas_Flush CGearPocketCanvas_Flush
+#define CGearBars_Create CGearPocketBars_Create
+#define CGearBars_Free CGearPocketBars_Free
+#define CGearBars_Update CGearPocketBars_Update
+#define CGearBars_GetTouchedPage CGearPocketBars_GetTouchedPage
+#define CGearBars_GetConditions CGearPocketBars_GetConditions
+#define CGearBars_GetFont CGearPocketBars_GetFont
+#define CGearScreens_Queue CGearPocketScreens_Queue
+#define CGearScreens_Hold CGearPocketScreens_Hold
+#define CGearSwap_Create CGearPocketSwap_Create
+#define CGearSwap_IsShown CGearPocketSwap_IsShown
+#define CGearSwap_Free CGearPocketSwap_Free
 #endif
 
 // The C-Gear's archive's member with the pages' art, before the background pictures
@@ -65,6 +95,10 @@ enum {
     // C-Gear's own graphics, tools/paperwhite2/cgear_pages_rings.py): five palettes, one for each panel's cells
     CGEAR_ART_RINGS_ON,
     CGEAR_ART_RINGS_OFF,
+    // The Pocket page's whole picture, and its marks: the two hexagons (blended over the grid), the arrows and the bag
+    // button
+    CGEAR_ART_POCKET,
+    CGEAR_ART_POCKET_MARKS,
     CGEAR_ART_COUNT,
 };
 
@@ -82,14 +116,20 @@ typedef struct {
 } CGearArtPiece;
 
 // The pages (the settings keep one), and the tab bar's tabs from the left: Map, DexNav, Home (the raised one in the
-// middle), Party and a fifth; Map and the fifth have no page yet
+// middle), Party and Pocket; Map has no page yet
 enum {
     CGEAR_PAGE_HOME,
     CGEAR_PAGE_DEXNAV,
     CGEAR_PAGE_PARTY,
+    CGEAR_PAGE_POCKET,
     CGEAR_PAGE_COUNT,
 };
 #define CGEAR_TAB_COUNT 5
+
+// A page's whole picture: Home's, the DexNav's and Party's first in the art, Pocket's after the merged rings
+static inline u32 CGearArt_GetPagePiece(u32 page) {
+    return page == CGEAR_PAGE_POCKET ? CGEAR_ART_POCKET : CGEAR_ART_HOME + page;
+}
 
 // ------------------------------------------------------------------------------------------------ The layout
 // Every page has the same layers (res/paperwhite2/cgear/README.md, "How it is layered"), so that the bezel and the
@@ -128,6 +168,8 @@ enum {
 #define CGEAR_DEXNAV_ART_TILES_MAX 296
 #define CGEAR_PARTY_ART_TILES_MAX 104
 #define CGEAR_PARTY_PANELS_TILES_MAX 96
+#define CGEAR_POCKET_ART_TILES_MAX 296
+#define CGEAR_POCKET_MARKS_TILES_MAX 96
 
 // The BG palette rows every page keeps the same: the bezel's, the art's (CGEAR_ART_PALETTES_MAX), the loading
 // screen's (while the pages change)

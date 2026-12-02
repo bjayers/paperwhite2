@@ -240,6 +240,12 @@ GameEventReturnCode EventShortcutCallDirect_Callback(GameEvent *event, u32 *stat
     case 0:
         item = ShortcutSave_GetRegistItem(
             SaveControl_GetShortcutSave(GameData_GetSaveControl(GSYS_GetGameData(work->gameSystem))), 0);
+#ifdef PAPERWHITE2
+        // Paper White 2: the shortcut the C-Gear's Pocket page started
+        if (work->paperWhite2Shortcut != 0) {
+            item = work->paperWhite2Shortcut - 1;
+        }
+#endif
         noRibbon = FALSE;
         mode = ShortcutMenu_SetKeyItemID(work->input, item);
         checkPerms = ShortcutMenu_GetActionFromKeyItem(item, &action, &invalid);

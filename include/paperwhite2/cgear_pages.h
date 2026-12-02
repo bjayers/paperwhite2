@@ -18,6 +18,21 @@
 // without a wipe (FieldSubscreen_ChangeCGearPage), while the field runs
 
 #define OVERLAY_CGEAR_PAGES OVERLAY_ID(82)
+// The Pocket page: the beacon view's overlay (84), which the hack never shows either (a shell now,
+// src/ov084/beacon_view.c), at the top of the same place; it has its own copies of the pages' host and of the bars
+// (src/paperwhite2/ov084/), under the names CGEAR_PAGES_POCKET gives them, since overlay 82 has no room for a third
+// page
+#define OVERLAY_CGEAR_POCKET OVERLAY_ID(84)
+
+#ifdef CGEAR_PAGES_POCKET
+#define CGearPages_Create CGearPocketPages_Create
+#define CGearPages_Free CGearPocketPages_Free
+#define CGearPages_Update CGearPocketPages_Update
+#define CGearPages_CheckEvent CGearPocketPages_CheckEvent
+#define CGearPage_AllocChars CGearPocketPage_AllocChars
+#define CGearPage_Format CGearPocketPage_Format
+#define CGearPage_CentreIcon CGearPocketPage_CentreIcon
+#endif
 
 // The page the settings keep, Home for a value out of range
 static inline u32 CGearSettings_GetPage(CGearSettings *settings) {
@@ -31,6 +46,11 @@ void CGearPages_Free(CGearPages *pages);
 // active is whether no event runs: the page takes touches and is lit only then
 void CGearPages_Update(CGearPages *pages, BOOL active);
 GameEvent *CGearPages_CheckEvent(CGearPages *pages, BOOL enabled);
+// The Pocket page's copies (overlay 84), which the field's touch screen calls for it
+CGearPages *CGearPocketPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 page);
+void CGearPocketPages_Free(CGearPages *pages);
+void CGearPocketPages_Update(CGearPages *pages, BOOL active);
+GameEvent *CGearPocketPages_CheckEvent(CGearPages *pages, BOOL enabled);
 
 // What the pages' own parts share: the BGs, palette rows and characters, and the text's tools. The BGs are
 // paperwhite2/cgear_bars.h's: the bezel's (with the icons and the game's colours over the art), the art's (with the
@@ -41,6 +61,8 @@ enum {
     CGEAR_PAGE_ROW_GRID = 1,
     CGEAR_PAGE_ROW_MARKS,
     CGEAR_PAGE_ROW_BALLS,
+    // Pocket's game colours (the Repel's steps), in the DexNav's balls' row
+    CGEAR_PAGE_ROW_POCKET_GAME = CGEAR_PAGE_ROW_BALLS,
     CGEAR_PAGE_ROW_ICONS = CGEAR_ROW_STATUS_ICONS,
     // Party's slot frames (party_panels.png, up to CGEAR_PANELS_PALETTES_MAX), in the rows of the status icons, which
     // are OBJs there: sent when Party shows, since the loading screen's status icons are in them until then
@@ -100,7 +122,9 @@ const StrBuf *CGearPage_Format(CGearPageContext *context, u32 message);
 // its box's middle at the frame's, an odd pixel left or up, the same move for every frame so that it doesn't jump
 // as it animates (the icons' art sits low and to one side in their frames)
 void CGearPage_CentreIcon(u8 *pixels, u32 frames, HeapID heapId);
-// A field app to open: the C-Gear's event opens it once no event runs
+// A field app to open: the C-Gear's event opens it once no event runs. appId CGEAR_REQUEST_ITEM uses the item appParam
+// as the Pocket page's touch does (PaperWhite2_CGearEvent_UseItem)
+#define CGEAR_REQUEST_ITEM (-2)
 typedef struct {
     s32 appId;
     s32 appParam;
@@ -120,6 +144,18 @@ typedef struct CGearDexnav CGearDexnav;
 CGearDexnav *CGearDexnav_Create(CGearPageContext *context, CGearSettings *settings);
 void CGearDexnav_Free(CGearDexnav *dexnav);
 BOOL CGearDexnav_Update(CGearDexnav *dexnav, BOOL active, CGearPageRequest *request);
+
+// The Pocket page (paperwhite2_cgear_pocket.c, overlay 84)
+typedef struct CGearPocket CGearPocket;
+CGearPocket *CGearPocket_Create(CGearPageContext *context);
+void CGearPocket_Free(CGearPocket *pocket);
+BOOL CGearPocket_Update(CGearPocket *pocket, BOOL active, CGearPageRequest *request);
+// A touch of an item, by its kind (docs/paperwhite2/plugins.md, C-Gear, "Pocket"): a key item the Y button can
+// register does what its shortcut does (the Y button's own event); a Repel, an Escape Rope or Honey is used as the bag
+// uses it, the item taken; an item used on a Pokémon (medicine, berries, TMs and HMs, evolution stones) opens the party
+// screen to choose one, as the bag does, and the field after; anything else opens the bag with the cursor on it. NULL
+// if nothing can open (the bag in the Black Tower and White Treehollow)
+GameEvent *CGearPocket_UseItem(GameSystem *gsys, Field *field, u32 item);
 
 // The summary's appParam from the C-Gear's Party page: the party slot, in the summary's place for a page
 #define CGEAR_SUMMARY_SLOT_PARAM 0x100

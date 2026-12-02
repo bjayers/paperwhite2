@@ -30,6 +30,11 @@ struct BagProcessData {
     // What the player did, 0 for nothing
     u32 result;
     u32 item;
+#ifdef PAPERWHITE2
+    // Paper White 2: the item the cursor starts on, in the pocket the cursor opens on, or ITEM_NONE (the C-Gear's
+    // Pocket page, PAPERWHITE2_BAG_ITEM_PARAM in field/app_call.h)
+    u32 openItem;
+#endif
 };
 
 extern const GameProcFunctions BAG_PROC_FUNCTIONS;

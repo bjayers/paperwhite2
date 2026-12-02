@@ -17,4 +17,9 @@ GameEvent *PaperWhite2_CGearEvent_Create(GameSystem *gsys, Field *field, s32 app
 // and a species' Pokédex page
 GameEvent *PaperWhite2_CGearEvent_CreateWithParam(GameSystem *gsys, Field *field, s32 appId, s32 appParam);
 
+// The C-Gear's Repel messages (res/field/scripts/global_10130.s): the player used the item 0x8000, and a Repel's
+// effect still lasting
+#define SCRID_CGEAR_REPEL_USED 10146
+#define SCRID_CGEAR_REPEL_LINGERS 10147
+
 #endif // PAPERWHITE2_CGEAR_EVENT_H

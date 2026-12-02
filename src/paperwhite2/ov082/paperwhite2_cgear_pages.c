@@ -35,7 +35,8 @@
 #include "system/wordset.h"
 
 // Paper White 2: the C-Gear's DexNav and Party pages, on the summary screen's diagonally scrolling grid under the
-// page's art and the bezel. See include/paperwhite2/cgear_pages.h
+// page's art and the bezel; compiled again into overlay 84 for the Pocket page (CGEAR_PAGES_POCKET,
+// src/paperwhite2/ov084/paperwhite2_cgear_pocket_pages.c). See include/paperwhite2/cgear_pages.h
 
 // The C-Gear's archive: the bezel's colours, six for each gender (c_gear_sw.c's skinColors),
 // of which the settings' sixth panel is the chosen one (CGearSw_LoadColors). The bezel's characters are the C-Gear's
@@ -254,7 +255,7 @@ static void CGearPages_InitBG(CGearPages *pages) {
     CGearTheme_Read(pages->bezelColours, theme);
 
     // The page's art: its characters are where the page before put them for its loading screen
-    pages->art = CGearArt_Read(arc, CGEAR_ART_HOME + pages->shown, context->heapId);
+    pages->art = CGearArt_Read(arc, CGearArt_GetPagePiece(pages->shown), context->heapId);
     context->art = pages->art;
     CGearArt_LoadTiles(pages->art, CGEAR_BG_ART, CGEAR_PAGE_ART_FIRST_CHAR);
     CGearArt_GetColours(pages->art, pages->artColours, theme);
@@ -298,10 +299,11 @@ static void CGearPages_InitActors(CGearPages *pages) {
     GFL_ArcToolFree(arc);
 }
 
-// The page's blend: Party's slot frames over the grid; none on DexNav, or with SEE_THROUGH_ART its art seen through,
-// and the windows that keep its text solid. Set when the page shows and again after an event's darkening
+// The page's blend: Party's slot frames and Pocket's hexagons over the grid; none on DexNav, or with SEE_THROUGH_ART
+// its art seen through, and the windows that keep its text solid. Set when the page shows and again after an event's
+// darkening
 static void CGearPages_SetBlend(CGearPages *pages) {
-    if (pages->shown == CGEAR_PAGE_PARTY) {
+    if (pages->shown == CGEAR_PAGE_PARTY || pages->shown == CGEAR_PAGE_POCKET) {
         G2x_SetBlendAlpha_(REG_DB_BLDCNT_ADDR, GX_BLEND_PLANEMASK_BG1, GX_BLEND_PLANEMASK_BG3, PANEL_EVA, PANEL_EVB);
         return;
     }
@@ -324,9 +326,11 @@ static void CGearPages_CheckReady(CGearPages *pages) {
     if (pages->ready) {
         return;
     }
+#ifndef CGEAR_PAGES_POCKET
     if (pages->shown == CGEAR_PAGE_PARTY && !CGearParty_IsReady(pages->page)) {
         return;
     }
+#endif
     pages->ready = TRUE;
     CGearScreens_Hold(FALSE);
 }
@@ -372,16 +376,16 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
     CGearPages_InitText(context);
     CGearPages_InitActors(pages);
 
-    // The clock and the date over the art; the status icons on the bezel's BG on DexNav, whose OBJ rows its icons
-    // take, OBJs on Party. The clock and the DexNav's icons in the change's characters, which the loading screen
-    // showed them in (the same pictures), so that they stay while the page loads
+    // The clock and the date over the art; the status icons on the bezel's BG on DexNav and Pocket, whose OBJ rows
+    // their icons take, OBJs on Party. The clock and the DexNav's icons in the change's characters, which the loading
+    // screen showed them in (the same pictures), so that they stay while the page loads
     MI_CpuFill8(&setup, 0, sizeof(CGearBarsSetup));
     setup.gameData = context->gameData;
     setup.font = MsgBGPrinter_GetFont(Field_GetMsgBGSys(GSYS_GetField(context->gsys)));
     setup.art = context->art;
     setup.firstChar = CGEAR_SWAP_CLOCK_FIRST_CHAR;
     setup.iconRow = CGEAR_PAGE_ROW_ICONS;
-    if (page == CGEAR_PAGE_DEXNAV) {
+    if (page == CGEAR_PAGE_DEXNAV || page == CGEAR_PAGE_POCKET) {
         setup.iconFirstChar = CGEAR_SWAP_ICONS_FIRST_CHAR;
     } else {
         setup.iconsOnObj = TRUE;
@@ -393,11 +397,15 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
     // The bars' small font, for the page's text too
     context->font = CGearBars_GetFont(pages->bars);
 
+#ifdef CGEAR_PAGES_POCKET
+    pages->page = CGearPocket_Create(context);
+#else
     if (page == CGEAR_PAGE_DEXNAV) {
         pages->page = CGearDexnav_Create(context, pages->settings);
     } else {
         pages->page = CGearParty_Create(context);
     }
+#endif
 
     CGearScreens_Queue(CGEAR_BG_BEZEL);
     CGearScreens_Queue(CGEAR_BG_LAYER);
@@ -417,11 +425,15 @@ void CGearPages_Free(CGearPages *pages) {
     if (pages->swap != NULL) {
         CGearSwap_Free(pages->swap);
     }
+#ifdef CGEAR_PAGES_POCKET
+    CGearPocket_Free(pages->page);
+#else
     if (pages->shown == CGEAR_PAGE_DEXNAV) {
         CGearDexnav_Free(pages->page);
     } else {
         CGearParty_Free(pages->page);
     }
+#endif
     CGearBars_Free(pages->bars);
     ClActSys_FreePltt(context->palette);
     ClActRenderer_Delete(pages->renderer);
@@ -496,11 +508,15 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
     }
     CGearPages_ScrollGrid(pages);
     CGearBars_Update(pages->bars);
+#ifdef CGEAR_PAGES_POCKET
+    pages->requested = CGearPocket_Update(pages->page, active && !pages->requested, &pages->request);
+#else
     if (pages->shown == CGEAR_PAGE_DEXNAV) {
         pages->requested = CGearDexnav_Update(pages->page, active && !pages->requested, &pages->request);
     } else {
         pages->requested = CGearParty_Update(pages->page, active && !pages->requested, &pages->request);
     }
+#endif
     CGearPages_CheckReady(pages);
     if (!active || pages->requested || !pages->visible || !FieldSubscreen_IsReady(pages->subscreen)) {
         return;
@@ -529,6 +545,14 @@ GameEvent *CGearPages_CheckEvent(CGearPages *pages, BOOL enabled) {
     if (!enabled || field == NULL || pages->swap != NULL) {
         return NULL;
     }
+#ifdef CGEAR_PAGES_POCKET
+    // An item of the Pocket page, used as its kind is
+    if (pages->request.appId == CGEAR_REQUEST_ITEM) {
+        event = CGearPocket_UseItem(pages->context.gsys, field, pages->request.appParam);
+        GFL_SndSEPlay(event != NULL ? SEQ_SE_DECIDE3 : SEQ_SE_SYS_100);
+        return event;
+    }
+#endif
     if (PaperWhite2_CGearEvent_CanOpen(pages->context.gsys, pages->request.appId)) {
         GFL_SndSEPlay(SEQ_SE_DECIDE3);
         event = PaperWhite2_CGearEvent_CreateWithParam(pages->context.gsys, field, pages->request.appId,

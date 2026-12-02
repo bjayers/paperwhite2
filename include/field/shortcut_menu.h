@@ -20,6 +20,11 @@ struct ShortcutMenuWork {
     u32 state;
     // Nonzero if the shortcut's action can't be used here, which EventFieldItemUseBlock_Call tells the player
     s32 blocked;
+#ifdef PAPERWHITE2
+    // Paper White 2: the shortcut that the direct call starts plus one, or 0 for the one registered (the C-Gear's
+    // Pocket page's key items, paperwhite2_cgear_pocket.c)
+    u32 paperWhite2Shortcut;
+#endif
 };
 
 BOOL IsExistAnyYShortcut(GameSystem *gsys);

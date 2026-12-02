@@ -17,6 +17,8 @@
     ScriptEntry Script_14
     ScriptEntry Script_15
     ScriptEntry Script_16
+    ScriptEntry Script_17
+    ScriptEntry Script_18
     ScriptEntriesEnd
     WorkSetConst 0x8020, 0
 
@@ -206,6 +208,31 @@ Script_16:
     ActorsPauseAll
     // "You can't warp to the Entralink\nif you have someone with you."
     SystemMsg Global10130_Text_CantWarpEntralinkIf, 2
+    LastKeyWait
+    SystemMsgClose
+    FinishAllEvents
+    ActorsUnpauseAll
+    VMHalt
+
+// Paper White 2: a Repel used from the C-Gear's Pocket page (SCRID_CGEAR_REPEL_USED, paperwhite2/cgear_event.h),
+// the item in 0x8000
+Script_17:
+    ActorsPauseAll
+    WordSetPlayerName 0
+    WordSetItemName 1, 0x8000
+    // "[f000]Ā\u0001\u0000 used the\n[f000]ĉ\u0001\u0001!"
+    SystemMsg Global10130_Text_Used, 2
+    LastKeyWait
+    SystemMsgClose
+    FinishAllEvents
+    ActorsUnpauseAll
+    VMHalt
+
+// Paper White 2: a Repel touched on the C-Gear's Pocket page while one lasts (SCRID_CGEAR_REPEL_LINGERS)
+Script_18:
+    ActorsPauseAll
+    // "The effects of the last Repel\nare still lingering."
+    SystemMsg Global10130_Text_RepelStillLingers, 2
     LastKeyWait
     SystemMsgClose
     FinishAllEvents

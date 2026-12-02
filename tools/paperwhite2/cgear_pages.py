@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The C-Gear's pages' art: packs res/paperwhite2/cgear/'s indexed PNGs into one member of the C-Gear's archive.
 
-The C-Gear's touch screen has pages (Home, DexNav, Party; src/ov079/c_gear_sw.c and src/paperwhite2/ov082/). Each
-page's static art is one whole 256 by 192 picture (home_art.png, dexnav_art.png, party_art.png) with its own tab lit,
-shown under the bezel; Party's slot frames are a second layer, party_panels.png, blended over the grid; loading.png
+The C-Gear's touch screen has pages (Home, DexNav, Party, Pocket; src/ov079/c_gear_sw.c, src/paperwhite2/ov082/ and
+ov084/). Each page's static art is one whole 256 by 192 picture (home_art.png, dexnav_art.png, party_art.png,
+pocket_art.png) with its own tab lit, shown under the bezel; Party's slot frames are a second layer, party_panels.png,
+blended over the grid, and Pocket's hexagons are pocket_marks.png's (with its arrows and bag button); loading.png
 shows while the touch screen changes pages. res/paperwhite2/cgear/README.md has the
 rules: the palette laid out in blocks of 16 colors (one block a tile, index 0 of a block transparent), the theme
 slots 13-15 the game fills from the bezel's colors, the text's colors 1 (letters) and 2 (shadow), and each piece's
@@ -16,9 +17,10 @@ editor's Graphics & Palettes lists the pieces on its Sprite sheets page (`list`,
     cgear_pages.py check PNG --piece NAME [--preview OUT]   # whether a PNG can be the piece (the editor's check)
 
 After the PNGs' pieces come two the tool makes from the C-Gear's own graphics (cgear_pages_rings.py): Home's rings
-and vignette merged into one layer, with the C-Gear on and off.
+and vignette merged into one layer, with the C-Gear on and off; then the pieces added after them (LATE_PIECES: the
+Pocket page's).
 
-The member: "CGPG", the version (4: the merged rings added), the piece count, then each piece's offset; a piece is its width and height in
+The member: "CGPG", the version (5: the Pocket page's pieces added), the piece count, then each piece's offset; a piece is its width and height in
 tiles, its tile count (with the blank tile 0), its palette count, its palettes (16 colors each), its map (a u16 a cell:
 the tile, 0 for none, with the screen's flip bits 10 and 11 and the palette in bits 12-15), padded to 4 bytes, and its
 tiles (32 bytes each, tile 0 blank), each tile and its flips stored once.
@@ -38,7 +40,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 4
+VERSION = 5
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -75,6 +77,17 @@ PIECES = [
      "The Party page's six slot frames, under party_art.png and blended over the grid as the summary screen's panels "
      "are (the grid adds to them); the text, icons and HP bars over them stay solid. Transparent elsewhere."),
 ]
+# The pieces after the merged rings, in the member's order (CGEAR_ART_POCKET on)
+LATE_PIECES = [
+    ("pocket_art.png", 256, 192, 296, 4, "Pocket art",
+     "The Pocket page (the bag's Free Space), Pocket's tab lit, under the bezel: the bars; the hexagons "
+     "(pocket_marks.png) and then the grid show where it is transparent."),
+    ("pocket_marks.png", 160, 32, 96, 1, "Pocket marks",
+     "The Pocket page's pieces: the wide hexagon of an item with a count (64 by 32 at 0, 0) and the short one of a key "
+     "item, TM or HM (40 by 32 at 64, 0), placed edge to edge (draw the spacing inside them) and blended over the "
+     "grid; the arrows (8 by 16 at 104, 0 and 112, 0) and the bag button (32 by 24 at 128, 0), solid."),
+]
+ALL_PIECES = PIECES + LATE_PIECES
 # Party's two layers share the touch screen's characters that Party's art had alone (CGEAR_PARTY_ART_TILES_MAX plus
 # CGEAR_PARTY_PANELS_TILES_MAX)
 PARTY_PIECES = ("party_art.png", "party_panels.png")
@@ -186,6 +199,7 @@ def member():
     for off in (False, True):
         piece, pixels, colors = cgear_pages_rings.merged(off)
         pieces.append(pack_analysed(piece, analyse_pixels(piece, Path(piece[0]), pixels, colors))[0])
+    pieces += [pack_piece(piece)[0] for piece in LATE_PIECES]
     offset = 8 + 4 * len(pieces)
     offsets = []
     for data in pieces:
@@ -198,10 +212,11 @@ def member():
 def sheets():
     """The pieces as the editor's Sprite sheets page lists them."""
     out = []
-    for name, width, height, limit, palettes, title, about in PIECES:
+    for name, width, height, limit, palettes, title, about in ALL_PIECES:
         rules = (f" At most {limit} different tiles (a tile and its flips count once) and {palettes} palette"
                  f"{'s' if palettes > 1 else ''} of 16 colors (index 0 of each transparent, each tile in one palette)")
-        if name.endswith("_art.png") or name in ("loading.png", "grid.png", "dexnav_marks.png", "party_panels.png"):
+        if name.endswith("_art.png") or name in ("loading.png", "grid.png", "dexnav_marks.png", "party_panels.png",
+                                                 "pocket_marks.png"):
             rules += "; colors 13-15 of each palette are the theme's, filled from the bezel's colors"
         if name.endswith("_art.png"):
             rules += "; colors 1 and 2 are the text's letters and shadow"
@@ -214,7 +229,7 @@ def sheets():
 
 
 def check(png, piece_name, preview):
-    piece = next((p for p in PIECES if p[0] == f"{piece_name}.png"), None)
+    piece = next((p for p in ALL_PIECES if p[0] == f"{piece_name}.png"), None)
     if piece is None:
         raise ArtError(f"no piece {piece_name}")
     _, tiles, palettes = pack_piece(piece, png)
@@ -264,6 +279,9 @@ def main():
                 piece, pixels, colors = cgear_pages_rings.merged(off)
                 tiles = len(analyse_pixels(piece, Path(piece[0]), pixels, colors)[0]) - 1
                 print(f"{piece[0]} (merged from the C-Gear's graphics): {tiles} of {piece[3]} tiles, {piece[4]} palettes")
+            for piece in LATE_PIECES:
+                _, tiles, palettes = pack_piece(piece)
+                print(f"{piece[0]}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes")
     except (ArtError, ValueError) as error:
         sys.exit(f"cgear_pages.py: {error}")
 

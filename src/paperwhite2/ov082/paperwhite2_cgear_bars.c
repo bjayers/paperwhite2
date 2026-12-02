@@ -98,7 +98,8 @@ static const TouchRect sTabRects[] = {
 // clang-format on
 
 // Each tab's page, or -1 for none yet
-static const s8 sTabPages[CGEAR_TAB_COUNT] = { -1, CGEAR_PAGE_DEXNAV, CGEAR_PAGE_HOME, CGEAR_PAGE_PARTY, -1 };
+static const s8 sTabPages[CGEAR_TAB_COUNT] = { -1, CGEAR_PAGE_DEXNAV, CGEAR_PAGE_HOME, CGEAR_PAGE_PARTY,
+                                               CGEAR_PAGE_POCKET };
 
 static const u32 sWeatherGroupWeathers[WEATHER_GROUP_COUNT] = WEATHER_GROUP_WEATHERS_INIT;
 
@@ -679,7 +680,7 @@ CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours,
     RTCTime time;
 
     swap->loading = CGearArt_Read(arc, CGEAR_ART_LOADING, heapId);
-    swap->art = CGearArt_Read(arc, CGEAR_ART_HOME + nextPage, heapId);
+    swap->art = CGearArt_Read(arc, CGearArt_GetPagePiece(nextPage), heapId);
     swap->artFirstChar = nextPage == CGEAR_PAGE_HOME ? CGEAR_HOME_ART_FIRST_CHAR : CGEAR_PAGE_ART_FIRST_CHAR;
     CGearTheme_Read(bezelColours, theme);
     CGearArt_GetColours(swap->art, swap->artColours, theme);

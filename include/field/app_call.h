@@ -70,6 +70,14 @@ enum {
     FIELD_APP_MAX,
 };
 
+#ifdef PAPERWHITE2
+// Paper White 2: what the C-Gear's Pocket page opens (paperwhite2/cgear_event.h): the party screen to use an item on
+// a Pokémon as the bag does (FIELD_APP_POKELIST's appParam this plus the item), back to the field after, and the bag
+// on an item (FIELD_APP_BAG's appParam this plus the item): the Free Space with the cursor on it, or its own pocket
+#define PAPERWHITE2_POKELIST_USE_ITEM_PARAM 0x10000
+#define PAPERWHITE2_BAG_ITEM_PARAM 0x10000
+#endif
+
 // The results of an app: 4 opens nextApp, the others are event types for EventFieldAppCall_ConvAppResultToEventType
 #define FIELD_APP_RESULT_NEXT 4
 
@@ -102,6 +110,9 @@ struct FieldAppCallWork {
     // each other evolves both (Karrablast and Shelmet): its party slot and the species it evolves into, or 0
     u8 linkCordPartnerSlot;
     u16 linkCordPartnerSpecies;
+    // Paper White 2: whether the party screen was opened to use an item from the C-Gear's Pocket page, whose apps go
+    // back to the field where the bag's would go back to the bag
+    u8 pocketItemUse;
 #endif
 };
 

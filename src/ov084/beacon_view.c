@@ -20,6 +20,30 @@
 #include "system/wordset.h"
 #include "text/system/game_beacon.h"
 
+#ifdef PAPERWHITE2
+// Paper White 2: the beacon view can't be reached (docs/paperwhite2/design/wireless-shells.md), and its overlay holds
+// the C-Gear's Pocket page (paperwhite2/cgear_pages.h): its touch screen is a shell that shows nothing and allocates
+// nothing
+BeaconViewWork *BeaconView_Init(GameSystem *gsys, FieldSubscreen *parent) {
+    return NULL;
+}
+
+void BeaconView_Exit(BeaconViewWork *work) {
+}
+
+void BeaconView_Update(BeaconViewWork *work, BOOL active) {
+}
+
+BOOL BeaconView_Draw(BeaconViewWork *work) {
+    return FALSE;
+}
+
+GameEvent *BeaconView_CheckEvent(BeaconViewWork *work, BOOL enabled) {
+    return NULL;
+}
+
+#else
+
 // The beacon view's sequences: what the field's touch screen calls, and what the view does from frame to frame. The
 // ROM has no name for this file; "beacon_view.c" is a guess from "beacon_view_setup.c"
 
@@ -668,3 +692,5 @@ static int BeaconView_CheckThanksTouch(BeaconViewWork *work) {
 static void BeaconView_ResetArrows(BeaconViewWork *work) {
     BeaconView_UpdateArrows(work);
 }
+
+#endif // PAPERWHITE2

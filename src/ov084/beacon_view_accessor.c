@@ -9,6 +9,10 @@
 #include "system/fest_mission_beacon.h"
 #include "system/game_beacon.h"
 
+// Paper White 2: the beacon view can't be reached (docs/paperwhite2/design/wireless-shells.md), and its overlay holds
+// the C-Gear's Pocket page (paperwhite2/cgear_pages.h): only beacon_view.c's shell is built
+#ifndef PAPERWHITE2
+
 // What the beacon view reads and writes in the festival's work and the game's beacon status. The ROM has no name for
 // this file; "beacon_view_accessor.c" is a guess from overlay 85's "fmission_log_accessor_fv.c", which is at the same
 // place in the Funfest mission's view
@@ -79,3 +83,5 @@ void BeaconStatus_ClearGivenPassPower(BeaconStatus *status) {
     status->givenPassPower = PASS_POWER_NONE;
     GFL_StrBufClear(status->givenName);
 }
+
+#endif // PAPERWHITE2

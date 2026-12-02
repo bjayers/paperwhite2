@@ -56,6 +56,10 @@
 #include "system/printsys.h"
 #include "system/wordset.h"
 
+// Paper White 2: the beacon view can't be reached (docs/paperwhite2/design/wireless-shells.md), and its overlay holds
+// the C-Gear's Pocket page (paperwhite2/cgear_pages.h): only beacon_view.c's shell is built
+#ifndef PAPERWHITE2
+
 // The beacon view's work: what it takes from the game, its graphics, windows and actors, and the events that leave
 // the view for another screen. Named by the ROM's "beacon_view_setup.c"; the functions' names are ours
 
@@ -824,3 +828,5 @@ static void BeaconView_FreePanel(BeaconViewWork *work, u8 id) {
     ClActor_Delete(panel->base);
     MI_CpuFill8(panel, 0, sizeof(BeaconViewPanel));
 }
+
+#endif // PAPERWHITE2

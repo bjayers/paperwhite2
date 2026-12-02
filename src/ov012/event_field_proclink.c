@@ -40,6 +40,7 @@
 #include "system/game_system.h"
 
 #ifdef PAPERWHITE2
+#include "app/bag_item.h"
 #include "constants/items.h"
 #include "paperwhite2/cgear_pages.h"
 #include "paperwhite2/dexnav.h"
@@ -383,6 +384,20 @@ void *FieldAppCall_CreatePokeListParam(FieldAppCallWork *work, s32 appParam, s32
         param->item = work->item;
     }
 #ifdef PAPERWHITE2
+    // Paper White 2: an item used from the C-Gear's Pocket page, in the party screen's mode for it as the bag's result
+    // would choose (ItemMenu_StateItemMenu): a TM's or HM's, an evolution stone's or any other item's
+    if (prevAppId == FIELD_APP_POKELIST && appParam >= PAPERWHITE2_POKELIST_USE_ITEM_PARAM) {
+        param->item = appParam - PAPERWHITE2_POKELIST_USE_ITEM_PARAM;
+        param->index = 0;
+        if (PML_ItemIsTMHM(param->item)) {
+            param->mode = 6;
+        } else if (GetItemParam(param->item, ITEM_PARAM_EVOLVE, HEAPID_GAMEEVENT) == TRUE) {
+            param->mode = 16;
+        } else {
+            param->mode = 5;
+        }
+        work->pocketItemUse = TRUE;
+    }
     // Paper White 2: back from the Pokédex's page, the cursor on the Pokémon it was opened for; only the field's
     // party shows the menu's item for it
     if (prevAppId == FIELD_APP_POKEDEX_INFO) {
@@ -411,6 +426,12 @@ u32 FieldAppCall_GetPokeListResult(FieldAppCallWork *work, void *data) {
     } else {
         GameData_SetKeyItemRegistration(gameData, SHORTCUT_POKELIST, FALSE);
     }
+#ifdef PAPERWHITE2
+    // Paper White 2: from the C-Gear's Pocket page, what goes back to the bag goes back to the field
+    if (work->pocketItemUse && (param->result == 0 || param->result == 3 || param->result == 10)) {
+        return param->index == 8 ? 1 : 0;
+    }
+#endif
     switch (param->result) {
     case 0:
         if (param->mode == 6 || work->input->appId == FIELD_APP_BAG) {
@@ -645,6 +666,20 @@ void *FieldAppCall_CreateBagParam(FieldAppCallWork *work, s32 appParam, s32 prev
     case FIELD_APP_BAG:
         param =
             BagParam_Create(gameData, &work->perms, FieldAppCall_GetBagMode(work->input->gameSystem), HEAPID_GAMEEVENT);
+#ifdef PAPERWHITE2
+        // Paper White 2: the bag on an item, from the C-Gear's Pocket page: the Free Space, every item shown, if the
+        // item is there, else its pocket; the bag puts the cursor on it (ItemMenu_PaperWhite2_ShowOpenItem)
+        if (appParam >= PAPERWHITE2_BAG_ITEM_PARAM) {
+            param->openItem = appParam - PAPERWHITE2_BAG_ITEM_PARAM;
+            if (BagSave_IsItemInFreeSpace(param->bag, param->openItem)) {
+                BagCursor_SetPocket(param->cursor, BAG_POCKET_FREE_SPACE);
+                param->freeSpaceFilter = BAG_ITEM_FILTER_ALL;
+            } else {
+                BagCursor_SetPocket(param->cursor, BagSave_GetExistingItemPocket(param->bag, param->openItem));
+            }
+            break;
+        }
+#endif
         if (appParam != -1) {
             BagCursor_SetPocket(param->cursor, appParam);
         }
@@ -1062,6 +1097,10 @@ u32 FieldAppCall_GetEvolutionDemoResult(FieldAppCallWork *work, void *param) {
         if (PaperWhite2_LinkCord_HasPartnerDemo(work)) {
             work->nextAppId = FIELD_APP_EVOLUTION_DEMO;
             return FIELD_APP_RESULT_NEXT;
+        }
+        // Paper White 2: an evolution stone used from the C-Gear's Pocket page goes back to the field
+        if (work->pocketItemUse) {
+            return 0;
         }
 #endif
         work->nextAppId = FIELD_APP_BAG;

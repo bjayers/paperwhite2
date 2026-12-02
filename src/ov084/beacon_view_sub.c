@@ -30,6 +30,10 @@
 #include "system/wordset.h"
 #include "text/system/game_beacon.h"
 
+// Paper White 2: the beacon view can't be reached (docs/paperwhite2/design/wireless-shells.md), and its overlay holds
+// the C-Gear's Pocket page (paperwhite2/cgear_pages.h): only beacon_view.c's shell is built
+#ifndef PAPERWHITE2
+
 // The beacon view's parts: where the screen is touched, its text, the log's lines and how they move, and the tasks
 // that show a message, a Pass Power or a Funfest mission over the log. The ROM has no name for this file;
 // "beacon_view_sub.c" is a guess
@@ -1440,3 +1444,5 @@ static void BeaconViewPanel_PrintTask(TCBEx *task, void *data) {
         GFL_TCBExRequestEnd(task);
     }
 }
+
+#endif // PAPERWHITE2
