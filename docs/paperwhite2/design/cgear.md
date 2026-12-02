@@ -395,8 +395,16 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   the short x 65-102, both y 0-31, so rows touch; the arrows at 107-110 and 113-116). Both one palette, no tile
   mixing palettes. Screenshots `art_dexnav_marks*.png` (the star disabled on Route 4, and on and off with the grass
   list copied into the shaking grass's in RAM; 30 entries forced for the arrows) and `art_pocket_marks*.png`.
+- **Map, only its art (2026-12-01):** the user wanted to see `map_art.png` in game before a map of its own is
+  designed. Overlay 82 rather than 84: 82 already takes every page but Home and Pocket and has a page host that can
+  carry a page with no part of its own; adding it there costs three comparisons in the host, which fit in 82's
+  padding (0x3a40 unchanged). The one cost was in `CGearArt_GetPagePiece`, inlined in every copy of the bars
+  (overlays 79, 82, 84): a second comparison for Map grew overlay 79, the slot's top, by 0x20 and the arena with it;
+  the art's later pages' pictures are in the pages' order instead (Pocket's, Map's, then Pocket's marks), so one
+  comparison serves both. Budget 296, the DexNav's: Map ends at 399 at it, far below the change's 620; a map of its
+  own will need its characters from there.
 - **Left for later:** the customizable shortcuts;
-  the Map tab's page; DexNav
+  the Map page's own map; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
   season).
 

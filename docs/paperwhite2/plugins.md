@@ -1854,16 +1854,16 @@ docs/paperwhite2/design/dexnav.md ("As built").
 The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so far:
 
 - **Pages (2026-11-30; whole-page art and the loading screen 2026-12-01; Pocket 2026-12-01; the user's art
-  2026-12-01):** the touch screen is a
-  watch of pages, Home, DexNav, Party and Pocket, each one picture of the whole screen drawn by the user with its own tab lit (the time, the
+  2026-12-01; Map, only its art, 2026-12-01):** the touch screen is a
+  watch of pages, Home, DexNav, Party, Pocket and Map, each one picture of the whole screen drawn by the user with its own tab lit (the time, the
   date and the season, time of day and weather icons of the Area tab's sheet over it; five tabs from the left: Map,
-  DexNav, Home (raised, in the middle), Party and Pocket, Map with no page yet). Tapping a tab saves the page in `CGearSettings`' unused bytes (`page`; the DexNav page's
+  DexNav, Home (raised, in the middle), Party and Pocket). Tapping a tab saves the page in `CGearSettings`' unused bytes (`page`; the DexNav page's
   method in `dexnavMethod`), shows the loading screen over the next page's art and changes the touch screen to it
   without a wipe; the page comes back after battles, menus and saving, as the C-Gear did. The C-Gear's own startup (the
   power-on event) is always Home. Before the C-Gear is had the touch screen stays NoGear's. Design and limits:
   design/cgear.md, "The pages"; art: `res/paperwhite2/cgear/README.md`.
   - **How:** the C-Gear's mode (`FLD_SUBSCREEN_ID_DEFAULT`, `src/ov036/field_subscreen.c`) shows the saved page:
-    Home is the C-Gear (overlay 79); DexNav and Party are `CGearPages` in overlay 82, the Union Room's touch screen's
+    Home is the C-Gear (overlay 79); DexNav, Party and Map are `CGearPages` in overlay 82, the Union Room's touch screen's
     (a shell now, `src/ov082/union_subdisp.c`; the Union Room can't be reached), which loads at the C-Gear's address,
     so the pages cost the DS arena nothing up to that slot's size. `FieldSubscreen_GetCGear` is NULL on the other
     pages. A new overlay isn't possible (Memory, above).
@@ -1912,8 +1912,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     `paperwhite2_cgear_bars.c`, shared by Home's copy) follow the art's separators, the index-4 lines at x 59, 90,
     165 and 196: Map x 24-58, DexNav 59-90, Home 91-164 (y 167-191), Party 165-196, the fifth 197-231 (y 168-191; the
     outer ones from the slanted outer edges at the bar's middle). `CGearBars_GetTouchedPage` gives the tab's page
-    (`sTabPages`), -1 for Map, which does nothing yet: no page, no loading screen, no sound (a refused sound would
-    suggest something is broken rather than not there yet); the fifth is Pocket (below). py-desmume: Map and the fifth
+    (`sTabPages`): Map's is the Map page (below; until then -1, which did nothing), the fifth is Pocket (below). py-desmume: Map and the fifth
     (before Pocket) changed nothing on Home, DexNav or Party; DexNav, Home and Party change pages from each. The DexNav and Party placeholders' tab
     bars have the five tabs at the same separators (`cgear_templates.py placeholders` leaves `home_art.png`, the
     user's, alone now).
@@ -2088,6 +2087,19 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       colours never mismatched); changes Home, Party and DexNav to and from Pocket, every frame: the bezel and the
       status bar never change (top screen held 6-9 frames, as the other pages). Screenshots
       `c-gear-templates/screenshots/pocket_*.png`.
+  - **Map** (2026-12-01, `CGEAR_PAGE_MAP`, the first tab): so far only the user's `map_art.png` over the grid, with
+    the status bar (its icons OBJs, as on Party) and the tab bar; nothing else drawn or touchable (a map of its own
+    later). It is a `CGearPages` page in overlay 82 with no part of its own (`pages->page` stays NULL: the host's
+    Create, Update and Free call DexNav's or Party's only for those), so the loading screen, the change and the saved
+    page are the other pages' own; the field's touch screen sends every page but Home and Pocket to overlay 82
+    already. Its art is the member's piece after Pocket's art (`CGEAR_ART_MAP`; the later pages' pictures in the
+    pages' order, so `CGearArt_GetPagePiece` stays one comparison and the bars' copies in overlays 79, 82 and 84
+    don't grow; with a second comparison overlay 79 grew 0x20 and the arena with it), budget 296
+    (`CGEAR_MAP_ART_TILES_MAX`, the DexNav's): at it the page ends at 399 (40 bezel, 296, 64 grid). Cost: none
+    (overlays 79 0x4220, 82 0x3a40, 84 0x3080 unchanged, the arena 0x3d40). Proof (py-desmume): the Map page at 1:1
+    (`c-gear-templates/screenshots/art_map.png`), the page again after the start menu, and the twenty changes among
+    the five pages frame by frame (swap.py): 0 bezel and 0 status bar pixels changed on any frame, the top screen
+    holding 5-11 frames.
   - **No wireless left on the C-Gear:** in the hack's build the beacons' colors and notices, the call and intrusion
     alerts (`CGearSw_SetAlert`, `ShowAlert`, `UpdateAlert`, `UpdateIntrudeAlert`, `UpdateCallAlert`, `UpdateNotices`,
     `IsCalled`), the communication's darkening (`SetCommDark`, `ClearCommDark`), the sleep callbacks, the touch lock

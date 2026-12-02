@@ -2,6 +2,17 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-01: C-Gear pages: Map, only its art (ROM session)
+
+- **Map page:** the first tab now shows the user's `map_art.png` (74 tiles of 296) over the scrolling grid with the
+  status bar and tab bar, nothing else yet (a map of its own later). A `CGearPages` page in overlay 82 with no part
+  of its own, so the loading screen, the change and the saved page are the others'. The art member is version 7:
+  `map_art.png` packed after `pocket_art.png` (no longer a future piece), then `pocket_marks.png`. Cost: none
+  (overlays 79 0x4220, 82 0x3a40, 84 0x3080, the arena 0x3d40). Template `templates/map.png`.
+- **Proof (py-desmume, a copy of the save):** `art_map.png` at 1:1; the page kept after the start menu; the twenty
+  changes among Home, DexNav, Party, Pocket and Map frame by frame: 0 bezel and 0 status bar pixels changed on any
+  frame. Build: no warnings, `verify_dsi_rom` intact.
+
 ## 2026-12-01: C-Gear pages: the user's loading screen (88 tiles) and marks (ROM session)
 
 - **Loading screen:** the user's `C-Gear-Loading.png` (81 tiles, 56 of them its plain tab bar; the status bar clear)

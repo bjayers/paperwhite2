@@ -34,9 +34,10 @@
 #include "system/printsys.h"
 #include "system/wordset.h"
 
-// Paper White 2: the C-Gear's DexNav and Party pages, on the summary screen's diagonally scrolling grid under the
-// page's art and the bezel; compiled again into overlay 84 for the Pocket page (CGEAR_PAGES_POCKET,
-// src/paperwhite2/ov084/paperwhite2_cgear_pocket_pages.c). See include/paperwhite2/cgear_pages.h
+// Paper White 2: the C-Gear's DexNav, Party and Map pages, on the summary screen's diagonally scrolling grid under
+// the page's art and the bezel (Map only its art so far, no part of its own: pages->page stays NULL); compiled again
+// into overlay 84 for the Pocket page (CGEAR_PAGES_POCKET, src/paperwhite2/ov084/paperwhite2_cgear_pocket_pages.c).
+// See include/paperwhite2/cgear_pages.h
 
 // The C-Gear's archive: the bezel's colours, six for each gender (c_gear_sw.c's skinColors),
 // of which the settings' sixth panel is the chosen one (CGearSw_LoadColors). The bezel's characters are the C-Gear's
@@ -51,10 +52,10 @@
 // How much the screen darkens while an event runs
 #define DARK_BRIGHTNESS (-6)
 
-// Party's slot frames (party_slot.png at each slot with a Pokémon, on CGEAR_BG_LAYER) blended over the grid as the summary screen's panels are
-// (p_sta_sys.c): PANEL_EVA sixteenths of the frames plus PANEL_EVB of the grid, 13 and 16 there, which adds the two
-// (the sum is held at white). The bars, the text and the HP bars (the art's and the bezel's BGs) and the icons (OBJs)
-// aren't the blend's first target, so they stay solid. 10 and 6 make it a true mix
+// Party's slot frames (party_slot.png at each slot with a Pokémon, on CGEAR_BG_LAYER) blended over the grid as the
+// summary screen's panels are (p_sta_sys.c): PANEL_EVA sixteenths of the frames plus PANEL_EVB of the grid, 13 and 16
+// there, which adds the two (the sum is held at white). The bars, the text and the HP bars (the art's and the bezel's
+// BGs) and the icons (OBJs) aren't the blend's first target, so they stay solid. 10 and 6 make it a true mix
 #define PANEL_EVA 13
 #define PANEL_EVB 16
 
@@ -382,8 +383,8 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
     CGearPages_InitActors(pages);
 
     // The clock and the date over the art; the status icons on the bezel's BG on DexNav and Pocket, whose OBJ rows
-    // their icons take, OBJs on Party. The clock and the DexNav's icons in the change's characters, which the loading
-    // screen showed them in (the same pictures), so that they stay while the page loads
+    // their icons take, OBJs on Party and Map. The clock and the DexNav's icons in the change's characters, which the
+    // loading screen showed them in (the same pictures), so that they stay while the page loads
     MI_CpuFill8(&setup, 0, sizeof(CGearBarsSetup));
     setup.gameData = context->gameData;
     setup.font = MsgBGPrinter_GetFont(Field_GetMsgBGSys(GSYS_GetField(context->gsys)));
@@ -407,7 +408,7 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
 #else
     if (page == CGEAR_PAGE_DEXNAV) {
         pages->page = CGearDexnav_Create(context, pages->settings);
-    } else {
+    } else if (page == CGEAR_PAGE_PARTY) {
         pages->page = CGearParty_Create(context);
     }
 #endif
@@ -435,7 +436,7 @@ void CGearPages_Free(CGearPages *pages) {
 #else
     if (pages->shown == CGEAR_PAGE_DEXNAV) {
         CGearDexnav_Free(pages->page);
-    } else {
+    } else if (pages->shown == CGEAR_PAGE_PARTY) {
         CGearParty_Free(pages->page);
     }
 #endif
@@ -518,7 +519,7 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
 #else
     if (pages->shown == CGEAR_PAGE_DEXNAV) {
         pages->requested = CGearDexnav_Update(pages->page, active && !pages->requested, &pages->request);
-    } else {
+    } else if (pages->shown == CGEAR_PAGE_PARTY) {
         pages->requested = CGearParty_Update(pages->page, active && !pages->requested, &pages->request);
     }
 #endif

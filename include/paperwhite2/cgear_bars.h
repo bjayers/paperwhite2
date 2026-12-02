@@ -96,8 +96,10 @@ enum {
     // C-Gear's own graphics, tools/paperwhite2/cgear_pages_rings.py): five palettes, one for each panel's cells
     CGEAR_ART_RINGS_ON,
     CGEAR_ART_RINGS_OFF,
-    // The Pocket page's whole picture, and its marks: the two hexagons (blended over the grid) and the arrows
+    // The later pages' whole pictures in the pages' order, Pocket's and Map's; Pocket's marks: the two hexagons
+    // (blended over the grid) and the arrows
     CGEAR_ART_POCKET,
+    CGEAR_ART_MAP,
     CGEAR_ART_POCKET_MARKS,
     CGEAR_ART_COUNT,
 };
@@ -116,19 +118,20 @@ typedef struct {
 } CGearArtPiece;
 
 // The pages (the settings keep one), and the tab bar's tabs from the left: Map, DexNav, Home (the raised one in the
-// middle), Party and Pocket; Map has no page yet
+// middle), Party and Pocket; Map's page is only its art over the grid so far
 enum {
     CGEAR_PAGE_HOME,
     CGEAR_PAGE_DEXNAV,
     CGEAR_PAGE_PARTY,
     CGEAR_PAGE_POCKET,
+    CGEAR_PAGE_MAP,
     CGEAR_PAGE_COUNT,
 };
 #define CGEAR_TAB_COUNT 5
 
-// A page's whole picture: Home's, the DexNav's and Party's first in the art, Pocket's after the merged rings
+// A page's whole picture: Home's, the DexNav's and Party's first in the art, Pocket's and Map's after the merged rings
 static inline u32 CGearArt_GetPagePiece(u32 page) {
-    return page == CGEAR_PAGE_POCKET ? CGEAR_ART_POCKET : CGEAR_ART_HOME + page;
+    return page >= CGEAR_PAGE_POCKET ? CGEAR_ART_POCKET + (page - CGEAR_PAGE_POCKET) : CGEAR_ART_HOME + page;
 }
 
 // ------------------------------------------------------------------------------------------------ The layout
@@ -156,7 +159,8 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 // budget (150; the slot's 65 is all of its 13 by 5 cells). Paper White 2: the loading screen's 88 (the user's of
 // 2026-12-01 is 81) came from Party's art (135 to 85): at their budgets the pages end at Party 619 (40 bezel, 150 art
 // and slot, 64 grid, 366 for the six slots' canvases), DexNav 617, Pocket 616 and Home 511 (its picture loads when it
-// shows), all below the change's first (620: the icons 620-655, the clock 656-679, the loading screen 680-767)
+// shows) and Map 399 (40 bezel, 296 art, 64 grid), all below the change's first (620: the icons 620-655, the clock
+// 656-679, the loading screen 680-767)
 #define CGEAR_BEZEL_TILES 40
 #define CGEAR_CHARS_MAX 768
 #define CGEAR_LOADING_TILES_MAX 88
@@ -173,6 +177,7 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 #define CGEAR_PARTY_SLOT_TILES_MAX 65
 #define CGEAR_POCKET_ART_TILES_MAX 296
 #define CGEAR_POCKET_MARKS_TILES_MAX 96
+#define CGEAR_MAP_ART_TILES_MAX 296
 
 // The BG palette rows every page keeps the same: the bezel's, the art's (CGEAR_ART_PALETTES_MAX), the loading
 // screen's (while the pages change)

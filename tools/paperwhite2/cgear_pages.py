@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """The C-Gear's pages' art: packs res/paperwhite2/cgear/'s indexed PNGs into one member of the C-Gear's archive.
 
-The C-Gear's touch screen has pages (Home, DexNav, Party, Pocket; src/ov079/c_gear_sw.c, src/paperwhite2/ov082/ and
+The C-Gear's touch screen has pages (Home, DexNav, Party, Pocket, Map; src/ov079/c_gear_sw.c, src/paperwhite2/ov082/ and
 ov084/). Each page's static art is one whole 256 by 192 picture (home_art.png, dexnav_art.png, party_art.png,
-pocket_art.png) with its own tab lit, shown under the bezel; Party's slot frame is a piece of its own, party_slot.png,
-which the page puts at each slot with a Pokemon, blended over the grid, and Pocket's hexagons are pocket_marks.png's
-(with its arrows); loading.png
-shows while the touch screen changes pages. res/paperwhite2/cgear/README.md has the
-rules: the palette laid out in blocks of 16 colors (one block a tile, index 0 of a block transparent), the theme
-slots 13-15 the game fills from the bezel's colors, the text's colors 1 (letters) and 2 (shadow), and each piece's
-budget of different tiles (Party's art and slot share one budget, PARTY_BUDGET). map_art.png, the Map tab's page's
-art (no page yet), is checked and listed but not packed (FUTURE_PIECES). cgear_pictures.py's archive puts the member at PAGES_MEMBER (31), before the pictures. The
-editor's Graphics & Palettes lists the pieces on its Sprite sheets page (`list`, `check`).
+pocket_art.png, map_art.png) with its own tab lit, shown under the bezel; Party's slot frame is a piece of its own,
+party_slot.png, which the page puts at each slot with a Pokemon, blended over the grid, and Pocket's hexagons are
+pocket_marks.png's (with its arrows); loading.png shows while the touch screen changes pages.
+res/paperwhite2/cgear/README.md has the rules: the palette laid out in blocks of 16 colors (one block a tile, index 0 of
+a block transparent), the theme slots 13-15 the game fills from the bezel's colors, the text's colors 1 (letters) and 2
+(shadow), and each piece's budget of different tiles (Party's art and slot share one budget, PARTY_BUDGET). Art for a
+page not built yet would be checked and listed but not packed (FUTURE_PIECES, empty now). cgear_pictures.py's archive
+puts the member at PAGES_MEMBER (31), before the pictures. The editor's Graphics & Palettes lists the pieces on its
+Sprite sheets page (`list`, `check`).
 
     cgear_pages.py member OUT     # the packed member, for checking
     cgear_pages.py tiles          # reads every piece and prints its tiles and palettes against its limits
@@ -20,13 +20,13 @@ editor's Graphics & Palettes lists the pieces on its Sprite sheets page (`list`,
 
 After the PNGs' pieces come two the tool makes from the C-Gear's own graphics (cgear_pages_rings.py): Home's rings
 and vignette merged into one layer, with the C-Gear on and off; then the pieces added after them (LATE_PIECES: the
-Pocket page's).
+Pocket page's art, the Map page's, Pocket's marks).
 
-The member: "CGPG", the version (6: Party's slot piece in the place of its whole frames' layer), the piece count, then each piece's offset; a piece is its width and height in
-tiles, its tile count (with the blank tile 0), its palette count, its palettes (16 colors each), its map (a u16 a cell:
-the tile, 0 for none, with the screen's flip bits 10 and 11 and the palette in bits 12-15), padded to 4 bytes, and its
-tiles (32 bytes each, tile 0 blank), each tile and its flips stored once.
-"""
+The member: "CGPG", the version (7: the Map page's art after Pocket's, before Pocket's marks), the piece count, then
+each piece's offset; a piece is its width and height in tiles, its tile count (with the blank tile 0), its palette
+count, its palettes (16 colors each), its map (a u16 a cell: the tile, 0 for none, with the screen's flip bits 10 and 11
+and the palette in bits 12-15), padded to 4 bytes, and its tiles (32 bytes each, tile 0 blank), each tile and its flips
+stored once. """
 
 import argparse
 import json
@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 6
+VERSION = 7
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -67,8 +67,8 @@ PIECES = [
      "Shown over the next page's art while the touch screen changes pages: keep it transparent over the bars (the "
      "status bar, with the time, date and icons the game draws, and the tab bar) and where the art should show."),
     ("grid.png", 256, 256, 64, 1, "Pages' grid",
-     "The DexNav and Party pages' background, which drifts a pixel right and down every 4 frames and wraps: it must "
-     "repeat across and down with a period that divides 256."),
+     "The DexNav, Party, Pocket and Map pages' background, which drifts a pixel right and down every 4 frames and "
+     "wraps: it must repeat across and down with a period that divides 256."),
     ("dexnav_marks.png", 64, 32, 32, 1, "DexNav marks",
      "The cursor behind the chosen icon (32 by 32 at 0, 0), the arrows (8 by 16 at 32, 0 and 40, 0), the star "
      "disabled (16 by 16 at 32, 16), off (48, 0) and on (48, 16)."),
@@ -81,22 +81,22 @@ PIECES = [
      "blended over the grid as the summary screen's panels are (the grid adds to them); the text, icons and HP bars "
      "over it stay solid."),
 ]
-# The pieces after the merged rings, in the member's order (CGEAR_ART_POCKET on)
+# The pieces after the merged rings, in the member's order (CGEAR_ART_POCKET on): the later pages' pictures in the
+# pages' order (CGearArt_GetPagePiece), then Pocket's marks
 LATE_PIECES = [
     ("pocket_art.png", 256, 192, 296, 4, "Pocket art",
      "The Pocket page (the bag's Free Space), Pocket's tab lit, under the bezel: the bars; the hexagons "
      "(pocket_marks.png) and then the grid show where it is transparent."),
+    ("map_art.png", 256, 192, 296, 4, "Map art",
+     "The Map page, Map's tab lit, under the bezel; the grid shows where it is transparent (the page has nothing "
+     "else yet)."),
     ("pocket_marks.png", 120, 32, 96, 1, "Pocket marks",
      "The Pocket page's pieces: the wide hexagon of an item with a count (64 by 32 at 0, 0) and the short one of a key "
      "item, TM or HM (40 by 32 at 64, 0), placed edge to edge (draw the spacing inside them) and blended over the "
      "grid; the arrows (8 by 16 at 104, 0 and 112, 0), solid."),
 ]
-# Art for pages not built yet: checked against the rules and listed for the editor, not packed. The Map page's budget is
-# the DexNav's until it has a page of its own
-FUTURE_PIECES = [
-    ("map_art.png", 256, 192, 296, 4, "Map art",
-     "The Map tab's page (no page yet: kept for when it has one), Map's tab lit, under the bezel."),
-]
+# Art for pages not built yet: checked against the rules and listed for the editor, not packed
+FUTURE_PIECES = []
 ALL_PIECES = PIECES + LATE_PIECES + FUTURE_PIECES
 # Party's art and slot piece share Party's characters (CGEAR_PARTY_ART_TILES_MAX, 85 since the loading screen took 50
 # of its 135, plus CGEAR_PARTY_SLOT_TILES_MAX; the slot's 65 is all its 13 by 5 cells)

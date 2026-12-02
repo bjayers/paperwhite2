@@ -1,6 +1,6 @@
 # The C-Gear's pages: art
 
-The C-Gear's touch screen is a watch of pages (Home, DexNav, Party, Pocket; `docs/paperwhite2/plugins.md`, C-Gear). Each
+The C-Gear's touch screen is a watch of pages (Home, DexNav, Party, Pocket, Map; `docs/paperwhite2/plugins.md`, C-Gear). Each
 page's look is **one picture of the whole screen** that you draw, with its own tab lit; the game draws the moving
 parts (text, icons, the cursor, HP bars) over it, and the C-Gear's bezel always on top. The pages' art and Party's
 slot are yours (2026-12-01: `C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket` and `-Map`, Party's hexagon cut out into
@@ -19,11 +19,11 @@ with a message naming the problem (and where) when one breaks them.
 | `party_art.png` | 256×192 | Party, its tab lit: the solid parts (the bars); transparent where the slots' frames and the grid show | 85 | 4 |
 | `party_slot.png` | 104×40 | One slot's frame, put at each slot that has a Pokémon, **blended over the grid** (below) | 65 | 4 |
 | `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the status bar (below) | 88 | 2 |
-| `grid.png` | 256×256 | DexNav's and Party's scrolling background (below) | 64 | 1 |
+| `grid.png` | 256×256 | the scrolling background of DexNav, Party, Pocket and Map (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
 | `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show | 296 | 4 |
 | `pocket_marks.png` | 120×32 | Pocket's pieces: the two hexagons (**blended over the grid**) and the arrows (below) | 96 | 1 |
-| `map_art.png` | 256×192 | The Map tab's page, kept for when it has one (no page yet: checked and listed, not built in) | 296 | 4 |
+| `map_art.png` | 256×192 | Map, its tab lit: the bars; transparent where the grid shows (the page has nothing else yet) | 296 | 4 |
 | `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
 
 The method and condition icons are the Pokédex Area sheet's (`res/paperwhite2/pokedex_art/area_icons.png`), the
@@ -48,7 +48,7 @@ over), `cgear_pages.py tiles` gives each and the two together. The blend's weigh
 
 The plan: **one palette of 16 colours per page** works for everything; more are allowed when a page needs them.
 
-- **Index 0 is transparent** (its colour is ignored): the layer below shows (the grid on DexNav and Party, the
+- **Index 0 is transparent** (its colour is ignored): the layer below shows (the grid on DexNav, Party, Pocket and Map, the
   background picture and the rings on Home, the next page's art under `loading.png`).
 - **13, 14, 15 are the theme's colours**, filled by the game from the bezel's colours as the player's skin and gender
   show it (Home's customize changes them at once): **13 the bezel's highlight** (its colour 1; the male default blue
@@ -95,8 +95,8 @@ font, lines 10 pixels apart; each text place is its canvas (the cells the game r
 4. The tab bar's place, y 168-191: draw this page's tab lit and the others not.
 5-9. The tabs' touch areas, y 168-191, from the left: Map x 24-58, DexNav x 59-90, Home x 91-164 (from y 167, the
    raised tab), Party x 165-196 and Pocket x 197-231. They follow your tab bar's separators (x 59, 90, 165 and
-   196); the outer two start where your outer tabs' slanted edges are at the bar's middle. Map has no page yet:
-   touching it does nothing (no sound). If you move the separators, say so and the touch areas move.
+   196); the outer two start where your outer tabs' slanted edges are at the bar's middle. If you move the
+   separators, say so and the touch areas move.
 
 The bezel covers the corners (x 0-32 at y 0 narrowing to x 0-13 at y 23, the same mirrored on the right and upside
 down at the bottom) and the screen's edge at y 40-55 and 136-151 (`templates/bezel.png`); your art under its opaque
@@ -177,6 +177,13 @@ MCHN, the rods, the Exp. Share, the DexNav, the Town Map, the Xtransceiver, the 
 Rope or Honey is used as the bag uses it; medicine, berries, TMs, HMs, evolution stones and the like open the party
 screen to choose a Pokémon; anything else opens the bag with the cursor on it.
 
+**Map** (`map_art.png`)
+
+For now only your art over the scrolling grid (as on DexNav and Party), with the status bar's time, date and icons
+(the icons are sprites here, as on Party) and the tab bar: nothing else is drawn or touchable yet; a map of its own
+comes later (`templates/map.png` has only every page's places). It changes pages, with the loading screen, and is
+kept when the touch screen comes back, as the others are.
+
 **Loading** (`loading.png`)
 
 When a tab is touched, the page left hides its moving parts and shows `loading.png` **over the next page's art** in
@@ -213,7 +220,7 @@ symmetric (mirrored quarters are stored once). (The first `C-Gear-Load.png` was 
 
 ### `grid.png`
 
-The lowest layer of DexNav and Party, seen wherever their art is transparent. It **scrolls** 1 pixel right and down
+The lowest layer of DexNav, Party, Pocket and Map, seen wherever their art is transparent. It **scrolls** 1 pixel right and down
 every 4 frames and wraps, so it must **tile seamlessly** with a period that divides 256 (8, 16, 32, 64, 128 or 256)
 across and down. Keep it low in contrast under the icons.
 
@@ -245,7 +252,7 @@ counts and the arrows stay solid.
 `templates/` (from `tools/paperwhite2/cgear_templates.py templates`, which also copies them with this README into
 `c-gear-templates` in the folder the hack's build copies `paperwhite2.nds` to):
 
-- `home.png`, `dexnav.png`, `party.png`, `pocket.png`: each page at 1:1 on the 8×8 grid, the bezel's opaque area in dark grey, and
+- `home.png`, `dexnav.png`, `party.png`, `pocket.png`, `map.png`: each page at 1:1 on the 8×8 grid, the bezel's opaque area in dark grey, and
   every place boxed with its number: **red** the bars and frames the art is expected to have, **blue** the text the game
   prints into the art (its canvas), **orange** what the game draws over the art in its own colours, **green** sprites,
   **yellow** touch areas; on `party.png` the slots' red frames are `party_slot.png`'s.

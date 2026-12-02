@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The C-Gear's pages: templates to draw their art over, and the placeholder art.
 
-The pages (Home, DexNav, Party, Pocket) and every region the code draws or places something in are listed here in screen
-pixels, as the C files have them (src/paperwhite2/ov082/paperwhite2_cgear_*.c, src/paperwhite2/ov084/, src/ov079/c_gear_sw.c and
-include/paperwhite2/cgear_bars.h); res/paperwhite2/cgear/README.md describes each file.
+The pages (Home, DexNav, Party, Pocket, Map) and every region the code draws or places something in are listed here in
+screen pixels, as the C files have them (src/paperwhite2/ov082/paperwhite2_cgear_*.c, src/paperwhite2/ov084/,
+src/ov079/c_gear_sw.c and include/paperwhite2/cgear_bars.h); res/paperwhite2/cgear/README.md describes each file.
 
     cgear_templates.py templates      # res/paperwhite2/cgear/templates/: the pages, the loading screen, the bezel
     cgear_templates.py placeholders   # rewrites the placeholder art in res/paperwhite2/cgear/: the grid and the
@@ -52,7 +52,7 @@ COMMON = [
     (2, TEXT, 32, 8, 48, 16, "the time's canvas: text from x 40, letters y 9-18, in the art's colors 1 and 2"),
     (3, TEXT, 184, 8, 48, 16, "the date's canvas (Nov 30): text from x 190, letters y 9-18"),
     (4, FRAME, 0, 168, 256, 24, "the tab bar's place: draw this page's tab lit and the others not"),
-    (5, TOUCH, 24, 168, 35, 24, "Map tab, x 24-58 (no page yet: does nothing)"),
+    (5, TOUCH, 24, 168, 35, 24, "Map tab, x 24-58"),
     (6, TOUCH, 59, 168, 32, 24, "DexNav tab, x 59-90"),
     (7, TOUCH, 91, 167, 74, 25, "Home tab, x 91-164, from y 167 (the raised one)"),
     (8, TOUCH, 165, 168, 32, 24, "Party tab, x 165-196"),
@@ -210,8 +210,8 @@ def pocket_marks():
 
 
 def placeholders():
-    """The placeholder art: the grid and the game's colors, and the marks where they are missing. The pages' art, Party's
-    slot, the loading screen and the marks are the user's (2026-12-01) and stay."""
+    """The placeholder art: the grid and the game's colors, and the marks where they are missing. The pages' art,
+    Party's slot, the loading screen and the marks are the user's (2026-12-01) and stay."""
     if not (ART / "pocket_marks.png").exists():
         save("pocket_marks.png", 120, 32, *pocket_marks())
     # The grid: the summary screen's (ARCID_P_STATUS screen 73 over characters 12, sub palette 2's row 2)
@@ -409,6 +409,8 @@ def templates():
     template("dexnav", COMMON + DEXNAV)
     template("party", COMMON + PARTY)
     template("pocket", COMMON + POCKET)
+    # Map: only its art over the grid so far (a map of its own later)
+    template("map", COMMON)
     template("loading", LOADING, loading=True)
     bezel_templates(out)
     folder = install_folder()

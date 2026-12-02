@@ -97,8 +97,8 @@ static const TouchRect sTabRects[] = {
 };
 // clang-format on
 
-// Each tab's page, or -1 for none yet
-static const s8 sTabPages[CGEAR_TAB_COUNT] = { -1, CGEAR_PAGE_DEXNAV, CGEAR_PAGE_HOME, CGEAR_PAGE_PARTY,
+// Each tab's page
+static const s8 sTabPages[CGEAR_TAB_COUNT] = { CGEAR_PAGE_MAP, CGEAR_PAGE_DEXNAV, CGEAR_PAGE_HOME, CGEAR_PAGE_PARTY,
                                                CGEAR_PAGE_POCKET };
 
 static const u32 sWeatherGroupWeathers[WEATHER_GROUP_COUNT] = WEATHER_GROUP_WEATHERS_INIT;
