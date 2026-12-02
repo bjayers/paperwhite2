@@ -430,6 +430,22 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   - **L and R stop at the ends** (Map and Pocket): wrapping was as easy, but a held shoulder press past the end
     changing page would be surprising and the tabs are a row, not a ring. **No button mode to respect:** BW2's options
     have none (the key remap table's L = A list is never selected), so L and R are both tab keys.
+- **The round of 2026-12-02 (the user's; as built, plugins.md, C-Gear, "The round of 2026-12-02"):**
+  - **Three touch areas on the status bar, only in the edit mode:** the time (24 or 12 hours), the status icons (the
+    markers' shapes, as the whole bar did) and the date (the letters white or the theme's highlight). They reuse the
+    clock's two places in `sCGearSwButtonRects` (`TOUCH_CLOCK_LEFT`, `TOUCH_CLOCK_RIGHT`, skipped since the clock went),
+    so no touch area or enum value was added. The areas split the bar at the icons' edges (x 79 and 176), the outer
+    ones reaching the bezel's inner edge at x 24 and 231 as the tab bar's outer tabs do.
+  - **12 hours without AM or PM** (the user's): the time of day icon says which. **Left-aligned** as the 24 hours: the
+    small font is proportional, so right-aligning would move the colon with every hour anyway, and the 24 hours keep
+    exactly their pixels.
+  - **The theme's highlight (13) for the letters, not a new colour:** every palette of the art already has it, filled
+    from the bezel as the skin and gender show it, so the colour follows the player's skin on every page and in the
+    change's copy with nothing sent; the shadow stays the art's 2.
+  - **The settings in the save, read by the bars:** one byte of `CGearSettings`' unused ones (0x14, two bits), 0 in
+    every older save meaning the old look. The bars read it every update rather than being told, so every page, Home's
+    copy and the change's clock (printed with the page left's bars) agree without new calls between overlays.
+  - **Save and options swapped:** the user's; the save keeps its own icon, the options its placeholder circle.
 - **Left for later:** the customizable shortcuts; the left buttons' icons (the user's);
   the Map page's own map; DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's

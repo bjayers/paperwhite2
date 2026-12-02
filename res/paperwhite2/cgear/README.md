@@ -93,8 +93,11 @@ font, lines 10 pixels apart; each text place is its canvas (the cells the game r
 **Every page**
 
 1. The status bar's place, y 0-23 (the art's own; draw any shape).
-2. The time, a canvas x 32-79, y 8-23: letters from x 40, y 9-18.
-3. The date ("Nov 30"), a canvas x 184-231, y 8-23: letters from x 190, y 9-18.
+2. The time, a canvas x 32-79, y 8-23: letters from x 40, y 9-18 ("23:20", or in 12 hours "11:20", 1 to 12 with no
+   AM or PM, left-aligned from x 40 too; Home's edit mode switches, 20 below).
+3. The date ("Nov 30"), a canvas x 184-231, y 8-23: letters from x 190, y 9-18. The time's and the date's letters
+   are your colour 1 (white), or the theme's highlight, **13**, when the player chooses it (Home's edit mode, 21
+   below); the shadow stays 2 either way, so keep 13 readable on the bar under the text too.
 4. The tab bar's place, y 168-191: draw this page's tab lit and the others not.
 5-9. The tabs' touch areas, y 168-191, from the left: Map x 24-58, DexNav x 59-90, Home x 91-164 (from y 167, the
    raised tab), Party x 165-196 and Pocket x 197-231. They follow your tab bar's separators (x 59, 90, 165 and
@@ -109,17 +112,27 @@ pixels never shows.
 
 10-12. The season, time of day and weather icons, sprites 32×16 at (79, 4), (112, 4) and (145, 4) (the same on
     every page).
-13-15. Up the right side, the edit, help (pictures) and save buttons, round (19 across), centred at (236, 70),
-    (240, 96) and (236, 121): each on the rings' outer circle where it passes under it (the circle's middle
-    (127.5, 95.5), radius 112). Touch areas: radius 10 round each.
-16. In the edit mode only, the status bar (y 0-23 inside the bezel) changes the markers' shapes, as the C-Gear's
-    title strip did.
-17-19. Up the left side, mirroring them on the same circle: the **trainer card** at (19, 70), the **follower** button
-    at (15, 96) (switches the follower to the next party member, as R did; L and R now change the tabs) and the
-    **options** at (19, 121). For now they are the right buttons' plain circle; **your icons** go on them as the
-    right ones' do: 16×16 each, centred on the button (its top left at the button's x - 8, y - 8: (11, 62), (7, 88)
-    and (11, 113)), in the buttons' sprite colours (the save, help and edit icons' sheet, `res/graphics/c_gear/16.png`;
-    send them as 16×16 PNGs and they become the buttons' cells, a pressed copy each in the pressed palette).
+13-14. Up the right side, the edit and help (pictures) buttons, round (19 across), centred at (236, 70) and
+    (240, 96): each on the rings' outer circle where it passes under it (the circle's middle (127.5, 95.5), radius
+    112). Touch areas: radius 10 round each.
+15. The **save** button, at the left side's bottom, (19, 121) (on the right until 2026-12-02; its own icon moved
+    with it).
+16. In the edit mode only, the status icons' part of the status bar (x 79-176, y 0-23) changes the markers' shapes,
+    as the C-Gear's title strip did.
+17-18. Up the left side, mirroring the right ones on the same circle: the **trainer card** at (19, 70) and the
+    **follower** button at (15, 96) (switches the follower to the next party member, as R did; L and R now change
+    the tabs).
+19. The **options** button, at the right side's bottom, (236, 121) (on the left until 2026-12-02).
+    The trainer card, follower and options buttons are the right buttons' plain circle for now; **your icons** go on
+    them as the others' do: 16×16 each, centred on the button (its top left at the button's x - 8, y - 8: (11, 62),
+    (7, 88) and (228, 113)), in the buttons' sprite colours (the save, help and edit icons' sheet,
+    `res/graphics/c_gear/16.png`; send them as 16×16 PNGs and they become the buttons' cells, a pressed copy each in
+    the pressed palette).
+20. In the edit mode only, the time's part of the status bar (x 24-78, y 0-23) switches the time between 24 and 12
+    hours, on every page; saved.
+21. In the edit mode only, the date's part (x 177-231, y 0-23) switches the time's and the date's letters between
+    white (your colour 1) and the theme's highlight (13), on every page; saved. Outside the edit mode the status bar
+    does nothing.
 
 Home's art goes over the background picture, which goes over the C-Gear's rings: wherever your art is transparent,
 the picture shows (blended over the rings, as always) and where there is no picture the rings; any shape works, to

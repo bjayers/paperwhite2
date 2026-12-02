@@ -20,6 +20,7 @@
 #include "nnsys/g2d.h"
 #include "paperwhite2/cgear_bars.h"
 #include "paperwhite2/weather_groups.h"
+#include "save/c_gear_savedata.h"
 #include "system/app_menu_common.h"
 #include "system/game_data.h"
 #include "system/gf_font.h"
@@ -85,6 +86,9 @@ static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 79, 112, 145 };
 #define DATE_TEXT_X 6
 #define STATUS_TEXT_Y (7 + CGEAR_FONT_DROP - CLOCK_CANVAS_Y * 8)
 #define STATUS_TEXT_COLOR PRINT_COLOR(CGEAR_TEXT_LETTER, CGEAR_TEXT_SHADOW, 0)
+// The letters in the theme's highlight instead (CGEAR_STATUS_BAR_HIGHLIGHT), the shadow the art's
+#define STATUS_TEXT_HIGHLIGHT_COLOR PRINT_COLOR(CGEAR_THEME_FIRST, CGEAR_TEXT_SHADOW, 0)
+#define HOURS_12 12
 // The words the time and the date fill in
 #define BARS_WORDS 2
 #define BARS_WORD_LENGTH 16
@@ -132,6 +136,8 @@ struct CGearBars {
     u8 shownIcons[STATUS_ICON_COUNT];
     u8 shownMinute;
     u8 shownDay;
+    // The settings the clock and the date were printed with (CGEAR_STATUS_BAR_*)
+    u8 shownStyle;
 };
 
 struct CGearSwap {
@@ -510,15 +516,34 @@ static void CGearBars_UpdateIcons(CGearBars *bars, GameData *gameData, BOOL forc
     }
 }
 
-// The time and the date on their canvases (the bars' own, or the loading screen's for the next page)
+// The status bar's settings (CGEAR_STATUS_BAR_*), which Home's edit mode toggles
+static u32 CGearBars_GetStyle(CGearBars *bars) {
+    return CGearSettings_GetFromGameData(bars->setup.gameData)->statusBar;
+}
+
+// The time and the date on their canvases (the bars' own, or the loading screen's for the next page), as the settings
+// say: 24 hours (00:00 to 23:59) or 12 (1:00 to 12:59, left-aligned from x 40 as the 24 hours are), the letters white
+// or in the theme's highlight
 static void CGearBars_PrintClock(CGearBars *bars, CGearCanvas *timeCanvas, CGearCanvas *dateCanvas, const RTCDate *date,
                                  const RTCTime *time) {
+    u32 style = CGearBars_GetStyle(bars);
+    u16 color = (style & CGEAR_STATUS_BAR_HIGHLIGHT) ? STATUS_TEXT_HIGHLIGHT_COLOR : STATUS_TEXT_COLOR;
+    u32 hour;
+
     CGearCanvas_Clear(timeCanvas);
-    WordSetNumber(bars->wordSet, 0, time->hour, 2, NUM_PAD_ZERO, TRUE);
+    if (style & CGEAR_STATUS_BAR_12_HOUR) {
+        hour = time->hour % HOURS_12;
+        if (hour == 0) {
+            hour = HOURS_12;
+        }
+        WordSetNumber(bars->wordSet, 0, hour, 2, NUM_PAD_NONE, TRUE);
+    } else {
+        WordSetNumber(bars->wordSet, 0, time->hour, 2, NUM_PAD_ZERO, TRUE);
+    }
     WordSetNumber(bars->wordSet, 1, time->minute, 2, NUM_PAD_ZERO, TRUE);
     GFL_MsgDataLoadStrbuf(bars->msgData, Dexnav_Text_CGearTime, bars->format);
     GFL_WordSetFormatStrbuf(bars->wordSet, bars->text, bars->format);
-    CGearCanvas_Print(timeCanvas, bars->font, bars->text, TIME_TEXT_X, STATUS_TEXT_Y, STATUS_TEXT_COLOR, FALSE);
+    CGearCanvas_Print(timeCanvas, bars->font, bars->text, TIME_TEXT_X, STATUS_TEXT_Y, color, FALSE);
 
     CGearCanvas_Clear(dateCanvas);
     GFL_MsgDataLoadStrbuf(bars->msgData, sMonthNames[(date->month + 11) % 12], bars->format);
@@ -526,7 +551,7 @@ static void CGearBars_PrintClock(CGearBars *bars, CGearCanvas *timeCanvas, CGear
     WordSetNumber(bars->wordSet, 1, date->day, 2, NUM_PAD_NONE, TRUE);
     GFL_MsgDataLoadStrbuf(bars->msgData, Dexnav_Text_CGearDate, bars->format);
     GFL_WordSetFormatStrbuf(bars->wordSet, bars->text, bars->format);
-    CGearCanvas_Print(dateCanvas, bars->font, bars->text, DATE_TEXT_X, STATUS_TEXT_Y, STATUS_TEXT_COLOR, FALSE);
+    CGearCanvas_Print(dateCanvas, bars->font, bars->text, DATE_TEXT_X, STATUS_TEXT_Y, color, FALSE);
 }
 
 // The time's and the date's canvases over a piece of art, from firstChar
@@ -607,11 +632,13 @@ Font *CGearBars_GetFont(CGearBars *bars) {
 void CGearBars_Update(CGearBars *bars) {
     RTCDate date;
     RTCTime time;
+    u32 style = CGearBars_GetStyle(bars);
 
     RTC_GetCachedDateTime(&date, &time);
-    if (time.minute != bars->shownMinute || date.day != bars->shownDay) {
+    if (time.minute != bars->shownMinute || date.day != bars->shownDay || style != bars->shownStyle) {
         bars->shownMinute = time.minute;
         bars->shownDay = date.day;
+        bars->shownStyle = style;
         CGearBars_PrintClock(bars, &bars->time, &bars->date, &date, &time);
         CGearCanvas_Flush(&bars->time);
         CGearCanvas_Flush(&bars->date);

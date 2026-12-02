@@ -14,6 +14,11 @@
 #define CGEAR_EXTRA_COLOR_MAX 2
 // What CGearSettings_GetColor gives for a marker with no place yet
 #define CGEAR_COLOR_NONE 0xff
+// The status bar's settings (statusBar): the time in 12 hours (1 to 12, no AM or PM: the time of day icon shows it)
+// rather than 24, and the time's and the date's letters in the theme's highlight (the art's colour 13) rather than
+// white (its colour 1)
+#define CGEAR_STATUS_BAR_12_HOUR (1 << 0)
+#define CGEAR_STATUS_BAR_HIGHLIGHT (1 << 1)
 #endif
 
 // The C-Gear's settings, in the middle of its save block (CGearSettings_GetFromSave)
@@ -39,7 +44,10 @@ struct CGearSettings {
     // of DEXNAV_METHOD_ORDER plus one, 0 for none yet)
     u8 page;
     u8 dexnavMethod;
-    u8 padding16[0x25 - CGEAR_EXTRA_COLOR_MAX - 3];
+    // Paper White 2: how the status bar shows the time and the date (CGEAR_STATUS_BAR_*), which Home's edit mode
+    // toggles; 0 (24-hour, white) in a save without it
+    u8 statusBar;
+    u8 padding15[0x25 - CGEAR_EXTRA_COLOR_MAX - 4];
 #else
     u8 padding0F[0x25];
 #endif

@@ -49,8 +49,9 @@ TEXT, GAME, OBJ, TOUCH, FRAME = "text", "game", "obj", "touch", "frame"
 # Every page's regions: (number, layer, x, y, width, height, what). The numbers are the README's
 COMMON = [
     (1, FRAME, 0, 0, 256, 24, "the status bar's place (the art's own; the old status bar was here)"),
-    (2, TEXT, 32, 8, 48, 16, "the time's canvas: text from x 40, letters y 9-18, in the art's colors 1 and 2"),
-    (3, TEXT, 184, 8, 48, 16, "the date's canvas (Nov 30): text from x 190, letters y 9-18"),
+    (2, TEXT, 32, 8, 48, 16, "the time's canvas: text from x 40 (24 or 12 hours), letters y 9-18, in the art's "
+     "colors 1 (or the theme's 13, as chosen) and 2"),
+    (3, TEXT, 184, 8, 48, 16, "the date's canvas (Nov 30): text from x 190, letters y 9-18, colors as the time's"),
     (4, FRAME, 0, 168, 256, 24, "the tab bar's place: draw this page's tab lit and the others not"),
     (5, TOUCH, 24, 168, 35, 24, "Map tab, x 24-58"),
     (6, TOUCH, 59, 168, 32, 24, "DexNav tab, x 59-90"),
@@ -67,12 +68,16 @@ STATUS_ICONS = [
 # Home's round buttons up the sides, each centred on the rings' outer circle under it (c_gear_sw.c's SIDE_BUTTON_*):
 # (number, x, y, what); a button's circle is 19 across, its touch area radius 10, and its icon 16 by 16 centred on it
 SIDE_BUTTONS = [
-    (13, 236, 70, "edit button"), (14, 240, 96, "help (pictures) button"), (15, 236, 121, "save button"),
+    (13, 236, 70, "edit button"), (14, 240, 96, "help (pictures) button"), (15, 19, 121, "save button"),
     (17, 19, 70, "trainer card button"), (18, 15, 96, "follower button (switches the follower, as R did)"),
-    (19, 19, 121, "options button"),
+    (19, 236, 121, "options button"),
 ]
+# The status bar's touch areas in the edit mode only (c_gear_sw.c's *_TOUCH_*), inside the bezel
 HOME = STATUS_ICONS + [
-    (16, TOUCH, 14, 0, 228, 24, "in the edit mode only: the markers' shapes (the status bar, inside the bezel)"),
+    (16, TOUCH, 79, 0, 98, 24, "in the edit mode only: the markers' shapes (the status icons' part, x 79-176)"),
+    (20, TOUCH, 24, 0, 55, 24, "in the edit mode only: 24 or 12 hours (the time's part, x 24-78)"),
+    (21, TOUCH, 177, 0, 55, 24, "in the edit mode only: the letters white or the theme's 13 (the date's part, "
+     "x 177-231)"),
 ]
 for number, bx, by, what in SIDE_BUTTONS:
     HOME += [

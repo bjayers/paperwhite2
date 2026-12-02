@@ -2,6 +2,23 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-02: C-Gear: the status bar's settings, save and options swapped (ROM session)
+
+The user's small round (plugins.md, C-Gear, "The round of 2026-12-02"; design/cgear.md for the decisions):
+- **Home's status bar in the edit mode** has three touch areas (y 0-23): the time (x 24-78) toggles 24 / 12 hours (1-12,
+  no AM/PM; left-aligned from x 40 as before), the status icons (x 79-176) cycle the markers' shapes, the date
+  (x 177-231) toggles the time's and date's letters white (colour 1) or the theme's highlight (13); the shadow stays 2.
+  The edit taps' sound; outside the edit mode nothing. Saved in `CGearSettings` byte 0x14 (`statusBar`, bits 0 and 1;
+  0 in older saves = the old look); every page and the page change's clock copy read it.
+- **Save at the left side's bottom (19, 121), options at the right side's (236, 121).**
+- Memory: overlay 79 0x43a0 (+0x80, ceiling 0x4420), the DS arena 0x3be0 (0x3c60 before). Build: no warnings,
+  `verify_dsi_rom` intact.
+- Proof (py-desmume, a copy of the save): the taps, 12-hour hours (23:20, 0:05, 13:07), the highlight following each
+  bezel colour on Home and DexNav, 10 page changes frame by frame with both on (0 bezel and status bar pixels changed),
+  the options and save from their new places, the save written and booted again with both settings kept.
+  Screenshots `c-gear-templates/screenshots/topbar_*.png`, `home_buttons_swapped.png`. **Next:** the user's look at the
+  highlight colour on their skins (13 is darker than white on some, e.g. grey (80, 80, 88)).
+
 ## 2026-12-01: C-Gear pages: the review round (ROM session)
 
 The user's list, all built (plugins.md, C-Gear, "The review of 2026-12-01"; design/cgear.md for the decisions):

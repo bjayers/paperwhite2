@@ -579,8 +579,8 @@ static const u8 sDarkActors[] = {
 #ifdef PAPERWHITE2
 // Paper White 2: the buttons up the sides, each centred on the circle line under it (the rings' outer circle, its
 // middle at x 127.5, y 95.5, radius 112: at y 96 x 15.5 and 239.5, at y 70 and 121 x 18.4 and 236.6, measured on the
-// screen): up the right side save (power), help and edit, up the left the trainer card, the follower's switch and the
-// options, the left's places the right's mirrored (x' = 255 - x)
+// screen): up the right side options, help and edit, up the left save (power), the follower's switch and the trainer
+// card, the left's places the right's mirrored (x' = 255 - x)
 #define SIDE_BUTTON_LOW_Y 121
 #define SIDE_BUTTON_MIDDLE_Y 96
 #define SIDE_BUTTON_HIGH_Y 70
@@ -593,26 +593,38 @@ static const u8 sDarkActors[] = {
 // 38 and 39), until the user's icons
 #define ANIM_PLAIN_BUTTON 38
 #define ANIM_PLAIN_BUTTON_PRESSED 39
+// The status bar's three touch areas in the edit mode, inside the bezel (y 0-23): the time (toggles 24 and 12 hours),
+// the status icons (cycle the markers' shapes, as the title strip did) and the date (toggles the letters' colour,
+// white or the theme's highlight); each reaches the bezel's inner edge or the icons
+#define STATUS_BAR_TOP 0
+#define STATUS_BAR_BOTTOM 23
+#define TIME_TOUCH_LEFT 24
+#define TIME_TOUCH_RIGHT 78
+#define CONDITIONS_TOUCH_LEFT 79
+#define CONDITIONS_TOUCH_RIGHT 176
+#define DATE_TOUCH_LEFT 177
+#define DATE_TOUCH_RIGHT 231
 #endif
 
 // clang-format off
 #ifdef PAPERWHITE2
-// Paper White 2: the power (save), help and edit buttons up the right side; the clock's circles, the survey and the log
-// are gone, so their places are skipped; the title strip's place is the status bar's, inside the bezel (it cycles the
-// markers' shapes while editing, CGearSw_GetTouchedButton); then the trainer card, the follower's switch and the
-// options up the left side
+// Paper White 2: the clock's circles' places are the status bar's time and date (each toggles a setting of the status
+// bar while editing, CGearSw_GetTouchedButton); the power (save) button at the left side's bottom, then help and edit
+// up the right side; the survey and the log are gone, so their places are skipped; the title strip's place is the
+// status bar's icons, inside the bezel (they cycle the markers' shapes while editing); then the trainer card and the
+// follower's switch up the left side and the options at the right side's bottom
 static const TouchRect sCGearSwButtonRects[] = {
-    { TOUCH_RECT_SKIP, 0, 0, 0 },
-    { TOUCH_RECT_SKIP, 0, 0, 0 },
-    { TOUCH_RECT_CIRCLE, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_LOW_Y, SIDE_BUTTON_RADIUS },
+    { STATUS_BAR_TOP, STATUS_BAR_BOTTOM, TIME_TOUCH_LEFT, TIME_TOUCH_RIGHT },
+    { STATUS_BAR_TOP, STATUS_BAR_BOTTOM, DATE_TOUCH_LEFT, DATE_TOUCH_RIGHT },
+    { TOUCH_RECT_CIRCLE, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_LOW_Y, SIDE_BUTTON_RADIUS },
     { TOUCH_RECT_CIRCLE, SIDE_BUTTON_RIGHT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, SIDE_BUTTON_RADIUS },
     { TOUCH_RECT_CIRCLE, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_HIGH_Y, SIDE_BUTTON_RADIUS },
     { TOUCH_RECT_SKIP, 0, 0, 0 },
     { TOUCH_RECT_SKIP, 0, 0, 0 },
-    { 0, 23, 14, 241 },
+    { STATUS_BAR_TOP, STATUS_BAR_BOTTOM, CONDITIONS_TOUCH_LEFT, CONDITIONS_TOUCH_RIGHT },
     { TOUCH_RECT_CIRCLE, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_HIGH_Y, SIDE_BUTTON_RADIUS },
     { TOUCH_RECT_CIRCLE, SIDE_BUTTON_LEFT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, SIDE_BUTTON_RADIUS },
-    { TOUCH_RECT_CIRCLE, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_LOW_Y, SIDE_BUTTON_RADIUS },
+    { TOUCH_RECT_CIRCLE, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_LOW_Y, SIDE_BUTTON_RADIUS },
 };
 #else
 static const TouchRect sCGearSwButtonRects[8] = {
@@ -1462,9 +1474,9 @@ static int CGearSw_GetTouchedButton(CGearSw *work) {
     rects[MARKER_COUNT + NELEMS(sCGearSwButtonRects)].top = TOUCH_RECT_END;
     touched = GFL_HIDGetTouchPressedRect(rects);
 #ifdef PAPERWHITE2
-    // Paper White 2: every button works, whatever the beacons; the status bar is the title strip only while editing
-    // (elsewhere it does nothing, and while editing a ring behind it isn't recoloured)
-    if (touched == TOUCH_SKIN && !work->editing) {
+    // Paper White 2: every button works, whatever the beacons; the status bar's time, icons and date work only while
+    // editing (elsewhere they do nothing, and while editing a ring behind them isn't recoloured)
+    if ((touched == TOUCH_SKIN || touched == TOUCH_CLOCK_LEFT || touched == TOUCH_CLOCK_RIGHT) && !work->editing) {
         touched = TOUCH_RECT_NONE;
     }
 #else
@@ -1617,6 +1629,16 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
     case TOUCH_OPTIONS:
         work->touchAction = ACTION_OPTIONS;
         break;
+    case TOUCH_CLOCK_LEFT:
+        // Paper White 2: the time toggles 24 and 12 hours, the date white and highlighted letters, on every page (the
+        // bars print them again in their next update)
+        GFL_SndSEPlay(SEQ_SE_MSCL_07);
+        work->settings->statusBar ^= CGEAR_STATUS_BAR_12_HOUR;
+        break;
+    case TOUCH_CLOCK_RIGHT:
+        GFL_SndSEPlay(SEQ_SE_MSCL_07);
+        work->settings->statusBar ^= CGEAR_STATUS_BAR_HIGHLIGHT;
+        break;
 #endif
     case TOUCH_SKIN:
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
@@ -1675,14 +1697,15 @@ static const CGearSwActorData sActorData[ACTOR_COUNT - ACTOR_CLOCK] = {
     { 1, 48, 22, 1, 2, 0 },   { 5, 48, 22, 1, 1, 0 },   { 1, 208, 22, 1, 2, 0 },
     { 0, 201, 13, 1, 1, 0 },  { 0, 207, 13, 1, 1, 0 },  { 0, 201, 23, 1, 1, 0 },  { 0, 207, 23, 1, 1, 0 },
     { 21, 128, 10, 1, 1, 0 },
-    // Paper White 2: the buttons up the right side of the circle, under the status bar: save (power), help and edit;
-    // up the left side the trainer card, the follower's switch and the options
-    { 6, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_LOW_Y, 1, 1, 0 },
+    // Paper White 2: the buttons up the sides of the circle, under the status bar: save (power) at the left side's
+    // bottom, help and edit up the right side; the trainer card and the follower's switch up the left side and the
+    // options at the right side's bottom
+    { 6, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_LOW_Y, 1, 1, 0 },
     { 8, SIDE_BUTTON_RIGHT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, 1, 1, 0 },
     { 10, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_HIGH_Y, 1, 1, 0 },
     { ANIM_PLAIN_BUTTON, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_HIGH_Y, 1, 1, 0 },
     { ANIM_PLAIN_BUTTON, SIDE_BUTTON_LEFT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, 1, 1, 0 },
-    { ANIM_PLAIN_BUTTON, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_LOW_Y, 1, 1, 0 },
+    { ANIM_PLAIN_BUTTON, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_LOW_Y, 1, 1, 0 },
     { 12, 35, 160, 1, 1, 0 }, { 3, 128, 96, 1, 7, 0 },
 #else
     { 1, 48, 22, 1, 2, 0 },   { 5, 208, 22, 1, 2, 0 },  { 21, 128, 10, 1, 1, 0 }, { 6, 200, 180, 1, 1, 0 },

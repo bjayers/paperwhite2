@@ -1969,8 +1969,10 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     (OBJ rows 10-13 and 8-11), BG tiles on the bezel's BG on DexNav (whose OBJ rows its icons take).
   - **Home** (`src/ov079/c_gear_sw.c`): the picture and rings as before, with Home's art (above); the status icons as
     sprites in OBJ rows 10-13; no clock, date, battery or title strip (their actors are kept off the screen, their
-    touch areas skipped); the save, help and edit buttons up the right side of the circle (236, 121), (240, 96),
-    (236, 70), and since the review of 2026-12-01 three up the left (below). Marker places under the bars or at those
+    touch areas skipped, the clock's two the status bar's time and date in the edit mode since 2026-12-02); the
+    help and edit buttons up the right side of the circle (240, 96), (236, 70), the options under them (236, 121),
+    and up the left the trainer card (19, 70), the follower (15, 96) and the save button (19, 121) (the save and
+    options swapped places on 2026-12-02, below; the left ones since the review of 2026-12-01). Marker places under the bars or at those
     buttons can't be taken (`CGearSw_IsPlaceCovered`), and a marker
     saved at one moves to a free place; the yellow marker's first place is the middle. Home's palettes go through its
     palette fade, which the VBlank that shows it sends whole (the art's rows 4-7 and the merged rings' 8-12 with the
@@ -2156,6 +2158,38 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       Tepig to Klink and then on; R, R, R from Home: Party, Pocket, Pocket; L five times: Party, Home, DexNav, Map,
       Map; R twice within 6 frames moved one tab; R with the start menu open did nothing; R while walking changed the
       tab; every frame of those ten L/R changes and eight tab touches: 0 bezel and 0 status bar pixels changed.
+  - **The round of 2026-12-02 (the user's):**
+    - **The status bar's settings:** in Home's edit mode the status bar has three touch areas, inside the bezel
+      (`STATUS_BAR_*`, `*_TOUCH_*` in `c_gear_sw.c`, y 0-23): the **time** (x 24-78, the clock's old `TOUCH_CLOCK_LEFT`
+      place in `sCGearSwButtonRects`) toggles **24 and 12 hours**, the **status icons** (x 79-176, `TOUCH_SKIN`) cycle
+      the markers' shapes as the whole bar did, the **date** (x 177-231, `TOUCH_CLOCK_RIGHT`) toggles the time's and
+      the date's **letters white** (the art's colour 1) **or the theme's highlight** (13, the bezel's colour 1 as the
+      skin and gender show it); the shadow stays 2. Each plays the edit taps' sound (`SEQ_SE_MSCL_07`); outside the
+      edit mode none does anything. The time letters measured on the screen: x 41-61 (shadow to 62), y 9-15; the
+      date's x 191-211. Both settings are **saved** in `CGearSettings`' unused byte 0x14 (`statusBar`, bit 0
+      `CGEAR_STATUS_BAR_12_HOUR`, bit 1 `CGEAR_STATUS_BAR_HIGHLIGHT`; 0, as in every save before, is 24 hours and
+      white). The bars read them from the save each update (`CGearBars_GetStyle`, `CGearBars_PrintClock`) and print
+      again when they change (`shownStyle`), so they hold on **every page** and in the change's copy of the clock
+      (`CGearSwap_Create` prints with the page left's bars, from the same byte). 12 hours: 1 to 12 with no AM or PM
+      (the time of day icon shows it), 0:xx as 12:xx and 13:xx as 1:xx, the hour unpadded; **left-aligned from x 40
+      as the 24 hours are** (the small font's digits aren't one width, so right-aligning would move the colon too, and
+      24 hours keeps exactly its pixels).
+    - **Save and options swapped:** the save button (power, `ACTOR_POWER`, its own icon) is at the left side's bottom
+      (19, 121) and the options (`ACTOR_OPTIONS`, the plain circle) at the right side's (236, 121); their touch areas
+      (`sCGearSwButtonRects`) and actors (`sActorData`) moved, nothing else (the trainer card and follower on the left,
+      edit and help on the right, stay).
+    - **Cost:** overlay 79 0x4320 to 0x43a0 (within the slot's 0x4420), the arena 0x80 smaller (0x3c60 to 0x3be0);
+      overlays 82 0x3c80 and 84 0x3260 now.
+    - **Proof (py-desmume, a copy of the save, the clock held at 23:20 by a hook on `RTC_GetCachedDateTime`):** outside
+      the edit mode taps of the time, the icons and the date changed no pixel of the bar and not the byte; in it the
+      time made "11:20" (byte 1), the date the letters the theme's highlight (byte 3), the icons the next shape (skin 0
+      to 1, the byte kept); 0:05 showed 12:05, 13:07 1:07; with the bezel's colour set in RAM to each of the six and
+      Home and DexNav made again, the letters took each theme's colour 13 on both (pink (216, 56, 112) on the fourth);
+      the byte set in RAM reprinted the bar in the next update; ten tab changes among the five pages frame by frame
+      with both settings on: 0 bezel and 0 status bar pixels changed on any frame, and Home's bar the same after; the
+      options from (236, 121) and back; the save button at (19, 121) saved, and the exported save booted again showed
+      "1:32" highlighted in pink (byte 3, the colour 4). Screenshots in `c-gear-templates/screenshots/`:
+      `topbar_12hour.png`, `topbar_highlight.png`, `topbar_other_page.png` (Party), `home_buttons_swapped.png`.
   - **No wireless left on the C-Gear:** in the hack's build the beacons' colors and notices, the call and intrusion
     alerts (`CGearSw_SetAlert`, `ShowAlert`, `UpdateAlert`, `UpdateIntrudeAlert`, `UpdateCallAlert`, `UpdateNotices`,
     `IsCalled`), the communication's darkening (`SetCommDark`, `ClearCommDark`), the sleep callbacks, the touch lock
@@ -2199,10 +2233,12 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   menu does (`FieldSubscreen_ResumeField`); before, the field stayed dim after a No until another menu closed. Help cycles the
   background pictures (below). The survey and the log are gone, and editing moves the markers and changes the
   colors. The title strip, which cycled the skins (the markers' shapes, `TOUCH_SKIN`, its rect y 10-26, x 102-154),
-  was under the status bar; since 2026-12-01 the status bar is its place (y 0-23, x 14-241, inside the bezel), only
-  in the edit mode (`CGearSw_GetTouchedButton`): there a touch cycles the shapes as the strip did and no longer
-  recolours the ring behind the bar; outside the edit mode it does nothing (py-desmume: five touches cycled the five
-  shapes and back, the ring behind the bar kept its colour, a ring below it still changed).
+  was under the status bar; since 2026-12-01 the status bar is its place, only in the edit mode
+  (`CGearSw_GetTouchedButton`): there a touch cycles the shapes as the strip did and no longer recolours the ring
+  behind the bar; outside the edit mode it does nothing (py-desmume: five touches cycled the five shapes and back, the
+  ring behind the bar kept its colour, a ring below it still changed). Since 2026-12-02 only the status icons' part
+  (y 0-23, x 79-176) does; the time's and the date's parts toggle the status bar's settings (below, "The status bar's
+  settings").
 - **Background pictures:** what downloaded C-Gear skins were (a `.cgb` file is one: 255 tiles, a palette and a screen,
   `CGearPictureSave`), shown on the same background layer, blended over the rings. They are indexed PNGs in
   `res/paperwhite2/cgear_pictures/`, in `pictures.json`'s order, which `tools/paperwhite2/cgear_pictures.py` imports
