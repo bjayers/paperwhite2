@@ -2,6 +2,33 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-02: C-Gear: the Map page, and the editor's Map anchors (ROM session)
+
+**The page** (plugins.md, C-Gear, "Map"; design/cgear.md, "The Map page"; res/paperwhite2/cgear/README.md, Map): the
+user's `C-Gear-Map.png` (230 of 296 tiles) over `C-Gear-Map-bkg.png` as `map_land.png` (blended over the grid; 108 of
+200 tiles once the 15 cells the art's bars cover are left out); the town map's player marker (recoloured to the theme)
+at the player's place (indoors their town's); the released roamers' icons from the user's `roamers.png` (three
+silhouettes, each roamer's colour from the palette by a table in `cgear_pages.py`; shared indices free for outlines);
+visited fills (placeholders); the user's Fly button where Fly can be used with the HM and a learner: its fly mode
+pulses the fills, hides the roamers, and a touch of a visited place flies there with the party's Fly event, the
+C-Gear back on Map after landing. Anchors: `res/paperwhite2/cgear/map_anchors.json` (85 places, fitted from the town
+map and snapped to the art's circles, dots and lines, all within 8 pixels). Overlay 84 with Pocket (82 had no room):
+79 0x43c0, 82 0x3d60, 84 0x3c60, the arena 0x3bc0 unchanged; Map's characters end at 600 of the 620.
+
+**Proof** (py-desmume, booted fresh, a copy of the save; `c-gear-templates/screenshots/map_*.png`): the page and
+marker on Route 4; Release all (debug menu): eight icons on eight routes; no button without the HM, the button with it;
+the fly mode; Virbank City touched: flew there (zone 448), Map back after landing, marker there; its Pokémon Center
+(454): button hidden, marker on Virbank; Map to and from every page frame by frame, 0 bezel and status bar pixels
+changed.
+
+**The editor** (editor/README.md, C-Gear): **Map anchors** (drag, filter, type or nudge, Save, Undo, Restore) and import
+targets for the land, the button, the marks and the roamers. Checks: typecheck, `npm test` 299 (`tests/map-anchors.test.ts`
+new), `npx vite build`; Playwright on a scratch copy (port 7431, stopped by PID, the copy removed): Virbank dragged and
+nudged, one line changed, saved and undone (`map_anchors_tool.png`).
+
+**Next:** the user draws the visited fills into `map_marks.png` (16 by 16 at (80, 0), 8 by 8 at (96, 0); README), checks
+the anchors in the editor, and plays the fly mode; a Local mode is an idea.
+
 ## 2026-12-02: C-Gear: the user's left button icons, and the editor's C-Gear import (ROM session)
 
 **The icons** (plugins.md, C-Gear, "The left buttons' icons"; design/cgear.md, "The user's button icons"): the user's

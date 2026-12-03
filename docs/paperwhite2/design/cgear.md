@@ -405,6 +405,49 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   the art's later pages' pictures are in the pages' order instead (Pocket's, Map's, then Pocket's marks), so one
   comparison serves both. Budget 296, the DexNav's: Map ends at 399 at it, far below the change's 620; a map of its
   own will need its characters from there.
+- **The Map page (2026-12-02, the user's design; as built, plugins.md, C-Gear, "Map"):**
+  - **What it shows:** the user's map, `map_art.png` (bars, route lines, every circle in its unvisited look) over
+    `map_land.png` (land and sea, on BG1 blended over the grid as Party's frames are); the player marker at the anchor of
+    the town map's place for the player's zone (`TownMap_GetMapZone`, so indoors, caves and gates are their place's); the
+    roaming roamers' icons on their routes' anchors; a visited fill over each place the player can fly to and has
+    arrived at (the town map's arrival flag, shown flag and fly bit). Everything is a sprite, so the art keeps all 296
+    tiles and nothing is placed to a cell.
+  - **The player marker** is the town map's own (`townmap_gra`, cell 8 of `12.ncer`, sequence 6 of `19.nanr`), its
+    colours moved to the art's (body 13, shading 14 and 15: the theme's, so it follows the bezel's colour as the art
+    does), bobbing as the town map's does (0 to 3 pixels up, a step every 8 frames). Practical: `cgear_templates.py`
+    extracts it into `map_marks.png` where the user can redraw it.
+  - **Roamers:** the user's three silhouettes (bird, beast, force of nature) in index 1, each roamer's colour an entry
+    of the palette (2 Zapdos and Raikou, 3 Moltres and Entei, 4 Articuno and Suicune, 5 Tornadus, 6 Thundurus, 7
+    Landorus for later): the build makes a palette row a roamer (the PNG's with its colour in 1), so the silhouettes'
+    tiles are shared and any other index (an outline later) is the same on all. Eight OBJ rows (0-7): the Map has no
+    Pokémon icons, so they were free. Roamers never share a route, so icons never stack.
+  - **Fly:** the button shows only where the party's Fly could be used (`CalcPlayerActionPossibilities` and
+    `CheckAllowHMEvent`: not indoors, caves, the Entralink, during the season sync or with a partner) and only with the
+    Fly HM in the bag and a party Pokémon that can learn it (`PaperWhite2_FieldMoves_FindFlyUser`, the hack's HM rule:
+    no badge). Its fly mode: the button's second look, the roamers hidden, the fills pulsing (their own OBJ row, a copy
+    of the marks' blended towards the theme's highlight and back over 32 frames, `BlendColors`). A touch within 8
+    pixels of a big circle's anchor (6 of a small one's) that is visited flies there: the same hidden-move event the
+    party's Fly makes (`CreateHMEvent(HM_EVENT_FLY)`, the zone's own landing place; Join Avenue's flight lands on
+    Route 4 as the town map's does), with the town map's flight record. No B: the C-Gear has no use of B, so the button
+    toggles. The mode ends on any event and when Fly stops being possible.
+  - **Anchors:** `map_anchors.json` (by zone, `[x, y]`, a schema; the editor's Map anchors tool). The first ones: the
+    town map's positions fitted to the user's circles (x 0.837 x + 20.1, y 0.800 y + 26.2, least squares over the 19
+    towns) and moved to the nearest feature of the place's kind: towns to the big circles (19 of 19), the other fly
+    places to the small dots (5 of 5), landmarks to the black dots (30 of 30), routes to the nearest line pixel within
+    6 (31 of 31): **85 of 85 within 8 pixels of the fit**, so all confident; Black City and White Forest share a circle.
+    Packed with the places' zone, fly zone, arrival and shown flags and kind (`places_blob`), so the page needs neither
+    the town map's overlay nor its table.
+  - **Where it lives:** overlay 82 had 0x640 bytes under the slot's top and the page is 0x840, so Map is in overlay 84
+    with Pocket (its host's copy dispatches both; the pages from `CGEAR_PAGE_POCKET` on load it, four `==` made `>=` in
+    `field_subscreen.c`, no size change). Overlay 84 0x3c60 (end 0x02225ea0, 0x160 under the slot's top), the arena
+    unchanged (0x3bc0).
+  - **Characters:** bezel 40, art 296 (the user's 230), land 200 (the user's 123, 108 with the 15 cells the art's bars
+    cover left out), grid 64: **ends at 600**, under the change's 620. OBJ VRAM: 8 frames of 32 by 32 (4 KB) and the
+    status icons; 40 actors (the unit had 32).
+  - **The see-through prototype** (`SEE_THROUGH_ART`) is gone: Map now has the one blend (its land), the last page it
+    reached.
+  - **Left for later:** a Local mode (the area round the player; the page keeps a mode for it), the user's visited
+    fills.
 - **The review of 2026-12-01 (the user's list; as built, plugins.md, C-Gear, "The review of 2026-12-01"):** decided
   and why:
   - **Status icons at 79, 112, 145:** the user's spacing. As BG tiles (DexNav, Pocket, the loading screen) the first's
@@ -488,7 +531,7 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     a row that holds both the badges' colours and the prestige level's two, a change is only characters, and the
     badge and the level change in the same frame.
 - **Left for later:** the customizable shortcuts; the left buttons' icons (the user's);
-  the Map page's own map; DexNav
+  DexNav
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
   season).
 

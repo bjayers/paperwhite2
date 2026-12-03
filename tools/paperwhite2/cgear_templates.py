@@ -170,6 +170,33 @@ for i, (sx, sy) in enumerate((x, y) for y in SLOT_Y for x in SLOT_X):
         (0, OBJ, sx + 16, sy + 28, 32, 8, "a status condition's badge (the party list's), in place of the level"),
     ]
 
+# The Map page (src/paperwhite2/ov084/paperwhite2_cgear_map.c): the map's area between the bars, the Fly button (the
+# user's, at its place in C-Gear-Map-button.png) and, as examples at Nuvema Town and Route 1, a visited fill, the
+# player marker and a roamer's icon (each at its place's anchor, map_anchors.json)
+MAP = list(STATUS_ICONS) + [
+    (13, FRAME, 0, 24, 256, 144, "the map's area: map_art.png (routes, circles) over map_land.png (blended over the "
+     "grid)"),
+    (14, OBJ, 0, 83, 31, 24, "the Fly button (map_marks.png's, a sprite; its fly mode look the same place), shown where "
+     "Fly can be used; its touch area"),
+    (15, OBJ, 208, 146, 16, 16, "a visited place's fill, 16 by 16 on a town's circle (its (7, 7) on the anchor; 8 by 8 "
+     "for a small circle, its (3, 3))"),
+    (16, OBJ, 208, 122, 16, 24, "the player marker, 16 by 24, its point (7, 23) on the anchor of the player's place"),
+    (17, OBJ, 208, 138, 16, 16, "a roamer's icon, 16 by 16 (map_roamers.png), its (7, 7) on its route's anchor"),
+]
+# The sheets' layouts (templates/map_marks_layout.png, map_roamers_layout.png): each sprite's box in the sheet
+MAP_MARKS_REGIONS = [
+    (1, OBJ, 0, 0, 32, 24, "the Fly button (31 by 24 of 32 by 24)"),
+    (2, OBJ, 32, 0, 32, 24, "the Fly button in the fly mode"),
+    (3, OBJ, 64, 0, 16, 24, "the player marker, its point at (7, 23)"),
+    (4, OBJ, 80, 0, 16, 16, "a big circle's visited fill, its middle at (7, 7)"),
+    (5, OBJ, 96, 0, 8, 8, "a small circle's visited fill, its middle at (3, 3)"),
+]
+MAP_ROAMERS_REGIONS = [
+    (1, OBJ, 0, 0, 16, 16, "the bird (Articuno, Zapdos, Moltres)"),
+    (2, OBJ, 16, 0, 16, 16, "the beast (Raikou, Entei, Suicune)"),
+    (3, OBJ, 32, 0, 16, 16, "the force of nature (Tornadus, Thundurus)"),
+]
+
 LAYER_COLORS = {TEXT: (64, 128, 255), GAME: (240, 128, 32), OBJ: (64, 208, 96), TOUCH: (240, 208, 48),
                 FRAME: (232, 64, 64)}
 
@@ -245,7 +272,7 @@ def pocket_marks():
 TOWNMAP_GRA = ROOT / "res" / "graphics" / "townmap_gra"
 # The Map page's marks (map_marks.png, one palette: the user's map art's, the theme in 13-15): each sprite's place in
 # the sheet, (x, y, width, height), in the order the packer makes their frames (cgear_pages.py's SPRITES); the page
-# (src/paperwhite2/ov082/paperwhite2_cgear_map.c) puts each at the pixel given in the README
+# (src/paperwhite2/ov084/paperwhite2_cgear_map.c) puts each at the pixel given in the README
 MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT = 128, 24
 # The town map's player marker (townmap_gra: 19.nanr's sequence 6, cell 8 of 12.ncer, two OBJs over 08.png's tiles in
 # 128K mapping, palette row 1 of 02.pal), its colours moved to the map art's: its outline to 2 (black), its grey to 6,
@@ -450,6 +477,26 @@ def template(name, regions, loading=False):
     (out / f"{name}.png").write_bytes(write_indexed_png(WIDTH, HEIGHT, bytes(pixels), colors))
 
 
+def sheet_template(name, width, height, regions):
+    """A sprite sheet's layout at 1:1: its 8 by 8 grid and each sprite's box with its number (the README's)."""
+    colors = [(255, 255, 255), (216, 216, 216), (0, 0, 0), LAYER_COLORS[OBJ]]
+    pixels = bytearray(width * height)
+    for y in range(height):
+        for x in range(width):
+            pixels[y * width + x] = 1 if x % 8 == 0 or y % 8 == 0 else 0
+    for number, _, x, y, w, h, _ in regions:
+        for i in range(w):
+            pixels[y * width + x + i] = pixels[(y + h - 1) * width + x + i] = 3
+        for j in range(h):
+            pixels[(y + j) * width + x] = pixels[(y + j) * width + x + w - 1] = 3
+        for b, bit in enumerate(DIGITS[number]):
+            if bit == "1":
+                pixels[(y + 2 + b // 3) * width + x + 2 + b % 3] = 2
+    out = ART / "templates"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{name}.png").write_bytes(write_indexed_png(width, height, bytes(pixels), colors))
+
+
 # The loading screen's template: the bars every page's art is expected to have (the loading screen shows over the next
 # page's art, which shows where it is clear), and its middle
 LOADING = [
@@ -541,8 +588,10 @@ def templates():
     template("dexnav", COMMON + DEXNAV)
     template("party", COMMON + PARTY)
     template("pocket", COMMON + POCKET)
-    # Map: only its art over the grid so far (a map of its own later), its status icons sprites
-    template("map", COMMON + STATUS_ICONS)
+    # Map: the map's art over its land over the grid; its sprites (status icons, the Fly button, the marks)
+    template("map", COMMON + MAP)
+    sheet_template("map_marks_layout", MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT, MAP_MARKS_REGIONS)
+    sheet_template("map_roamers_layout", 64, 32, MAP_ROAMERS_REGIONS)
     template("loading", LOADING, loading=True)
     bezel_templates(out)
     folder = install_folder()

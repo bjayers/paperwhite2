@@ -18,7 +18,7 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
 | Ambients and wanderers (overworld wild Pokémon) | Done, small gaps |
 | Following Pokémon and their dialogue and gifts | Done as systems (loose ends below); the content is the user's to write |
 | The editor | Done for everything built so far; later pages follow their features |
-| New screens: DexNav, Pokédex pages, C-Gear | Done; the DexNav's new UI and chains designed (the user's layout next); the C-Gear's pages (Home, DexNav, Party, Pocket; Map only its art) built and polished, whole-page art with a loading screen between pages and the bezel always shown, the user's art in (Home, DexNav, Party, Pocket, the loading screen, the marks), see-through bars prototyped (off, the user to decide), Party's slot frames blended over the grid, the status bar kept through page changes, Pocket (the bag's Free Space, each item used by its kind, the bag openable on an item), the review round (L and R change tabs, Home's left buttons: trainer card, follower switch, options; centred Party and method bar; the empty texts); the status bar's settings (12 hours, highlighted letters) and save and options swapped; Pocket centred to the pixel; the last polish round (the DexNav's cursor blended, its method the user's choice, the ball centred, the time centred) and Party's status badges; the user's left button icons, and the editor's C-Gear import (every page, piece and side button's icon); two ideas not designed (berry picker, interaction menu) |
+| New screens: DexNav, Pokédex pages, C-Gear | Done; the DexNav's new UI and chains designed (the user's layout next); the C-Gear's pages (Home, DexNav, Party, Pocket, Map) built and polished, whole-page art with a loading screen between pages and the bezel always shown, the user's art in (Home, DexNav, Party, Pocket, the loading screen, the marks), see-through bars prototyped (off, the user to decide), Party's slot frames blended over the grid, the status bar kept through page changes, Pocket (the bag's Free Space, each item used by its kind, the bag openable on an item), the review round (L and R change tabs, Home's left buttons: trainer card, follower switch, options; centred Party and method bar; the empty texts); the status bar's settings (12 hours, highlighted letters) and save and options swapped; Pocket centred to the pixel; the last polish round (the DexNav's cursor blended, its method the user's choice, the ball centred, the time centred) and Party's status badges; the user's left button icons, and the editor's C-Gear import (every page, piece and side button's icon); the Map page (the user's map, the player marker, the roamers' icons, visited fills, Fly from the map) and the editor's anchor tool; two ideas not designed (berry picker, interaction menu) |
 | Join Avenue offline | Believed done |
 | Pokémon Center attendants | Done (Day Care, Training Services, Wonder Trade) |
 | Forms (the Spiky-eared Pichu and others), new species, new moves and abilities | Done as systems; content grows with the user's art |
@@ -78,7 +78,7 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
      loading screen at 88 tiles (Party's art budget cut to 85) and their DexNav and Pocket marks, and a Map page
      with only its art; on 2026-12-02 the status bar's settings in Home's edit mode (the time 24 or 12 hours, the
      letters white or the theme's highlight, saved, on every page) and the save and options buttons swapped, and
-     Pocket's hexagons centred to the pixel; customizable shortcuts and the Map page's own map next.
+     Pocket's hexagons centred to the pixel; on 2026-12-02 the **Map page** (the user's map over its land, the player marker, the released roamers' icons, visited fills, and a Fly button that flies from the map with the game's Fly; anchors in `map_anchors.json` with the editor's Map anchors tool; overlay 84 with Pocket). Left: the user's visited fills, a Local mode (idea), customizable shortcuts.
    - **Season globe: the Season app is done** (plugins.md, Season app; STATUS.md 2026-10-28). The map per Pokémon
      Center and the art for the dynamic options were not checked in this audit.
    - **Berry picker and the wild-Pokémon interaction menu: wanted, not designed yet** (no design doc, no code).
@@ -88,8 +88,7 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
      plugins.md, Roaming legendaries; STATUS.md 2026-11-25): the eight roam Routes 1-23 once released (the debug
      menu's Release all for now), move on a 15-minute clock, scatter after a battle, keep their HP and status, come back
      the day after a knock-out, and bring their weather (Entei and Moltres harsh sun, Raikou and Zapdos the dry
-     thunderstorm since 2026-11-27). Left: the DexNav's Roamers page (designed 2026-11-30, section 11: its own flag, HP, a red/yellow/green heatmap of
-     the next two moves), the gates' board, the editor's page, the story's
+     thunderstorm since 2026-11-27). The C-Gear's Map page shows the roaming ones on their routes (2026-12-02, section 11: the Roamers page became that; no heatmap, no HP). Left: the gates' board, the editor's page, the story's
      releases (phases 2-5).
 
 ## Beyond the original order: built since

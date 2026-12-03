@@ -1863,7 +1863,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   power-on event) is always Home. Before the C-Gear is had the touch screen stays NoGear's. Design and limits:
   design/cgear.md, "The pages"; art: `res/paperwhite2/cgear/README.md`.
   - **How:** the C-Gear's mode (`FLD_SUBSCREEN_ID_DEFAULT`, `src/ov036/field_subscreen.c`) shows the saved page:
-    Home is the C-Gear (overlay 79); DexNav, Party and Map are `CGearPages` in overlay 82, the Union Room's touch screen's
+    Home is the C-Gear (overlay 79); DexNav and Party are `CGearPages` in overlay 82 (Pocket and Map in overlay 84), the Union Room's touch screen's
     (a shell now, `src/ov082/union_subdisp.c`; the Union Room can't be reached), which loads at the C-Gear's address,
     so the pages cost the DS arena nothing up to that slot's size. `FieldSubscreen_GetCGear` is NULL on the other
     pages. A new overlay isn't possible (Memory, above).
@@ -2003,7 +2003,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     5 cells, so the slot can't be over; the art's was 135 until the loading screen took 50, the user's art is 71). The blend is set with the
     rest in the VBlank that shows the page (`CGearPages_SetBlend`), given back after the event darkening, and turned
     off by the loading screen's VBlank, which also hides BG1 (swap.py: the blend and the layers change in the same
-    frame, both ways); Home sets its picture's own, the DexNav its cursor's (since 2026-12-02, below), Map none.
+    frame, both ways); Home sets its picture's own, the DexNav its cursor's (since 2026-12-02, below), Map its land's (since 2026-12-02).
   - **DexNav** (`paperwhite2_cgear_dexnav.c`): the info bar (its text printed into the art; the area; on the right
     the chosen Pokémon's caught, seen or not seen ball (on the bezel's BG), name, share and levels, or with none chosen the chain, "Chain: Caterpie ×12", nothing at 0;
     the area's name left out while it would come within 8 pixels of the right-hand text, both measured), a 6 by 3 grid
@@ -2095,19 +2095,42 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       colours never mismatched); changes Home, Party and DexNav to and from Pocket, every frame: the bezel and the
       status bar never change (top screen held 6-9 frames, as the other pages). Screenshots
       `c-gear-templates/screenshots/pocket_*.png`.
-  - **Map** (2026-12-01, `CGEAR_PAGE_MAP`, the first tab): so far only the user's `map_art.png` over the grid, with
-    the status bar (its icons OBJs, as on Party) and the tab bar; nothing else drawn or touchable (a map of its own
-    later). It is a `CGearPages` page in overlay 82 with no part of its own (`pages->page` stays NULL: the host's
-    Create, Update and Free call DexNav's or Party's only for those), so the loading screen, the change and the saved
-    page are the other pages' own; the field's touch screen sends every page but Home and Pocket to overlay 82
-    already. Its art is the member's piece after Pocket's art (`CGEAR_ART_MAP`; the later pages' pictures in the
-    pages' order, so `CGearArt_GetPagePiece` stays one comparison and the bars' copies in overlays 79, 82 and 84
-    don't grow; with a second comparison overlay 79 grew 0x20 and the arena with it), budget 296
-    (`CGEAR_MAP_ART_TILES_MAX`, the DexNav's): at it the page ends at 399 (40 bezel, 296, 64 grid). Cost: none
-    (overlays 79 0x4220, 82 0x3a40, 84 0x3080 unchanged, the arena 0x3d40). Proof (py-desmume): the Map page at 1:1
-    (`c-gear-templates/screenshots/art_map.png`), the page again after the start menu, and the twenty changes among
-    the five pages frame by frame (swap.py): 0 bezel and 0 status bar pixels changed on any frame, the top screen
-    holding 5-11 frames.
+  - **Map** (2026-12-01 its art; the page 2026-12-02, `CGEAR_PAGE_MAP`, the first tab;
+    `src/paperwhite2/ov084/paperwhite2_cgear_map.c`; design/cgear.md, "The Map page"): the user's map, `map_art.png` on
+    the art's BG over `map_land.png` on BG1 (blended over the grid as Party's frames, `CGearPages_LoadPanels` with the
+    whole piece, its colours in rows 8-11 sent when it shows), and the page's sprites (the Pokémon icons' 32 by 32 cell,
+    each picture at its frame's top left: the cell puts its OBJ 16 pixels left of and above the actor, measured):
+    - **The player marker** (the town map's, recoloured to the theme's 13-15 in `map_marks.png`) with its point on the
+      anchor of the town map's place for the player's zone (`TownMap_GetMapZone`: indoors their town's), bobbing.
+    - **The roamers' icons** (`map_roamers.png`, the user's: their trio's silhouette, index 1 in each roamer's colour;
+      OBJ rows 0-7, one a roamer, made by the build) on their routes (`Roamers_GetSave`'s slots, `ROAMER_STATE_ROAMING`
+      only).
+    - **Visited fills** (placeholders) on each place the player can fly to that is shown and arrived at
+      (`TownMap_CheckFlag` of its flags; Black City or White Forest by `PaperWhite2_IsPlaceBlack2`), a big one on the
+      towns' circles and a small one on the PWT's, Pokéstar Studios', Join Avenue's, Victory Road's and the Unity
+      Tower's, in an OBJ row of their own (13; the marks' is 12).
+    - **The Fly button** (the user's, at (0, 83) over the bezel) where Fly can be used and a party Pokémon can use it
+      (`CalcPlayerActionPossibilities`, `PaperWhite2_FieldMoves_FindFlyUser`: the HM in the bag and a Pokémon that knows
+      or can learn Fly). Touched, the **fly mode**: its second look, the roamers hidden, the fills pulsing
+      (`BlendColors` towards the theme's highlight); a touch of a visited place asks the host for
+      `CGEAR_REQUEST_FLY` with its zone, and the host's event check flies with the party's Fly event
+      (`CGearMap_CreateFlyEvent`: `CreateHMEvent(HM_EVENT_FLY)`, the record of flights; refused, the refused sound, if
+      Fly can no longer be used). Touched again, or any event, ends it.
+    - Everything is read again every 30 updates (a zone change, a roamer's move, the bag, the party). The anchors and
+      the places' flags are one piece of the art member (`CGEAR_ART_MAP_PLACES`, `cgear_pages.py`'s `places_blob`,
+      from `map_anchors.json` and `res/town_map/`), the sprites two (`CGEAR_ART_MAP_MARKS`, `_ROAMERS`, as OBJ frames).
+    - **Where:** overlay 84 with Pocket (82 had 0x640 under the slot's top, the page is 0x840): the pages from
+      `CGEAR_PAGE_POCKET` on are overlay 84's (`field_subscreen.c`), whose host copy dispatches Pocket and Map. The see-
+      through prototype is gone (the Map's land has the blend). Overlays 79 0x43c0, 82 0x3d60, 84 0x3c60, the arena
+      0x3bc0 (all as before but 84).
+    - **Proof (py-desmume, booted fresh, a copy of the save):** the page with the user's art and land, the marker on
+      Route 4 (`map_page.png`); the debug menu's Release all, the eight on eight routes in their colours
+      (`map_roamers.png`); no Fly button without the HM, the HM put in the bag in RAM (a party Pokémon can learn Fly): the button
+      (`map_fly_button.png`); the fly mode, roamers hidden, fills pulsing (`map_fly_mode_0.png`, `_16.png`); Virbank
+      City touched: the fly event, landing in Virbank City (zone 448) with the C-Gear back on Map and the marker there
+      (`map_landed_virbank.png`); into its Pokémon Center (zone 454): the button hidden, the marker on Virbank
+      (`map_indoors.png`); Map to and from DexNav, Party, Pocket and Home frame by frame: 0 bezel and 0 status bar
+      pixels changed (`map_change_from_home.png`). Screenshots in `c-gear-templates/screenshots/`.
   - **The review of 2026-12-01 (the user's list):**
     - **The user's art again** (`C-Gear-Party`, `-Pocket`, `-Map`, `-Loading`, `dexnav_marks.png`, `pocket_marks.png`;
       Home and DexNav unchanged): Party's hexagon cut out again into `party_slot.png` (x 24-127, y 32-71 of the

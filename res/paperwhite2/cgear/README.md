@@ -4,7 +4,7 @@ The C-Gear's touch screen is a watch of pages (Home, DexNav, Party, Pocket, Map;
 page's look is **one picture of the whole screen** that you draw, with its own tab lit; the game draws the moving
 parts (text, icons, the cursor, HP bars) over it, and the C-Gear's bezel always on top. The pages' art and Party's
 slot are yours (2026-12-01: `C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket` and `-Map`, Party's hexagon cut out into
-`party_slot.png`); `loading.png` is your `C-Gear-Loading.png`, the marks your `dexnav_marks.png` and `pocket_marks.png` (the latter cut to 120×32); the grid is still a placeholder. Replace the PNGs, keeping their
+`party_slot.png`); `loading.png` is your `C-Gear-Loading.png`, the marks your `dexnav_marks.png` and `pocket_marks.png` (the latter cut to 120×32); the Map's land, Fly button and roamer icons yours (2026-12-02: `C-Gear-Map-bkg.png`, `C-Gear-Map-button.png`, `roamers.png`); the grid and the Map's visited fills are still placeholders. Replace the PNGs, keeping their
 sizes, and build. The editor's **Graphics & Palettes →
 Sprite sheets** lists every file ("C-Gear: ..."), checks a replacement against the rules below and writes it here;
 `tools/paperwhite2/cgear_pages.py tiles` prints every file's tiles and palettes against its limits, and the build stops
@@ -23,7 +23,11 @@ with a message naming the problem (and where) when one breaks them.
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
 | `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show | 206 | 4 |
 | `pocket_marks.png` | 120×32 | Pocket's pieces: the two hexagons (**blended over the grid**) and the arrows (below); the build adds the hexagons' copies 4 pixels right, which count here | 88 | 1 |
-| `map_art.png` | 256×192 | Map, its tab lit: the bars; transparent where the grid shows (the page has nothing else yet) | 296 | 4 |
+| `map_art.png` | 256×192 | Map, its tab lit: the bars, the routes and the places' circles; transparent where the land and the grid show | 296 | 4 |
+| `map_land.png` | 256×192 | Map's land and sea, under `map_art.png`, **blended over the grid** (cells the art's opaque pixels cover are left out) | 200 | 4 |
+| `map_marks.png` | 128×24 | Map's sprites: the Fly button (normal and in the fly mode), the player marker, the visited fills (below) | sprites | 1 |
+| `map_roamers.png` | 64×32 | Map's roamer icons: three silhouettes, the roamers' colours in the palette (below) | sprites | 8 entries |
+| `map_anchors.json` | | where each town map place is on your map (below; the editor's **Map anchors** moves them) | | |
 | `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
 
 The method and condition icons are the Pokédex Area sheet's (`res/paperwhite2/pokedex_art/area_icons.png`), the
@@ -228,12 +232,64 @@ MCHN, the rods, the Exp. Share, the DexNav, the Town Map, the Xtransceiver, the 
 Rope or Honey is used as the bag uses it; medicine, berries, TMs, HMs, evolution stones and the like open the party
 screen to choose a Pokémon; anything else opens the bag with the cursor on it.
 
-**Map** (`map_art.png`)
+**Map** (`map_art.png` over `map_land.png`; the sprites in `map_marks.png` and `map_roamers.png`)
 
-For now only your art over the scrolling grid (as on DexNav and Party), with the status bar's time, date and icons
-(the icons are sprites here, as on Party) and the tab bar: nothing else is drawn or touchable yet; a map of its own
-comes later (`templates/map.png` has only every page's places). It changes pages, with the loading screen, and is
-kept when the touch screen comes back, as the others are.
+Unova as your map: your art (`map_art.png`: the bars, the route lines and every place's circle in its **unvisited**
+look) over the land and sea (`map_land.png`, blended over the grid as Party's frames are: 13/16 of the land plus all of
+the grid; where the art is opaque over a whole cell, the land's cell is left out when it packs, so the bars cost no land
+tiles), and over them the game's sprites, each at its place's **anchor** (`map_anchors.json`, below).
+
+10-12. The status icons, sprites, as on Party.
+13. The map's area, y 24-167.
+14. The **Fly button** (`map_marks.png`'s, 31×24 at (0, 83), over the bezel): shown only where Fly can be used (not
+    indoors, in caves, the Entralink or where the story stops it: the game's own check) and only when the Fly HM is in
+    the bag and a party Pokémon can learn Fly (it needn't know it). Touching it starts the **fly mode**: the button
+    shows its second look, the roamers' icons hide and the visited places' fills **pulse** (towards the theme's
+    highlight, 13, and back, about once a second); touching a pulsing place flies there with the game's Fly (the town
+    map's landing place), and the C-Gear is back on Map after it lands. Touching the button again ends the fly mode.
+15. A **visited fill** over each place you can fly to once you've been there (the towns and cities in big circles,
+    the PWT, Pokéstar Studios, Join Avenue, Victory Road and the Unity Tower in small ones): 16×16 centred on a big
+    circle (its pixel (7, 7) on the anchor), 8×8 on a small one ((3, 3)). Every circle of the art is in its unvisited
+    look; the fill is what visiting adds.
+16. The **player marker** (the town map's own "you are here", in the theme's colours 13-15 so it follows the bezel's
+    colour), 16×24, its point (7, 23) on the anchor of the player's place: the route or town, and indoors, in caves and
+    gates the place the town map shows (the building's town). It bobs as the town map's does.
+17. A **roamer's icon**, 16×16 (`map_roamers.png`), its (7, 7) on its route's anchor: only roaming roamers (released;
+    not caught, not knocked out); two never share a route.
+
+The page is read again every half second: the marker follows a zone change, the icons a roamer's move. (A Local mode,
+the area round the player, may come later.)
+
+**`map_marks.png`** (128×24, one palette, **13-15 the theme's**: the bezel's colours, as in the art; 0 clear), each
+sprite at its place in the sheet (`templates/map_marks_layout.png`):
+
+| Sprite | In the sheet | Size | On the screen |
+| --- | --- | --- | --- |
+| Fly button | (0, 0) | 31×24 (of 32×24) | top left at (0, 83) |
+| Fly button, fly mode | (32, 0) | 31×24 | the same place |
+| Player marker | (64, 0) | 16×24 | its pixel (7, 23) on the anchor |
+| Visited fill, big circle | (80, 0) | 16×16 | its pixel (7, 7) on the anchor (the big circles are 11 across) |
+| Visited fill, small circle | (96, 0) | 8×8 | its pixel (3, 3) on the anchor (the small circles are 5 across) |
+
+x 104-127 is unused. The fills are **placeholders** (a white dot, 5 across in the big circles, 3 in the small): draw
+yours there. Your button is in (from `C-Gear-Map-button.png`, cut to these two places); the marker is the town map's,
+recoloured: its body 13, its shading 14 and 15, its outline 2, its shine 1. A fill pulses in the fly mode by its
+colours mixing towards 13 and back, so a fill drawn in 13 itself won't seem to pulse.
+
+**`map_roamers.png`** (64×32, yours: `roamers.png`): three 16×16 silhouettes, the **bird** at (0, 0), the **beast**
+at (16, 0) and the **force of nature** at (32, 0) (the rest unused), drawn in **index 1**. The palette's entries 2-7
+are the roamers' colours: **2** Zapdos and Raikou, **3** Moltres and Entei, **4** Articuno and Suicune, **5** Tornadus,
+**6** Thundurus, **7** Landorus (not a roamer yet). Each roamer shows its trio's silhouette with index 1 in its colour
+(the build makes a palette for each roamer from yours with its colour in 1, so the silhouettes are drawn once). **Every
+other index is shared**: an outline or shading in 8-15 looks the same on every roamer, so those are free for it (the
+table of which roamer takes which entry is `ROAMER_COLOURS` in `tools/paperwhite2/cgear_pages.py`). The check warns of
+pixels in 2-7, which would show that one colour on every roamer.
+
+**`map_anchors.json`**: each town map place's pixel on your map, by its zone (`"ZONE_ACCUMULA_TOWN": [ 215, 136 ]`):
+the big circles' and small dots' middles, a route's point on its line. The first ones were the town map's places
+scaled to your map and moved to the nearest circle, dot or line of `map_art.png` (all 85 found one). Move them in the
+editor (**Graphics & Palettes → C-Gear → Map anchors**: drag a dot, or choose a place and type or nudge its x and y;
+Save, Undo, Restore from the last commit) or by hand, then build. A place with no anchor shows nothing.
 
 **Loading** (`loading.png`)
 
@@ -304,6 +360,8 @@ counts and the arrows stay solid.
 `templates/` (from `tools/paperwhite2/cgear_templates.py templates`, which also copies them with this README into
 `c-gear-templates` in the folder the hack's build copies `paperwhite2.nds` to):
 
+- `map_marks_layout.png`, `map_roamers_layout.png`: the Map's sprite sheets at 1:1, each sprite's box numbered as
+  in the tables above.
 - `home.png`, `dexnav.png`, `party.png`, `pocket.png`, `map.png`: each page at 1:1 on the 8×8 grid, the bezel's opaque area in dark grey, and
   every place boxed with its number: **red** the bars and frames the art is expected to have, **blue** the text the game
   prints into the art (its canvas), **orange** what the game draws over the art in its own colours, **green** sprites,
@@ -331,7 +389,8 @@ counts and the arrows stay solid.
 
 **Graphics & Palettes → C-Gear** takes your working files as they are and writes the files here: drop a PNG on the
 page (or **Import PNG…**), and its name chooses the target (`C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket`, `-Map`,
-`-Loading`, `dexnav_marks.png`, `pocket_marks.png`, `grid.png`; the buttons `TrainerID.png`, `Follower.png`,
+`-Map-bkg` (the land), `-Map-button` (the Fly button at its place, cut into `map_marks.png`), `-Loading`,
+`dexnav_marks.png`, `pocket_marks.png`, `map_marks.png`, `roamers.png`, `grid.png`; the buttons `TrainerID.png`, `Follower.png`,
 `Settings.png`, and names with edit, wallpaper or help, save or power), which you can change. It does the steps by hand
 before: **Party**'s working file has the slot's hexagon at x 24-127, y 32-71, which becomes `party_slot.png` and is
 cleared from `party_art.png`; a **`pocket_marks.png` 160 wide** is cut to its left 120 (it says what it left out); a
@@ -348,5 +407,5 @@ The bezel's BG (top) holds the bezel, and on DexNav, Party and Pocket the icons 
 loading screen while the pages change (in the bezel's own cells the loading screen is on the art's BG, under the
 bezel). The art's BG holds your page art with the text drawn into it. Under them: Home's background picture and
 the rings with their vignette (one layer), the DexNav's cursor and
-the grid, Party's `party_slot.png` frames (blended) and the grid, or Pocket's hexagons (blended) and the grid. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
+the grid, Party's `party_slot.png` frames (blended) and the grid, Pocket's hexagons (blended) and the grid, or the Map's land (blended) and the grid; the Map's marks and roamer icons are sprites. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
 are 40 apart so that each has whole cells, and the chosen Pokémon's ball has cells of its own.

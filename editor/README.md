@@ -156,6 +156,22 @@ The server's `GET /api/cgear-art/targets`, `POST /api/cgear-art/check` and `POST
 tool with its `--out` folder in a scratch directory and write through the project, never the tool itself.
 `tests/cgear-art.test.ts` checks the file names, the cut-out, the crop, the checks and an icon's colours on fixtures.
 
+The Map page's targets: **Map land** (`C-Gear-Map-bkg.png` → `map_land.png`), **Map's Fly button** (`C-Gear-Map-button.png`,
+the button drawn at its place, normal and in the fly mode: cut into `map_marks.png`'s first 64 by 24), **Map marks**
+and **Map roamers** (`roamers.png` → `map_roamers.png`, checked for the roamers' colour entries); a Map target previews
+the page with its land blended over the grid and the button.
+
+**Map anchors** (the list's last group; `src/modules/palettes/CGearMapAnchors.tsx`, `shared/mapAnchors.ts`): where each
+town map place is on the user's map (`res/paperwhite2/cgear/map_anchors.json`). The map as the touch screen shows it
+(the tool's Map preview) at 2-4×, every anchor a dot (towns yellow, routes blue, landmarks purple) labelled with its
+place (Labels off shows only the chosen one's); beside it a **Filter** (name, zone or kind), the chosen **Place** and its
+**x, y**, and the list. Drag a dot, click one or a name to choose it (highlighted in both), type its x and y, or nudge it
+with the arrow keys (Shift: 8). **Save anchors** writes the file through `PUT /api/file` (the build's validator, the
+data tools' layout: one line a place, so a move changes one line), **Discard changes** reads it again; **History**'s
+**Undo** writes back what the last Save or Restore replaced, **Restore the anchors from the last commit** takes HEAD's.
+`tests/map-anchors.test.ts` checks the round trip byte for byte, one move one line, clamping to the screen, the names
+and that `cgear_pages.py`'s packer reads what the editor writes.
+
 ### Item icons
 
 Every item's bag icon, the hack's items first ("Paper White 2's items": every constant in `docs/paperwhite2/items.md`'s table, plus any item

@@ -388,7 +388,13 @@ the same two routes, since a move picks the nearest free route and a slot keeps 
 the 19-20 end) holds a roamer between two routes. A "not back where it came from" rule would need a few bits of the
 slot (its flags byte has 7 free). Waits for the user's playtest.
 
-## 11. The DexNav's Roamers page (the user's decisions, 2026-11-30; not built)
+## 11. The DexNav's Roamers page (the user's decisions, 2026-11-30; superseded 2026-12-02 by the C-Gear's Map page)
+
+**Now (2026-12-02):** the Roamers page is the C-Gear's **Map page's roamer icons** (plugins.md, C-Gear, "Map"): each
+roaming roamer (released, so seen; not caught or knocked out) is a 16 by 16 icon on its route's anchor on the user's
+map, its trio's silhouette in its own colour (`map_roamers.png`), read again every half second, hidden in the Map's
+fly mode. No heatmap, no HP or status, no flag of its own (the Map tab is there once the C-Gear is). Two never share
+a route (section 9.2), so icons never stack. What follows is the earlier design, kept for the record.
 
 - **Enabled apart:** a flag of its own, set by the story's first releasing event, apart from the DexNav item (as the
   Pokédex's National and Habitat Dex are).
