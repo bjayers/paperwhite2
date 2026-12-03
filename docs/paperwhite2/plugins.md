@@ -2099,8 +2099,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     `src/paperwhite2/ov084/paperwhite2_cgear_map.c`; design/cgear.md, "The Map page"): the user's map, `map_art.png` on
     the art's BG over `map_land.png` on BG1 (`CGearPages_LoadPanels` with the whole piece, its colours in rows 8-11 sent
     when it shows) over the page's **still background**, `map_bg.png` on BG3 in the grid's place (2026-12-03: Map has
-    no grid; `CGEAR_ART_MAP_BG`, not scrolled), the land a **true mix** over it (`MAP_LAND_EVA` 12 + `MAP_LAND_EVB` 4
-    sixteenths, the Map's own; Party's and Pocket's stay 13 + 16), and the page's sprites (the Pokémon icons' 32 by 32 cell,
+    no grid; `CGEAR_ART_MAP_BG`, not scrolled), the land blended over it (`MAP_LAND_EVA` 14 + `MAP_LAND_EVB` 4
+    sixteenths, the Map's own, the user's choice of 2026-12-03; Party's and Pocket's stay 13 + 16), and the page's sprites (the Pokémon icons' 32 by 32 cell,
     each picture at its frame's top left: the cell puts its OBJ 16 pixels left of and above the actor, measured):
     - **The player marker** (the town map's, recoloured to the theme's 13-15 in `map_marks.png`) with its point on the
       anchor of the town map's place for the player's zone (`TownMap_GetMapZone`: indoors their town's), bobbing.
@@ -2129,10 +2129,12 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       the background instead of the grid on Map (`CGearPages_GetBackPiece`), puts it at its own size and skips the
       drift; the blend is set by page (`CGearPages_SetBlend(pages)`, on show and after an event's darkening; the
       loading screen turns it off as before). The placeholder is the grid's background with a scanline every 2 pixels
-      in the grid's minor lines' colour, 1 tile (`cgear_templates.py map-bg [--period 4]`). The art, land and
+      in the grid's major lines' colour (the user's choice with 14/4; first the minor lines', which vanished under the
+      land), 1 tile (`cgear_templates.py map-bg [--period 4]`). The art, land and
       background share 580 characters (`CGEAR_MAP_TILES_MAX`, 620 less the bezel's 40): 296, 200 and 64 are default
       shares and any split passes whose total fits (`cgear_pages.py`'s `map_total`, in the build, `check` and the
-      editor's import: now 230 + 108 + 1 = 339). The editor's C-Gear page imports it (`C-Gear-Map-bg.png` or
+      editor's import: 230 + 108 + 1 = 339, and 263 + 108 + 1 = 372 with the user's thicker
+      art of 2026-12-03). The editor's C-Gear page imports it (`C-Gear-Map-bg.png` or
       `map_bg.png`; `C-Gear-Map-bkg.png` stays the land). Overlay 84 0x3ca0 (end 0x02225ee0), 82 0x3d60, the arena
       0x3bc0. **Proof (py-desmume, booted fresh):** the page (`map_bg_scanlines.png`), the 4 pixel lines by the
       background's tile rewritten in VRAM (`map_bg_scanlines_4px.png`); the map's area 0 pixels changed over 64

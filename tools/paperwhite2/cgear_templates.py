@@ -415,30 +415,32 @@ def placeholders():
                                                    (56, 56, 64), (238, 172, 0), (0, 0, 0)])
 
 
-# The Map page's placeholder background (map_bg.png): the grid's background colour with a faint horizontal scanline
-# every MAP_BG_SCANLINE_PERIOD pixels down, in the grid's fainter lines' colour (its minor lines, a step lighter than
-# the background; the brighter major lines are GRID_MAJOR_LINE), on each period's last row, and no vertical lines. A
-# period that divides 8 repeats in every cell, so the whole background is one tile. grid.png's palette, by index
+# The Map page's placeholder background (map_bg.png): the grid's background colour with a horizontal scanline every
+# MAP_BG_SCANLINE_PERIOD pixels down, in the grid's brighter lines' colour (its major lines, MAP_BG_SCANLINE_COLOUR:
+# the user's pick with the land at 14/4 over the fainter minor lines' GRID_MINOR_LINE), on each period's last row, and
+# no vertical lines. A period that divides 8 repeats in every cell, so the whole background is one tile. grid.png's
+# palette, by index
 MAP_BG_SCANLINE_PERIOD = 2
 GRID_BACKGROUND = 8
 GRID_MINOR_LINE = 7
 GRID_MAJOR_LINE = 5
+MAP_BG_SCANLINE_COLOUR = GRID_MAJOR_LINE
 
 
 def map_bg(period=MAP_BG_SCANLINE_PERIOD):
     """The Map page's placeholder background, 256 by 192, in grid.png's palette: its pixels and colours."""
     _, _, _, colors = read_indexed_png(ART / "grid.png")
-    pixels = bytearray(GRID_MINOR_LINE if y % period == period - 1 else GRID_BACKGROUND
+    pixels = bytearray(MAP_BG_SCANLINE_COLOUR if y % period == period - 1 else GRID_BACKGROUND
                        for y in range(HEIGHT) for _ in range(WIDTH))
     return pixels, colors
 
 
 def is_map_bg_placeholder(path):
-    """Whether a map_bg.png is one map_bg() wrote (any period): rows of one colour, the grid's background or its minor
-    lines' colour, and not a drawn one the user would want kept."""
+    """Whether a map_bg.png is one map_bg() wrote (any period, either lines' colour): rows of one colour, the grid's
+    background or its major or minor lines' colour, and not a drawn one the user would want kept."""
     width, height, pixels, _ = read_indexed_png(path)
     rows = [set(pixels[y * width:(y + 1) * width]) for y in range(height)]
-    return all(len(row) == 1 and row <= {GRID_BACKGROUND, GRID_MINOR_LINE} for row in rows)
+    return all(len(row) == 1 and row <= {GRID_BACKGROUND, GRID_MINOR_LINE, GRID_MAJOR_LINE} for row in rows)
 
 
 def write_map_bg(period=MAP_BG_SCANLINE_PERIOD, force=False):

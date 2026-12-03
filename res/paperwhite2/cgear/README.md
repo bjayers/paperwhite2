@@ -95,7 +95,8 @@ the tiles past it first appear.
 actually has. 296, 200 and 64 are only default shares: any split passes while the total fits, so thicker route lines,
 shadows on the map art or a more detailed land can take tiles the background doesn't use (the placeholder background is
 1 tile). The check prints each piece and the total (`Map together: 230 (map_art.png) + 108 (map_land.png) + 1
-(map_bg.png) = 339 of 580 tiles; 241 left`, 2026-12-03), says when a piece is past its default share, and refuses
+(map_bg.png) = 339 of 580 tiles; 241 left`, 2026-12-03; with the thicker lines and shadows of 2026-12-03's
+art 263 + 108 + 1 = 372), says when a piece is past its default share, and refuses
 only a total over 580. The editor's C-Gear page shows the same line for each of the three.
 
 ## The pages
@@ -249,15 +250,17 @@ scrolling grid), and over them the game's sprites, each at its place's **anchor*
 the art is opaque over a whole cell, the land's and the background's cells are left out when they pack, so the bars cost
 them no tiles.
 
-The land is **blended over the background as a true mix**: 12/16 of the land plus 4/16 of the background
-(`MAP_LAND_EVA` and `MAP_LAND_EVB` in `src/paperwhite2/ov082/paperwhite2_cgear_pages.c`, the Map's own: Party's frames
-and Pocket's hexagons keep their 13/16 plus all of the grid, which on the Map, the land being the whole screen, made the
-page much lighter). To try another mix, change those two numbers (they should add to 16 for a true mix) and build; the
+The land is **blended over the background**: 14/16 of the land plus 4/16 of the background (`MAP_LAND_EVA` and
+`MAP_LAND_EVB` in `src/paperwhite2/ov082/paperwhite2_cgear_pages.c`, the Map's own: Party's frames and Pocket's hexagons
+keep their 13/16 plus all of the grid, which on the Map, the land being the whole screen, made the page much lighter).
+The user chose 14/4 with the placeholder's scanlines in the grid's major lines' colour (2026-12-03,
+`c-gear-templates/screenshots/map_blend_14_4_major_lines.png`): the land shows exactly as drawn between the lines and a
+step lighter on them, so the lines show faintly through. To try another mix, change those two numbers and build; the
 editor's preview uses the same (`MAP_LAND_BLEND` in `tools/paperwhite2/cgear_import.py`). The DS keeps 5 bits a colour
-channel and rounds a mix down, so with dark colours a step apart a mix can hide a detail: with the placeholder's lines
-one step above its background, 12/4 shows neither them nor the land's own step over the background (the land's main
-colour (32, 40, 48) shows as (24, 32, 40)); lines a few steps brighter, or 14/4, show through
-(`c-gear-templates/screenshots/map_blend_*.png`).
+channel and rounds a mix down, so with dark colours a step apart a mix can hide a detail: at 12/4 the land's main colour
+(32, 40, 48) shows as (24, 32, 40), a step darker, and lines in the grid's fainter minor colour don't show at all
+(`c-gear-templates/screenshots/map_blend_*.png`). At 14/4 (18 sixteenths) the land comes out as drawn; to have it a
+little darker, darken its colours in its palette.
 
 10-12. The status icons, sprites, as on Party.
 13. The map's area, y 24-167.
@@ -352,10 +355,10 @@ doesn't move. One palette (index 0 is the backdrop's colour, so draw every pixel
 like (edge shadows like the bars', a vignette), within the Map's shared budget (above); import it in the editor as
 `C-Gear-Map-bg.png` or `map_bg.png` (`C-Gear-Map-bkg.png` is the land).
 
-The placeholder is the grid's background colour (index 8, (16, 24, 32)) with a faint **horizontal scanline every 2
-pixels** in the grid's fainter, minor lines' colour (index 7, (24, 32, 41), a step lighter than the background; the
-brighter major lines' is index 5, (49, 57, 65)), on each period's last row, no vertical lines: 1 tile, since the pattern
-repeats in every cell. `tools/paperwhite2/cgear_templates.py map-bg --period 4` writes it with a scanline every 4 pixels
+The placeholder is the grid's background colour (index 8, (16, 24, 32)) with a **horizontal scanline every 2 pixels**
+in the grid's brighter, major lines' colour (index 5, (49, 57, 65); `MAP_BG_SCANLINE_COLOUR`, the user's pick: the
+fainter minor lines' index 7 vanishes under the land), on each period's last row, no vertical lines: 1 tile, since the
+pattern repeats in every cell. `tools/paperwhite2/cgear_templates.py map-bg --period 4` writes it with a scanline every 4 pixels
 (`MAP_BG_SCANLINE_PERIOD` is the default; a period that divides 8 keeps it to 1 tile); it won't replace a drawn
 `map_bg.png` without `--force`.
 

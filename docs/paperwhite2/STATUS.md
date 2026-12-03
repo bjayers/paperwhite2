@@ -2,6 +2,25 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-03: C-Gear: the Map's land at 14/4 over major-colour scanlines, and the user's new map art (ROM session)
+
+**The change** (README, Map and `map_bg.png`; design/cgear.md, "The Map's still background"; plugins.md, C-Gear,
+"Map"): the user picked 14/4 with the scanlines in the grid's major lines' colour from
+`map_blend_14_4_major_lines.png`. `MAP_LAND_EVA` 14 + `MAP_LAND_EVB` 4 in `paperwhite2_cgear_pages.c`, and
+`MAP_LAND_BLEND` (14, 4) in `cgear_import.py` for the editor's preview. `cgear_templates.py`'s placeholder now draws its
+lines in index 5 (49, 57, 65), `MAP_BG_SCANLINE_COLOUR`; a placeholder in either lines' colour counts as one, so
+`map-bg` rewrote `map_bg.png` (still 1 tile). The user's new `C-Gear-Map.png` (thicker, darker lines and shadows) is
+`map_art.png` through the import: **263** tiles (was 230), the Map together 263 + 108 + 1 = **372 of 580**.
+Overlay 84 0x3ca0 (end 0x02225ee0, under 0x02226000), the arena 0x3bc0, both unchanged; DSi verify ok; no compiler
+warnings; `npm test` 300.
+
+**Proof** (py-desmume, booted fresh, a copy of the save): `c-gear-templates/screenshots/map_current.png`, BLDALPHA
+0x040e; the land's main colour (32, 40, 48) between the lines and (40, 48, 56) on them, as measured before. The field's
+page to Map frame by frame: 0 status bar pixels changed in all 40 frames, the bezel whole.
+
+**For the user:** at 14/4 (18 sixteenths in all) the land comes out as drawn; to have it slightly darker, darken its
+colours in the land's palette.
+
 ## 2026-12-03: C-Gear: the Map page's still background, its own land blend and a shared budget (ROM session)
 
 **The change** (plugins.md, C-Gear, "Map"; design/cgear.md, "The Map's still background"; README, Map and

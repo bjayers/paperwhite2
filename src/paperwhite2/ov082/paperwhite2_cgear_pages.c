@@ -59,10 +59,11 @@
 // (OBJs) aren't the blend's first target, so they stay solid
 #define PANEL_EVA 13
 #define PANEL_EVB 16
-// The Map's land (CGEAR_BG_LAYER) over its background, a true mix: MAP_LAND_EVA sixteenths of the land plus
-// MAP_LAND_EVB of the background, so that the land, the whole screen, keeps its own colours and the background shows
-// faintly through it (Party's adding blend made the whole page lighter and kept the grid's lines at full strength)
-#define MAP_LAND_EVA 12
+// The Map's land (CGEAR_BG_LAYER) over its background: MAP_LAND_EVA sixteenths of the land plus MAP_LAND_EVB of the
+// background, so that the land, the whole screen, keeps its own colours (18 sixteenths in all: about as drawn, where
+// 12 and 4 showed it a step darker) and the background's scanlines show faintly through it (Party's adding blend made
+// the whole page lighter and kept the grid's lines at full strength)
+#define MAP_LAND_EVA 14
 #define MAP_LAND_EVB 4
 
 #define SCREEN_SIZE 0x800

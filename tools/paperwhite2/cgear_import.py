@@ -94,8 +94,8 @@ MAP_BUTTON = (0, 83, 64, 24)
 # The Map page's targets: the art over the land (blended) over the background, the Fly button at its place
 MAP_TARGETS = ("map", "map_land", "map_bg", "map_button")
 # The Map page's land over its background (MAP_LAND_EVA and MAP_LAND_EVB in
-# src/paperwhite2/ov082/paperwhite2_cgear_pages.c): a true mix of 12 sixteenths of the land and 4 of the background
-MAP_LAND_BLEND = (12, 4)
+# src/paperwhite2/ov082/paperwhite2_cgear_pages.c): 14 sixteenths of the land and 4 of the background
+MAP_LAND_BLEND = (14, 4)
 BUTTON_TARGETS = [(f"button_{name}", title, place) for name, title, place, _, _ in cgear_sprites.BUTTONS]
 BUTTON_HINTS = {"edit": ["edit"], "wallpaper": ["wallpaper", "help", "picture"], "save": ["save", "power"],
                 "trainer_card": ["trainerid", "trainer_card", "trainer-card", "trainercard"],
