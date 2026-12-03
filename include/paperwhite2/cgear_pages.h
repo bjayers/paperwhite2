@@ -163,10 +163,10 @@ BOOL CGearPocket_Update(CGearPocket *pocket, BOOL active, CGearPageRequest *requ
 // if nothing can open (the bag in the Black Tower and White Treehollow)
 GameEvent *CGearPocket_UseItem(GameSystem *gsys, Field *field, u32 item);
 
-// The Map page (paperwhite2_cgear_map.c): the user's map (its art over its land, blended over the grid), the player
-// marker at the place the town map shows for the player's zone, the released roamers' icons on their routes, the
-// visited places' fills, and the Fly button where Fly can be used: in the fly mode a touch of a visited place flies
-// there (docs/paperwhite2/plugins.md, C-Gear, "Map")
+// The Map page (paperwhite2_cgear_map.c): the user's map (its art over its land, blended over its still background,
+// map_bg.png), the player marker at the place the town map shows for the player's zone, the released roamers' icons on
+// their routes, the visited places' fills, and the Fly button where Fly can be used: in the fly mode a touch of a
+// visited place flies there (docs/paperwhite2/plugins.md, C-Gear, "Map")
 typedef struct CGearMap CGearMap;
 CGearMap *CGearMap_Create(CGearPageContext *context);
 void CGearMap_Free(CGearMap *map);

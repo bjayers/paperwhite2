@@ -3,12 +3,15 @@
 
 The C-Gear's touch screen has pages (Home, DexNav, Party, Pocket, Map; src/ov079/c_gear_sw.c, src/paperwhite2/ov082/ and
 ov084/). Each page's static art is one whole 256 by 192 picture (home_art.png, dexnav_art.png, party_art.png,
-pocket_art.png, map_art.png) with its own tab lit, shown under the bezel; Party's slot frame is a piece of its own,
+pocket_art.png, map_art.png) with its own tab lit, shown under the bezel, over the grid (the Map page over its land and
+its still background, map_bg.png); Party's slot frame is a piece of its own,
 party_slot.png, which the page puts at each slot with a Pokemon, blended over the grid, and Pocket's hexagons are
 pocket_marks.png's (with its arrows); loading.png shows while the touch screen changes pages.
 res/paperwhite2/cgear/README.md has the rules: the palette laid out in blocks of 16 colors (one block a tile, index 0 of
 a block transparent), the theme slots 13-15 the game fills from the bezel's colors, the text's colors 1 (letters) and 2
-(shadow), and each piece's budget of different tiles (Party's art and slot share one budget, PARTY_BUDGET). Art for a
+(shadow), and each piece's budget of different tiles (Party's art and slot share one budget, PARTY_BUDGET; the Map
+page's art, land and background share MAP_BUDGET, each with a default share that any split within it may pass). Art
+for a
 page not built yet would be checked and listed but not packed (FUTURE_PIECES, empty now). cgear_pictures.py's archive
 puts the member at PAGES_MEMBER (31), before the pictures. The editor's Graphics & Palettes lists the pieces on its
 Sprite sheets page (`list`, `check`).
@@ -22,9 +25,10 @@ After the PNGs' pieces come two the tool makes from the C-Gear's own graphics (c
 and vignette merged into one layer, with the C-Gear on and off; then the pieces added after them (LATE_PIECES: the
 Pocket page's art, the Map page's, Pocket's marks, the Map page's land), the Map page's sprites as OBJ frames
 (SPRITES: map_marks.png, map_roamers.png) and its places (places_blob(): map_anchors.json with res/town_map/'s kinds,
-flags and fly).
+flags and fly), then the Map page's background (FINAL_PIECES: map_bg.png).
 
-The member: "CGPG", the version (9: the Map page's land, sprites and places; 8: Pocket's marks with their hexagons'
+The member: "CGPG", the version (10: the Map page's background after its places; 9: the Map page's land, sprites and
+places; 8: Pocket's marks with their hexagons'
 copies 4 pixels right, pocket_marks_packed();
 7 put the Map page's art after Pocket's, before Pocket's marks), the piece count, then
 each piece's offset; a piece is its width and height in tiles, its tile count (with the blank tile 0), its palette
@@ -47,7 +51,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 9
+VERSION = 10
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -72,8 +76,8 @@ PIECES = [
      "Shown over the next page's art while the touch screen changes pages: keep it transparent over the bars (the "
      "status bar, with the time, date and icons the game draws, and the tab bar) and where the art should show."),
     ("grid.png", 256, 256, 64, 1, "Pages' grid",
-     "The DexNav, Party, Pocket and Map pages' background, which drifts a pixel right and down every 4 frames and "
-     "wraps: it must repeat across and down with a period that divides 256."),
+     "The DexNav, Party and Pocket pages' background, which drifts a pixel right and down every 4 frames and wraps: it "
+     "must repeat across and down with a period that divides 256 (the Map page has map_bg.png, still)."),
     ("dexnav_marks.png", 64, 32, 32, 1, "DexNav marks",
      "The cursor behind the chosen icon (32 by 32 at 0, 0), the arrows (8 by 16 at 32, 0 and 40, 0), the star "
      "disabled (16 by 16 at 32, 16), off (48, 0) and on (48, 16)."),
@@ -93,16 +97,24 @@ LATE_PIECES = [
      "The Pocket page (the bag's Free Space), Pocket's tab lit, under the bezel: the bars; the hexagons "
      "(pocket_marks.png) and then the grid show where it is transparent."),
     ("map_art.png", 256, 192, 296, 4, "Map art",
-     "The Map page, Map's tab lit, under the bezel; the grid shows where it is transparent (the page has nothing "
-     "else yet)."),
+     "The Map page, Map's tab lit, under the bezel: the routes and circles; the land (map_land.png) and the "
+     "background (map_bg.png) show where it is transparent."),
     ("pocket_marks.png", 120, 32, 88, 1, "Pocket marks",
      "The Pocket page's pieces: the wide hexagon of an item with a count (64 by 32 at 0, 0) and the short one of a key "
      "item, TM or HM (40 by 32 at 64, 0), placed edge to edge (draw the spacing inside them) and blended over the "
      "grid; the arrows (8 by 16 at 104, 0 and 112, 0), solid. The tool adds the hexagons' copies 4 pixels right "
      "(for rows centred between the 8 pixel grid's columns), which count in the tiles."),
     ("map_land.png", 256, 192, 200, 4, "Map land",
-     "The Map page's land and sea, under map_art.png and blended over the grid as Party's frames are. The cells "
-     "map_art.png covers with opaque pixels (its bars) are left out when it packs, so they cost no tiles."),
+     "The Map page's land and sea, under map_art.png and blended over map_bg.png as Party's frames are over the grid. "
+     "The cells map_art.png covers with opaque pixels (its bars) are left out when it packs, so they cost no tiles."),
+]
+# The pieces after the Map page's places (CGEAR_ART_MAP_BG on): the Map page's background, under its land (the land is
+# blended over it), in place of the other pages' grid and still
+FINAL_PIECES = [
+    ("map_bg.png", 256, 192, 64, 1, "Map background",
+     "The Map page's background, under map_land.png (blended over it, so it shows through the land) and map_art.png, "
+     "in place of the other pages' grid and still: one palette, index 0 the backdrop's colour (draw every pixel). "
+     "The cells map_art.png covers with opaque pixels are left out when it packs, so they cost no tiles."),
 ]
 # The Map page's sprites, packed as OBJ frames of 32 by 32 (each sprite at its frame's top left, in the order given),
 # not as BG cells: file, width, height, palettes, title, what it is, and each sprite's (x, y, width, height). The
@@ -132,6 +144,12 @@ ROAMER_COLOURS = [4, 2, 3, 2, 3, 4, 5, 6]
 ROAMER_SILHOUETTE = 1
 MAP_ART = "map_art.png"
 MAP_LAND = "map_land.png"
+MAP_BG = "map_bg.png"
+# The Map page's art, land and background share the characters the page has after the bezel's 40 and before the page
+# change's (CGEAR_MAP_TILES_MAX in include/paperwhite2/cgear_bars.h: 620 - 40): each piece's limit in its entry (296,
+# 200, 64) is a default share, and any split passes whose total fits; the page takes its characters by the sizes
+MAP_PIECES = (MAP_ART, MAP_LAND, MAP_BG)
+MAP_BUDGET = 580
 # The Map page's anchors (map_anchors.json, by zone) and the town map's places (res/town_map/, in order.json's order)
 ANCHORS = ART / "map_anchors.json"
 TOWN_MAP = ROOT / "res" / "town_map"
@@ -172,7 +190,7 @@ def packed(piece):
     return (piece[0], POCKET_MARKS_WIDTH) + piece[2:] if piece[0] == POCKET_MARKS else piece
 # Art for pages not built yet: checked against the rules and listed for the editor, not packed
 FUTURE_PIECES = []
-ALL_PIECES = PIECES + LATE_PIECES + FUTURE_PIECES
+ALL_PIECES = PIECES + LATE_PIECES + FINAL_PIECES + FUTURE_PIECES
 # Party's art and slot piece share Party's characters (CGEAR_PARTY_ART_TILES_MAX, 85 since the loading screen took 50
 # of its 135, plus CGEAR_PARTY_SLOT_TILES_MAX; the slot's 65 is all its 13 by 5 cells)
 PARTY_PIECES = ("party_art.png", "party_slot.png")
@@ -196,8 +214,9 @@ def flips(tile):
     return [(tile, 0), (across, 0x400), (down, 0x800), (both, 0xC00)]
 
 
-def analyse(piece, path=None):
-    """A piece's tiles, map and palettes, or an ArtError naming what breaks a rule (with the cells' places)."""
+def analyse(piece, path=None, art_path=None):
+    """A piece's tiles, map and palettes, or an ArtError naming what breaks a rule (with the cells' places). The Map
+    page's land and background leave out the cells map_art.png (art_path, else res/'s) covers."""
     name, width, height = piece[:3]
     path = Path(path or ART / name)
     try:
@@ -208,13 +227,14 @@ def analyse(piece, path=None):
         raise ArtError(f"{path.name}: must be {width} by {height}, not {png_width} by {png_height}")
     if name == POCKET_MARKS:
         pixels = pocket_marks_packed(pixels, width, height)
-    if name == MAP_LAND:
-        pixels = map_land_packed(pixels)
+    if name in (MAP_LAND, MAP_BG):
+        pixels = map_land_packed(pixels, art_path)
     return analyse_pixels(packed(piece), path, pixels, colors)
 
 
 def map_land_packed(pixels, art_path=None):
-    """The Map page's land without the cells that map_art.png (above it) covers with opaque pixels: they never show."""
+    """The Map page's land (or background) without the cells that map_art.png (above it) covers with opaque pixels:
+    they never show."""
     width, height, art, _ = read_indexed_png(Path(art_path or ART / MAP_ART))
     out = list(pixels)
     for ty in range(height // 8):
@@ -308,6 +328,9 @@ def places_blob():
 def analyse_pixels(piece, path, pixels, colors):
     """analyse() of a piece's pixels (palette indices) and colors; path names it in the messages."""
     width, height, max_tiles, max_palettes = piece[1:5]
+    # The Map page's pieces: any split of the page's budget (map_total() checks them together)
+    if piece[0] in MAP_PIECES:
+        max_tiles = MAP_BUDGET
     used_palettes = (max(pixels) // 16 + 1) if pixels else 1
     if used_palettes > max_palettes:
         raise ArtError(f"{path.name}: uses palette index {max(pixels)}, in palette {used_palettes} (indices "
@@ -356,9 +379,9 @@ def analyse_pixels(piece, path, pixels, colors):
     return tiles, cells, palette, palettes
 
 
-def pack_piece(piece, path=None):
+def pack_piece(piece, path=None, art_path=None):
     """A piece's bytes in the member, its tile count and its palette count."""
-    return pack_analysed(packed(piece), analyse(piece, path))
+    return pack_analysed(packed(piece), analyse(piece, path, art_path))
 
 
 def pack_analysed(piece, analysed):
@@ -384,6 +407,9 @@ def member():
     # The Map page's sprites, then its places with their anchors
     pieces += [pack_sprites(sprite)[0] for sprite in SPRITES]
     pieces.append(places_blob())
+    # The Map page's background, after its places; its art, land and background within the page's budget together
+    pieces += [pack_piece(piece)[0] for piece in FINAL_PIECES]
+    map_total(strict=True)
     offset = 8 + 4 * len(pieces)
     offsets = []
     for data in pieces:
@@ -400,12 +426,16 @@ def sheets():
         rules = (f" At most {limit} different tiles (a tile and its flips count once) and {palettes} palette"
                  f"{'s' if palettes > 1 else ''} of 16 colors (index 0 of each transparent, each tile in one palette)")
         if name.endswith("_art.png") or name in ("loading.png", "grid.png", "dexnav_marks.png", "party_slot.png",
-                                                 "pocket_marks.png"):
+                                                 "pocket_marks.png", "map_bg.png"):
             rules += "; colors 13-15 of each palette are the theme's, filled from the bezel's colors"
         if name.endswith("_art.png"):
             rules += "; colors 1 and 2 are the text's letters and shadow"
         if name in PARTY_PIECES:
             rules += f"; party_art.png and party_slot.png share Party's {PARTY_BUDGET} tiles"
+        if name in MAP_PIECES:
+            rules = rules.replace(f"At most {limit} different tiles", f"{limit} different tiles by default")
+            rules += (f"; map_art.png, map_land.png and map_bg.png share the Map page's {MAP_BUDGET} tiles, in any "
+                      "split")
         out.append({"name": f"cgear_{name[:-4]}", "title": f"C-Gear: {title}", "path": f"res/paperwhite2/cgear/{name}",
                     "tool": TOOL, "toolArgs": ["--piece", name[:-4]], "width": width, "height": height,
                     "description": about + (rules + "." if limit else "")})
@@ -432,7 +462,12 @@ def check(png, piece_name, preview):
         width, height, pixels, colors = read_indexed_png(png)
         preview.write_bytes(write_indexed_png(width, height, bytes(pixels),
                                               (list(colors) + [(0, 0, 0)] * 256)[:max(16, palettes * 16)]))
-    print(f"{piece[5]}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes; it packs")
+    if piece[0] in MAP_PIECES:
+        print(f"{piece[5]}: {tiles} tiles ({piece[3]} by default), {palettes} of {piece[4]} palettes")
+        print(map_total({piece[0]: png}, strict=True))
+        print("it packs")
+    else:
+        print(f"{piece[5]}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes; it packs")
     if piece[0] in PARTY_PIECES:
         print(party_total({piece[0]: tiles}))
 
@@ -445,6 +480,35 @@ def party_total(known=None):
             counts[piece[0]] = pack_piece(piece)[1]
     shown = " + ".join(f"{counts[name]} ({name})" for name in PARTY_PIECES)
     return f"Party together: {shown} = {sum(counts.values())} of {PARTY_BUDGET} tiles"
+
+
+def map_counts(paths=None):
+    """The Map page's art's, land's and background's tiles, from the PNGs in paths (file -> path) or else res/'s: the
+    land and the background without the cells the art (the one in paths, if any) covers."""
+    paths = dict(paths or {})
+    art = paths.get(MAP_ART)
+    return {piece[0]: pack_piece(piece, paths.get(piece[0]), art)[1] for piece in ALL_PIECES if piece[0] in MAP_PIECES}
+
+
+def map_total(paths=None, strict=False, counts=None):
+    """The Map page's art, land and background against their shared budget (MAP_BUDGET), each against its default
+    share, as a line to print; strict raises an ArtError with it when they are over."""
+    counts = counts or map_counts(paths)
+    defaults = {piece[0]: piece[3] for piece in ALL_PIECES if piece[0] in MAP_PIECES}
+    over = {name: f", over its default {defaults[name]}" if counts[name] > defaults[name] else "" for name in MAP_PIECES}
+    shown = " + ".join(f"{counts[name]} ({name}{over[name]})" for name in MAP_PIECES)
+    total = sum(counts.values())
+    line = f"Map together: {shown} = {total} of {MAP_BUDGET} tiles"
+    if total > MAP_BUDGET:
+        line += (f"; {total - MAP_BUDGET} too many: the art, the land and the background share {MAP_BUDGET} (fewer "
+                 "different tiles in any of them)")
+        if strict:
+            raise ArtError(line)
+    elif any(counts[name] > defaults[name] for name in MAP_PIECES):
+        line += f"; {MAP_BUDGET - total} left (a piece past its default share is fine while the total fits)"
+    else:
+        line += f"; {MAP_BUDGET - total} left"
+    return line
 
 
 def main():
@@ -474,10 +538,12 @@ def main():
                 piece, pixels, colors = cgear_pages_rings.merged(off)
                 tiles = len(analyse_pixels(piece, Path(piece[0]), pixels, colors)[0]) - 1
                 print(f"{piece[0]} (merged from the C-Gear's graphics): {tiles} of {piece[3]} tiles, {piece[4]} palettes")
-            for piece in LATE_PIECES + FUTURE_PIECES:
+            for piece in LATE_PIECES + FINAL_PIECES + FUTURE_PIECES:
                 _, tiles, palettes = pack_piece(piece)
-                print(f"{piece[0]}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes"
+                limit = f"tiles ({piece[3]} by default)" if piece[0] in MAP_PIECES else f"of {piece[3]} tiles"
+                print(f"{piece[0]}: {tiles} {limit}, {palettes} of {piece[4]} palettes"
                       + (" (no page yet: not packed)" if piece in FUTURE_PIECES else ""))
+            print(map_total())
             for sprite in SPRITES:
                 print(f"{sprite[0]}: {pack_sprites(sprite)[1]} sprites, {sprite[3]} palettes")
             print(f"map_anchors.json: {struct.unpack_from('<H', places_blob())[0]} places with an anchor")

@@ -7,9 +7,9 @@ hexagon, which the game takes as party_slot.png (cut out of x 24-127, y 32-71 an
 pocket_marks.png may be 160 wide, of which the game's is the left 120. Then it runs the build's own checks
 (cgear_pages.py: the palette blocks, the theme and text slots, each piece's tile budget) and the places the README asks
 to keep clear, and writes previews: the page as the touch screen shows it (over the grid or Home's rings, Party's
-slots blended over the grid, the bezel on top) and the pieces at 1:1. A Home button's icon goes through
-cgear_sprites.py's mapping onto the buttons' palette row, with the button normal and pressed in the boy's and the
-girl's palettes.
+slots blended over the grid, the Map's land over its background, the bezel on top) and the pieces at 1:1. A Home
+button's icon goes through cgear_sprites.py's mapping onto the buttons' palette row, with the button normal and pressed
+in the boy's and the girl's palettes.
 
     cgear_import.py targets                                     # the targets as JSON
     cgear_import.py check TARGET [--png PNG] [--out DIR] [--preview DIR]
@@ -61,11 +61,14 @@ TARGETS = [
      "The Pocket page, its tab lit, with the pockets' buttons; the hexagons and the grid show where it is "
      "transparent."),
     ("map", "Map", "page", [(256, 192)], ["map_art.png"], ["c-gear-map", "map_art", "map"],
-     "The Map page, its tab lit, with the map's routes and circles; the land (map_land.png) and the grid show where "
-     "it is transparent."),
+     "The Map page, its tab lit, with the map's routes and circles; the land (map_land.png) and the background "
+     "(map_bg.png) show where it is transparent."),
     ("map_land", "Map land", "page", [(256, 192)], ["map_land.png"], ["c-gear-map-bkg", "map_land", "map-land"],
-     "The Map page's land and sea, under the map's art and blended over the grid; the cells the art's opaque bars "
-     "cover are left out when it packs."),
+     "The Map page's land and sea, under the map's art and blended over its background; the cells the art's opaque "
+     "bars cover are left out when it packs."),
+    ("map_bg", "Map background", "page", [(256, 192)], ["map_bg.png"], ["c-gear-map-bg", "map_bg", "map-bg"],
+     "The Map page's still background (in place of the other pages' grid), under the land, which is blended over it: "
+     "one palette, every pixel drawn; the cells the art's opaque bars cover are left out when it packs."),
     ("map_button", "Map's Fly button", "page", [(256, 192)], ["map_marks.png"],
      ["c-gear-map-button", "map-button", "map_button"],
      "The Fly button drawn at its place on the screen, normal at x 0-31 and in the fly mode at x 32-63, y 83-106: "
@@ -88,8 +91,11 @@ TARGETS = [
 # The Fly button in the user's working file (C-Gear-Map-button.png): normal and in the fly mode side by side at its
 # place on the screen, cut into map_marks.png's (0, 0)
 MAP_BUTTON = (0, 83, 64, 24)
-# The Map page's targets: the art over the land (blended) over the grid, the Fly button at its place
-MAP_TARGETS = ("map", "map_land", "map_button")
+# The Map page's targets: the art over the land (blended) over the background, the Fly button at its place
+MAP_TARGETS = ("map", "map_land", "map_bg", "map_button")
+# The Map page's land over its background (MAP_LAND_EVA and MAP_LAND_EVB in
+# src/paperwhite2/ov082/paperwhite2_cgear_pages.c): a true mix of 12 sixteenths of the land and 4 of the background
+MAP_LAND_BLEND = (12, 4)
 BUTTON_TARGETS = [(f"button_{name}", title, place) for name, title, place, _, _ in cgear_sprites.BUTTONS]
 BUTTON_HINTS = {"edit": ["edit"], "wallpaper": ["wallpaper", "help", "picture"], "save": ["save", "power"],
                 "trainer_card": ["trainerid", "trainer_card", "trainer-card", "trainercard"],
@@ -182,9 +188,11 @@ def page_preview(target, pieces, sheet=None):
 
     canvas = Canvas(256, 192)
     if target in MAP_TARGETS:
-        canvas.draw(*get("grid.png"))
+        canvas.draw(*get("map_bg.png"))
         width, height, pixels, colors = get("map_land.png")
-        canvas.draw(width, height, cgear_pages.map_land_packed(pixels, ART / "map_art.png"), colors, blend=(13, 16))
+        art = pieces.get("map_art.png")
+        covered = cgear_pages.map_land_packed(pixels, None if art is None else art_png(art))
+        canvas.draw(width, height, covered, colors, blend=MAP_LAND_BLEND)
         canvas.draw(*get("map_art.png"))
         width, height, pixels, colors = get("map_marks.png")
         button = [pixels[y * width + x] for y in range(24) for x in range(32)]
@@ -220,6 +228,14 @@ def page_preview(target, pieces, sheet=None):
     return canvas.png()
 
 
+def art_png(piece):
+    """A piece (width, height, pixels, colors) as a PNG file in a scratch folder, for the build's readers."""
+    width, height, pixels, colors = piece
+    path = Path(tempfile.mkdtemp(prefix="cgear-import-")) / "map_art.png"
+    path.write_bytes(write_indexed_png(width, height, bytes(pixels), colors[:max(16, (max(pixels) // 16 + 1) * 16)]))
+    return path
+
+
 def piece_preview(width, height, pixels, colors):
     canvas = checker(width, height)
     canvas.draw(width, height, pixels, colors)
@@ -229,8 +245,9 @@ def piece_preview(width, height, pixels, colors):
 # Checks
 
 
-def check_piece(file, path, report):
-    """cgear_pages.py's check of one piece (its PNG at path); returns its tile count or None after an error."""
+def check_piece(file, path, report, art_path=None):
+    """cgear_pages.py's check of one piece (its PNG at path, the Map's land and background with the art at art_path);
+    returns its tile count or None after an error."""
     piece = piece_of(file)
     if piece in cgear_pages.SPRITES:
         try:
@@ -241,11 +258,15 @@ def check_piece(file, path, report):
         report["checks"].append(f"{file}: {len(piece[6])} sprites, {piece[3]} palette{'s' if piece[3] > 1 else ''}")
         return len(piece[6])
     try:
-        _, tiles, palettes = cgear_pages.pack_piece(piece, path)
+        _, tiles, palettes = cgear_pages.pack_piece(piece, path, art_path)
     except (cgear_pages.ArtError, ValueError) as error:
         report["errors"].append(str(error).replace(path.name, file) if path.name != file else str(error))
         return None
-    report["checks"].append(f"{file}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes")
+    if file in cgear_pages.MAP_PIECES:
+        report["checks"].append(f"{file}: {tiles} tiles ({piece[3]} by default, any split of the Map's "
+                                f"{cgear_pages.MAP_BUDGET}), {palettes} of {piece[4]} palettes")
+    else:
+        report["checks"].append(f"{file}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes")
     return tiles
 
 
@@ -327,6 +348,7 @@ def check_page(target, png, out, preview):
             made[files[0]] = (width, height, pixels, colors)
     temp = Path(tempfile.mkdtemp(prefix="cgear-import-"))
     tiles = {}
+    paths = {}
     for file, (width, height, pixels, colors) in made.items():
         # The palette as the user's file has it, cut to the blocks of 16 the pixels use (at least one)
         used = max(pixels) // 16 + 1 if pixels else 1
@@ -335,6 +357,7 @@ def check_page(target, png, out, preview):
         path = temp / file
         path.write_bytes(data)
         tiles[file] = check_piece(file, path, report)
+        paths[file] = path
         report["notes"] += [f"{file}: {note}" for note in clear_places(target, width, pixels)]
         if source is not None and same_as_res(file, width, height, pixels, palette):
             report["unchanged"].append(file)
@@ -345,6 +368,15 @@ def check_page(target, png, out, preview):
         made[file] = (width, height, pixels, palette + [(0, 0, 0)] * (256 - len(palette)))
     if target == "party" and None not in tiles.values():
         report["checks"].append(cgear_pages.party_total(tiles))
+    # The Map's art, land and background share the page's budget: the three, the new file in place of res/'s (a new art
+    # changes which of the land's and the background's cells it covers)
+    if target in MAP_TARGETS and target != "map_button" and None not in tiles.values():
+        try:
+            line = cgear_pages.map_total(paths)
+        except (cgear_pages.ArtError, ValueError) as error:
+            report["errors"].append(str(error))
+        else:
+            (report["errors"] if "too many" in line else report["checks"]).append(line)
     if preview is not None:
         preview.mkdir(parents=True, exist_ok=True)
         if entry[2] == "page":

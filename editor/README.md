@@ -156,10 +156,13 @@ The server's `GET /api/cgear-art/targets`, `POST /api/cgear-art/check` and `POST
 tool with its `--out` folder in a scratch directory and write through the project, never the tool itself.
 `tests/cgear-art.test.ts` checks the file names, the cut-out, the crop, the checks and an icon's colours on fixtures.
 
-The Map page's targets: **Map land** (`C-Gear-Map-bkg.png` → `map_land.png`), **Map's Fly button** (`C-Gear-Map-button.png`,
-the button drawn at its place, normal and in the fly mode: cut into `map_marks.png`'s first 64 by 24), **Map marks**
-and **Map roamers** (`roamers.png` → `map_roamers.png`, checked for the roamers' colour entries); a Map target previews
-the page with its land blended over the grid and the button.
+The Map page's targets: **Map land** (`C-Gear-Map-bkg.png` → `map_land.png`), **Map background** (`C-Gear-Map-bg.png`
+or `map_bg.png` → `map_bg.png`, the page's still background in place of the grid), **Map's Fly button**
+(`C-Gear-Map-button.png`, the button drawn at its place, normal and in the fly mode: cut into `map_marks.png`'s first 64
+by 24), **Map marks** and **Map roamers** (`roamers.png` → `map_roamers.png`, checked for the roamers' colour entries); a
+Map target previews the page with its land mixed over the background (the game's 12/16 + 4/16) and the button. The
+art, the land and the background share the page's 580 tiles in any split: their checks end with the total
+(`Map together: … of 580 tiles`), and only a total over it is refused.
 
 **Map anchors** (the list's last group; `src/modules/palettes/CGearMapAnchors.tsx`, `shared/mapAnchors.ts`): where each
 town map place is on the user's map (`res/paperwhite2/cgear/map_anchors.json`). The map as the touch screen shows it

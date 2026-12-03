@@ -2,6 +2,34 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-03: C-Gear: the Map page's still background, its own land blend and a shared budget (ROM session)
+
+**The change** (plugins.md, C-Gear, "Map"; design/cgear.md, "The Map's still background"; README, Map and
+`map_bg.png`): no grid on Map. BG3 shows `map_bg.png` (256 by 192, one palette, the art's rules) in the grid's place,
+still; the other pages keep the drifting grid. Map's land is now a **true mix** over it, `MAP_LAND_EVA` 12 +
+`MAP_LAND_EVB` 4 (its own constants in `paperwhite2_cgear_pages.c`; Party and Pocket keep 13 + 16), set wherever the
+page's blend is (on show, after an event's darkening; the loading screen still turns it off). The placeholder: the
+grid's background (index 8, (16, 24, 32)) with a scanline every 2 pixels in the grid's fainter minor lines' colour
+(index 7, (24, 32, 41)), 1 tile; `tools/paperwhite2/cgear_templates.py map-bg --period 4` writes the 4 pixel one
+(won't replace a drawn file without `--force`). The art, land and background share **580** tiles (620 - the bezel's 40;
+296 / 200 / 64 are default shares; any split whose total fits passes): now 230 + 108 + 1 = 339. The editor's C-Gear
+page imports it (`C-Gear-Map-bg.png` or `map_bg.png`; `C-Gear-Map-bkg.png` is still the land) and shows the total.
+Overlay 84 0x3ca0 (end 0x02225ee0, under the slot's top 0x02226000), 82 0x3d60, the arena 0x3bc0 unchanged; DSi
+verify ok; no warnings.
+
+**Proof** (py-desmume, booted fresh, a copy of the save; `c-gear-templates/screenshots/`): `map_bg_scanlines.png`,
+`map_bg_scanlines_4px.png` (the tile rewritten in VRAM); the map's area unchanged over 64 frames; Home to Map and back
+frame by frame, 0 status bar pixels changed (`map_bg_change_from_home.png`); `map_blend_12_4.png`, `_14_2`, `_10_6`,
+`_13_16`. **Finding:** with these dark colours the DS's 5-bit mix rounds the scanlines away: at 12/4, 14/2 and 10/6 the
+land's main colour, drawn (32, 40, 48), shows (24, 32, 40) on and off the lines (one step darker than drawn, no lines
+through the land); 13/16 shows (40, 56, 64) / (48, 64, 72). Lines in the grid's major colour (49, 57, 65) at 14/4 show
+the land exactly as drawn between them and a step lighter on them (`map_blend_14_4_major_lines.png`; at 12/4
+`_12_4_major_lines.png`). Editor: `npm test` 300, typecheck, vite build; Playwright on a scratch copy (port 7436, stopped
+by PID, the copy removed): the import with the shared budget's line (`editor_map_bg_import.png`).
+
+**Next:** the user picks the mix and the line colour from the screenshots (two numbers, or `map-bg` and a palette
+entry), then draws `map_bg.png` if wanted (edge shadows, a vignette) and checks the budget in the editor.
+
 ## 2026-12-02: C-Gear: the Map page, and the editor's Map anchors (ROM session)
 
 **The page** (plugins.md, C-Gear, "Map"; design/cgear.md, "The Map page"; res/paperwhite2/cgear/README.md, Map): the

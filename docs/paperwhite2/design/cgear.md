@@ -448,6 +448,38 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     reached.
   - **Left for later:** a Local mode (the area round the player; the page keeps a mode for it), the user's visited
     fills.
+- **The Map's still background (2026-12-03, the user's decision):**
+  - **No grid on Map.** BG3 shows `map_bg.png` (256 by 192, one palette, the art's rules) in the grid's place, not
+    scrolled: the pages' host (compiled into overlay 84) reads `CGEAR_ART_MAP_BG` instead of `CGEAR_ART_GRID` on Map
+    (`CGearPages_GetBackPiece`), puts the piece's own size (the grid's 32 by 32 cells, the background's 32 by 24) and
+    skips the drift (`CGearPages_ScrollGrid`). The other pages keep the grid. While the pages change only BG0 and BG2
+    show (the loading screen), so the swap is unchanged; a BG made again starts at scroll 0, so Map's background is
+    never off by the grid's last drift. The piece is packed after the places (member version 10), so the other pieces'
+    numbers stay.
+  - **Its own land blend.** Party's 13/16 + 16/16 adds the grid to the hexagons, which are small; on Map the land is
+    the whole screen, so the page came out much lighter than the others and the grid's lines at full strength. Map's
+    land is now a true mix, `MAP_LAND_EVA` 12 + `MAP_LAND_EVB` 4 (`CGearPages_SetBlend` takes the page: it is the one
+    place the blend is set, when the page shows and after an event's darkening; the loading screen turns it off).
+    Measured on the screen (py-desmume), the land's main colour, drawn (32, 40, 48), over the placeholder (off a line
+    (16, 24, 32), on one (24, 32, 40)): 12/4, 14/2 and 10/6 all show (24, 32, 40) on and off the lines, so the
+    scanlines don't show through the land and the land is one 5-bit step darker than drawn (the DS rounds a mix down:
+    (4*12 + 2*4) / 16 = 3.5 is 3); 13/16 shows (40, 56, 64) and (48, 64, 72), lighter by 2-3 steps, the lines clear.
+    With the scanlines in the grid's major lines' colour (49, 57, 65) the land shows (32, 40, 48), exactly as drawn,
+    between the lines and (40, 48, 56) on them at 14/4, and (24, 32, 40) / (32, 40, 48) at 12/4: a faint line shows
+    through. Left at the user's 12/4 with the minor lines' colour until they choose from the screenshots
+    (`map_blend_12_4.png`, `_14_2`, `_10_6`, `_13_16`, `_14_4_major_lines`, `_12_4_major_lines`); a mix is two
+    numbers in `paperwhite2_cgear_pages.c` (and `MAP_LAND_BLEND` in `cgear_import.py` for the editor's preview).
+  - **The placeholder:** the grid's background (index 8) with a scanline every 2 pixels in its minor lines' colour
+    (index 7, a step lighter; the major lines' is 5), no vertical lines, 1 tile. `cgear_templates.py map-bg --period
+    4` writes the 4 pixel one (`MAP_BG_SCANLINE_PERIOD`), and keeps a drawn `map_bg.png` unless `--force`. Like the
+    land, cells the art covers with opaque pixels are left out when it packs.
+  - **A shared budget.** The art, the land and the background share the characters from the bezel's end to the change's
+    first, `CGEAR_MAP_TILES_MAX` 580 (620 - 40); 296, 200 and 64 stay as default shares, and the checker
+    (`cgear_pages.py`'s `map_total`, run by the build, the `check` command and the editor's import) passes any split
+    whose total fits, reporting each piece and the total. The page already takes its characters by the pieces' sizes
+    (`CGearPage_AllocChars`). Now: 230 + 108 + 1 = **339 of 580**, the page ending at 379.
+  - **Size:** overlay 84 0x3ca0 (+0x40: the background's choice, the still drift and the Map's blend), ending at
+    0x02225ee0, 0x120 under the slot's top; overlay 82 unchanged (0x3d60); the arena unchanged (0x3bc0).
 - **The review of 2026-12-01 (the user's list; as built, plugins.md, C-Gear, "The review of 2026-12-01"):** decided
   and why:
   - **Status icons at 79, 112, 145:** the user's spacing. As BG tiles (DexNav, Pocket, the loading screen) the first's

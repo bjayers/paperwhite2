@@ -8,7 +8,11 @@ src/ov079/c_gear_sw.c and include/paperwhite2/cgear_bars.h); res/paperwhite2/cge
     cgear_templates.py templates      # res/paperwhite2/cgear/templates/: the pages, the loading screen, the bezel
     cgear_templates.py placeholders   # rewrites the placeholder art in res/paperwhite2/cgear/: the grid and the
                                       # game's colours (the pages' art, the loading screen and the marks are the
-                                      # user's and stay; a missing marks sheet gets its placeholder)
+                                      # user's and stay; a missing marks sheet or map_bg.png gets its placeholder)
+    cgear_templates.py map-bg [--period N] [--force]
+                                      # writes the Map page's placeholder background (map_bg.png) with a scanline
+                                      # every N pixels (MAP_BG_SCANLINE_PERIOD, 2); over a drawn map_bg.png only with
+                                      # --force
 
 A page's template is 256 by 192, the page as the touch screen shows it: the 8 by 8 tile grid, the bezel's opaque area
 (res/graphics/c_gear/09.nscr, which every page keeps on top) in dark grey, and each region boxed in its layer's
@@ -174,8 +178,8 @@ for i, (sx, sy) in enumerate((x, y) for y in SLOT_Y for x in SLOT_X):
 # user's, at its place in C-Gear-Map-button.png) and, as examples at Nuvema Town and Route 1, a visited fill, the
 # player marker and a roamer's icon (each at its place's anchor, map_anchors.json)
 MAP = list(STATUS_ICONS) + [
-    (13, FRAME, 0, 24, 256, 144, "the map's area: map_art.png (routes, circles) over map_land.png (blended over the "
-     "grid)"),
+    (13, FRAME, 0, 24, 256, 144, "the map's area: map_art.png (routes, circles) over map_land.png (blended over "
+     "map_bg.png, the page's still background in place of the grid)"),
     (14, OBJ, 0, 83, 31, 24, "the Fly button (map_marks.png's, a sprite; its fly mode look the same place), shown where "
      "Fly can be used; its touch area"),
     (15, OBJ, 208, 146, 16, 16, "a visited place's fill, 16 by 16 on a town's circle (its (7, 7) on the anchor; 8 by 8 "
@@ -375,6 +379,9 @@ def placeholders():
         (ART / "map_roamers.png").write_bytes(write_indexed_png(64, 32, bytes(pixels), colors))
     # The grid: the summary screen's (ARCID_P_STATUS screen 73 over characters 12, sub palette 2's row 2)
     save("grid.png", WIDTH, 256, *summary_grid())
+    # The Map page's background, from the grid's colours, unless the user has drawn one
+    if not (ART / "map_bg.png").exists():
+        save("map_bg.png", WIDTH, HEIGHT, *map_bg())
     # The marks: the cursor (32 by 32), the arrows (8 by 16), the star off, on and disabled (16 by 16)
     marks = bytearray(64 * 32)
 
@@ -406,6 +413,43 @@ def placeholders():
     # shadow (the party list's plates' gold and black, archive 75's palette 0's 13 and 7)
     save("game_colours.png", 8, 8, bytearray(64), [(0, 0, 0), (88, 232, 96), (248, 208, 48), (240, 72, 64),
                                                    (56, 56, 64), (238, 172, 0), (0, 0, 0)])
+
+
+# The Map page's placeholder background (map_bg.png): the grid's background colour with a faint horizontal scanline
+# every MAP_BG_SCANLINE_PERIOD pixels down, in the grid's fainter lines' colour (its minor lines, a step lighter than
+# the background; the brighter major lines are GRID_MAJOR_LINE), on each period's last row, and no vertical lines. A
+# period that divides 8 repeats in every cell, so the whole background is one tile. grid.png's palette, by index
+MAP_BG_SCANLINE_PERIOD = 2
+GRID_BACKGROUND = 8
+GRID_MINOR_LINE = 7
+GRID_MAJOR_LINE = 5
+
+
+def map_bg(period=MAP_BG_SCANLINE_PERIOD):
+    """The Map page's placeholder background, 256 by 192, in grid.png's palette: its pixels and colours."""
+    _, _, _, colors = read_indexed_png(ART / "grid.png")
+    pixels = bytearray(GRID_MINOR_LINE if y % period == period - 1 else GRID_BACKGROUND
+                       for y in range(HEIGHT) for _ in range(WIDTH))
+    return pixels, colors
+
+
+def is_map_bg_placeholder(path):
+    """Whether a map_bg.png is one map_bg() wrote (any period): rows of one colour, the grid's background or its minor
+    lines' colour, and not a drawn one the user would want kept."""
+    width, height, pixels, _ = read_indexed_png(path)
+    rows = [set(pixels[y * width:(y + 1) * width]) for y in range(height)]
+    return all(len(row) == 1 and row <= {GRID_BACKGROUND, GRID_MINOR_LINE} for row in rows)
+
+
+def write_map_bg(period=MAP_BG_SCANLINE_PERIOD, force=False):
+    path = ART / "map_bg.png"
+    if path.exists() and not force and not is_map_bg_placeholder(path):
+        sys.exit("cgear_templates.py: map_bg.png is drawn (not a placeholder): --force to replace it")
+    if period < 1 or 8 % period:
+        print(f"map_bg.png: a period of {period} doesn't divide 8, so the background takes more than one tile",
+              file=sys.stderr)
+    save("map_bg.png", WIDTH, HEIGHT, *map_bg(period))
+    print(f"wrote map_bg.png: a scanline every {period} pixels")
 
 
 def summary_grid():
@@ -610,10 +654,15 @@ def templates():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("templates", "placeholders"))
+    parser.add_argument("command", choices=("templates", "placeholders", "map-bg"))
+    parser.add_argument("--period", type=int, default=MAP_BG_SCANLINE_PERIOD,
+                        help="map-bg: a scanline every this many pixels down")
+    parser.add_argument("--force", action="store_true", help="map-bg: replace a drawn map_bg.png")
     args = parser.parse_args()
     if args.command == "templates":
         templates()
+    elif args.command == "map-bg":
+        write_map_bg(args.period, args.force)
     else:
         placeholders()
 

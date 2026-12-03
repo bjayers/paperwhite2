@@ -4,7 +4,7 @@ The C-Gear's touch screen is a watch of pages (Home, DexNav, Party, Pocket, Map;
 page's look is **one picture of the whole screen** that you draw, with its own tab lit; the game draws the moving
 parts (text, icons, the cursor, HP bars) over it, and the C-Gear's bezel always on top. The pages' art and Party's
 slot are yours (2026-12-01: `C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket` and `-Map`, Party's hexagon cut out into
-`party_slot.png`); `loading.png` is your `C-Gear-Loading.png`, the marks your `dexnav_marks.png` and `pocket_marks.png` (the latter cut to 120×32); the Map's land, Fly button and roamer icons yours (2026-12-02: `C-Gear-Map-bkg.png`, `C-Gear-Map-button.png`, `roamers.png`); the grid and the Map's visited fills are still placeholders. Replace the PNGs, keeping their
+`party_slot.png`); `loading.png` is your `C-Gear-Loading.png`, the marks your `dexnav_marks.png` and `pocket_marks.png` (the latter cut to 120×32); the Map's land, Fly button and roamer icons yours (2026-12-02: `C-Gear-Map-bkg.png`, `C-Gear-Map-button.png`, `roamers.png`); the grid, the Map's background (`map_bg.png`) and the Map's visited fills are still placeholders. Replace the PNGs, keeping their
 sizes, and build. The editor's **Graphics & Palettes →
 Sprite sheets** lists every file ("C-Gear: ..."), checks a replacement against the rules below and writes it here;
 `tools/paperwhite2/cgear_pages.py tiles` prints every file's tiles and palettes against its limits, and the build stops
@@ -19,12 +19,13 @@ with a message naming the problem (and where) when one breaks them.
 | `party_art.png` | 256×192 | Party, its tab lit: the solid parts (the bars); transparent where the slots' frames and the grid show | 85 | 4 |
 | `party_slot.png` | 104×40 | One slot's frame, put at each slot that has a Pokémon, **blended over the grid** (below) | 65 | 4 |
 | `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the status bar (below) | 82 | 2 |
-| `grid.png` | 256×256 | the scrolling background of DexNav, Party, Pocket and Map (below) | 64 | 1 |
+| `grid.png` | 256×256 | the scrolling background of DexNav, Party and Pocket (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
 | `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show | 206 | 4 |
 | `pocket_marks.png` | 120×32 | Pocket's pieces: the two hexagons (**blended over the grid**) and the arrows (below); the build adds the hexagons' copies 4 pixels right, which count here | 88 | 1 |
-| `map_art.png` | 256×192 | Map, its tab lit: the bars, the routes and the places' circles; transparent where the land and the grid show | 296 | 4 |
-| `map_land.png` | 256×192 | Map's land and sea, under `map_art.png`, **blended over the grid** (cells the art's opaque pixels cover are left out) | 200 | 4 |
+| `map_art.png` | 256×192 | Map, its tab lit: the bars, the routes and the places' circles; transparent where the land and the background show | 296* | 4 |
+| `map_land.png` | 256×192 | Map's land and sea, under `map_art.png`, **blended over `map_bg.png`** (cells the art's opaque pixels cover are left out) | 200* | 4 |
+| `map_bg.png` | 256×192 | Map's **still** background in place of the grid, under the land (below; cells the art's opaque pixels cover are left out) | 64* | 1 |
 | `map_marks.png` | 128×24 | Map's sprites: the Fly button (normal and in the fly mode), the player marker, the visited fills (below) | sprites | 1 |
 | `map_roamers.png` | 64×32 | Map's roamer icons: three silhouettes, the roamers' colours in the palette (below) | sprites | 8 entries |
 | `map_anchors.json` | | where each town map place is on your map (below; the editor's **Map anchors** moves them) | | |
@@ -52,7 +53,7 @@ over), `cgear_pages.py tiles` gives each and the two together. The blend's weigh
 
 The plan: **one palette of 16 colours per page** works for everything; more are allowed when a page needs them.
 
-- **Index 0 is transparent** (its colour is ignored): the layer below shows (the grid on DexNav, Party, Pocket and Map, the
+- **Index 0 is transparent** (its colour is ignored): the layer below shows (the grid on DexNav, Party and Pocket, the land and `map_bg.png` on Map, the
   background picture and the rings on Home, the next page's art under `loading.png`).
 - **13, 14, 15 are the theme's colours**, filled by the game from the bezel's colours as the player's skin and gender
   show it (Home's customize changes them at once): **13 the bezel's highlight** (its colour 1; the male default blue
@@ -88,6 +89,14 @@ different tiles after that, so flat areas, repeats and mirrored halves are cheap
 screen's 768 BG tiles leave each page after the bezel, the loading screen and the page's own text and icons (Home's
 are smallest: the rings and the background picture keep their own). Over a budget, the check gives the count and where
 the tiles past it first appear.
+
+**The Map page's budget is shared** (the * above): `map_art.png`, `map_land.png` and `map_bg.png` together have
+**580** tiles (the 620 before the page change's tiles, less the bezel's 40), and the game gives each the tiles it
+actually has. 296, 200 and 64 are only default shares: any split passes while the total fits, so thicker route lines,
+shadows on the map art or a more detailed land can take tiles the background doesn't use (the placeholder background is
+1 tile). The check prints each piece and the total (`Map together: 230 (map_art.png) + 108 (map_land.png) + 1
+(map_bg.png) = 339 of 580 tiles; 241 left`, 2026-12-03), says when a piece is past its default share, and refuses
+only a total over 580. The editor's C-Gear page shows the same line for each of the three.
 
 ## The pages
 
@@ -232,12 +241,23 @@ MCHN, the rods, the Exp. Share, the DexNav, the Town Map, the Xtransceiver, the 
 Rope or Honey is used as the bag uses it; medicine, berries, TMs, HMs, evolution stones and the like open the party
 screen to choose a Pokémon; anything else opens the bag with the cursor on it.
 
-**Map** (`map_art.png` over `map_land.png`; the sprites in `map_marks.png` and `map_roamers.png`)
+**Map** (`map_art.png` over `map_land.png` over `map_bg.png`; the sprites in `map_marks.png` and `map_roamers.png`)
 
 Unova as your map: your art (`map_art.png`: the bars, the route lines and every place's circle in its **unvisited**
-look) over the land and sea (`map_land.png`, blended over the grid as Party's frames are: 13/16 of the land plus all of
-the grid; where the art is opaque over a whole cell, the land's cell is left out when it packs, so the bars cost no land
-tiles), and over them the game's sprites, each at its place's **anchor** (`map_anchors.json`, below).
+look) over the land and sea (`map_land.png`), over the page's own **still background** (`map_bg.png`: Map has no
+scrolling grid), and over them the game's sprites, each at its place's **anchor** (`map_anchors.json`, below). Where
+the art is opaque over a whole cell, the land's and the background's cells are left out when they pack, so the bars cost
+them no tiles.
+
+The land is **blended over the background as a true mix**: 12/16 of the land plus 4/16 of the background
+(`MAP_LAND_EVA` and `MAP_LAND_EVB` in `src/paperwhite2/ov082/paperwhite2_cgear_pages.c`, the Map's own: Party's frames
+and Pocket's hexagons keep their 13/16 plus all of the grid, which on the Map, the land being the whole screen, made the
+page much lighter). To try another mix, change those two numbers (they should add to 16 for a true mix) and build; the
+editor's preview uses the same (`MAP_LAND_BLEND` in `tools/paperwhite2/cgear_import.py`). The DS keeps 5 bits a colour
+channel and rounds a mix down, so with dark colours a step apart a mix can hide a detail: with the placeholder's lines
+one step above its background, 12/4 shows neither them nor the land's own step over the background (the land's main
+colour (32, 40, 48) shows as (24, 32, 40)); lines a few steps brighter, or 14/4, show through
+(`c-gear-templates/screenshots/map_blend_*.png`).
 
 10-12. The status icons, sprites, as on Party.
 13. The map's area, y 24-167.
@@ -325,9 +345,23 @@ symmetric (mirrored quarters are stored once). (The first `C-Gear-Load.png` was 
 
 ## The other pieces
 
+### `map_bg.png`
+
+The Map page's lowest layer, 256×192, under the land (blended over it, so it shows through the land) and the art. It
+doesn't move. One palette (index 0 is the backdrop's colour, so draw every pixel; 13-15 the theme's). Draw it as you
+like (edge shadows like the bars', a vignette), within the Map's shared budget (above); import it in the editor as
+`C-Gear-Map-bg.png` or `map_bg.png` (`C-Gear-Map-bkg.png` is the land).
+
+The placeholder is the grid's background colour (index 8, (16, 24, 32)) with a faint **horizontal scanline every 2
+pixels** in the grid's fainter, minor lines' colour (index 7, (24, 32, 41), a step lighter than the background; the
+brighter major lines' is index 5, (49, 57, 65)), on each period's last row, no vertical lines: 1 tile, since the pattern
+repeats in every cell. `tools/paperwhite2/cgear_templates.py map-bg --period 4` writes it with a scanline every 4 pixels
+(`MAP_BG_SCANLINE_PERIOD` is the default; a period that divides 8 keeps it to 1 tile); it won't replace a drawn
+`map_bg.png` without `--force`.
+
 ### `grid.png`
 
-The lowest layer of DexNav, Party, Pocket and Map, seen wherever their art is transparent. It **scrolls** 1 pixel right and down
+The lowest layer of DexNav, Party and Pocket, seen wherever their art is transparent. It **scrolls** 1 pixel right and down
 every 4 frames and wraps, so it must **tile seamlessly** with a period that divides 256 (8, 16, 32, 64, 128 or 256)
 across and down. Keep it low in contrast under the icons.
 
@@ -373,7 +407,7 @@ counts and the arrows stay solid.
   12-14, 0 where it is clear). Put it on a layer of its own above your art as a guide.
 - `bezel_cells.png`: the bezel over the bars' rows, the cells your art shares with it outlined in red.
 
-`cgear_templates.py placeholders` writes the placeholders again: the grid and the game's colours, and a marks sheet only when it is missing (the pages' art, the slot, the loading screen and the marks are yours and stay).
+`cgear_templates.py placeholders` writes the placeholders again: the grid and the game's colours, and a marks sheet or `map_bg.png` only when it is missing (the pages' art, the slot, the loading screen and the marks are yours and stay).
 
 ## Exporting from Aseprite
 
@@ -389,14 +423,15 @@ counts and the arrows stay solid.
 
 **Graphics & Palettes → C-Gear** takes your working files as they are and writes the files here: drop a PNG on the
 page (or **Import PNG…**), and its name chooses the target (`C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket`, `-Map`,
-`-Map-bkg` (the land), `-Map-button` (the Fly button at its place, cut into `map_marks.png`), `-Loading`,
+`-Map-bkg` (the land), `-Map-bg` (the background, or `map_bg.png`), `-Map-button` (the Fly button at its place, cut into `map_marks.png`), `-Loading`,
 `dexnav_marks.png`, `pocket_marks.png`, `map_marks.png`, `roamers.png`, `grid.png`; the buttons `TrainerID.png`, `Follower.png`,
 `Settings.png`, and names with edit, wallpaper or help, save or power), which you can change. It does the steps by hand
 before: **Party**'s working file has the slot's hexagon at x 24-127, y 32-71, which becomes `party_slot.png` and is
 cleared from `party_art.png`; a **`pocket_marks.png` 160 wide** is cut to its left 120 (it says what it left out); a
 **button's icon** has its colours matched to the buttons' row. Then it runs the build's checks (above: the palettes'
 blocks, the tiles' budgets; and warns of opaque pixels where the README asks for clear ones) and shows the page as the
-touch screen will (over the grid or the rings, Party's slots blended, the bezel on top; a button normal and pressed in
+touch screen will (over the grid or the rings, Party's slots blended, the Map's land mixed over its background, the
+bezel on top; for the Map's art, land and background the shared budget's line; a button normal and pressed in
 the boy's and the girl's colours and on Home). **Apply** writes the files, **Undo** writes back what they were, and
 **Restore from the last commit** puts back the committed ones (a button: only its icon). `tools/paperwhite2/
 cgear_import.py check TARGET --png PNG` does the same on the command line.
@@ -407,5 +442,5 @@ The bezel's BG (top) holds the bezel, and on DexNav, Party and Pocket the icons 
 loading screen while the pages change (in the bezel's own cells the loading screen is on the art's BG, under the
 bezel). The art's BG holds your page art with the text drawn into it. Under them: Home's background picture and
 the rings with their vignette (one layer), the DexNav's cursor and
-the grid, Party's `party_slot.png` frames (blended) and the grid, Pocket's hexagons (blended) and the grid, or the Map's land (blended) and the grid; the Map's marks and roamer icons are sprites. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
+the grid, Party's `party_slot.png` frames (blended) and the grid, Pocket's hexagons (blended) and the grid, or the Map's land (blended) and its still background; the Map's marks and roamer icons are sprites. A BG cell (8×8) has one palette, so the game keeps its own colours in cells of their own: the method icons
 are 40 apart so that each has whole cells, and the chosen Pokémon's ball has cells of its own.

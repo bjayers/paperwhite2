@@ -160,3 +160,40 @@ test("a button's icon: colors matched to the buttons' palette, the nearest named
   writeFileSync(join(dir, "not.png"), "not a png");
   assert.ok(!check("button_edit", join(dir, "not.png"), join(dir, "out3")).ok);
 });
+
+test("the Map's background: its names choose it, it imports, and the art, land and background share the page's budget", () => {
+  const list = targets();
+  const guess = (file: string) => guessTarget(file, list)?.name ?? null;
+  assert.equal(guess("C-Gear-Map-bg.png"), "map_bg");
+  assert.equal(guess("map_bg.png"), "map_bg");
+  assert.equal(guess("C-Gear-Map-bkg.png"), "map_land");
+  assert.equal(guess("C-Gear-Map.png"), "map");
+  assert.deepEqual(list.find((t) => t.name === "map_bg")!.files, ["res/paperwhite2/cgear/map_bg.png"]);
+
+  const dir = scratch();
+  // Scanlines every 4 pixels: one tile; the total line names the three and the budget
+  const lines = join(dir, "C-Gear-Map-bg.png");
+  fixture(lines, 256, 192, "7 if y % 4 == 3 else 8");
+  let report = check("map_bg", lines, join(dir, "out"), "--preview", join(dir, "preview"));
+  assert.ok(report.ok, report.errors.join("; "));
+  assert.ok(report.checks.some((c) => /^map_bg\.png: 1 tiles \(64 by default/.test(c)), report.checks.join("; "));
+  assert.ok(report.checks.some((c) => /^Map together: \d+ \(map_art\.png\) \+ \d+ \(map_land\.png\) \+ 1 \(map_bg\.png\) = \d+ of 580 tiles/.test(c)),
+            report.checks.join("; "));
+  assert.deepEqual(report.files.map((f) => f.path), ["res/paperwhite2/cgear/map_bg.png"]);
+  assert.ok(report.previews.some((p) => p.caption === "The touch screen"));
+
+  // Past its default share (64) but within the page's total: it passes, saying so
+  const detailed = join(dir, "detailed.png");
+  fixture(detailed, 256, 192, "hash((x, y)) % 15 + 1 if y < 72 else 8");
+  report = check("map_bg", detailed, join(dir, "out2"));
+  assert.ok(report.ok, report.errors.join("; "));
+  assert.ok(report.checks.some((c) => /over its default 64/.test(c) && /fine while the total fits/.test(c)), report.checks.join("; "));
+
+  // Within its own limit but over the page's total with the art and the land: refused, nothing written
+  const noise = join(dir, "noise.png");
+  fixture(noise, 256, 192, "hash((x, y)) % 15 + 1 if y < 120 else 8");
+  report = check("map_bg", noise, join(dir, "out3"));
+  assert.ok(!report.ok);
+  assert.ok(report.errors.some((e) => /too many: the art, the land and the background share 580/.test(e)), report.errors.join("; "));
+  assert.equal(report.files.length, 0);
+});
