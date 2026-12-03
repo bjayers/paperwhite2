@@ -484,6 +484,42 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     **372 of 580**, the page ending at 412 (first 230 + 108 + 1 = 339).
   - **Size:** overlay 84 0x3ca0 (+0x40: the background's choice, the still drift and the Map's blend), ending at
     0x02225ee0, 0x120 under the slot's top; overlay 82 unchanged (0x3d60); the arena unchanged (0x3bc0).
+- **The Map's vignette, round buttons and the 4 pixel shift (2026-12-03, the user's decisions; as built, plugins.md,
+  C-Gear, "Map"):**
+  - **Vignette B at 8/8, built properly.** From the experiment (STATUS.md, 2026-12-03): Home's vignette blended over
+    the land as the page showed it. The land stays the user's file (`map_land.png`, `C-Gear-Map-bkg.png`) and the
+    scanlines theirs to replace (`map_bg.png`); the **build** mixes them into the bottom layer (`cgear_pages.py`'s
+    `map_bottom`, `MAP_LAND_MIX` 14/4: each channel in 5 bits, `min(31, (land * 14 + bg * 4) >> 4)`, as the DS's
+    blend; a transparent land pixel shows the background, the background's 0 the backdrop (16, 16, 16)). It goes in
+    the old background's piece (`CGEAR_ART_MAP_BG`, BG3), so the C is unchanged there; it matches `map_current.png`
+    pixel for pixel outside the sprites. Its one palette (BG row 1) has 1-12 free, since the page fills 13-15 with the
+    theme: over 12 colours the least used merge into their nearest, with a note (the user's land makes 4), and theme
+    colours in the land or background are refused (a mix fixed at build time can't follow the skin). Simplest
+    alternative had the mix not fitted: the user drawing the land with its scanlines baked; not needed.
+    The vignette is a file (`map_vignette.png`, `cgear_templates.py map-vignette` from 12.nscr over 08.png in 04.pal's
+    row 3, its 0 and 14 in 4) in the land's old piece, renamed `CGEAR_ART_MAP_VIGNETTE` (BG1, `LoadPanels`), so the
+    user may redraw it; the blend `MAP_VIGNETTE_EVA`/`EVB` 8/8 (renamed from `MAP_LAND_EVA`/`EVB`), the editor's
+    preview `MAP_VIGNETTE_BLEND`. Budget: 263 + 128 + 110 = **501 of 580** (default shares 296, 140, 144); member
+    version 11.
+  - **The 4 pixel shift.** The user moved `C-Gear-Map.png` and `C-Gear-Map-bkg.png` 4 pixels left (17:05 and 17:09):
+    the art is the last at dx -4 but 21 pixels on rows 24 and 167 (the bars' edges), the bars unchanged; the land
+    exactly, sea in its new right columns. `cgear_templates.py shift-anchors DX DY` moves every anchor by a line-wise
+    edit (the file's layout kept, clamped to the screen); all 85 by -4.
+  - **`map_marks.png` 128 by 48** (the user extended it 24, not 32): 128 by 24 still taken; 56 dropped (no sheet had
+    it). The user's sheet came as RGBA over the guide (`map_marks_guide.png`): every colour is the marks' palette's, so
+    it converted exactly; their fills (a white ring round 13, 14 at its edge), a 7 pixel marker tweak and a toggle
+    drawing in rows 24-47, now unused.
+  - **Round side buttons.** The Fly button is Home's: the 32 by 32 circle of 16.png (cell 69's second object) with a
+    16 by 16 icon at (8, 8), built by the packer as the marks' first frame (the second the Local/Regional toggle's,
+    packed but not shown: no Local mode), so OBJ VRAM is unchanged (5 marks frames, 3 roamers'). Its colours are
+    Home's: four palettes after the marks' (14.pal rows 0 and 1, 15.pal rows 0 and 1; icon colours in 13-15 moved to a
+    free entry, since `CGearArt_GetColours` fills 13-15 with the theme), loaded by the player's gender
+    (`getTrainerGender`) to OBJ rows 14 (normal) and 15 (pressed): free on Map (roamers 0-7, status icons 8-11, marks
+    12, fills 13). Pressed in the fly mode is the actor's palette offset (`ClActor_SetPalette(button, flyMode, TRUE)`),
+    which replaced the frame switch, so overlay 84 stayed 0x3ca0. Middle at (19, 70) (Home's Trainer Card's), the touch
+    a circle of radius 10 as Home's; the toggle's place (15, 96). The icons are `map_buttons.png` (32 by 16 in the
+    buttons' row 0), imported in the editor as Home's are; the placeholder Fly icon is the wing of the user's old
+    button.
 - **The review of 2026-12-01 (the user's list; as built, plugins.md, C-Gear, "The review of 2026-12-01"):** decided
   and why:
   - **Status icons at 79, 112, 145:** the user's spacing. As BG tiles (DexNav, Pocket, the loading screen) the first's

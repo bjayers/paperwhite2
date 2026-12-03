@@ -2097,26 +2097,34 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       `c-gear-templates/screenshots/pocket_*.png`.
   - **Map** (2026-12-01 its art; the page 2026-12-02, `CGEAR_PAGE_MAP`, the first tab;
     `src/paperwhite2/ov084/paperwhite2_cgear_map.c`; design/cgear.md, "The Map page"): the user's map, `map_art.png` on
-    the art's BG over `map_land.png` on BG1 (`CGearPages_LoadPanels` with the whole piece, its colours in rows 8-11 sent
-    when it shows) over the page's **still background**, `map_bg.png` on BG3 in the grid's place (2026-12-03: Map has
-    no grid; `CGEAR_ART_MAP_BG`, not scrolled), the land blended over it (`MAP_LAND_EVA` 14 + `MAP_LAND_EVB` 4
-    sixteenths, the Map's own, the user's choice of 2026-12-03; Party's and Pocket's stay 13 + 16), and the page's sprites (the Pokémon icons' 32 by 32 cell,
-    each picture at its frame's top left: the cell puts its OBJ 16 pixels left of and above the actor, measured):
-    - **`map_marks.png` is 128 by 56** (2026-12-03): rows 24-55 are reserved for a Local/Regional map toggle (two
-      states of 32 by 24 at (0, 24) and (32, 24)), not packed or read yet; a 128 by 24 sheet is still taken with them
-      empty (`cgear_pages.py`'s `SPRITE_OLD_HEIGHTS`), and the editor's import makes it 56 high.
+    the art's BG over Home's vignette, `map_vignette.png` on BG1 (`CGEAR_ART_MAP_VIGNETTE`, `CGearPages_LoadPanels` with
+    the whole piece, its colours in rows 8-11 sent when it shows), blended at `MAP_VIGNETTE_EVA` 8 + `MAP_VIGNETTE_EVB` 8
+    sixteenths over the page's **still bottom layer** on BG3 in the grid's place (`CGEAR_ART_MAP_BG`, not scrolled; Map
+    has no grid): `map_land.png` mixed over `map_bg.png` (the scanlines) by the build, 14/16 + 4/16 in 5 bits as the DS
+    blended them before (`cgear_pages.py`'s `map_bottom`, `MAP_LAND_MIX`; one palette of at most 12 colours, no theme
+    colours) — version B of the vignette experiment, the user's pick of 2026-12-03; Party's and Pocket's blends stay
+    13 + 16. And the page's sprites (the Pokémon icons' 32 by 32 cell, each picture at its frame's top left: the cell
+    puts its OBJ 16 pixels left of and above the actor, measured):
+    - **`map_marks.png` is 128 by 48** (2026-12-03, the user's sheet): the marker and the fills are read; the old Fly
+      button's places and rows 24-47 (the user's first Local/Regional toggle) are unused; a 128 by 24 sheet is still
+      taken (`cgear_pages.py`'s `SPRITE_OLD_HEIGHTS`), and the editor's import makes it 48 high.
     - **The player marker** (the town map's, recoloured to the theme's 13-15 in `map_marks.png`) with its point on the
       anchor of the town map's place for the player's zone (`TownMap_GetMapZone`: indoors their town's), bobbing.
     - **The roamers' icons** (`map_roamers.png`, the user's: their trio's silhouette, index 1 in each roamer's colour;
       OBJ rows 0-7, one a roamer, made by the build) on their routes (`Roamers_GetSave`'s slots, `ROAMER_STATE_ROAMING`
       only).
-    - **Visited fills** (placeholders) on each place the player can fly to that is shown and arrived at
+    - **Visited fills** (the user's, 2026-12-03) on each place the player can fly to that is shown and arrived at
       (`TownMap_CheckFlag` of its flags; Black City or White Forest by `PaperWhite2_IsPlaceBlack2`), a big one on the
       towns' circles and a small one on the PWT's, Pokéstar Studios', Join Avenue's, Victory Road's and the Unity
       Tower's, in an OBJ row of their own (13; the marks' is 12).
-    - **The Fly button** (the user's, at (0, 83) over the bezel) where Fly can be used and a party Pokémon can use it
-      (`CalcPlayerActionPossibilities`, `PaperWhite2_FieldMoves_FindFlyUser`: the HM in the bag and a Pokémon that knows
-      or can learn Fly). Touched, the **fly mode**: its second look, the roamers hidden, the fills pulsing
+    - **The Fly button**, a round side button like Home's since 2026-12-03 (Home's circle with `map_buttons.png`'s
+      16 by 16 icon, packed by the build as the marks' first frame with four palettes after the marks', the boy's and
+      the girl's rows 0 and 1 of 14.pal and 15.pal, loaded by the player's gender to OBJ rows 14 and 15), its middle at
+      Home's Trainer Card's (19, 70), over the bezel, its touch area the circle (radius 10), where Fly can be used and
+      a party Pokémon can use it (`CalcPlayerActionPossibilities`, `PaperWhite2_FieldMoves_FindFlyUser`: the HM in the
+      bag and a Pokémon that knows or can learn Fly). The second round button's frame (the Local/Regional toggle, at
+      the Follower's (15, 96)) is packed but not shown. Touched, the **fly mode**: the button pressed (its pressed row,
+      `ClActor_SetPalette`), the roamers hidden, the fills pulsing
       (`BlendColors` towards the theme's highlight); a touch of a visited place asks the host for
       `CGEAR_REQUEST_FLY` with its zone, and the host's event check flies with the party's Fly event
       (`CGearMap_CreateFlyEvent`: `CreateHMEvent(HM_EVENT_FLY)`, the record of flights; refused, the refused sound, if
@@ -2124,6 +2132,20 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     - Everything is read again every 30 updates (a zone change, a roamer's move, the bag, the party). The anchors and
       the places' flags are one piece of the art member (`CGEAR_ART_MAP_PLACES`, `cgear_pages.py`'s `places_blob`,
       from `map_anchors.json` and `res/town_map/`), the sprites two (`CGEAR_ART_MAP_MARKS`, `_ROAMERS`, as OBJ frames).
+      When the map's art moves, `cgear_templates.py shift-anchors DX DY` moves every anchor (2026-12-03: the user's map
+      and land 4 pixels left, all 85 by -4).
+    - **Vignette B, the round buttons and the 4 pixel shift (2026-12-03, design/cgear.md, "The Map page"):** Map
+      together 263 (art) + 128 (vignette) + 110 (the land over the background, 4 colours) = **501 of 580** (default
+      shares 296, 140 and 144); member version 11. The build's bottom layer matches `map_current.png` to the pixel
+      outside the sprites (25659 of 25659). The user's shifted art is the last at dx -4 but 21 pixels on rows 24 and
+      167 beside the bars, the bars unchanged; the land exactly. The editor's Map targets are relabelled (land, the
+      bottom layer; background, the scanlines; vignette) and the Fly icon is imported as Home's are. Overlay 84 0x3ca0
+      (end 0x02225ee0) and 82 0x3d60, the arena 0x3bc0: all unchanged (the round button's palette switch is shorter
+      than the frame switch it replaces). **Proof (py-desmume, booted fresh, a copy of the save):** `map_b88.png`,
+      `map_fills.png` (the HM in the bag: the button, the visited fills), `map_fly_round.png` (pressed, the fills
+      pulsing; `_0` its first frame), flown to Virbank City (zone 448, `map_fly_round_landed.png`); Home to Map and back
+      frame by frame, 0 status bar and 0 bezel pixels changed; the editor's preview the same as the game's page outside
+      the sprites (`editor_map_targets.png`, `editor_map_fly_icon.png`).
     - **Where:** overlay 84 with Pocket (82 had 0x640 under the slot's top, the page is 0x840): the pages from
       `CGEAR_PAGE_POCKET` on are overlay 84's (`field_subscreen.c`), whose host copy dispatches Pocket and Map. The see-
       through prototype is gone (the Map's land has the blend). Overlays 79 0x43c0, 82 0x3d60, 84 0x3c60, the arena

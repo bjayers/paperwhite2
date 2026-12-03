@@ -2,6 +2,40 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-03: C-Gear Map: vignette B at 8/8, the map 4 pixels left, map_marks.png 128 by 48, a round Fly button (ROM session)
+
+**Vignette B, built** (README, Map; design/cgear.md, "The Map's vignette, round buttons and the 4 pixel shift";
+plugins.md, C-Gear, "Map"): the build mixes `map_land.png` over `map_bg.png` at 14/4 in 5 bits (`cgear_pages.py`'s
+`map_bottom`, `MAP_LAND_MIX`) into the bottom layer (`CGEAR_ART_MAP_BG`, BG3; one palette, at most 12 colours, the
+least used merged past that with a note; theme colours refused), and Home's vignette, `map_vignette.png`
+(`cgear_templates.py map-vignette`), is on BG1 (`CGEAR_ART_MAP_VIGNETTE`) blended over it at `MAP_VIGNETTE_EVA`/`EVB`
+8/8. The bottom layer matches `map_current.png` pixel for pixel outside the sprites; the editor's preview matches the
+game's page outside the sprites. **501 of 580** (263 art + 128 vignette + 110 bottom layer, 4 colours). Member version 11.
+
+**The 4 pixel shift:** the user's `C-Gear-Map.png` (17:05) is the last at dx -4 but 21 pixels on rows 24 and 167
+beside the bars, the bars unchanged; `C-Gear-Map-bkg.png` (17:09) is the last at dx -4 exactly. Both installed;
+`cgear_templates.py shift-anchors DX DY` (new) moved all 85 anchors by -4.
+
+**map_marks.png 128 by 48:** the user's sheet came as `map_marks_guide.png` (RGBA, 128 by 48), converted to the marks'
+palette (every colour matched): their visited fills (a white ring round the theme's 13), a 7 pixel marker tweak, a
+toggle drawing in rows 24-47 (unused). 128 by 24 still taken, 56 dropped. The fills' middles are 13, so only their
+rings seem to pulse in the fly mode.
+
+**Round Fly button:** Home's circle with `map_buttons.png`'s icon (placeholder: the wing of the old button; the
+editor's **Side buttons → Map's Fly button** imports one), middle (19, 70), touch radius 10, pressed in the fly mode
+(Home's pressed row, OBJ rows 14 and 15 by gender). A Local/Regional button's frame is packed (Follower's (15, 96))
+but not shown. The old button's places in `map_marks.png` are unused. Overlay 84 0x3ca0 (end 0x02225ee0), 82 0x3d60,
+the arena 0x3bc0, all unchanged; DSi verify ok; no compiler warnings.
+
+**Proof** (py-desmume, booted fresh, a copy of the save; `c-gear-templates/screenshots/`): `map_b88.png`,
+`map_fills.png`, `map_fly_round.png` (pressed, fills pulsing; `_0.png`), flown to Virbank City (zone 448,
+`map_fly_round_landed.png`); Home to Map (60 frames) and Map to Home (80) frame by frame: 0 status bar and 0 bezel
+pixels changed. Editor: `npm test` 302, typecheck, vite build; Playwright on a scratch copy (port 7437, stopped by
+PID, removed): `editor_map_targets.png`, `editor_map_fly_icon.png`.
+
+**Next:** the user draws the Fly icon (16 by 16, `C-Gear-Map-fly.png`, Home's buttons' colours) and, if wanted, their own
+vignette or scanlines; saves marks sheets as indexed PNGs (the editor refuses RGBA).
+
 ## 2026-12-03: C-Gear: map_marks.png's reserved toggle rows, and the Map vignette experiment (ROM session)
 
 **map_marks.png 128 by 56** (README, `map_marks.png`; plugins.md, C-Gear, "Map"): the user will extend the sheet down
