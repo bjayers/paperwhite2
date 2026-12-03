@@ -161,60 +161,95 @@ test("a button's icon: colors matched to the buttons' palette, the nearest named
   assert.ok(!check("button_edit", join(dir, "not.png"), join(dir, "out3")).ok);
 });
 
-test("the Map's background: its names choose it, it imports, and the art, land and background share the page's budget", () => {
+test("the Map's land, background and vignette: their names choose them, the land is mixed over the background into the bottom layer, and the art, vignette and bottom layer share the page's budget", () => {
   const list = targets();
   const guess = (file: string) => guessTarget(file, list)?.name ?? null;
   assert.equal(guess("C-Gear-Map-bg.png"), "map_bg");
   assert.equal(guess("map_bg.png"), "map_bg");
   assert.equal(guess("C-Gear-Map-bkg.png"), "map_land");
+  assert.equal(guess("C-Gear-Map-vignette.png"), "map_vignette");
+  assert.equal(guess("map_vignette.png"), "map_vignette");
   assert.equal(guess("C-Gear-Map.png"), "map");
-  assert.deepEqual(list.find((t) => t.name === "map_bg")!.files, ["res/paperwhite2/cgear/map_bg.png"]);
+  assert.deepEqual(list.find((t) => t.name === "map_vignette")!.files, ["res/paperwhite2/cgear/map_vignette.png"]);
+  assert.ok(!list.some((t) => t.name === "map_button"), "the old Fly button's cut is gone");
 
   const dir = scratch();
-  // Scanlines every 4 pixels: one tile; the total line names the three and the budget
+  // Scanlines every 4 pixels: the bottom layer's line and the total line name the three and the budget
   const lines = join(dir, "C-Gear-Map-bg.png");
   fixture(lines, 256, 192, "7 if y % 4 == 3 else 8");
   let report = check("map_bg", lines, join(dir, "out"), "--preview", join(dir, "preview"));
   assert.ok(report.ok, report.errors.join("; "));
-  assert.ok(report.checks.some((c) => /^map_bg\.png: 1 tiles \(64 by default/.test(c)), report.checks.join("; "));
-  assert.ok(report.checks.some((c) => /^Map together: \d+ \(map_art\.png\) \+ \d+ \(map_land\.png\) \+ 1 \(map_bg\.png\) = \d+ of 580 tiles/.test(c)),
+  assert.ok(report.checks.some((c) => /^The bottom layer \(map_land\.png mixed over map_bg\.png\): \d+ tiles, \d+ of 12 colours/.test(c)),
+            report.checks.join("; "));
+  assert.ok(report.checks.some((c) => /^Map together: \d+ \(map_art\.png\) \+ \d+ \(map_vignette\.png\) \+ \d+ \(map_land\.png over map_bg\.png\) = \d+ of 580 tiles/.test(c)),
             report.checks.join("; "));
   assert.deepEqual(report.files.map((f) => f.path), ["res/paperwhite2/cgear/map_bg.png"]);
   assert.ok(report.previews.some((p) => p.caption === "The touch screen"));
 
-  // Past its default share (64) but within the page's total: it passes, saying so
-  const detailed = join(dir, "detailed.png");
-  fixture(detailed, 256, 192, "hash((x, y)) % 15 + 1 if y < 72 else 8");
-  report = check("map_bg", detailed, join(dir, "out2"));
+  // More colours than the bottom layer's 12: the least used merge into their nearest, said in the notes
+  const many = join(dir, "many.png");
+  fixture(many, 256, 192, "(x // 16) % 12 + 1", "[(0, 0, 0)] + [(i * 20 % 256, i * 67 % 256, i * 131 % 256) for i in range(1, 16)]");
+  report = check("map_bg", many, join(dir, "out2"));
   assert.ok(report.ok, report.errors.join("; "));
-  assert.ok(report.checks.some((c) => /over its default 64/.test(c) && /fine while the total fits/.test(c)), report.checks.join("; "));
+  assert.ok(report.notes.some((n) => /12 at most: the least used merged into their nearest/.test(n)), report.notes.join("; "));
 
-  // Within its own limit but over the page's total with the art and the land: refused, nothing written
-  const noise = join(dir, "noise.png");
-  fixture(noise, 256, 192, "hash((x, y)) % 15 + 1 if y < 120 else 8");
-  report = check("map_bg", noise, join(dir, "out3"));
+  // The theme's colours can't be mixed when it builds: refused
+  const theme = join(dir, "theme.png");
+  fixture(theme, 256, 192, "13 if x < 8 else 8");
+  report = check("map_bg", theme, join(dir, "out3"));
   assert.ok(!report.ok);
-  assert.ok(report.errors.some((e) => /too many: the art, the land and the background share 580/.test(e)), report.errors.join("; "));
+  assert.ok(report.errors.some((e) => /theme's colours 13-15/.test(e)), report.errors.join("; "));
+
+  // A background as detailed as noise: over the page's total with the art and the vignette, refused, nothing written
+  const noise = join(dir, "noise.png");
+  fixture(noise, 256, 192, "hash((x, y)) % 12 + 1");
+  report = check("map_bg", noise, join(dir, "out4"));
+  assert.ok(!report.ok);
+  assert.ok(report.errors.some((e) => /map_land\.png over map_bg\.png: \d+ different tiles, 580 at most/.test(e)), report.errors.join("; "));
   assert.equal(report.files.length, 0);
 });
 
-test("map_marks.png: 128 by 56 with the toggle's reserved rows; the first layout's 128 by 24 is made 56 with them empty", () => {
+test("map_marks.png: 128 by 48; the first layout's 128 by 24 is made 48 with rows 24-47 empty", () => {
   const list = targets();
   const marks = list.find((t) => t.name === "map_marks")!;
-  assert.ok(sizeFits(marks, [128, 56]) && sizeFits(marks, [128, 24]) && !sizeFits(marks, [128, 40]));
+  assert.ok(sizeFits(marks, [128, 48]) && sizeFits(marks, [128, 24]) && !sizeFits(marks, [128, 56]));
   const dir = scratch();
-  // The first layout: taken, and written 56 high with rows 24-55 empty
   const short = join(dir, "map_marks.png");
   fixture(short, 128, 24, "3 if x < 8 else 0");
   let report = check("map_marks", short, join(dir, "out"));
   assert.ok(report.ok, report.errors.join("; "));
-  assert.match(report.steps[0], /Made 56 high: rows 24-55 .* left empty/);
-  const out = inspect(report.files[0].file, [0, 24, 128, 32]);
-  assert.deepEqual([out.w, out.h, out.inside], [128, 56, [0]]);
-  // The new layout, drawn in the reserved rows: taken as it is (the game doesn't read them yet)
+  assert.match(report.steps[0], /Made 48 high: rows 24-47 \(unused\) left empty/);
+  const out = inspect(report.files[0].file, [0, 24, 128, 24]);
+  assert.deepEqual([out.w, out.h, out.inside], [128, 48, [0]]);
+  // The user's layout, drawn in rows 24-47: taken as it is (the game doesn't read them)
   const tall = join(dir, "tall.png");
-  fixture(tall, 128, 56, "3 if y >= 24 and x < 64 else 0");
+  fixture(tall, 128, 48, "3 if y >= 24 and x < 64 else 0");
   report = check("map_marks", tall, join(dir, "out2"));
   assert.ok(report.ok, report.errors.join("; "));
   assert.equal(report.steps.length, 0);
+});
+
+test("a Map round button's icon: matched to the buttons' palette, written into map_buttons.png at its place, previewed on the Map", () => {
+  const list = targets();
+  const guess = (file: string) => guessTarget(file, list)?.name ?? null;
+  assert.equal(guess("C-Gear-Map-fly.png"), "map_button_fly");
+  assert.equal(guess("fly.png"), "map_button_fly");
+  assert.equal(guess("map-toggle.png"), "map_button_toggle");
+  const fly = list.find((t) => t.name === "map_button_fly")!;
+  assert.equal(fly.group, "button");
+  assert.deepEqual(fly.files, ["res/paperwhite2/cgear/map_buttons.png"]);
+
+  const dir = scratch();
+  const icon = join(dir, "fly.png");
+  fixture(icon, 16, 16, "3 if abs(x - 7) + abs(y - 7) < 5 else 0", "[(0, 0, 0), (41, 197, 246), (16, 139, 180), (0, 82, 115)]");
+  const report = check("map_button_toggle", icon, join(dir, "out"), "--preview", join(dir, "preview"));
+  assert.ok(report.ok, report.errors.join("; "));
+  assert.deepEqual(report.files.map((f) => f.path), ["res/paperwhite2/cgear/map_buttons.png"]);
+  assert.deepEqual(report.previews.map((p) => p.caption), ["Boy", "Boy, pressed", "Girl", "Girl, pressed", "On the Map page (the boy's colors)"]);
+  // The toggle's icon at (16, 0); the Fly icon's place keeps res/'s
+  const out = inspect(report.files[0].file, [16, 0, 16, 16]);
+  assert.deepEqual([out.w, out.h, out.inside], [32, 16, [0, 3]]);
+  const wrong = join(dir, "wrong.png");
+  fixture(wrong, 32, 32, "0");
+  assert.ok(!check("map_button_fly", wrong, join(dir, "out2")).ok);
 });

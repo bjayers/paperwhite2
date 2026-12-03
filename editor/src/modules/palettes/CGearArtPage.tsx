@@ -1,7 +1,7 @@
 // The C-Gear page: the user's C-Gear art imported as it comes from Aseprite. Each target (tools/paperwhite2/
 // cgear_import.py targets) is a page's working file (C-Gear-Home.png ... C-Gear-Loading.png, Party's with its slot's
-// hexagon), a marks sheet, the grid, or one of Home's six side buttons' 16 by 16 icons. A dropped or chosen PNG picks
-// its target by its file name (shared/cgearArt.ts), the tool does the mechanical steps (Party's slot cut out, the marks
+// hexagon), a marks sheet, the grid, or a side button's 16 by 16 icon (Home's six, the Map's two). A dropped or chosen
+// PNG picks its target by its file name (shared/cgearArt.ts), the tool does the mechanical steps (Party's slot cut out, the marks
 // cropped, an icon's colors matched to the buttons' palette) and the build's checks, and shows the result as the touch
 // screen will; Apply writes the files, Undo writes back what they were, and Restore puts back the last commit's. The
 // Map page's anchors have a tool of their own (CGearMapAnchors.tsx).
@@ -28,7 +28,7 @@ interface Applied {
 const GROUPS: { group: CGearArtTarget["group"]; title: string }[] = [
   { group: "page", title: "Pages" },
   { group: "piece", title: "Pieces" },
-  { group: "button", title: "Home's side buttons" },
+  { group: "button", title: "Side buttons (Home's and the Map's)" },
 ];
 
 async function toBase64(file: File): Promise<string> {

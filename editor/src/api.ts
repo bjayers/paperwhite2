@@ -522,7 +522,7 @@ export const api = {
   /** Converts a PNG or .cgb into a C-Gear picture and adds it; the tool's report. */
   cgearPictureImport: (name: string, file: string, data: string) =>
     request<{ message: string }>("POST", "/api/cgear-pictures/import", { name, file, data }),
-  /** The C-Gear's import targets: page art, pieces and Home's side buttons (cgear_import.py). */
+  /** The C-Gear's import targets: page art, pieces and the side buttons, Home's and the Map's (cgear_import.py). */
   cgearArtTargets: () => request<CGearArtTarget[]>("GET", "/api/cgear-art/targets"),
   /** A PNG checked as a C-Gear target (without data, the files as they are); with write, its files written. */
   cgearArtCheck: (target: string, data?: string, write = false) =>

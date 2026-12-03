@@ -130,8 +130,9 @@ the PNG. A ground marker's top is toward the north, as the player sees it.
 
 The C-Gear's art as the user draws it (`src/modules/palettes/CGearArtPage.tsx`, `tools/paperwhite2/cgear_import.py`,
 `res/paperwhite2/cgear/README.md`), one target at a time, listed in three groups: **Pages** (Home, DexNav, Party, Pocket,
-Map, Loading), **Pieces** (the DexNav's and Pocket's marks, the pages' grid) and **Home's side buttons** (Edit, Toggle
-wallpaper, Options, Trainer Card, Follower, Save). Drop a PNG anywhere on the page, or **Import PNG…**: its file name
+Map, Loading), **Pieces** (the DexNav's and Pocket's marks, the pages' grid) and **Side buttons** (Home's Edit, Toggle
+wallpaper, Options, Trainer Card, Follower and Save, and the Map's round Fly button and its reserved Local/Regional
+one). Drop a PNG anywhere on the page, or **Import PNG…**: its file name
 chooses the target (`C-Gear-Party.png`, `pocket_marks.png`, `TrainerID.png`, `Settings.png`...; `shared/cgearArt.ts`
 from the tool's hints, else its size where only one target has it), and the **Target** chooser changes it. Then, in
 boxed sections:
@@ -150,18 +151,23 @@ boxed sections:
   colours (the pressed look is the same icon in the pressed row) and on Home.
 - **History**: **Undo** writes back the files as they were before this session's last Apply or Restore (the server
   returns their bytes with each write and takes back only the target's files); **Restore from the last commit** puts
-  back the committed files (a button: only its icon, from the last commit's `16.png`, so the other buttons stay).
+  back the committed files (a button: only its icon, from the last commit's `16.png` or `map_buttons.png`, so the
+  other buttons stay).
 
 The server's `GET /api/cgear-art/targets`, `POST /api/cgear-art/check` and `POST /api/cgear-art/restore` run the
 tool with its `--out` folder in a scratch directory and write through the project, never the tool itself.
 `tests/cgear-art.test.ts` checks the file names, the cut-out, the crop, the checks and an icon's colours on fixtures.
 
-The Map page's targets: **Map land** (`C-Gear-Map-bkg.png` → `map_land.png`), **Map background** (`C-Gear-Map-bg.png`
-or `map_bg.png` → `map_bg.png`, the page's still background in place of the grid), **Map's Fly button**
-(`C-Gear-Map-button.png`, the button drawn at its place, normal and in the fly mode: cut into `map_marks.png`'s first 64
-by 24), **Map marks** and **Map roamers** (`roamers.png` → `map_roamers.png`, checked for the roamers' colour entries); a
-Map target previews the page with its land mixed over the background (the game's 12/16 + 4/16) and the button. The
-art, the land and the background share the page's 580 tiles in any split: their checks end with the total
+The Map page's targets: **Map land (bottom layer)** (`C-Gear-Map-bkg.png` → `map_land.png`), **Map background
+(scanlines, under the land)** (`C-Gear-Map-bg.png` or `map_bg.png` → `map_bg.png`), **Map vignette (blended over the
+land)** (`C-Gear-Map-vignette.png` or `map_vignette.png` → `map_vignette.png`, Home's by default), **Map marks**
+(128×48, or the first 128×24) and **Map roamers** (`roamers.png` → `map_roamers.png`, checked for the roamers' colour
+entries); the round buttons' icons are side buttons: **Map's Fly button** (`C-Gear-Map-fly.png`, `fly.png`) and
+**Map's Local/Regional button (reserved)**, each 16×16 matched to the buttons' palette as Home's are and written into
+`map_buttons.png`, previewed normal and pressed for the boy and the girl and on the Map. A Map target previews the page
+as the game builds it: the land mixed over the background (14/16 + 4/16, the build's bottom layer), the vignette
+blended over it (8/16 + 8/16), the art, the Fly button. The art, the vignette and the bottom layer share the page's 580
+tiles in any split: their checks give the bottom layer's tiles and colours (at most 12) and end with the total
 (`Map together: … of 580 tiles`), and only a total over it is refused.
 
 **Map anchors** (the list's last group; `src/modules/palettes/CGearMapAnchors.tsx`, `shared/mapAnchors.ts`): where each
