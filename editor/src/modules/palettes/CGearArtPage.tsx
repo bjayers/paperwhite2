@@ -3,12 +3,14 @@
 // hexagon), a marks sheet, the grid, or one of Home's six side buttons' 16 by 16 icons. A dropped or chosen PNG picks
 // its target by its file name (shared/cgearArt.ts), the tool does the mechanical steps (Party's slot cut out, the marks
 // cropped, an icon's colors matched to the buttons' palette) and the build's checks, and shows the result as the touch
-// screen will; Apply writes the files, Undo writes back what they were, and Restore puts back the last commit's.
+// screen will; Apply writes the files, Undo writes back what they were, and Restore puts back the last commit's. The
+// Map page's anchors have a tool of their own (CGearMapAnchors.tsx).
 
 import { useCallback, useEffect, useState, type DragEvent } from "react";
 import { api } from "../../api.ts";
 import type { CGearArtCheck, CGearArtTarget } from "../../../shared/api.ts";
 import { guessTarget, sizeFits, sizesText } from "../../../shared/cgearArt.ts";
+import { CGearMapAnchors } from "./CGearMapAnchors.tsx";
 
 interface Chosen {
   file: string;
@@ -55,6 +57,8 @@ export function CGearArtPage() {
   const [zoom, setZoom] = useState(2);
   const [history, setHistory] = useState<Applied[]>([]);
   const [dragging, setDragging] = useState(false);
+  // The Map page's anchors tool shown in place of a target
+  const [anchorsOpen, setAnchorsOpen] = useState(false);
 
   useEffect(() => {
     api.cgearArtTargets().then((list) => {
@@ -117,6 +121,7 @@ export function CGearArtPage() {
 
   const pick = (next: string) => {
     if (chosen && !confirm("Leave the imported PNG without applying it?")) return;
+    setAnchorsOpen(false);
     setChosen(null);
     setResult(null);
     setGuessed(null);
@@ -171,6 +176,7 @@ export function CGearArtPage() {
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
+    if (anchorsOpen) return;
     const file = e.dataTransfer.files?.[0];
     if (file) choose(file);
   };
@@ -209,16 +215,32 @@ export function CGearArtPage() {
             <div key={group}>
               <div className="cgart-group muted">{title}</div>
               {targets.filter((t) => t.group === group).map((t) => (
-                <button key={t.name} className={`pal-item art-target${t.name === name ? " selected" : ""}`} onClick={() => pick(t.name)}>
+                <button key={t.name} className={`pal-item art-target${t.name === name && !anchorsOpen ? " selected" : ""}`} onClick={() => pick(t.name)}>
                   {t.title}<span className="muted"> · {sizesText(t)}</span>
                 </button>
               ))}
             </div>
           ))}
+          <div>
+            <div className="cgart-group muted">Map page</div>
+            <button className={`pal-item art-target${anchorsOpen ? " selected" : ""}`}
+                    onClick={() => { if (!chosen || confirm("Leave the imported PNG without applying it?")) { setChosen(null); setResult(null); setAnchorsOpen(true); } }}>
+              Map anchors<span className="muted"> · map_anchors.json</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {target && (
+      {anchorsOpen && (
+        <div className="pal-main">
+          <header className="pal-header">
+            <h2>C-Gear: Map anchors</h2>
+          </header>
+          <CGearMapAnchors />
+        </div>
+      )}
+
+      {target && !anchorsOpen && (
         <div className="pal-main">
           <header className="pal-header">
             <h2>C-Gear: {target.title}</h2>

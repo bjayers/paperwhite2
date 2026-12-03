@@ -61,7 +61,15 @@ TARGETS = [
      "The Pocket page, its tab lit, with the pockets' buttons; the hexagons and the grid show where it is "
      "transparent."),
     ("map", "Map", "page", [(256, 192)], ["map_art.png"], ["c-gear-map", "map_art", "map"],
-     "The Map page, its tab lit; the grid shows where it is transparent."),
+     "The Map page, its tab lit, with the map's routes and circles; the land (map_land.png) and the grid show where "
+     "it is transparent."),
+    ("map_land", "Map land", "page", [(256, 192)], ["map_land.png"], ["c-gear-map-bkg", "map_land", "map-land"],
+     "The Map page's land and sea, under the map's art and blended over the grid; the cells the art's opaque bars "
+     "cover are left out when it packs."),
+    ("map_button", "Map's Fly button", "page", [(256, 192)], ["map_marks.png"],
+     ["c-gear-map-button", "map-button", "map_button"],
+     "The Fly button drawn at its place on the screen, normal at x 0-31 and in the fly mode at x 32-63, y 83-106: "
+     "both are cut into map_marks.png's first 64 by 24 (the sheet takes this file's palette)."),
     ("loading", "Loading", "page", [(256, 192)], ["loading.png"], ["c-gear-loading", "c-gear-load", "loading"],
      "Shown over the next page's art while the pages change; keep it transparent over the status bar."),
     ("dexnav_marks", "DexNav marks", "piece", [(64, 32)], ["dexnav_marks.png"], ["dexnav_marks", "dexnav-marks"],
@@ -71,7 +79,17 @@ TARGETS = [
      "Pocket's two hexagons and arrows; a sheet 160 wide is cut to its left 120 (the game's)."),
     ("grid", "Pages' grid", "piece", [(256, 256)], ["grid.png"], ["grid"],
      "The scrolling background of DexNav, Party, Pocket and Map; it must repeat with a period that divides 256."),
+    ("map_marks", "Map marks", "piece", [(128, 24)], ["map_marks.png"], ["map_marks", "map-marks"],
+     "The Map page's sprites: the Fly button and its fly mode look, the player marker and the visited fills."),
+    ("map_roamers", "Map roamers", "piece", [(64, 32)], ["map_roamers.png"], ["roamers", "map_roamers", "map-roamers"],
+     "The roamers' three silhouettes in index 1 (bird, beast, force of nature) and their colours in the palette's "
+     "2-7; indices 8-15 are free for outlines and shading every roamer shares."),
 ]
+# The Fly button in the user's working file (C-Gear-Map-button.png): normal and in the fly mode side by side at its
+# place on the screen, cut into map_marks.png's (0, 0)
+MAP_BUTTON = (0, 83, 64, 24)
+# The Map page's targets: the art over the land (blended) over the grid, the Fly button at its place
+MAP_TARGETS = ("map", "map_land", "map_button")
 BUTTON_TARGETS = [(f"button_{name}", title, place) for name, title, place, _, _ in cgear_sprites.BUTTONS]
 BUTTON_HINTS = {"edit": ["edit"], "wallpaper": ["wallpaper", "help", "picture"], "save": ["save", "power"],
                 "trainer_card": ["trainerid", "trainer_card", "trainer-card", "trainercard"],
@@ -79,7 +97,7 @@ BUTTON_HINTS = {"edit": ["edit"], "wallpaper": ["wallpaper", "help", "picture"],
 
 
 def piece_of(file):
-    return next(p for p in cgear_pages.ALL_PIECES if p[0] == file)
+    return next(p for p in cgear_pages.ALL_PIECES + cgear_pages.SPRITES if p[0] == file)
 
 
 def targets():
@@ -163,6 +181,18 @@ def page_preview(target, pieces, sheet=None):
         return pieces[file] if file in pieces else read(ART / file)
 
     canvas = Canvas(256, 192)
+    if target in MAP_TARGETS:
+        canvas.draw(*get("grid.png"))
+        width, height, pixels, colors = get("map_land.png")
+        canvas.draw(width, height, cgear_pages.map_land_packed(pixels, ART / "map_art.png"), colors, blend=(13, 16))
+        canvas.draw(*get("map_art.png"))
+        width, height, pixels, colors = get("map_marks.png")
+        button = [pixels[y * width + x] for y in range(24) for x in range(32)]
+        canvas.draw(32, 24, button, colors, MAP_BUTTON[0], MAP_BUTTON[1])
+        bezel = ART / "templates" / "bezel.png"
+        if bezel.exists():
+            canvas.draw(*read(bezel))
+        return canvas.png()
     if target == "home":
         piece, pixels, colors = cgear_pages_rings.merged(False)
         canvas.draw(piece[1], piece[2], pixels, list(colors) + [(0, 0, 0)] * 256)
@@ -202,6 +232,14 @@ def piece_preview(width, height, pixels, colors):
 def check_piece(file, path, report):
     """cgear_pages.py's check of one piece (its PNG at path); returns its tile count or None after an error."""
     piece = piece_of(file)
+    if piece in cgear_pages.SPRITES:
+        try:
+            cgear_pages.analyse_sprites(piece, path)
+        except (cgear_pages.ArtError, ValueError) as error:
+            report["errors"].append(str(error))
+            return None
+        report["checks"].append(f"{file}: {len(piece[6])} sprites, {piece[3]} palette{'s' if piece[3] > 1 else ''}")
+        return len(piece[6])
     try:
         _, tiles, palettes = cgear_pages.pack_piece(piece, path)
     except (cgear_pages.ArtError, ValueError) as error:
@@ -272,6 +310,19 @@ def check_page(target, png, out, preview):
             report["steps"].append(f"Cut to its left {POCKET_MARKS_WIDTH} by {height} (the game's sheet)"
                                    + (f"; x {POCKET_MARKS_WIDTH}-{width - 1} had {dropped} opaque pixels, left out"
                                       if dropped else ""))
+        elif target == "map_button":
+            x0, y0, w, h = MAP_BUTTON
+            sheet_width, sheet_height, sheet, _ = read(ART / "map_marks.png")
+            sheet = list(sheet)
+            for y in range(h):
+                for x in range(w):
+                    sheet[y * sheet_width + x] = pixels[(y0 + y) * width + x0 + x]
+            outside = sum(1 for y in range(height) for x in range(width)
+                          if pixels[y * width + x] % 16 and not (x0 <= x < x0 + w and y0 <= y < y0 + h))
+            made["map_marks.png"] = (sheet_width, sheet_height, sheet, colors)
+            report["steps"].append(f"Cut x {x0}-{x0 + w - 1}, y {y0}-{y0 + h - 1} (the button normal and in the fly "
+                                   "mode) into map_marks.png's first 64 by 24, with this file's palette"
+                                   + (f"; {outside} opaque pixels outside it, left out" if outside else ""))
         else:
             made[files[0]] = (width, height, pixels, colors)
     temp = Path(tempfile.mkdtemp(prefix="cgear-import-"))
@@ -298,6 +349,12 @@ def check_page(target, png, out, preview):
         preview.mkdir(parents=True, exist_ok=True)
         if entry[2] == "page":
             (preview / "page.png").write_bytes(page_preview(target, made))
+            if target == "map_button":
+                width, height, pixels, colors = made["map_marks.png"]
+                name = "map_marks_piece.png"
+                (preview / name).write_bytes(piece_preview(width, height, pixels, colors))
+                report["previews"].append({"file": str(preview / name), "caption": "map_marks.png", "width": width,
+                                           "height": height})
             report["previews"].append({"file": str(preview / "page.png"), "caption": "The touch screen",
                                        "width": 256, "height": 192})
         for file, (width, height, pixels, colors) in made.items():
