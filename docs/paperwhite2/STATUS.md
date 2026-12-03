@@ -2,6 +2,32 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-03: C-Gear: map_marks.png's reserved toggle rows, and the Map vignette experiment (ROM session)
+
+**map_marks.png 128 by 56** (README, `map_marks.png`; plugins.md, C-Gear, "Map"): the user will extend the sheet down
+by 32 for a future Local/Regional map toggle (two states, 32 by 24 at (0, 24) and (32, 24), like the Fly button's).
+`cgear_pages.py` takes 128 by 56, and still 128 by 24 with rows 24-55 empty (`SPRITE_OLD_HEIGHTS`); nothing there is
+packed (the member's bytes are the same for both, checked), since the Local mode isn't built. The editor's import
+accepts both and writes a 24 high sheet 56 high (as does the Fly button's cut into the sheet); `map_marks_layout.png`
+shows the reserved boxes 6 and 7. `npm test` 301 (a test for both sizes), typecheck.
+
+**The vignette experiment** (not committed; real in-game screenshots, py-desmume booted fresh, throwaway builds of the
+pieces, the blends written to BLDALPHA; `c-gear-templates/screenshots/`): Home's vignette (12.nscr over 08.png, 04.pal
+row 3: 128 tiles at 1 palette; its 14 and its clear 0, both (16, 16, 16), moved to 4, since the theme takes 13-15)
+with the Map, against `map_current.png` (263 + 108 + 1 = 372 of 580):
+- **A** (`map_vignette_A.png`): the vignette as `map_bg.png` under the land at 14/4, the 2 px major-colour scanlines in
+  the cells that are wholly its darkest colour: 128 tiles, **263 + 108 + 128 = 499 of 580**. Scanlines on every row
+  (over the rings too) are 232 tiles, 603: 23 over. The rings show faintly through the land. To adopt: no code, just
+  that `map_bg.png` (one palette, the grid's row as now).
+- **B** (`map_vignette_B_6_10.png`, `_8_8`, and `_4_12`): the land as the page shows it now (14/4 over the scanlines,
+  baked: 4 colours, 113 tiles) as `map_bg.png` on BG3 and the vignette as `map_land.png` on BG1, blended over it
+  (vignette / land): 128 tiles, **263 + 128 + 113 = 504 of 580**. The rings show clearly, darkening the corners. To
+  adopt: `MAP_LAND_EVA`/`EVB` (and `MAP_LAND_BLEND`) only, but the files swap roles (the land drawn into the
+  background with the scanlines baked in; the editor's Map land and background targets would want relabelling). The
+  vignette takes one of the panel rows 8-11 as the land does now: no collision.
+
+**Next:** the user picks (or keeps the current look); then draws the toggle's art in `map_marks.png`'s new rows.
+
 ## 2026-12-03: C-Gear: the Map's land at 14/4 over major-colour scanlines, and the user's new map art (ROM session)
 
 **The change** (README, Map and `map_bg.png`; design/cgear.md, "The Map's still background"; plugins.md, C-Gear,

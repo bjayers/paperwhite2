@@ -123,11 +123,13 @@ FINAL_PIECES = [
 # the roamers' colours in its palette's 2-7 (ROAMER_COLOURS): the tool makes a palette for each roamer, the PNG's with
 # its colour in index 1, so the silhouettes' tiles are shared and each roamer's OBJ row colours its trio's
 SPRITES = [
-    ("map_marks.png", 128, 24, 1, "Map marks",
+    ("map_marks.png", 128, 56, 1, "Map marks",
      "The Map page's sprites, one palette (13-15 the theme's): the Fly button (31 by 24 in 32 by 24 at 0, 0; in the "
      "fly mode at 32, 0), shown at (0, 83); the player marker (16 by 24 at 64, 0), its pixel (7, 23) on the place; "
      "the visited fills, a big circle's (16 by 16 at 80, 0) and a small one's (8 by 8 at 96, 0), their pixels (7, 7) "
-     "and (3, 3) on the place's middle. x 104-127 is unused.",
+     "and (3, 3) on the place's middle. x 104-127 is unused. Rows 24-55 are reserved for the Local/Regional map toggle "
+     "(32 by 24 at 0, 24 and its other state at 32, 24), not used by the game yet; a sheet 24 high (the first layout) "
+     "is taken with them empty.",
      [(0, 0, 32, 24), (32, 0, 32, 24), (64, 0, 16, 24), (80, 0, 16, 16), (96, 0, 8, 8)]),
     ("map_roamers.png", 64, 32, 8, "Map roamers",
      "The roamers' icons on the Map page: three 16 by 16 silhouettes drawn in index 1 (0 clear), the bird at (0, 0), "
@@ -140,6 +142,12 @@ SPRITES = [
 # Tornadus, Thundurus): the palette index whose colour its silhouette's index 1 takes. Landorus's is 7, for when it
 # roams. Every other index the silhouettes use (8-15 for outlines or shading) is shared, the same on every roamer
 ROAMERS_PNG = "map_roamers.png"
+# A sprite sheet's older, shorter layouts that are still taken: map_marks.png was 128 by 24 before rows 24-55 were
+# reserved for the Local/Regional map toggle (MAP_MARKS_RESERVED), which such a sheet has empty
+SPRITE_OLD_HEIGHTS = {"map_marks.png": (24,)}
+# map_marks.png's reserved rows: the Local/Regional map toggle, two states of 32 by 24 at (0, 24) and (32, 24); x 64-127
+# of rows 24-55 is free. None of it is packed (the Local mode isn't built)
+MAP_MARKS_RESERVED = [(0, 24, 32, 24), (32, 24, 32, 24)]
 ROAMER_COLOURS = [4, 2, 3, 2, 3, 4, 5, 6]
 ROAMER_SILHOUETTE = 1
 MAP_ART = "map_art.png"
@@ -256,8 +264,13 @@ def analyse_sprites(sprite, path=None):
         png_width, png_height, pixels, colors = read_indexed_png(path)
     except ValueError:
         raise ArtError(f"{path.name}: must be an indexed PNG") from None
-    if (png_width, png_height) != (width, height):
-        raise ArtError(f"{path.name}: must be {width} by {height}, not {png_width} by {png_height}")
+    old = SPRITE_OLD_HEIGHTS.get(name, ())
+    if png_width != width or (png_height != height and png_height not in old):
+        allowed = " or ".join(f"{width} by {h}" for h in (height, *old))
+        raise ArtError(f"{path.name}: must be {allowed}, not {png_width} by {png_height}")
+    if png_height != height:
+        # An older layout: the rows added since are empty
+        pixels = bytes(pixels) + bytes(width * (height - png_height))
     if pixels and max(pixels) > 15:
         raise ArtError(f"{path.name}: uses palette index {max(pixels)}; one palette of 16 (indices 0-15)")
     colors = (list(colors) + [(0, 0, 0)] * 16)[:16]
@@ -451,7 +464,8 @@ def check(png, piece_name, preview):
     if sprite is not None:
         pixels, colors = analyse_sprites(sprite, png)
         if preview is not None:
-            preview.write_bytes(write_indexed_png(sprite[1], sprite[2], bytes(pixels), read_indexed_png(png)[3]))
+            preview.write_bytes(write_indexed_png(sprite[1], sprite[2], bytes(pixels),
+                                                  (list(read_indexed_png(png)[3]) + [(0, 0, 0)] * 16)[:16]))
         print(f"{sprite[4]}: {len(sprite[6])} sprites, {sprite[3]} palette{'s' if sprite[3] > 1 else ''}; it packs")
         return
     piece = next((p for p in ALL_PIECES if p[0] == f"{piece_name}.png"), None)

@@ -82,8 +82,9 @@ TARGETS = [
      "Pocket's two hexagons and arrows; a sheet 160 wide is cut to its left 120 (the game's)."),
     ("grid", "Pages' grid", "piece", [(256, 256)], ["grid.png"], ["grid"],
      "The scrolling background of DexNav, Party, Pocket and Map; it must repeat with a period that divides 256."),
-    ("map_marks", "Map marks", "piece", [(128, 24)], ["map_marks.png"], ["map_marks", "map-marks"],
-     "The Map page's sprites: the Fly button and its fly mode look, the player marker and the visited fills."),
+    ("map_marks", "Map marks", "piece", [(128, 56), (128, 24)], ["map_marks.png"], ["map_marks", "map-marks"],
+     "The Map page's sprites: the Fly button and its fly mode look, the player marker and the visited fills; rows "
+     "24-55 are reserved for the Local/Regional map toggle (not used yet). A sheet 24 high is made 56 with them empty."),
     ("map_roamers", "Map roamers", "piece", [(64, 32)], ["map_roamers.png"], ["roamers", "map_roamers", "map-roamers"],
      "The roamers' three silhouettes in index 1 (bird, beast, force of nature) and their colours in the palette's "
      "2-7; indices 8-15 are free for outlines and shading every roamer shares."),
@@ -93,6 +94,8 @@ TARGETS = [
 MAP_BUTTON = (0, 83, 64, 24)
 # The Map page's targets: the art over the land (blended) over the background, the Fly button at its place
 MAP_TARGETS = ("map", "map_land", "map_bg", "map_button")
+# map_marks.png's height (cgear_pages.py's SPRITES): rows 24 on are reserved for the Local/Regional map toggle
+MAP_MARKS_HEIGHT = 56
 # The Map page's land over its background (MAP_LAND_EVA and MAP_LAND_EVB in
 # src/paperwhite2/ov082/paperwhite2_cgear_pages.c): 14 sixteenths of the land and 4 of the background
 MAP_LAND_BLEND = (14, 4)
@@ -331,10 +334,17 @@ def check_page(target, png, out, preview):
             report["steps"].append(f"Cut to its left {POCKET_MARKS_WIDTH} by {height} (the game's sheet)"
                                    + (f"; x {POCKET_MARKS_WIDTH}-{width - 1} had {dropped} opaque pixels, left out"
                                       if dropped else ""))
+        elif target == "map_marks" and height != MAP_MARKS_HEIGHT:
+            made["map_marks.png"] = (width, MAP_MARKS_HEIGHT,
+                                     list(pixels) + [0] * (width * (MAP_MARKS_HEIGHT - height)), colors)
+            report["steps"].append(f"Made {MAP_MARKS_HEIGHT} high: rows {height}-{MAP_MARKS_HEIGHT - 1} (the "
+                                   "Local/Regional map toggle's, reserved) left empty")
         elif target == "map_button":
             x0, y0, w, h = MAP_BUTTON
             sheet_width, sheet_height, sheet, _ = read(ART / "map_marks.png")
-            sheet = list(sheet)
+            # A sheet of the first layout (24 high) gets the reserved toggle's rows, empty
+            sheet = list(sheet) + [0] * (sheet_width * max(0, MAP_MARKS_HEIGHT - sheet_height))
+            sheet_height = max(sheet_height, MAP_MARKS_HEIGHT)
             for y in range(h):
                 for x in range(w):
                     sheet[y * sheet_width + x] = pixels[(y0 + y) * width + x0 + x]

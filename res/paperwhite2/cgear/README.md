@@ -26,7 +26,7 @@ with a message naming the problem (and where) when one breaks them.
 | `map_art.png` | 256×192 | Map, its tab lit: the bars, the routes and the places' circles; transparent where the land and the background show | 296* | 4 |
 | `map_land.png` | 256×192 | Map's land and sea, under `map_art.png`, **blended over `map_bg.png`** (cells the art's opaque pixels cover are left out) | 200* | 4 |
 | `map_bg.png` | 256×192 | Map's **still** background in place of the grid, under the land (below; cells the art's opaque pixels cover are left out) | 64* | 1 |
-| `map_marks.png` | 128×24 | Map's sprites: the Fly button (normal and in the fly mode), the player marker, the visited fills (below) | sprites | 1 |
+| `map_marks.png` | 128×56 | Map's sprites: the Fly button (normal and in the fly mode), the player marker, the visited fills; rows 24-55 reserved for the Local/Regional toggle (below) | sprites | 1 |
 | `map_roamers.png` | 64×32 | Map's roamer icons: three silhouettes, the roamers' colours in the palette (below) | sprites | 8 entries |
 | `map_anchors.json` | | where each town map place is on your map (below; the editor's **Map anchors** moves them) | | |
 | `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
@@ -283,7 +283,7 @@ little darker, darken its colours in its palette.
 The page is read again every half second: the marker follows a zone change, the icons a roamer's move. (A Local mode,
 the area round the player, may come later.)
 
-**`map_marks.png`** (128×24, one palette, **13-15 the theme's**: the bezel's colours, as in the art; 0 clear), each
+**`map_marks.png`** (128×56, one palette, **13-15 the theme's**: the bezel's colours, as in the art; 0 clear), each
 sprite at its place in the sheet (`templates/map_marks_layout.png`):
 
 | Sprite | In the sheet | Size | On the screen |
@@ -293,8 +293,13 @@ sprite at its place in the sheet (`templates/map_marks_layout.png`):
 | Player marker | (64, 0) | 16×24 | its pixel (7, 23) on the anchor |
 | Visited fill, big circle | (80, 0) | 16×16 | its pixel (7, 7) on the anchor (the big circles are 11 across) |
 | Visited fill, small circle | (96, 0) | 8×8 | its pixel (3, 3) on the anchor (the small circles are 5 across) |
+| *Reserved:* Local/Regional map toggle | (0, 24) | 32×24 | not used yet (the Local mode isn't built) |
+| *Reserved:* the toggle's other state | (32, 24) | 32×24 | not used yet |
 
-x 104-127 is unused. The fills are **placeholders** (a white dot, 5 across in the big circles, 3 in the small): draw
+x 104-127 of the first rows, and x 64-127 of rows 24-55, are unused. Rows 24-55 (the layout's boxes 6 and 7) are
+reserved for a Local/Regional map toggle, two states like the Fly button's; the game doesn't read them yet, so draw
+there freely. A sheet 128×24 (the first layout) is still taken, with those rows empty; the editor's import makes it
+56 high. The fills are **placeholders** (a white dot, 5 across in the big circles, 3 in the small): draw
 yours there. Your button is in (from `C-Gear-Map-button.png`, cut to these two places); the marker is the town map's,
 recoloured: its body 13, its shading 14 and 15, its outline 2, its shine 1. A fill pulses in the fly mode by its
 colours mixing towards 13 and back, so a fill drawn in 13 itself won't seem to pulse.

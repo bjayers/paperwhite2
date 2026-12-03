@@ -194,6 +194,8 @@ MAP_MARKS_REGIONS = [
     (3, OBJ, 64, 0, 16, 24, "the player marker, its point at (7, 23)"),
     (4, OBJ, 80, 0, 16, 16, "a big circle's visited fill, its middle at (7, 7)"),
     (5, OBJ, 96, 0, 8, 8, "a small circle's visited fill, its middle at (3, 3)"),
+    (6, OBJ, 0, 24, 32, 24, "reserved: the Local/Regional map toggle (not used yet)"),
+    (7, OBJ, 32, 24, 32, 24, "reserved: the toggle's other state"),
 ]
 MAP_ROAMERS_REGIONS = [
     (1, OBJ, 0, 0, 16, 16, "the bird (Articuno, Zapdos, Moltres)"),
@@ -277,7 +279,8 @@ TOWNMAP_GRA = ROOT / "res" / "graphics" / "townmap_gra"
 # The Map page's marks (map_marks.png, one palette: the user's map art's, the theme in 13-15): each sprite's place in
 # the sheet, (x, y, width, height), in the order the packer makes their frames (cgear_pages.py's SPRITES); the page
 # (src/paperwhite2/ov084/paperwhite2_cgear_map.c) puts each at the pixel given in the README
-MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT = 128, 24
+MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT = 128, 56
+# Rows 24 on are reserved (the Local/Regional map toggle at (0, 24) and (32, 24)), empty in the placeholder
 # The town map's player marker (townmap_gra: 19.nanr's sequence 6, cell 8 of 12.ncer, two OBJs over 08.png's tiles in
 # 128K mapping, palette row 1 of 02.pal), its colours moved to the map art's: its outline to 2 (black), its grey to 6,
 # its white to 1 and its three yellows to the theme's 13, 14 and 15, so that it follows the bezel's colour

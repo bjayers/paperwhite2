@@ -197,3 +197,24 @@ test("the Map's background: its names choose it, it imports, and the art, land a
   assert.ok(report.errors.some((e) => /too many: the art, the land and the background share 580/.test(e)), report.errors.join("; "));
   assert.equal(report.files.length, 0);
 });
+
+test("map_marks.png: 128 by 56 with the toggle's reserved rows; the first layout's 128 by 24 is made 56 with them empty", () => {
+  const list = targets();
+  const marks = list.find((t) => t.name === "map_marks")!;
+  assert.ok(sizeFits(marks, [128, 56]) && sizeFits(marks, [128, 24]) && !sizeFits(marks, [128, 40]));
+  const dir = scratch();
+  // The first layout: taken, and written 56 high with rows 24-55 empty
+  const short = join(dir, "map_marks.png");
+  fixture(short, 128, 24, "3 if x < 8 else 0");
+  let report = check("map_marks", short, join(dir, "out"));
+  assert.ok(report.ok, report.errors.join("; "));
+  assert.match(report.steps[0], /Made 56 high: rows 24-55 .* left empty/);
+  const out = inspect(report.files[0].file, [0, 24, 128, 32]);
+  assert.deepEqual([out.w, out.h, out.inside], [128, 56, [0]]);
+  // The new layout, drawn in the reserved rows: taken as it is (the game doesn't read them yet)
+  const tall = join(dir, "tall.png");
+  fixture(tall, 128, 56, "3 if y >= 24 and x < 64 else 0");
+  report = check("map_marks", tall, join(dir, "out2"));
+  assert.ok(report.ok, report.errors.join("; "));
+  assert.equal(report.steps.length, 0);
+});

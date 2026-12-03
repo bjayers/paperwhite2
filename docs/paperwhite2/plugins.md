@@ -2102,6 +2102,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     no grid; `CGEAR_ART_MAP_BG`, not scrolled), the land blended over it (`MAP_LAND_EVA` 14 + `MAP_LAND_EVB` 4
     sixteenths, the Map's own, the user's choice of 2026-12-03; Party's and Pocket's stay 13 + 16), and the page's sprites (the Pokémon icons' 32 by 32 cell,
     each picture at its frame's top left: the cell puts its OBJ 16 pixels left of and above the actor, measured):
+    - **`map_marks.png` is 128 by 56** (2026-12-03): rows 24-55 are reserved for a Local/Regional map toggle (two
+      states of 32 by 24 at (0, 24) and (32, 24)), not packed or read yet; a 128 by 24 sheet is still taken with them
+      empty (`cgear_pages.py`'s `SPRITE_OLD_HEIGHTS`), and the editor's import makes it 56 high.
     - **The player marker** (the town map's, recoloured to the theme's 13-15 in `map_marks.png`) with its point on the
       anchor of the town map's place for the player's zone (`TownMap_GetMapZone`: indoors their town's), bobbing.
     - **The roamers' icons** (`map_roamers.png`, the user's: their trio's silhouette, index 1 in each roamer's colour;
