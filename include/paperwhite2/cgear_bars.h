@@ -103,15 +103,18 @@ enum {
     CGEAR_ART_POCKET,
     CGEAR_ART_MAP,
     CGEAR_ART_POCKET_MARKS,
-    // The Map page's land and sea, under its art and blended over its background; its sprites as OBJ frames of 32 by
-    // 32 (the marks: the Fly button, the player marker and the visited fills; the roamers' three shapes, a palette a
-    // roamer); its places with their anchors on the art (CGearMapPlaces, paperwhite2/cgear_pages.h)
-    CGEAR_ART_MAP_LAND,
+    // The Map page's vignette (map_vignette.png, Home's), under its art and blended over its bottom layer; its sprites
+    // as OBJ frames of 32 by 32 (the marks: the round Fly button and the reserved Local/Regional one, each with its
+    // palettes normal and pressed for the boy and the girl, the player marker and the visited fills; the roamers'
+    // three shapes, a palette a roamer); its places with their anchors on the art (CGearMapPlaces,
+    // paperwhite2/cgear_pages.h)
+    CGEAR_ART_MAP_VIGNETTE,
     CGEAR_ART_MAP_MARKS,
     CGEAR_ART_MAP_ROAMERS,
     CGEAR_ART_MAP_PLACES,
-    // The Map page's background (map_bg.png), in the grid's place under its land, still: the Map page has no grid
-    // (after the others, so that their numbers stay)
+    // The Map page's bottom layer, in the grid's place, still: the land (map_land.png) over the background
+    // (map_bg.png), mixed by the build as the DS would blend them (the Map page has no grid; after the others, so that
+    // their numbers stay)
     CGEAR_ART_MAP_BG,
     CGEAR_ART_COUNT,
 };
@@ -177,10 +180,10 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 // canvases, a column wider for the rows 4 pixels off the grid (the user's marks are 14 with the tool's copies of the
 // hexagons 4 pixels right). At their budgets the pages end at Party 571 (40 bezel,
 // 150 art and slot, 64 grid, 318 for the six slots' canvases), DexNav 617, Pocket 616 and Home 511 (its picture loads
-// when it shows) and Map 600 (40 bezel, then its art, land and background, which share CGEAR_MAP_TILES_MAX, 580: 296,
-// 200 and 64 by default, any split the user's art needs; its sprites are OBJs), all below the change's first (620: the
-// icons 620-661, the clock 662-685, the loading screen 686-767). The Map page takes its characters by the pieces'
-// sizes (CGearPage_AllocChars), and the build checks the three together (tools/paperwhite2/cgear_pages.py)
+// when it shows) and Map 600 (40 bezel, then its art, vignette and bottom layer, which share CGEAR_MAP_TILES_MAX, 580:
+// 296, 140 and 144 by default, any split the user's art needs; its sprites are OBJs), all below the change's first
+// (620: the icons 620-661, the clock 662-685, the loading screen 686-767). The Map page takes its characters by the
+// pieces' sizes (CGearPage_AllocChars), and the build checks the three together (tools/paperwhite2/cgear_pages.py)
 #define CGEAR_BEZEL_TILES 40
 #define CGEAR_CHARS_MAX 768
 #define CGEAR_LOADING_TILES_MAX 82
@@ -198,8 +201,8 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 #define CGEAR_POCKET_ART_TILES_MAX 206
 #define CGEAR_POCKET_MARKS_TILES_MAX 88
 #define CGEAR_MAP_ART_TILES_MAX 296
-#define CGEAR_MAP_LAND_TILES_MAX 200
-#define CGEAR_MAP_BG_TILES_MAX 64
+#define CGEAR_MAP_VIGNETTE_TILES_MAX 140
+#define CGEAR_MAP_BG_TILES_MAX 144
 #define CGEAR_MAP_TILES_MAX (CGEAR_SWAP_FIRST_CHAR - CGEAR_BEZEL_TILES)
 
 // The BG palette rows every page keeps the same: the bezel's, the art's (CGEAR_ART_PALETTES_MAX), the loading

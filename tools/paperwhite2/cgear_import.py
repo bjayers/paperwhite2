@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Imports the user's C-Gear art as it comes from the image editor: a page's working file, a marks sheet or a Home side
-button's 16 by 16 icon, into the files of res/ the build packs (the editor's Graphics & Palettes → C-Gear page).
+"""Imports the user's C-Gear art as it comes from the image editor: a page's working file, a marks sheet, a Home side
+button's 16 by 16 icon or a Map round button's, into the files of res/ the build packs (the editor's Graphics &
+Palettes → C-Gear page).
 
 Each target (TARGETS) takes one PNG and does the mechanical steps the files need: Party's working file holds the slot's
 hexagon, which the game takes as party_slot.png (cut out of x 24-127, y 32-71 and cleared from the art); the user's
 pocket_marks.png may be 160 wide, of which the game's is the left 120. Then it runs the build's own checks
 (cgear_pages.py: the palette blocks, the theme and text slots, each piece's tile budget) and the places the README asks
 to keep clear, and writes previews: the page as the touch screen shows it (over the grid or Home's rings, Party's
-slots blended over the grid, the Map's land over its background, the bezel on top) and the pieces at 1:1. A Home
-button's icon goes through cgear_sprites.py's mapping onto the buttons' palette row, with the button normal and pressed
-in the boy's and the girl's palettes.
+slots blended over the grid, the Map's vignette blended over its bottom layer, the land mixed over the background as
+the build mixes it, the bezel on top) and the pieces at 1:1. A Home button's icon, or one of the Map's round buttons'
+(map_buttons.png), goes through cgear_sprites.py's mapping onto the buttons' palette row, with the button normal and
+pressed in the boy's and the girl's palettes.
 
     cgear_import.py targets                                     # the targets as JSON
     cgear_import.py check TARGET [--png PNG] [--out DIR] [--preview DIR]
@@ -61,18 +63,20 @@ TARGETS = [
      "The Pocket page, its tab lit, with the pockets' buttons; the hexagons and the grid show where it is "
      "transparent."),
     ("map", "Map", "page", [(256, 192)], ["map_art.png"], ["c-gear-map", "map_art", "map"],
-     "The Map page, its tab lit, with the map's routes and circles; the land (map_land.png) and the background "
-     "(map_bg.png) show where it is transparent."),
-    ("map_land", "Map land", "page", [(256, 192)], ["map_land.png"], ["c-gear-map-bkg", "map_land", "map-land"],
-     "The Map page's land and sea, under the map's art and blended over its background; the cells the art's opaque "
-     "bars cover are left out when it packs."),
-    ("map_bg", "Map background", "page", [(256, 192)], ["map_bg.png"], ["c-gear-map-bg", "map_bg", "map-bg"],
-     "The Map page's still background (in place of the other pages' grid), under the land, which is blended over it: "
-     "one palette, every pixel drawn; the cells the art's opaque bars cover are left out when it packs."),
-    ("map_button", "Map's Fly button", "page", [(256, 192)], ["map_marks.png"],
-     ["c-gear-map-button", "map-button", "map_button"],
-     "The Fly button drawn at its place on the screen, normal at x 0-31 and in the fly mode at x 32-63, y 83-106: "
-     "both are cut into map_marks.png's first 64 by 24 (the sheet takes this file's palette)."),
+     "The Map page, its tab lit, with the map's routes and circles; the vignette over the land shows where it is "
+     "transparent."),
+    ("map_land", "Map land (bottom layer)", "page", [(256, 192)], ["map_land.png"],
+     ["c-gear-map-bkg", "map_land", "map-land"],
+     "The Map page's land and sea: the build mixes it over the background (14/16 of the land, 4/16 of the "
+     "background) into the page's bottom layer, one palette of at most 12 colours; no theme colours (13-15)."),
+    ("map_bg", "Map background (scanlines, under the land)", "page", [(256, 192)], ["map_bg.png"],
+     ["c-gear-map-bg", "map_bg", "map-bg"],
+     "The Map page's background, the scanlines: the land is mixed over it into the bottom layer (still, in place of "
+     "the other pages' grid). One palette, every pixel drawn, no theme colours."),
+    ("map_vignette", "Map vignette (blended over the land)", "page", [(256, 192)], ["map_vignette.png"],
+     ["c-gear-map-vignette", "map_vignette", "map-vignette", "vignette"],
+     "The Map page's vignette (Home's rings and dark corners), blended at 8/16 over the bottom layer (the land over "
+     "the background) under the map's art; every pixel drawn, 13-15 the theme's."),
     ("loading", "Loading", "page", [(256, 192)], ["loading.png"], ["c-gear-loading", "c-gear-load", "loading"],
      "Shown over the next page's art while the pages change; keep it transparent over the status bar."),
     ("dexnav_marks", "DexNav marks", "piece", [(64, 32)], ["dexnav_marks.png"], ["dexnav_marks", "dexnav-marks"],
@@ -82,23 +86,32 @@ TARGETS = [
      "Pocket's two hexagons and arrows; a sheet 160 wide is cut to its left 120 (the game's)."),
     ("grid", "Pages' grid", "piece", [(256, 256)], ["grid.png"], ["grid"],
      "The scrolling background of DexNav, Party, Pocket and Map; it must repeat with a period that divides 256."),
-    ("map_marks", "Map marks", "piece", [(128, 56), (128, 24)], ["map_marks.png"], ["map_marks", "map-marks"],
-     "The Map page's sprites: the Fly button and its fly mode look, the player marker and the visited fills; rows "
-     "24-55 are reserved for the Local/Regional map toggle (not used yet). A sheet 24 high is made 56 with them empty."),
+    ("map_marks", "Map marks", "piece", [(128, 48), (128, 24)], ["map_marks.png"], ["map_marks", "map-marks"],
+     "The Map page's sprites: the player marker and the visited fills; the old Fly button's places (0, 0) and "
+     "(32, 0) and rows 24-47 are unused (the buttons are round side buttons, map_buttons.png). A sheet 24 high is made "
+     "48 with those rows empty."),
     ("map_roamers", "Map roamers", "piece", [(64, 32)], ["map_roamers.png"], ["roamers", "map_roamers", "map-roamers"],
      "The roamers' three silhouettes in index 1 (bird, beast, force of nature) and their colours in the palette's "
      "2-7; indices 8-15 are free for outlines and shading every roamer shares."),
 ]
-# The Fly button in the user's working file (C-Gear-Map-button.png): normal and in the fly mode side by side at its
-# place on the screen, cut into map_marks.png's (0, 0)
-MAP_BUTTON = (0, 83, 64, 24)
-# The Map page's targets: the art over the land (blended) over the background, the Fly button at its place
-MAP_TARGETS = ("map", "map_land", "map_bg", "map_button")
-# map_marks.png's height (cgear_pages.py's SPRITES): rows 24 on are reserved for the Local/Regional map toggle
-MAP_MARKS_HEIGHT = 56
-# The Map page's land over its background (MAP_LAND_EVA and MAP_LAND_EVB in
-# src/paperwhite2/ov082/paperwhite2_cgear_pages.c): 14 sixteenths of the land and 4 of the background
-MAP_LAND_BLEND = (14, 4)
+# The Map page's targets: the art over the vignette, blended over the bottom layer (the land mixed over the background)
+MAP_TARGETS = ("map", "map_land", "map_bg", "map_vignette")
+# map_marks.png's height (cgear_pages.py's SPRITES): rows 24-47 the user added, unused
+MAP_MARKS_HEIGHT = 48
+# The Map page's vignette over its bottom layer (MAP_VIGNETTE_EVA and MAP_VIGNETTE_EVB in
+# src/paperwhite2/ov082/paperwhite2_cgear_pages.c): 8 sixteenths of each; the bottom layer's own mix of the land over
+# the background is the build's (cgear_pages.py's MAP_LAND_MIX)
+MAP_VIGNETTE_BLEND = (8, 8)
+# The Map page's round buttons (cgear_pages.py's MAP_BUTTONS): their icons in map_buttons.png, each target's place there
+MAP_BUTTON_TARGETS = [
+    ("map_button_fly", "Map's Fly button", "fly", ["c-gear-map-fly", "map-fly", "fly"],
+     "the Map page's round Fly button, left, top (19, 70), Home's Trainer Card's place; pressed in the fly mode"),
+    ("map_button_toggle", "Map's Local/Regional button (reserved)", "toggle",
+     ["c-gear-map-toggle", "map-toggle", "toggle", "regional", "local"],
+     "the Map page's round Local/Regional button, left, middle (15, 96), Home's Follower's place: not shown yet (no "
+     "Local mode)"),
+]
+MAP_BUTTONS_PATH = f"{ART_PATH}/{cgear_pages.MAP_BUTTONS}"
 BUTTON_TARGETS = [(f"button_{name}", title, place) for name, title, place, _, _ in cgear_sprites.BUTTONS]
 BUTTON_HINTS = {"edit": ["edit"], "wallpaper": ["wallpaper", "help", "picture"], "save": ["save", "power"],
                 "trainer_card": ["trainerid", "trainer_card", "trainer-card", "trainercard"],
@@ -120,6 +133,10 @@ def targets():
                     "files": [SHEET_PATH], "hints": BUTTON_HINTS[button],
                     "description": f"Home's {title} button, {place}: a 16 by 16 icon centred on the buttons' circle, "
                                    "in the buttons' palette row; pressed, the same icon in the pressed row."})
+    for name, title, _, hints, about in MAP_BUTTON_TARGETS:
+        out.append({"name": name, "title": title, "group": "button", "sizes": [[16, 16]], "files": [MAP_BUTTONS_PATH],
+                    "hints": hints, "description": f"The icon of {about}: 16 by 16 on Home's buttons' circle, in the "
+                                                   "buttons' palette row; pressed, the same in the pressed row."})
     return out
 
 
@@ -183,23 +200,32 @@ def draw_buttons(canvas, sheet=None):
         canvas.draw(32, 32, cgear_sprites.cell_pixels(sheet, cells[cell]), colors, x - 16, y - 16)
 
 
-def page_preview(target, pieces, sheet=None):
+def map_paths(pieces):
+    """The Map's pieces among pieces as PNG files in a scratch folder (file -> path), for the build's readers."""
+    return {file: piece_png(file, pieces[file]) for file in ("map_art.png", "map_land.png", "map_bg.png",
+                                                             "map_vignette.png") if file in pieces}
+
+
+def page_preview(target, pieces, sheet=None, buttons=None):
     """The page as the touch screen shows it, from the pieces (file -> (width, height, pixels, colors)), the others
-    from res/; Home with its side buttons (from sheet, else 16.png as it is)."""
+    from res/; Home with its side buttons (from sheet, else 16.png as it is); the Map with its round Fly button (from
+    buttons, a map_buttons.png, else res/'s)."""
     def get(file):
         return pieces[file] if file in pieces else read(ART / file)
 
     canvas = Canvas(256, 192)
-    if target in MAP_TARGETS:
-        canvas.draw(*get("map_bg.png"))
-        width, height, pixels, colors = get("map_land.png")
-        art = pieces.get("map_art.png")
-        covered = cgear_pages.map_land_packed(pixels, None if art is None else art_png(art))
-        canvas.draw(width, height, covered, colors, blend=MAP_LAND_BLEND)
+    if target in MAP_TARGETS or target.startswith("map_button"):
+        paths = map_paths(pieces)
+        # The bottom layer as the build mixes it, then the vignette blended over it, as the page blends them
+        pixels, colors, _ = cgear_pages.map_bottom(paths.get("map_land.png"), paths.get("map_bg.png"))
+        canvas.draw(256, 192, pixels, colors)
+        width, height, pixels, colors = get("map_vignette.png")
+        covered = cgear_pages.map_land_packed(pixels, paths.get("map_art.png"))
+        canvas.draw(width, height, covered, colors, blend=MAP_VIGNETTE_BLEND)
         canvas.draw(*get("map_art.png"))
-        width, height, pixels, colors = get("map_marks.png")
-        button = [pixels[y * width + x] for y in range(24) for x in range(32)]
-        canvas.draw(32, 24, button, colors, MAP_BUTTON[0], MAP_BUTTON[1])
+        frames, colours = cgear_pages.map_buttons(buttons)
+        x, y = cgear_pages.MAP_BUTTON_CENTRES["fly"]
+        canvas.draw(32, 32, frames["fly"], colours, x - 16, y - 16)
         bezel = ART / "templates" / "bezel.png"
         if bezel.exists():
             canvas.draw(*read(bezel))
@@ -231,10 +257,10 @@ def page_preview(target, pieces, sheet=None):
     return canvas.png()
 
 
-def art_png(piece):
+def piece_png(file, piece):
     """A piece (width, height, pixels, colors) as a PNG file in a scratch folder, for the build's readers."""
     width, height, pixels, colors = piece
-    path = Path(tempfile.mkdtemp(prefix="cgear-import-")) / "map_art.png"
+    path = Path(tempfile.mkdtemp(prefix="cgear-import-")) / file
     path.write_bytes(write_indexed_png(width, height, bytes(pixels), colors[:max(16, (max(pixels) // 16 + 1) * 16)]))
     return path
 
@@ -265,7 +291,10 @@ def check_piece(file, path, report, art_path=None):
     except (cgear_pages.ArtError, ValueError) as error:
         report["errors"].append(str(error).replace(path.name, file) if path.name != file else str(error))
         return None
-    if file in cgear_pages.MAP_PIECES:
+    if file in cgear_pages.MAP_SOURCES:
+        report["checks"].append(f"{file}: {palettes} of {piece[4]} palettes; the build mixes the land over the "
+                                "background into the bottom layer")
+    elif file in cgear_pages.MAP_PIECES:
         report["checks"].append(f"{file}: {tiles} tiles ({piece[3]} by default, any split of the Map's "
                                 f"{cgear_pages.MAP_BUDGET}), {palettes} of {piece[4]} palettes")
     else:
@@ -337,23 +366,8 @@ def check_page(target, png, out, preview):
         elif target == "map_marks" and height != MAP_MARKS_HEIGHT:
             made["map_marks.png"] = (width, MAP_MARKS_HEIGHT,
                                      list(pixels) + [0] * (width * (MAP_MARKS_HEIGHT - height)), colors)
-            report["steps"].append(f"Made {MAP_MARKS_HEIGHT} high: rows {height}-{MAP_MARKS_HEIGHT - 1} (the "
-                                   "Local/Regional map toggle's, reserved) left empty")
-        elif target == "map_button":
-            x0, y0, w, h = MAP_BUTTON
-            sheet_width, sheet_height, sheet, _ = read(ART / "map_marks.png")
-            # A sheet of the first layout (24 high) gets the reserved toggle's rows, empty
-            sheet = list(sheet) + [0] * (sheet_width * max(0, MAP_MARKS_HEIGHT - sheet_height))
-            sheet_height = max(sheet_height, MAP_MARKS_HEIGHT)
-            for y in range(h):
-                for x in range(w):
-                    sheet[y * sheet_width + x] = pixels[(y0 + y) * width + x0 + x]
-            outside = sum(1 for y in range(height) for x in range(width)
-                          if pixels[y * width + x] % 16 and not (x0 <= x < x0 + w and y0 <= y < y0 + h))
-            made["map_marks.png"] = (sheet_width, sheet_height, sheet, colors)
-            report["steps"].append(f"Cut x {x0}-{x0 + w - 1}, y {y0}-{y0 + h - 1} (the button normal and in the fly "
-                                   "mode) into map_marks.png's first 64 by 24, with this file's palette"
-                                   + (f"; {outside} opaque pixels outside it, left out" if outside else ""))
+            report["steps"].append(f"Made {MAP_MARKS_HEIGHT} high: rows {height}-{MAP_MARKS_HEIGHT - 1} (unused) "
+                                   "left empty")
         else:
             made[files[0]] = (width, height, pixels, colors)
     temp = Path(tempfile.mkdtemp(prefix="cgear-import-"))
@@ -378,10 +392,14 @@ def check_page(target, png, out, preview):
         made[file] = (width, height, pixels, palette + [(0, 0, 0)] * (256 - len(palette)))
     if target == "party" and None not in tiles.values():
         report["checks"].append(cgear_pages.party_total(tiles))
-    # The Map's art, land and background share the page's budget: the three, the new file in place of res/'s (a new art
-    # changes which of the land's and the background's cells it covers)
-    if target in MAP_TARGETS and target != "map_button" and None not in tiles.values():
+    # The Map's art, vignette and bottom layer share the page's budget: the three, the new file in place of res/'s (a
+    # new art changes which cells of the others it covers; a new land or background, the bottom layer)
+    if target in MAP_TARGETS and None not in tiles.values():
         try:
+            bottom, notes = cgear_pages.map_bottom_report(paths)
+            report["checks"].append(f"The bottom layer ({cgear_pages.MAP_LAND} mixed over {cgear_pages.MAP_BG}): "
+                                    f"{bottom}")
+            report["notes"] += notes
             line = cgear_pages.map_total(paths)
         except (cgear_pages.ArtError, ValueError) as error:
             report["errors"].append(str(error))
@@ -390,13 +408,11 @@ def check_page(target, png, out, preview):
     if preview is not None:
         preview.mkdir(parents=True, exist_ok=True)
         if entry[2] == "page":
-            (preview / "page.png").write_bytes(page_preview(target, made))
-            if target == "map_button":
-                width, height, pixels, colors = made["map_marks.png"]
-                name = "map_marks_piece.png"
-                (preview / name).write_bytes(piece_preview(width, height, pixels, colors))
-                report["previews"].append({"file": str(preview / name), "caption": "map_marks.png", "width": width,
-                                           "height": height})
+            try:
+                (preview / "page.png").write_bytes(page_preview(target, made))
+            except (cgear_pages.ArtError, ValueError) as error:
+                report["errors"].append(str(error))
+                return finish(report)
             report["previews"].append({"file": str(preview / "page.png"), "caption": "The touch screen",
                                        "width": 256, "height": 192})
         for file, (width, height, pixels, colors) in made.items():
@@ -440,6 +456,79 @@ def check_button(target, png, out, preview, sheet=None):
     return finish(report)
 
 
+def check_map_button(target, png, out, preview, sheet=None):
+    """A Map round button's icon (MAP_BUTTON_TARGETS): matched to the buttons' palette row as Home's are, written into
+    map_buttons.png at its place (from sheet: that file's icon, such as the last commit's)."""
+    _, title, icon_name, _, _ = next(t for t in MAP_BUTTON_TARGETS if t[0] == target)
+    report = {"target": target, "title": title, "steps": [], "checks": [], "notes": [], "errors": [], "previews": [],
+              "files": [], "unchanged": []}
+    size = cgear_pages.MAP_BUTTON_ICON
+    left, top = cgear_pages.MAP_BUTTON_ICONS[icon_name]
+    try:
+        width, height, icons, colors = read(ART / cgear_pages.MAP_BUTTONS)
+    except (OSError, ValueError):
+        report["errors"].append(f"{cgear_pages.MAP_BUTTONS} can't be read")
+        return finish(report)
+    boy = cgear_sprites.read_palette(cgear_sprites.GRAPHICS / "14.pal")
+    icon = None
+    if png is not None:
+        try:
+            w, h, pixels, png_colors = read_indexed_png(png)
+        except (OSError, ValueError):
+            report["errors"].append("the icon must be an indexed PNG (Aseprite: Sprite → Color Mode → Indexed), index "
+                                    "0 transparent")
+            return finish(report)
+        if (w, h) != (size, size):
+            report["errors"].append(f"the icon must be {size} by {size}, not {w} by {h}")
+            return finish(report)
+        icon, mapping, notes = cgear_sprites.map_icon(pixels, png_colors, boy[:16])
+        report["notes"] += notes
+        report["steps"].append("Matched the icon's colors to the buttons' palette row (14.pal/15.pal row 0): "
+                               + (", ".join(mapping) or "no colors"))
+    elif sheet is not None:
+        try:
+            other_width, _, other, _ = read(sheet)
+        except (OSError, ValueError):
+            report["errors"].append(f"{Path(sheet).name} can't be read")
+            return finish(report)
+        icon = bytes(other[(top + y) * other_width + left + x] for y in range(size) for x in range(size))
+    new = list(icons)
+    if icon is not None:
+        for y in range(size):
+            for x in range(size):
+                new[(top + y) * width + left + x] = icon[y * size + x]
+        if not any(icon):
+            report["notes"].append("the icon is all transparent: the button shows its plain circle")
+    temp = Path(tempfile.mkdtemp(prefix="cgear-import-")) / cgear_pages.MAP_BUTTONS
+    data = write_indexed_png(width, height, bytes(new), boy[:16])
+    temp.write_bytes(data)
+    try:
+        frames, colours = cgear_pages.map_buttons(temp)
+    except cgear_pages.ArtError as error:
+        report["errors"].append(str(error))
+        return finish(report)
+    changed = new != list(icons)
+    report["checks"].append(f"{title}: fits; it goes in {cgear_pages.MAP_BUTTONS} at ({left}, {top}), the pressed "
+                            "button the same icon in the pressed row" if changed else f"{title}: as it is")
+    if (png is not None or sheet is not None) and not changed:
+        report["unchanged"].append(cgear_pages.MAP_BUTTONS)
+    if out is not None and changed:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / cgear_pages.MAP_BUTTONS).write_bytes(data)
+        report["files"].append({"path": MAP_BUTTONS_PATH, "file": str(out / cgear_pages.MAP_BUTTONS)})
+    if preview is not None:
+        preview.mkdir(parents=True, exist_ok=True)
+        for index, (file, caption) in enumerate((("boy.png", "Boy"), ("boy_pressed.png", "Boy, pressed"),
+                                                 ("girl.png", "Girl"), ("girl_pressed.png", "Girl, pressed"))):
+            (preview / file).write_bytes(write_indexed_png(32, 32, frames[icon_name],
+                                                           colours[index * 16:index * 16 + 16]))
+            report["previews"].append({"file": str(preview / file), "caption": caption, "width": 32, "height": 32})
+        (preview / "map.png").write_bytes(page_preview("map", {}, buttons=temp))
+        report["previews"].append({"file": str(preview / "map.png"), "caption": "On the Map page (the boy's colors)",
+                                   "width": 256, "height": 192})
+    return finish(report)
+
+
 def finish(report):
     report["ok"] = not report["errors"]
     if report["errors"]:
@@ -460,7 +549,8 @@ def main():
     command.add_argument("--png", type=Path)
     command.add_argument("--out", type=Path)
     command.add_argument("--preview", type=Path)
-    command.add_argument("--sheet", type=Path, help="a Home button's icon from this sheet instead of res/'s 16.png")
+    command.add_argument("--sheet", type=Path, help="a button's icon from this sheet instead of res/'s (16.png, or "
+                         "map_buttons.png for a Map button)")
     args = parser.parse_args()
     if args.command == "targets":
         print(json.dumps(targets()))
@@ -471,6 +561,8 @@ def main():
         sys.exit(2)
     if args.target.startswith("button_"):
         report = check_button(args.target, args.png, args.out, args.preview, args.sheet)
+    elif args.target.startswith("map_button_"):
+        report = check_map_button(args.target, args.png, args.out, args.preview, args.sheet)
     else:
         report = check_page(args.target, args.png, args.out, args.preview)
     print(json.dumps(report))

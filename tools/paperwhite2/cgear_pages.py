@@ -3,18 +3,17 @@
 
 The C-Gear's touch screen has pages (Home, DexNav, Party, Pocket, Map; src/ov079/c_gear_sw.c, src/paperwhite2/ov082/ and
 ov084/). Each page's static art is one whole 256 by 192 picture (home_art.png, dexnav_art.png, party_art.png,
-pocket_art.png, map_art.png) with its own tab lit, shown under the bezel, over the grid (the Map page over its land and
-its still background, map_bg.png); Party's slot frame is a piece of its own,
-party_slot.png, which the page puts at each slot with a Pokemon, blended over the grid, and Pocket's hexagons are
-pocket_marks.png's (with its arrows); loading.png shows while the touch screen changes pages.
+pocket_art.png, map_art.png) with its own tab lit, shown under the bezel, over the grid (the Map page over its vignette,
+blended over its still bottom layer: its land mixed over its background, map_bottom()); Party's slot frame is a piece of
+its own, party_slot.png, which the page puts at each slot with a Pokemon, blended over the grid, and Pocket's hexagons
+are pocket_marks.png's (with its arrows); loading.png shows while the touch screen changes pages.
 res/paperwhite2/cgear/README.md has the rules: the palette laid out in blocks of 16 colors (one block a tile, index 0 of
 a block transparent), the theme slots 13-15 the game fills from the bezel's colors, the text's colors 1 (letters) and 2
 (shadow), and each piece's budget of different tiles (Party's art and slot share one budget, PARTY_BUDGET; the Map
-page's art, land and background share MAP_BUDGET, each with a default share that any split within it may pass). Art
-for a
-page not built yet would be checked and listed but not packed (FUTURE_PIECES, empty now). cgear_pictures.py's archive
-puts the member at PAGES_MEMBER (31), before the pictures. The editor's Graphics & Palettes lists the pieces on its
-Sprite sheets page (`list`, `check`).
+page's art, vignette and bottom layer share MAP_BUDGET, each with a default share that any split within it may
+pass). Art for a page not built yet would be checked and listed but not packed (FUTURE_PIECES, empty now).
+cgear_pictures.py's archive puts the member at PAGES_MEMBER (31), before the pictures. The editor's Graphics &
+Palettes lists the pieces on its Sprite sheets page (`list`, `check`).
 
     cgear_pages.py member OUT     # the packed member, for checking
     cgear_pages.py tiles          # reads every piece and prints its tiles and palettes against its limits
@@ -23,11 +22,14 @@ Sprite sheets page (`list`, `check`).
 
 After the PNGs' pieces come two the tool makes from the C-Gear's own graphics (cgear_pages_rings.py): Home's rings
 and vignette merged into one layer, with the C-Gear on and off; then the pieces added after them (LATE_PIECES: the
-Pocket page's art, the Map page's, Pocket's marks, the Map page's land), the Map page's sprites as OBJ frames
-(SPRITES: map_marks.png, map_roamers.png) and its places (places_blob(): map_anchors.json with res/town_map/'s kinds,
-flags and fly), then the Map page's background (FINAL_PIECES: map_bg.png).
+Pocket page's art, the Map page's, Pocket's marks, the Map page's vignette), the Map page's sprites as OBJ frames
+(SPRITES: map_marks.png with the round buttons of map_buttons.png, map_roamers.png) and its places (places_blob():
+map_anchors.json with res/town_map/'s kinds, flags and fly), then the Map page's bottom layer (map_bottom():
+map_land.png mixed over map_bg.png).
 
-The member: "CGPG", the version (10: the Map page's background after its places; 9: the Map page's land, sprites and
+The member: "CGPG", the version (11: the Map page's vignette in the land's place, its bottom layer the land mixed over
+the background, the round buttons' frames and palettes in the marks; 10: the Map page's background after its places;
+9: the Map page's land, sprites and
 places; 8: Pocket's marks with their hexagons'
 copies 4 pixels right, pocket_marks_packed();
 7 put the Map page's art after Pocket's, before Pocket's marks), the piece count, then
@@ -45,13 +47,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.data.datajson import DataError, load, load_schema, value  # noqa: E402
 from tools.data.nitro_2d import read_indexed_png, write_indexed_png  # noqa: E402
-from tools.paperwhite2 import cgear_pages_rings  # noqa: E402
+from tools.paperwhite2 import cgear_pages_rings, cgear_sprites  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 10
+VERSION = 11
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -104,17 +106,30 @@ LATE_PIECES = [
      "item, TM or HM (40 by 32 at 64, 0), placed edge to edge (draw the spacing inside them) and blended over the "
      "grid; the arrows (8 by 16 at 104, 0 and 112, 0), solid. The tool adds the hexagons' copies 4 pixels right "
      "(for rows centred between the 8 pixel grid's columns), which count in the tiles."),
-    ("map_land.png", 256, 192, 200, 4, "Map land",
-     "The Map page's land and sea, under map_art.png and blended over map_bg.png as Party's frames are over the grid. "
+    ("map_vignette.png", 256, 192, 140, 4, "Map vignette",
+     "The Map page's vignette (Home's rings and dark corners, cgear_templates.py map-vignette), under map_art.png and "
+     "blended over the bottom layer (the land over the background) at 8/16 each, so it darkens the corners and shows "
+     "the rings through the land. Every pixel drawn (index 0 shows the bottom layer unblended); 13-15 are the theme's. "
      "The cells map_art.png covers with opaque pixels (its bars) are left out when it packs, so they cost no tiles."),
 ]
-# The pieces after the Map page's places (CGEAR_ART_MAP_BG on): the Map page's background, under its land (the land is
-# blended over it), in place of the other pages' grid and still
-FINAL_PIECES = [
-    ("map_bg.png", 256, 192, 64, 1, "Map background",
-     "The Map page's background, under map_land.png (blended over it, so it shows through the land) and map_art.png, "
-     "in place of the other pages' grid and still: one palette, index 0 the backdrop's colour (draw every pixel). "
-     "The cells map_art.png covers with opaque pixels are left out when it packs, so they cost no tiles."),
+# The Map page's bottom layer after its places (CGEAR_ART_MAP_BG): the land (map_land.png) over the background
+# (map_bg.png), which the build mixes into one picture of one palette (map_bottom()), in place of the other pages' grid
+# and still. Its entry is the packed piece's; the two PNGs are checked as MAP_SOURCE_PIECES
+MAP_BOTTOM = "map_bottom"
+MAP_BOTTOM_PIECE = (MAP_BOTTOM, 256, 192, 144, 1, "Map bottom layer",
+                    "The land over the background, mixed by the build")
+FINAL_PIECES = []
+# The Map page's land and background as the user draws them: not packed themselves, but mixed into its bottom layer
+# (map_bottom()); their tile limits are the Map's shared budget's, which the bottom layer counts against
+MAP_SOURCE_PIECES = [
+    ("map_land.png", 256, 192, 0, 4, "Map land",
+     "The Map page's land and sea, under map_art.png and the vignette: the build mixes it over map_bg.png (14/16 of "
+     "the land plus 4/16 of the background, as the DS blends) into the page's bottom layer, one palette of at most 12 "
+     "colours; index 0 shows the background unmixed. No theme colours (13-15): the mix is fixed when it builds."),
+    ("map_bg.png", 256, 192, 0, 1, "Map background",
+     "The Map page's background (the scanlines), under map_land.png, which the build mixes over it into the page's "
+     "bottom layer (still, in place of the other pages' grid): one palette, every pixel drawn (index 0 is the "
+     "backdrop's colour), no theme colours (13-15)."),
 ]
 # The Map page's sprites, packed as OBJ frames of 32 by 32 (each sprite at its frame's top left, in the order given),
 # not as BG cells: file, width, height, palettes, title, what it is, and each sprite's (x, y, width, height). The
@@ -123,14 +138,13 @@ FINAL_PIECES = [
 # the roamers' colours in its palette's 2-7 (ROAMER_COLOURS): the tool makes a palette for each roamer, the PNG's with
 # its colour in index 1, so the silhouettes' tiles are shared and each roamer's OBJ row colours its trio's
 SPRITES = [
-    ("map_marks.png", 128, 56, 1, "Map marks",
-     "The Map page's sprites, one palette (13-15 the theme's): the Fly button (31 by 24 in 32 by 24 at 0, 0; in the "
-     "fly mode at 32, 0), shown at (0, 83); the player marker (16 by 24 at 64, 0), its pixel (7, 23) on the place; "
-     "the visited fills, a big circle's (16 by 16 at 80, 0) and a small one's (8 by 8 at 96, 0), their pixels (7, 7) "
-     "and (3, 3) on the place's middle. x 104-127 is unused. Rows 24-55 are reserved for the Local/Regional map toggle "
-     "(32 by 24 at 0, 24 and its other state at 32, 24), not used by the game yet; a sheet 24 high (the first layout) "
-     "is taken with them empty.",
-     [(0, 0, 32, 24), (32, 0, 32, 24), (64, 0, 16, 24), (80, 0, 16, 16), (96, 0, 8, 8)]),
+    ("map_marks.png", 128, 48, 1, "Map marks",
+     "The Map page's sprites, one palette (13-15 the theme's): the player marker (16 by 24 at 64, 0), its pixel "
+     "(7, 23) on the place; the visited fills, a big circle's (16 by 16 at 80, 0) and a small one's (8 by 8 at 96, "
+     "0), their pixels (7, 7) and (3, 3) on the place's middle. The rest is unused: the old Fly button's places (0, 0) "
+     "and (32, 0), x 104-127 and rows 24-47 (reserved). The round Fly button is Home's circle with "
+     "map_buttons.png's icon. A sheet 24 high (the first layout) is taken.",
+     ["fly", "toggle", (64, 0, 16, 24), (80, 0, 16, 16), (96, 0, 8, 8)]),
     ("map_roamers.png", 64, 32, 8, "Map roamers",
      "The roamers' icons on the Map page: three 16 by 16 silhouettes drawn in index 1 (0 clear), the bird at (0, 0), "
      "the beast at (16, 0) and the force of nature at (32, 0) (the rest unused); the palette's 2-7 are the roamers' "
@@ -142,22 +156,48 @@ SPRITES = [
 # Tornadus, Thundurus): the palette index whose colour its silhouette's index 1 takes. Landorus's is 7, for when it
 # roams. Every other index the silhouettes use (8-15 for outlines or shading) is shared, the same on every roamer
 ROAMERS_PNG = "map_roamers.png"
-# A sprite sheet's older, shorter layouts that are still taken: map_marks.png was 128 by 24 before rows 24-55 were
-# reserved for the Local/Regional map toggle (MAP_MARKS_RESERVED), which such a sheet has empty
+# A sprite sheet's older, shorter layouts that are still taken: map_marks.png was 128 by 24 before the user added rows
+# 24-47 (MAP_MARKS_RESERVED), which such a sheet has empty
 SPRITE_OLD_HEIGHTS = {"map_marks.png": (24,)}
-# map_marks.png's reserved rows: the Local/Regional map toggle, two states of 32 by 24 at (0, 24) and (32, 24); x 64-127
-# of rows 24-55 is free. None of it is packed (the Local mode isn't built)
+# map_marks.png's unused places: the old Fly button's two looks (32 by 24 at (0, 0) and (32, 0)) and rows 24-47, which
+# the user drew a Local/Regional toggle's two looks in (32 by 24 at (0, 24) and (32, 24)) before the buttons became
+# round side buttons (MAP_BUTTONS). None of it is packed
+MAP_MARKS_UNUSED = [(0, 0, 32, 24), (32, 0, 32, 24)]
 MAP_MARKS_RESERVED = [(0, 24, 32, 24), (32, 24, 32, 24)]
+# The Map page's round side buttons, as Home's (cgear_sprites.py's BUTTONS): Home's 32 by 32 circle with a 16 by 16
+# icon from map_buttons.png (32 by 16 in Home's buttons' palette row 0: the Fly button's icon at (0, 0), the
+# Local/Regional toggle's at (16, 0)), packed as map_marks.png's first two frames; their colours are four palettes
+# after the marks' (the boy's buttons' rows 0 and 1 of 14.pal, normal and pressed, then the girl's of 15.pal), with
+# any colour in 13-15 moved to a free entry, since the page fills 13-15 of every palette with the theme. The page
+# (paperwhite2_cgear_map.c, BUTTON_*) puts the Fly button's middle at Home's Trainer Card's (19, 70) and keeps the
+# toggle's, at the Follower's (15, 96), for the Local mode
+MAP_BUTTONS = "map_buttons.png"
+MAP_BUTTON_ICONS = {"fly": (0, 0), "toggle": (16, 0)}
+MAP_BUTTON_ICON = 16
+MAP_BUTTON_CENTRES = {"fly": (19, 70), "toggle": (15, 96)}
+# The cell of Home's Trainer Card button, whose second object is the circle all the side buttons share
+HOME_BUTTON_CELL = 69
 ROAMER_COLOURS = [4, 2, 3, 2, 3, 4, 5, 6]
 ROAMER_SILHOUETTE = 1
 MAP_ART = "map_art.png"
 MAP_LAND = "map_land.png"
 MAP_BG = "map_bg.png"
-# The Map page's art, land and background share the characters the page has after the bezel's 40 and before the page
-# change's (CGEAR_MAP_TILES_MAX in include/paperwhite2/cgear_bars.h: 620 - 40): each piece's limit in its entry (296,
-# 200, 64) is a default share, and any split passes whose total fits; the page takes its characters by the sizes
-MAP_PIECES = (MAP_ART, MAP_LAND, MAP_BG)
+MAP_VIGNETTE = "map_vignette.png"
+# The Map page's art, vignette and bottom layer (the land over the background) share the characters the page has after
+# the bezel's 40 and before the page change's (CGEAR_MAP_TILES_MAX in include/paperwhite2/cgear_bars.h: 620 - 40):
+# each piece's limit in its entry (296, 140, 144) is a default share, and any split passes whose total fits; the page
+# takes its characters by the sizes
+MAP_PIECES = (MAP_ART, MAP_VIGNETTE, MAP_BOTTOM)
+MAP_SOURCES = (MAP_LAND, MAP_BG)
 MAP_BUDGET = 580
+# The land over the background in the bottom layer: MAP_LAND_MIX sixteenths of the land plus those of the background,
+# each channel in 5 bits and rounded down as the DS blends (the page showed them so, blended, until 2026-12-03, when the
+# vignette took the blend: map_current.png); a transparent land pixel shows the background, a background's index 0 the
+# backdrop's colour
+MAP_LAND_MIX = (14, 4)
+BACKDROP = (16, 16, 16)
+# The bottom layer's colours: 1-12 of its one palette (0 is the backdrop, 13-15 the theme's, which the page fills)
+MAP_BOTTOM_COLOURS = 12
 # The Map page's anchors (map_anchors.json, by zone) and the town map's places (res/town_map/, in order.json's order)
 ANCHORS = ART / "map_anchors.json"
 TOWN_MAP = ROOT / "res" / "town_map"
@@ -198,7 +238,7 @@ def packed(piece):
     return (piece[0], POCKET_MARKS_WIDTH) + piece[2:] if piece[0] == POCKET_MARKS else piece
 # Art for pages not built yet: checked against the rules and listed for the editor, not packed
 FUTURE_PIECES = []
-ALL_PIECES = PIECES + LATE_PIECES + FINAL_PIECES + FUTURE_PIECES
+ALL_PIECES = PIECES + LATE_PIECES + FINAL_PIECES + MAP_SOURCE_PIECES + FUTURE_PIECES
 # Party's art and slot piece share Party's characters (CGEAR_PARTY_ART_TILES_MAX, 85 since the loading screen took 50
 # of its 135, plus CGEAR_PARTY_SLOT_TILES_MAX; the slot's 65 is all its 13 by 5 cells)
 PARTY_PIECES = ("party_art.png", "party_slot.png")
@@ -224,7 +264,8 @@ def flips(tile):
 
 def analyse(piece, path=None, art_path=None):
     """A piece's tiles, map and palettes, or an ArtError naming what breaks a rule (with the cells' places). The Map
-    page's land and background leave out the cells map_art.png (art_path, else res/'s) covers."""
+    page's vignette leaves out the cells map_art.png (art_path, else res/'s) covers; its land and background are
+    checked as drawn (their bottom layer, map_bottom(), is what packs)."""
     name, width, height = piece[:3]
     path = Path(path or ART / name)
     try:
@@ -235,14 +276,16 @@ def analyse(piece, path=None, art_path=None):
         raise ArtError(f"{path.name}: must be {width} by {height}, not {png_width} by {png_height}")
     if name == POCKET_MARKS:
         pixels = pocket_marks_packed(pixels, width, height)
-    if name in (MAP_LAND, MAP_BG):
+    if name == MAP_VIGNETTE:
         pixels = map_land_packed(pixels, art_path)
+    if name in MAP_SOURCES:
+        theme_pixels(path, pixels)
     return analyse_pixels(packed(piece), path, pixels, colors)
 
 
 def map_land_packed(pixels, art_path=None):
-    """The Map page's land (or background) without the cells that map_art.png (above it) covers with opaque pixels:
-    they never show."""
+    """The Map page's vignette (or bottom layer) without the cells that map_art.png (above it) covers with opaque
+    pixels: they never show."""
     width, height, art, _ = read_indexed_png(Path(art_path or ART / MAP_ART))
     out = list(pixels)
     for ty in range(height // 8):
@@ -252,6 +295,129 @@ def map_land_packed(pixels, art_path=None):
                 for i in cell:
                     out[i] = 0
     return out
+
+
+def mix(top, under, eva, evb):
+    """Two colours (8 bits a channel) mixed as the DS blends: each channel in 5 bits, eva sixteenths of top plus evb of
+    under, rounded down and held at 31; the result in 8 bits (the 5 shifted up)."""
+    return tuple(min(31, ((a >> 3) * eva + (b >> 3) * evb) >> 4) << 3 for a, b in zip(top, under))
+
+
+def theme_pixels(path, pixels):
+    """An ArtError when a picture the build mixes (the Map's land or background) uses a theme slot (13-15 of a
+    block): the page fills those from the bezel's colours, which a mix made when it builds can't follow."""
+    places = [i for i, v in enumerate(pixels) if v % 16 in THEME_SLOTS]
+    if places:
+        width = 256
+        shown = ", ".join(f"({i % width}, {i // width})" for i in places[:6])
+        raise ArtError(f"{path.name}: {len(places)} pixels in the theme's colours 13-15 (first at {shown}): the build "
+                       "mixes the Map's land over its background into one picture, so they can't follow the C-Gear's "
+                       "colour; use 1-12")
+
+
+def map_bottom(land_path=None, bg_path=None):
+    """The Map page's bottom layer: the land (map_land.png, or land_path) over the background (map_bg.png, or bg_path)
+    mixed as the page showed them blended (MAP_LAND_MIX), in one palette: its pixels (1-12), its 16 colours and notes
+    (what was reduced). Over MAP_BOTTOM_COLOURS colours, the least used ones merge into their nearest until they fit."""
+    land_path = Path(land_path or ART / MAP_LAND)
+    bg_path = Path(bg_path or ART / MAP_BG)
+    pictures = []
+    for path, piece in ((land_path, MAP_SOURCE_PIECES[0]), (bg_path, MAP_SOURCE_PIECES[1])):
+        try:
+            width, height, pixels, colours = read_indexed_png(path)
+        except ValueError:
+            raise ArtError(f"{path.name}: must be an indexed PNG") from None
+        if (width, height) != piece[1:3]:
+            raise ArtError(f"{path.name}: must be {piece[1]} by {piece[2]}, not {width} by {height}")
+        if pixels and max(pixels) >= piece[4] * 16:
+            raise ArtError(f"{path.name}: uses palette index {max(pixels)}; {piece[4]} palette"
+                           f"{'s' if piece[4] > 1 else ''} of 16 at most")
+        theme_pixels(path, pixels)
+        pictures.append((pixels, list(colours) + [(0, 0, 0)] * 256))
+    (land, land_colours), (bg, bg_colours) = pictures
+    out = []
+    for i in range(len(land)):
+        under = BACKDROP if bg[i] % 16 == 0 else tuple(bg_colours[bg[i]][:3])
+        under = tuple(c & 0xF8 for c in under)
+        out.append(under if land[i] % 16 == 0 else mix(land_colours[land[i]][:3], under, *MAP_LAND_MIX))
+    counts = {}
+    for colour in out:
+        counts[colour] = counts.get(colour, 0) + 1
+    notes = []
+    merged = {}
+    while len(counts) > MAP_BOTTOM_COLOURS:
+        rare = min(counts, key=lambda c: (counts[c], c))
+        nearest = min((c for c in counts if c != rare), key=lambda c: sum((a - b) ** 2 for a, b in zip(c, rare)))
+        notes.append(f"{rare} ({counts[rare]} pixels) shown as {nearest}")
+        counts[nearest] += counts.pop(rare)
+        merged[rare] = nearest
+        for old, new in merged.items():
+            if new == rare:
+                merged[old] = nearest
+    if notes:
+        notes.insert(0, f"the land over the background makes {len(counts) + len(merged)} colours, "
+                        f"{MAP_BOTTOM_COLOURS} at most: the least used merged into their nearest")
+    order = sorted(counts, key=lambda c: (-counts[c], c))
+    index = {c: i + 1 for i, c in enumerate(order)}
+    pixels = [index[merged.get(c, c)] for c in out]
+    colours = [BACKDROP] + order + [(0, 0, 0)] * (15 - len(order))
+    return pixels, colours, notes
+
+
+def pack_map_bottom(land_path=None, bg_path=None, art_path=None):
+    """The bottom layer's bytes in the member, its tile count and its palette count (pack_piece()'s), without the
+    cells map_art.png covers."""
+    pixels, colours, _ = map_bottom(land_path, bg_path)
+    path = Path(f"{MAP_LAND} over {MAP_BG}")
+    return pack_analysed(MAP_BOTTOM_PIECE,
+                         analyse_pixels(MAP_BOTTOM_PIECE, path, map_land_packed(pixels, art_path), colours))
+
+
+def map_buttons(path=None):
+    """The Map page's round buttons (MAP_BUTTONS) as map_marks.png's first frames: {name: 32 by 32 pixels} (the circle
+    and the icon at (8, 8), as Home's cells have them) and their four palettes (the boy's normal and pressed, the
+    girl's), with any colour in 13-15 moved to an entry the buttons don't use."""
+    path = Path(path or ART / MAP_BUTTONS)
+    try:
+        width, height, icons, _ = read_indexed_png(path)
+    except ValueError:
+        raise ArtError(f"{path.name}: must be an indexed PNG") from None
+    if (width, height) != (2 * MAP_BUTTON_ICON, MAP_BUTTON_ICON):
+        raise ArtError(f"{path.name}: must be {2 * MAP_BUTTON_ICON} by {MAP_BUTTON_ICON}, not {width} by {height}")
+    if icons and max(icons) > 15:
+        raise ArtError(f"{path.name}: uses palette index {max(icons)}; one palette of 16 (the buttons' row)")
+    sheet = cgear_sprites.Sheet(cgear_sprites.GRAPHICS / "16.png")
+    circle = cgear_sprites.cell_pixels(sheet, cgear_sprites.read_cells(cgear_sprites.GRAPHICS / "17.ncer")
+                                       [HOME_BUTTON_CELL][1:])
+    frames = {}
+    for name, (left, top) in MAP_BUTTON_ICONS.items():
+        frame = bytearray(circle)
+        for y in range(MAP_BUTTON_ICON):
+            for x in range(MAP_BUTTON_ICON):
+                value = icons[(top + y) * width + left + x]
+                if value:
+                    frame[(8 + y) * 32 + 8 + x] = value
+        frames[name] = frame
+    used = sorted({v for frame in frames.values() for v in frame} - {0})
+    free = [i for i in range(1, 13) if i not in used]
+    moves = {}
+    for value in used:
+        if value in THEME_SLOTS:
+            if not free:
+                raise ArtError(f"{path.name}: the buttons use more than 12 colours of their row with the circle")
+            moves[value] = free.pop(0)
+    for frame in frames.values():
+        for i, value in enumerate(frame):
+            frame[i] = moves.get(value, value)
+    palettes = []
+    for pal in ("14.pal", "15.pal"):
+        source = cgear_sprites.read_palette(cgear_sprites.GRAPHICS / pal)
+        for row in (0, 1):
+            colours = list(source[row * 16:row * 16 + 16])
+            for old, new in moves.items():
+                colours[new] = colours[old]
+            palettes += colours
+    return {name: bytes(frame) for name, frame in frames.items()}, palettes
 
 
 def analyse_sprites(sprite, path=None):
@@ -294,13 +460,25 @@ def analyse_sprites(sprite, path=None):
     return pixels, out
 
 
-def pack_sprites(sprite, path=None):
+def pack_sprites(sprite, path=None, buttons_path=None):
     """A sprite sheet's bytes in the member, as a piece of 32 by 32 frames (4 tiles across, a frame's 16 tiles in rows,
     after the blank tile 0, its map each tile in order) that the page sends to OBJ VRAM; and its frame count."""
     width, palettes, rects = sprite[1], sprite[3], sprite[6]
     pixels, colors = analyse_sprites(sprite, path)
     tiles = [(0,) * 64]
-    for left, top, w, h in rects:
+    if any(isinstance(rect, str) for rect in rects):
+        # map_marks.png: the round buttons first, their palettes after the marks'
+        buttons, button_colours = map_buttons(buttons_path)
+        colors = list(colors) + button_colours
+        palettes += len(button_colours) // 16
+    for rect in rects:
+        if isinstance(rect, str):
+            frame = buttons[rect]
+            for ty in range(4):
+                for tx in range(4):
+                    tiles.append(tuple(frame[(ty * 8 + y) * 32 + tx * 8 + x] for y in range(8) for x in range(8)))
+            continue
+        left, top, w, h = rect
         for ty in range(4):
             for tx in range(4):
                 tiles.append(tuple(pixels[(top + ty * 8 + y) * width + left + tx * 8 + x] % 16
@@ -341,9 +519,12 @@ def places_blob():
 def analyse_pixels(piece, path, pixels, colors):
     """analyse() of a piece's pixels (palette indices) and colors; path names it in the messages."""
     width, height, max_tiles, max_palettes = piece[1:5]
-    # The Map page's pieces: any split of the page's budget (map_total() checks them together)
+    # The Map page's pieces: any split of the page's budget (map_total() checks them together); its land and
+    # background aren't packed themselves (their bottom layer is)
     if piece[0] in MAP_PIECES:
         max_tiles = MAP_BUDGET
+    elif piece[0] in MAP_SOURCES:
+        max_tiles = (width // 8) * (height // 8)
     used_palettes = (max(pixels) // 16 + 1) if pixels else 1
     if used_palettes > max_palettes:
         raise ArtError(f"{path.name}: uses palette index {max(pixels)}, in palette {used_palettes} (indices "
@@ -420,8 +601,9 @@ def member():
     # The Map page's sprites, then its places with their anchors
     pieces += [pack_sprites(sprite)[0] for sprite in SPRITES]
     pieces.append(places_blob())
-    # The Map page's background, after its places; its art, land and background within the page's budget together
-    pieces += [pack_piece(piece)[0] for piece in FINAL_PIECES]
+    # The Map page's bottom layer (the land over the background), after its places; its art, vignette and bottom layer
+    # within the page's budget together
+    pieces.append(pack_map_bottom()[0])
     map_total(strict=True)
     offset = 8 + 4 * len(pieces)
     offsets = []
@@ -438,8 +620,13 @@ def sheets():
     for name, width, height, limit, palettes, title, about in ALL_PIECES:
         rules = (f" At most {limit} different tiles (a tile and its flips count once) and {palettes} palette"
                  f"{'s' if palettes > 1 else ''} of 16 colors (index 0 of each transparent, each tile in one palette)")
-        if name.endswith("_art.png") or name in ("loading.png", "grid.png", "dexnav_marks.png", "party_slot.png",
-                                                 "pocket_marks.png", "map_bg.png"):
+        if name in MAP_SOURCES:
+            rules = (f" {palettes} palette{'s' if palettes > 1 else ''} of 16 colors; mixed into the Map's bottom "
+                     f"layer (at most {MAP_BOTTOM_COLOURS} colours), which shares the Map page's {MAP_BUDGET} tiles "
+                     "with map_art.png and map_vignette.png")
+            limit = 1
+        elif name.endswith("_art.png") or name in ("loading.png", "grid.png", "dexnav_marks.png", "party_slot.png",
+                                                   "pocket_marks.png", "map_vignette.png"):
             rules += "; colors 13-15 of each palette are the theme's, filled from the bezel's colors"
         if name.endswith("_art.png"):
             rules += "; colors 1 and 2 are the text's letters and shadow"
@@ -447,8 +634,8 @@ def sheets():
             rules += f"; party_art.png and party_slot.png share Party's {PARTY_BUDGET} tiles"
         if name in MAP_PIECES:
             rules = rules.replace(f"At most {limit} different tiles", f"{limit} different tiles by default")
-            rules += (f"; map_art.png, map_land.png and map_bg.png share the Map page's {MAP_BUDGET} tiles, in any "
-                      "split")
+            rules += (f"; map_art.png, map_vignette.png and the bottom layer (map_land.png over map_bg.png) share the "
+                      f"Map page's {MAP_BUDGET} tiles, in any split")
         out.append({"name": f"cgear_{name[:-4]}", "title": f"C-Gear: {title}", "path": f"res/paperwhite2/cgear/{name}",
                     "tool": TOOL, "toolArgs": ["--piece", name[:-4]], "width": width, "height": height,
                     "description": about + (rules + "." if limit else "")})
@@ -471,6 +658,21 @@ def check(png, piece_name, preview):
     piece = next((p for p in ALL_PIECES if p[0] == f"{piece_name}.png"), None)
     if piece is None:
         raise ArtError(f"no piece {piece_name}")
+    if piece[0] in MAP_SOURCES:
+        _, _, palettes = pack_piece(piece, png)
+        paths = {piece[0]: png}
+        bottom, notes = map_bottom_report(paths)
+        print(f"{piece[5]}: {palettes} of {piece[4]} palettes; the bottom layer (the land over the background): "
+              f"{bottom}")
+        for note in notes:
+            print(f"note: {note}")
+        print(map_total(paths, strict=True))
+        print("it packs")
+        if preview is not None:
+            width, height, pixels, colors = read_indexed_png(png)
+            preview.write_bytes(write_indexed_png(width, height, bytes(pixels),
+                                                  (list(colors) + [(0, 0, 0)] * 256)[:max(16, palettes * 16)]))
+        return
     _, tiles, palettes = pack_piece(piece, png)
     if preview is not None:
         width, height, pixels, colors = read_indexed_png(png)
@@ -497,25 +699,38 @@ def party_total(known=None):
 
 
 def map_counts(paths=None):
-    """The Map page's art's, land's and background's tiles, from the PNGs in paths (file -> path) or else res/'s: the
-    land and the background without the cells the art (the one in paths, if any) covers."""
+    """The Map page's art's, vignette's and bottom layer's tiles, from the PNGs in paths (file -> path: the art, the
+    vignette, the land, the background) or else res/'s: the vignette and the bottom layer without the cells the art
+    (the one in paths, if any) covers."""
     paths = dict(paths or {})
     art = paths.get(MAP_ART)
-    return {piece[0]: pack_piece(piece, paths.get(piece[0]), art)[1] for piece in ALL_PIECES if piece[0] in MAP_PIECES}
+    counts = {piece[0]: pack_piece(piece, paths.get(piece[0]), art)[1] for piece in ALL_PIECES
+              if piece[0] in MAP_PIECES}
+    counts[MAP_BOTTOM] = pack_map_bottom(paths.get(MAP_LAND), paths.get(MAP_BG), art)[1]
+    return counts
+
+
+def map_bottom_report(paths=None):
+    """The bottom layer's tiles and colours as a line, and the notes of its colours' reduction."""
+    paths = dict(paths or {})
+    pixels, _, notes = map_bottom(paths.get(MAP_LAND), paths.get(MAP_BG))
+    tiles = pack_map_bottom(paths.get(MAP_LAND), paths.get(MAP_BG), paths.get(MAP_ART))[1]
+    return f"{tiles} tiles, {len(set(pixels))} of {MAP_BOTTOM_COLOURS} colours", notes
 
 
 def map_total(paths=None, strict=False, counts=None):
-    """The Map page's art, land and background against their shared budget (MAP_BUDGET), each against its default
+    """The Map page's art, vignette and bottom layer against their shared budget (MAP_BUDGET), each against its default
     share, as a line to print; strict raises an ArtError with it when they are over."""
     counts = counts or map_counts(paths)
-    defaults = {piece[0]: piece[3] for piece in ALL_PIECES if piece[0] in MAP_PIECES}
+    defaults = {piece[0]: piece[3] for piece in ALL_PIECES + [MAP_BOTTOM_PIECE] if piece[0] in MAP_PIECES}
     over = {name: f", over its default {defaults[name]}" if counts[name] > defaults[name] else "" for name in MAP_PIECES}
-    shown = " + ".join(f"{counts[name]} ({name}{over[name]})" for name in MAP_PIECES)
+    titles = {MAP_BOTTOM: f"{MAP_LAND} over {MAP_BG}"}
+    shown = " + ".join(f"{counts[name]} ({titles.get(name, name)}{over[name]})" for name in MAP_PIECES)
     total = sum(counts.values())
     line = f"Map together: {shown} = {total} of {MAP_BUDGET} tiles"
     if total > MAP_BUDGET:
-        line += (f"; {total - MAP_BUDGET} too many: the art, the land and the background share {MAP_BUDGET} (fewer "
-                 "different tiles in any of them)")
+        line += (f"; {total - MAP_BUDGET} too many: the art, the vignette and the land over the background share "
+                 f"{MAP_BUDGET} (fewer different tiles in any of them)")
         if strict:
             raise ArtError(line)
     elif any(counts[name] > defaults[name] for name in MAP_PIECES):
@@ -557,9 +772,15 @@ def main():
                 limit = f"tiles ({piece[3]} by default)" if piece[0] in MAP_PIECES else f"of {piece[3]} tiles"
                 print(f"{piece[0]}: {tiles} {limit}, {palettes} of {piece[4]} palettes"
                       + (" (no page yet: not packed)" if piece in FUTURE_PIECES else ""))
+            bottom, notes = map_bottom_report()
+            print(f"the Map's bottom layer ({MAP_LAND} over {MAP_BG}, mixed): {bottom}")
+            for note in notes:
+                print(f"  note: {note}")
             print(map_total())
             for sprite in SPRITES:
-                print(f"{sprite[0]}: {pack_sprites(sprite)[1]} sprites, {sprite[3]} palettes")
+                buttons = (" and the round buttons' 4 (normal and pressed, boy and girl)"
+                           if sprite[0] == "map_marks.png" else "")
+                print(f"{sprite[0]}: {pack_sprites(sprite)[1]} sprites, {sprite[3]} palettes{buttons}")
             print(f"map_anchors.json: {struct.unpack_from('<H', places_blob())[0]} places with an anchor")
     except (ArtError, ValueError) as error:
         sys.exit(f"cgear_pages.py: {error}")

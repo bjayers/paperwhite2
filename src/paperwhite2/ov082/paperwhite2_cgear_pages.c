@@ -36,8 +36,8 @@
 
 // Paper White 2: the C-Gear's DexNav and Party pages, on the summary screen's diagonally scrolling grid under the
 // page's art and the bezel; compiled again into overlay 84 for the Pocket and Map pages (CGEAR_PAGES_POCKET,
-// src/paperwhite2/ov084/paperwhite2_cgear_pocket_pages.c), the Map's on its still background (map_bg.png) instead of the
-// grid. See include/paperwhite2/cgear_pages.h
+// src/paperwhite2/ov084/paperwhite2_cgear_pocket_pages.c), the Map's on its still bottom layer (its land over
+// map_bg.png) instead of the grid. See include/paperwhite2/cgear_pages.h
 
 // The C-Gear's archive: the bezel's colours, six for each gender (c_gear_sw.c's skinColors),
 // of which the settings' sixth panel is the chosen one (CGearSw_LoadColors). The bezel's characters are the C-Gear's
@@ -59,12 +59,12 @@
 // (OBJs) aren't the blend's first target, so they stay solid
 #define PANEL_EVA 13
 #define PANEL_EVB 16
-// The Map's land (CGEAR_BG_LAYER) over its background: MAP_LAND_EVA sixteenths of the land plus MAP_LAND_EVB of the
-// background, so that the land, the whole screen, keeps its own colours (18 sixteenths in all: about as drawn, where
-// 12 and 4 showed it a step darker) and the background's scanlines show faintly through it (Party's adding blend made
-// the whole page lighter and kept the grid's lines at full strength)
-#define MAP_LAND_EVA 14
-#define MAP_LAND_EVB 4
+// The Map's vignette (Home's, CGEAR_BG_LAYER) over its bottom layer (the land over the background, which the build
+// mixes at 14 and 4 sixteenths, as this blend showed the land before): MAP_VIGNETTE_EVA sixteenths of the vignette
+// plus MAP_VIGNETTE_EVB of the land, half and half, so that the rings show and darken the corners (the user's pick of
+// 2026-12-03)
+#define MAP_VIGNETTE_EVA 8
+#define MAP_VIGNETTE_EVB 8
 
 #define SCREEN_SIZE 0x800
 // The Map page's: the status icons, the Fly button, the player marker, 8 roamers and the fills of 25 places
@@ -81,8 +81,8 @@ struct CGearPages {
     // The page's art's colours with the theme's, which the first VBlank shows with everything else (CGearPages_Show)
     u16 artColours[CGEAR_ART_PALETTES_MAX * 16];
     u16 bezelColours[16];
-    // Party's slot frames' or the Map's land's colours, shown with the art's (the loading screen's status icons are in
-    // their rows until then), and how many palettes
+    // Party's slot frames' or the Map's vignette's colours, shown with the art's (the loading screen's status icons
+    // are in their rows until then), and how many palettes
     u16 panelColours[CGEAR_PANELS_PALETTES_MAX * 16];
     u8 panelPalettes;
     TCB *showTcb;
@@ -215,7 +215,7 @@ static void CGearPages_LoadBezelColours(CGearPages *pages, ArcTool *arc) {
                               CGEAR_ROW_BEZEL * CGEAR_PALETTE_SIZE);
 }
 
-// Party's slot frames on CGEAR_BG_LAYER, under the art, at each slot with a Pokémon, or the Map's land, the whole
+// Party's slot frames on CGEAR_BG_LAYER, under the art, at each slot with a Pokémon, or the Map's vignette, the whole
 // layer: the piece's characters after the art's; its colours (CGEAR_PAGE_ROW_PANELS) go with the art's when the page
 // shows (CGearPages_Show)
 static void CGearPages_LoadPanels(CGearPages *pages, u32 piece) {
@@ -246,7 +246,7 @@ static u32 CGearPages_GetBackPiece(CGearPages *pages) {
     return CGEAR_ART_GRID;
 }
 
-// The BGs, the bezel, the page's art and the grid (or the Map's background)
+// The BGs, the bezel, the page's art and the grid (or the Map's bottom layer)
 static void CGearPages_InitBG(CGearPages *pages) {
     CGearPageContext *context = &pages->context;
     ArcTool *arc = context->arc;
@@ -279,7 +279,7 @@ static void CGearPages_InitBG(CGearPages *pages) {
     context->nextChar = CGEAR_PAGE_ART_FIRST_CHAR + pages->art->tileCount - 1;
 #ifdef CGEAR_PAGES_POCKET
     if (pages->shown == CGEAR_PAGE_MAP) {
-        CGearPages_LoadPanels(pages, CGEAR_ART_MAP_LAND);
+        CGearPages_LoadPanels(pages, CGEAR_ART_MAP_VIGNETTE);
     }
 #else
     if (pages->shown == CGEAR_PAGE_PARTY) {
@@ -287,7 +287,7 @@ static void CGearPages_InitBG(CGearPages *pages) {
     }
 #endif
 
-    // The grid (256 by 256, the whole BG, which wraps as it drifts) or the Map's background (the screen's 256 by 192)
+    // The grid (256 by 256, the whole BG, which wraps as it drifts) or the Map's bottom layer (the screen's 256 by 192)
     back = CGearArt_Read(arc, CGearPages_GetBackPiece(pages), HEAPID_TAIL(context->heapId));
     backChar = CGearPage_AllocChars(context, back->tileCount - 1);
     CGearArt_LoadTiles(back, CGEAR_BG_BACK, backChar);
@@ -319,13 +319,13 @@ static void CGearPages_InitActors(CGearPages *pages) {
     GFL_ArcToolFree(arc);
 }
 
-// The page's blend: Party's slot frames, Pocket's hexagons, the DexNav's cursor and the Map's land (BG1 on each) over
-// the grid or the Map's background (BG3). Set when the page shows and again after an event's darkening
+// The page's blend: Party's slot frames, Pocket's hexagons, the DexNav's cursor and the Map's vignette (BG1 on each)
+// over the grid or the Map's bottom layer (BG3). Set when the page shows and again after an event's darkening
 static void CGearPages_SetBlend(CGearPages *pages) {
 #ifdef CGEAR_PAGES_POCKET
     if (pages->shown == CGEAR_PAGE_MAP) {
-        G2x_SetBlendAlpha_(REG_DB_BLDCNT_ADDR, GX_BLEND_PLANEMASK_BG1, GX_BLEND_PLANEMASK_BG3, MAP_LAND_EVA,
-                           MAP_LAND_EVB);
+        G2x_SetBlendAlpha_(REG_DB_BLDCNT_ADDR, GX_BLEND_PLANEMASK_BG1, GX_BLEND_PLANEMASK_BG3, MAP_VIGNETTE_EVA,
+                           MAP_VIGNETTE_EVB);
         return;
     }
 #endif
@@ -479,7 +479,7 @@ void CGearPages_Free(CGearPages *pages) {
     GFL_HeapFree(pages);
 }
 
-// The grid's diagonal drift, by the VBlanks since the last frame; the Map's background stays still
+// The grid's diagonal drift, by the VBlanks since the last frame; the Map's bottom layer stays still
 static void CGearPages_ScrollGrid(CGearPages *pages) {
     u32 vblank = OS_GetVBlankCount();
 

@@ -13,6 +13,15 @@ src/ov079/c_gear_sw.c and include/paperwhite2/cgear_bars.h); res/paperwhite2/cge
                                       # writes the Map page's placeholder background (map_bg.png) with a scanline
                                       # every N pixels (MAP_BG_SCANLINE_PERIOD, 2); over a drawn map_bg.png only with
                                       # --force
+    cgear_templates.py map-vignette [--force]
+                                      # writes the Map page's vignette (map_vignette.png) from Home's (12.nscr over
+                                      # 08.png, 04.pal's row 3); over a changed one only with --force
+    cgear_templates.py map-buttons [--force]
+                                      # writes the Map page's placeholder button icons (map_buttons.png: a wing for
+                                      # Fly, a dot for the Local/Regional toggle); over a drawn one only with --force
+    cgear_templates.py shift-anchors DX DY
+                                      # moves every anchor of map_anchors.json by DX, DY (after the map's art moved:
+                                      # shift-anchors -4 0 for the art 4 pixels left), clamped to the screen
 
 A page's template is 256 by 192, the page as the touch screen shows it: the 8 by 8 tile grid, the bezel's opaque area
 (res/graphics/c_gear/09.nscr, which every page keeps on top) in dark grey, and each region boxed in its layer's
@@ -30,6 +39,7 @@ a worktree, in the main one, and removes the per-piece templates it copied there
 """
 
 import argparse
+import re
 import shutil
 import struct
 import sys
@@ -174,14 +184,15 @@ for i, (sx, sy) in enumerate((x, y) for y in SLOT_Y for x in SLOT_X):
         (0, OBJ, sx + 16, sy + 28, 32, 8, "a status condition's badge (the party list's), in place of the level"),
     ]
 
-# The Map page (src/paperwhite2/ov084/paperwhite2_cgear_map.c): the map's area between the bars, the Fly button (the
-# user's, at its place in C-Gear-Map-button.png) and, as examples at Nuvema Town and Route 1, a visited fill, the
-# player marker and a roamer's icon (each at its place's anchor, map_anchors.json)
+# The Map page (src/paperwhite2/ov084/paperwhite2_cgear_map.c): the map's area between the bars, the round Fly button
+# at Home's Trainer Card's place and the reserved Local/Regional one at the Follower's, and, as examples at Nuvema Town
+# and Route 1, a visited fill, the player marker and a roamer's icon (each at its place's anchor, map_anchors.json)
 MAP = list(STATUS_ICONS) + [
-    (13, FRAME, 0, 24, 256, 144, "the map's area: map_art.png (routes, circles) over map_land.png (blended over "
-     "map_bg.png, the page's still background in place of the grid)"),
-    (14, OBJ, 0, 83, 31, 24, "the Fly button (map_marks.png's, a sprite; its fly mode look the same place), shown where "
-     "Fly can be used; its touch area"),
+    (13, FRAME, 0, 24, 256, 144, "the map's area: map_art.png (routes, circles) over map_vignette.png, blended over "
+     "the bottom layer (map_land.png over map_bg.png, mixed by the build; still, in place of the grid)"),
+    (14, OBJ, 9, 60, 21, 21, "the round Fly button (Home's circle, its middle at (19, 70), radius 10 its touch area; "
+     "map_buttons.png's icon), shown where Fly can be used, pressed in the fly mode"),
+    (18, OBJ, 5, 86, 21, 21, "reserved: the round Local/Regional button, its middle at (15, 96) (not shown yet)"),
     (15, OBJ, 208, 146, 16, 16, "a visited place's fill, 16 by 16 on a town's circle (its (7, 7) on the anchor; 8 by 8 "
      "for a small circle, its (3, 3))"),
     (16, OBJ, 208, 122, 16, 24, "the player marker, 16 by 24, its point (7, 23) on the anchor of the player's place"),
@@ -189,13 +200,18 @@ MAP = list(STATUS_ICONS) + [
 ]
 # The sheets' layouts (templates/map_marks_layout.png, map_roamers_layout.png): each sprite's box in the sheet
 MAP_MARKS_REGIONS = [
-    (1, OBJ, 0, 0, 32, 24, "the Fly button (31 by 24 of 32 by 24)"),
-    (2, OBJ, 32, 0, 32, 24, "the Fly button in the fly mode"),
+    (1, OBJ, 0, 0, 32, 24, "unused: the old Fly button (the button is a round side button now, map_buttons.png)"),
+    (2, OBJ, 32, 0, 32, 24, "unused: the old Fly button's fly mode look"),
     (3, OBJ, 64, 0, 16, 24, "the player marker, its point at (7, 23)"),
     (4, OBJ, 80, 0, 16, 16, "a big circle's visited fill, its middle at (7, 7)"),
     (5, OBJ, 96, 0, 8, 8, "a small circle's visited fill, its middle at (3, 3)"),
-    (6, OBJ, 0, 24, 32, 24, "reserved: the Local/Regional map toggle (not used yet)"),
-    (7, OBJ, 32, 24, 32, 24, "reserved: the toggle's other state"),
+    (6, OBJ, 0, 24, 32, 24, "unused (reserved): the first Local/Regional toggle's place"),
+    (7, OBJ, 32, 24, 32, 24, "unused (reserved): its other state"),
+]
+# map_buttons.png's layout: the round buttons' 16 by 16 icons
+MAP_BUTTONS_REGIONS = [
+    (1, OBJ, 0, 0, 16, 16, "the Fly button's icon"),
+    (2, OBJ, 16, 0, 16, 16, "the Local/Regional button's icon (reserved)"),
 ]
 MAP_ROAMERS_REGIONS = [
     (1, OBJ, 0, 0, 16, 16, "the bird (Articuno, Zapdos, Moltres)"),
@@ -279,8 +295,9 @@ TOWNMAP_GRA = ROOT / "res" / "graphics" / "townmap_gra"
 # The Map page's marks (map_marks.png, one palette: the user's map art's, the theme in 13-15): each sprite's place in
 # the sheet, (x, y, width, height), in the order the packer makes their frames (cgear_pages.py's SPRITES); the page
 # (src/paperwhite2/ov084/paperwhite2_cgear_map.c) puts each at the pixel given in the README
-MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT = 128, 56
-# Rows 24 on are reserved (the Local/Regional map toggle at (0, 24) and (32, 24)), empty in the placeholder
+MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT = 128, 48
+# Rows 24-47 (the user's first Local/Regional toggle, at (0, 24) and (32, 24)) and the old Fly button's places are
+# unused (the buttons are round side buttons, map_buttons.png), empty in the placeholder
 # The town map's player marker (townmap_gra: 19.nanr's sequence 6, cell 8 of 12.ncer, two OBJs over 08.png's tiles in
 # 128K mapping, palette row 1 of 02.pal), its colours moved to the map art's: its outline to 2 (black), its grey to 6,
 # its white to 1 and its three yellows to the theme's 13, 14 and 15, so that it follows the bezel's colour
@@ -314,23 +331,14 @@ def townmap_player():
 
 
 def map_marks():
-    """The Map page's marks: a plain Fly button (31 by 24, normal and in the fly mode), the town map's player marker
-    and the visited fills, a dot for the big circles (5 across, in white with the theme's shade) and one for the small
-    (3 across)."""
+    """The Map page's marks: the town map's player marker and the visited fills, a dot for the big circles (5 across,
+    in white with the theme's shade) and one for the small (3 across)."""
     width = MAP_MARKS_WIDTH
     pixels = bytearray(width * MAP_MARKS_HEIGHT)
 
     def put(x, y, index):
         pixels[y * width + x] = index
 
-    for left, face in ((0, 8), (32, 5)):
-        for y in range(24):
-            for x in range(31):
-                put(left + x, y, 2 if y in (0, 23) or x == 30 else face)
-        for y in range(7, 17):
-            for x in range(9, 21):
-                if abs(x - 15) + abs(y - 12) <= 5:
-                    put(left + x, y, 13 if left else 6)
     player = townmap_player()
     for y in range(24):
         for x in range(16):
@@ -385,6 +393,11 @@ def placeholders():
     # The Map page's background, from the grid's colours, unless the user has drawn one
     if not (ART / "map_bg.png").exists():
         save("map_bg.png", WIDTH, HEIGHT, *map_bg())
+    # The Map page's vignette (Home's) and button icons, unless they are there
+    if not (ART / "map_vignette.png").exists():
+        save("map_vignette.png", WIDTH, HEIGHT, *map_vignette())
+    if not (ART / "map_buttons.png").exists():
+        save("map_buttons.png", 32, 16, *map_buttons())
     # The marks: the cursor (32 by 32), the arrows (8 by 16), the star off, on and disabled (16 by 16)
     marks = bytearray(64 * 32)
 
@@ -455,6 +468,102 @@ def write_map_bg(period=MAP_BG_SCANLINE_PERIOD, force=False):
               file=sys.stderr)
     save("map_bg.png", WIDTH, HEIGHT, *map_bg(period))
     print(f"wrote map_bg.png: a scanline every {period} pixels")
+
+
+# The Map page's vignette (map_vignette.png): Home's (12.nscr over 08.png in 04.pal's row 3), with its clear 0 and its
+# colour 14, both the backdrop's (16, 16, 16), in 4, which it doesn't use, since the page fills 13-15 with the theme;
+# every pixel is drawn, so the whole vignette blends over the bottom layer
+VIGNETTE_ROW = 3
+VIGNETTE_MOVES = {0: 4, 14: 4}
+
+
+def map_vignette():
+    """The Map page's vignette, 256 by 192: its pixels and colours (one palette)."""
+    width, _, sheet, _ = read_indexed_png(C_GEAR / "08.png")
+    across = width // 8
+    cells = nscr(C_GEAR / "12.nscr")
+    pixels = bytearray(WIDTH * HEIGHT)
+    for y in range(HEIGHT):
+        for x in range(WIDTH):
+            entry = cells[(y // 8) * 32 + x // 8]
+            tile, px, py = entry & 0x3FF, x % 8, y % 8
+            if entry & 0x400:
+                px = 7 - px
+            if entry & 0x800:
+                py = 7 - py
+            value = sheet[((tile // across) * 8 + py) * width + (tile % across) * 8 + px]
+            pixels[y * WIDTH + x] = VIGNETTE_MOVES.get(value, value)
+    lines = (C_GEAR / "04.pal").read_text().split("\n")[3:]
+    source = [tuple(int(v) for v in line.split()) for line in lines if line.strip()]
+    colors = list(source[VIGNETTE_ROW * 16:VIGNETTE_ROW * 16 + 16])
+    colors[4] = colors[14]
+    colors[13:16] = THEME
+    return pixels, colors
+
+
+def write_map_vignette(force=False):
+    path = ART / "map_vignette.png"
+    pixels, colors = map_vignette()
+    if path.exists() and not force and read_indexed_png(path)[2] != bytes(pixels):
+        sys.exit("cgear_templates.py: map_vignette.png is drawn (not Home's): --force to replace it")
+    save("map_vignette.png", WIDTH, HEIGHT, pixels, colors)
+    print("wrote map_vignette.png: Home's vignette")
+
+
+# The Map page's placeholder button icons (map_buttons.png, 32 by 16 in Home's buttons' palette row 0: 1 the circle's
+# light blue, 2 its middle, 3 its dark): for Fly a wing (the wing of the user's old Fly button, 2026-12-03, its top row
+# cut), for the reserved Local/Regional toggle a dot
+MAP_BUTTON_WING = [
+    "..............3.", ".............33.", "..........22333.", ".........233332.",
+    ".......2233332..", ".....233333332..", "....3333333223..", "..233333322333..",
+    "..333333333332..", ".233333333332...", ".33333333332....", ".33333332.......",
+    ".333332.........", ".3332...........", ".32.............", ".3..............",
+]
+
+
+def map_buttons():
+    """The placeholder icons: the wing at (0, 0), a dot at (16, 0), in the buttons' row 0 of 14.pal."""
+    pixels = bytearray(32 * 16)
+    for y, row in enumerate(MAP_BUTTON_WING):
+        for x, c in enumerate(row):
+            if c != ".":
+                pixels[y * 32 + x] = int(c)
+    for y in range(16):
+        for x in range(16):
+            d = (x - 7.5) ** 2 + (y - 7.5) ** 2
+            if d <= 16:
+                pixels[y * 32 + 16 + x] = 3 if d > 9 else 2
+    lines = (C_GEAR / "14.pal").read_text().split("\n")[3:]
+    colors = [tuple(int(v) for v in line.split()) for line in lines if line.strip()][:16]
+    return pixels, colors
+
+
+def write_map_buttons(force=False):
+    path = ART / "map_buttons.png"
+    pixels, colors = map_buttons()
+    if path.exists() and not force and read_indexed_png(path)[2] != bytes(pixels):
+        sys.exit("cgear_templates.py: map_buttons.png is drawn (not the placeholder): --force to replace it")
+    save("map_buttons.png", 32, 16, pixels, colors)
+    print("wrote map_buttons.png: the placeholder icons")
+
+
+def shift_anchors(dx, dy):
+    """Moves every anchor of map_anchors.json by (dx, dy), clamped to the screen, keeping the file's layout (one line a
+    place): after the map's art moved, so that the sprites follow it."""
+    path = ART / "map_anchors.json"
+    lines = path.read_text().split("\n")
+    moved = clamped = 0
+    for i, line in enumerate(lines):
+        match = re.match(r'^(\s*"ZONE_[A-Z0-9_]+": \[ )(\d+), (\d+)( \],?)$', line)
+        if not match:
+            continue
+        x, y = int(match[2]) + dx, int(match[3]) + dy
+        nx, ny = min(max(x, 0), WIDTH - 1), min(max(y, 0), HEIGHT - 1)
+        clamped += (nx, ny) != (x, y)
+        lines[i] = f"{match[1]}{nx}, {ny}{match[4]}"
+        moved += 1
+    path.write_text("\n".join(lines))
+    print(f"moved {moved} anchors by ({dx}, {dy})" + (f"; {clamped} held at the screen's edge" if clamped else ""))
 
 
 def summary_grid():
@@ -641,6 +750,7 @@ def templates():
     template("map", COMMON + MAP)
     sheet_template("map_marks_layout", MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT, MAP_MARKS_REGIONS)
     sheet_template("map_roamers_layout", 64, 32, MAP_ROAMERS_REGIONS)
+    sheet_template("map_buttons_layout", 32, 16, MAP_BUTTONS_REGIONS)
     template("loading", LOADING, loading=True)
     bezel_templates(out)
     folder = install_folder()
@@ -659,15 +769,26 @@ def templates():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("templates", "placeholders", "map-bg"))
+    parser.add_argument("command", choices=("templates", "placeholders", "map-bg", "map-vignette", "map-buttons",
+                                            "shift-anchors"))
+    parser.add_argument("offset", nargs="*", type=int, help="shift-anchors: DX DY")
     parser.add_argument("--period", type=int, default=MAP_BG_SCANLINE_PERIOD,
                         help="map-bg: a scanline every this many pixels down")
-    parser.add_argument("--force", action="store_true", help="map-bg: replace a drawn map_bg.png")
+    parser.add_argument("--force", action="store_true",
+                        help="map-bg, map-vignette, map-buttons: replace a drawn file")
     args = parser.parse_args()
     if args.command == "templates":
         templates()
     elif args.command == "map-bg":
         write_map_bg(args.period, args.force)
+    elif args.command == "map-vignette":
+        write_map_vignette(args.force)
+    elif args.command == "map-buttons":
+        write_map_buttons(args.force)
+    elif args.command == "shift-anchors":
+        if len(args.offset) != 2:
+            parser.error("shift-anchors takes DX DY")
+        shift_anchors(*args.offset)
     else:
         placeholders()
 

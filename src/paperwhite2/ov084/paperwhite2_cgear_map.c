@@ -24,6 +24,7 @@
 #include "paperwhite2/roamers.h"
 #include "paperwhite2/version_places.h"
 #include "save/event_work.h"
+#include "save/player_info.h"
 #include "save/records.h"
 #include "system/game_data.h"
 #include "system/game_event.h"
@@ -36,11 +37,12 @@
 // docs/paperwhite2/plugins.md, C-Gear, "Map". Its sprites are OBJs of the Pokémon icons' 32 by 32 cell, each picture at
 // its frame's top left (cgear_pages.py's SPRITES), so a sprite's top left is where it is placed
 
-// The sprites' frames: map_marks.png's, then map_roamers.png's shapes (the roamer's group: bird, beast, force of
-// nature)
+// The sprites' frames: the round buttons (Home's circle with map_buttons.png's icons: Fly's, and the Local/Regional
+// toggle's, kept for the Local mode), map_marks.png's, then map_roamers.png's shapes (the roamer's group: bird, beast,
+// force of nature)
 enum {
-    MAP_FRAME_BUTTON,
-    MAP_FRAME_BUTTON_FLY,
+    MAP_FRAME_FLY_BUTTON,
+    MAP_FRAME_TOGGLE_BUTTON,
     MAP_FRAME_PLAYER,
     MAP_FRAME_FILL_BIG,
     MAP_FRAME_FILL_SMALL,
@@ -50,16 +52,23 @@ enum {
 };
 
 // The OBJ palette rows: a roamer's own (map_roamers.png's palette with the roamer's colour in 1, made by the build),
-// the status icons' (the bars'), the marks' and the visited fills' (a copy of the marks' that pulses in the fly mode)
+// the status icons' (the bars'), the marks', the visited fills' (a copy of the marks' that pulses in the fly mode) and
+// the round buttons', normal and pressed (Home's buttons' rows 0 and 1, the player's gender's)
 #define ROW_ROAMERS 0
 #define ROW_MARKS 12
 #define ROW_FILLS 13
+#define ROW_BUTTONS 14
+// The marks' piece's palettes: the marks', then the buttons' normal and pressed for the boy, then for the girl
+#define MARKS_PALETTES 5
+#define BUTTON_PALETTES 2
 
-// The Fly button, where the user's art has it, and its touch area
-#define BUTTON_X 0
-#define BUTTON_Y 83
-#define BUTTON_WIDTH 31
-#define BUTTON_HEIGHT 24
+// The round Fly button, as Home's side buttons: its middle at Home's Trainer Card's, its touch area a circle round it.
+// The Local/Regional toggle's would be at the Follower's (15, 96)
+#define BUTTON_MIDDLE_X 19
+#define BUTTON_MIDDLE_Y 70
+#define BUTTON_RADIUS 10
+// The circle's middle in its 32 by 32 frame (Home's cells put the circle at -16, -16)
+#define BUTTON_MIDDLE 16
 // Each sprite's pixel that is on its place: the player marker's point, a fill's and a roamer's middle
 #define PLAYER_POINT_X 7
 #define PLAYER_POINT_Y 23
@@ -115,7 +124,7 @@ struct CGearMap {
     // The player's place, or the count for none
     u8 playerPlace;
     u8 unused;
-    u16 marksColours[16];
+    u16 marksColours[MARKS_PALETTES * 16];
     u16 fillColours[16];
     u16 roamerColours[ROAMERS_COUNT * 16];
 };
@@ -254,15 +263,10 @@ static void CGearMap_Refresh(CGearMap *map) {
     ClActor_SetVisible(map->button, map->canFly);
 }
 
-// The fly mode on or off: the button's look, the roamers hidden while it is on, the fills' pulse
+// The fly mode on or off: the button pressed (its pressed row) while it is on, the roamers hidden, the fills' pulse
 static void CGearMap_SetFlyMode(CGearMap *map, BOOL on) {
-    NNSG2dImageProxy image;
-
     map->flyMode = on;
-    ClActSys_GetCharProxy(map->chars, &image);
-    image.vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DSUB] +=
-        (on ? MAP_FRAME_BUTTON_FLY : MAP_FRAME_BUTTON) * CGEAR_ICON_FRAME_SIZE;
-    ClActor_SetImageProxy(map->button, &image);
+    ClActor_SetPalette(map->button, on, TRUE);
     CGearMap_Refresh(map);
     CGearMap_LoadFillColours(map);
 }
@@ -271,6 +275,7 @@ CGearMap *CGearMap_Create(CGearPageContext *context) {
     CGearMap *map = GFL_HeapAllocate(context->heapId, sizeof(CGearMap), TRUE, "paperwhite2_cgear_map.c", __LINE__);
     ArcTool *arc = GFL_ArcSysCreateFileHandle(ARCID_POKEICON, context->heapId);
     CGearArtPiece *piece;
+    u32 gender;
     u32 i;
 
     map->context = context;
@@ -280,13 +285,17 @@ CGearMap *CGearMap_Create(CGearPageContext *context) {
     map->chars = ClActSys_AllocChars(MAP_FRAME_COUNT * CGEAR_ICON_FRAME_SIZE, CLACT_VRAM_SUB, context->heapId);
     map->places = (CGearMapPlaces *)CGearArt_Read(context->arc, CGEAR_ART_MAP_PLACES, context->heapId);
 
-    // The marks in the art's colours with the theme's, the fills in a copy of them; each roamer in its own block
+    // The marks in the art's colours with the theme's, the fills in a copy of them, the buttons in the player's
+    // gender's; each roamer in its own block
     piece = CGearArt_Read(context->arc, CGEAR_ART_MAP_MARKS, HEAPID_TAIL(context->heapId));
-    CGearMap_LoadFrames(map, piece, MAP_FRAME_BUTTON);
+    CGearMap_LoadFrames(map, piece, MAP_FRAME_FLY_BUTTON);
     CGearArt_GetColours(piece, map->marksColours, context->theme);
     GFL_HeapFree(piece);
     DC_FlushRange(map->marksColours, sizeof(map->marksColours));
     GXS_LoadOBJPltt(map->marksColours, ROW_MARKS * CGEAR_PALETTE_SIZE, CGEAR_PALETTE_SIZE);
+    gender = getTrainerGender(GetGameDataPlayerInfo(context->gameData)) & 1;
+    GXS_LoadOBJPltt(&map->marksColours[(1 + gender * BUTTON_PALETTES) * 16], ROW_BUTTONS * CGEAR_PALETTE_SIZE,
+                    BUTTON_PALETTES * CGEAR_PALETTE_SIZE);
     piece = CGearArt_Read(context->arc, CGEAR_ART_MAP_ROAMERS, HEAPID_TAIL(context->heapId));
     CGearMap_LoadFrames(map, piece, MAP_FRAME_ROAMERS);
     CGearArt_GetColours(piece, map->roamerColours, NULL);
@@ -294,7 +303,7 @@ CGearMap *CGearMap_Create(CGearPageContext *context) {
     DC_FlushRange(map->roamerColours, sizeof(map->roamerColours));
     GXS_LoadOBJPltt(map->roamerColours, ROW_ROAMERS * CGEAR_PALETTE_SIZE, sizeof(map->roamerColours));
 
-    // The player marker over the roamers, both over the fills; the Fly button over the bezel
+    // The player marker over the roamers, both over the fills; the round Fly button over the bezel
     map->player = CGearMap_CreateActor(map, MAP_FRAME_PLAYER, ROW_MARKS, 0, 1);
     for (i = 0; i < ROAMERS_COUNT; i++) {
         map->roamers[i] =
@@ -315,8 +324,8 @@ CGearMap *CGearMap_Create(CGearPageContext *context) {
         map->fillPlaces[map->fillCount] = i;
         map->fillCount++;
     }
-    map->button = CGearMap_CreateActor(map, MAP_FRAME_BUTTON, ROW_MARKS, 0, 0);
-    CGearMap_SetPos(map->button, BUTTON_X, BUTTON_Y);
+    map->button = CGearMap_CreateActor(map, MAP_FRAME_FLY_BUTTON, ROW_BUTTONS, 0, 0);
+    CGearMap_SetPos(map->button, BUTTON_MIDDLE_X - BUTTON_MIDDLE, BUTTON_MIDDLE_Y - BUTTON_MIDDLE);
     CGearMap_SetFlyMode(map, FALSE);
     return map;
 }
@@ -357,6 +366,7 @@ static u32 CGearMap_GetTouchedPlace(CGearMap *map, u32 x, u32 y) {
 
 BOOL CGearMap_Update(CGearMap *map, BOOL active, CGearPageRequest *request) {
     u32 x, y, place;
+    int dx, dy;
 
     map->frame++;
     if (++map->refreshWait >= REFRESH_FRAMES) {
@@ -376,7 +386,9 @@ BOOL CGearMap_Update(CGearMap *map, BOOL active, CGearPageRequest *request) {
     if (!GFL_HIDGetTouchPressedPoint(&x, &y)) {
         return FALSE;
     }
-    if (map->canFly && x >= BUTTON_X && x < BUTTON_X + BUTTON_WIDTH && y >= BUTTON_Y && y < BUTTON_Y + BUTTON_HEIGHT) {
+    dx = (int)x - BUTTON_MIDDLE_X;
+    dy = (int)y - BUTTON_MIDDLE_Y;
+    if (map->canFly && dx * dx + dy * dy <= BUTTON_RADIUS * BUTTON_RADIUS) {
         GFL_SndSEPlay(map->flyMode ? SEQ_SE_CANCEL1 : SEQ_SE_SELECT1);
         CGearMap_SetFlyMode(map, !map->flyMode);
         return FALSE;
