@@ -21,7 +21,7 @@
 // The Pocket page: the beacon view's overlay (84), which the hack never shows either (a shell now,
 // src/ov084/beacon_view.c), at the top of the same place; it has its own copies of the pages' host and of the bars
 // (src/paperwhite2/ov084/), under the names CGEAR_PAGES_POCKET gives them, since overlay 82 has no room for a third
-// page
+// page. The Map page is there too (the pages from CGEAR_PAGE_POCKET on)
 #define OVERLAY_CGEAR_POCKET OVERLAY_ID(84)
 
 #ifdef CGEAR_PAGES_POCKET
@@ -46,7 +46,7 @@ void CGearPages_Free(CGearPages *pages);
 // active is whether no event runs: the page takes touches and is lit only then
 void CGearPages_Update(CGearPages *pages, BOOL active);
 GameEvent *CGearPages_CheckEvent(CGearPages *pages, BOOL enabled);
-// The Pocket page's copies (overlay 84), which the field's touch screen calls for it
+// The Pocket and Map pages' copies (overlay 84), which the field's touch screen calls for them
 CGearPages *CGearPocketPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 page);
 void CGearPocketPages_Free(CGearPages *pages);
 void CGearPocketPages_Update(CGearPages *pages, BOOL active);
@@ -162,6 +162,47 @@ BOOL CGearPocket_Update(CGearPocket *pocket, BOOL active, CGearPageRequest *requ
 // screen to choose one, as the bag does, and the field after; anything else opens the bag with the cursor on it. NULL
 // if nothing can open (the bag in the Black Tower and White Treehollow)
 GameEvent *CGearPocket_UseItem(GameSystem *gsys, Field *field, u32 item);
+
+// The Map page (paperwhite2_cgear_map.c): the user's map (its art over its land, blended over the grid), the player
+// marker at the place the town map shows for the player's zone, the released roamers' icons on their routes, the
+// visited places' fills, and the Fly button where Fly can be used: in the fly mode a touch of a visited place flies
+// there (docs/paperwhite2/plugins.md, C-Gear, "Map")
+typedef struct CGearMap CGearMap;
+CGearMap *CGearMap_Create(CGearPageContext *context);
+void CGearMap_Free(CGearMap *map);
+BOOL CGearMap_Update(CGearMap *map, BOOL active, CGearPageRequest *request);
+// The fly event to a place's zone (CGEAR_REQUEST_FLY's appParam), as the party's Fly makes it: NULL if Fly can't be
+// used where the player stands or no party Pokémon can use it (paperwhite2/field_moves.h)
+GameEvent *CGearMap_CreateFlyEvent(GameSystem *gsys, Field *field, u32 zone);
+// appId CGEAR_REQUEST_FLY flies to the zone appParam
+#define CGEAR_REQUEST_FLY (-3)
+
+// The Map page's places (CGEAR_ART_MAP_PLACES, tools/paperwhite2/cgear_pages.py's places_blob): each town map place
+// with an anchor on the map art, its fill's kind (CGEAR_MAP_KIND_*: only the places the player can fly to have one)
+enum {
+    CGEAR_MAP_KIND_NONE,
+    CGEAR_MAP_KIND_BIG,
+    CGEAR_MAP_KIND_SMALL,
+};
+
+typedef struct {
+    u16 zone;
+    // The zone a flight to it lands in (Join Avenue's is Route 4, as the town map flies)
+    u16 flyZone;
+    // Its arrival flag and the flag that shows it on the town map (TownMap_CheckFlag's), TOWNMAP_NO_FLAG for none
+    u16 arrivalFlag;
+    u16 shownFlag;
+    u8 x;
+    u8 y;
+    u8 kind;
+    u8 unused;
+} CGearMapPlace;
+
+typedef struct {
+    u16 count;
+    u16 unused;
+    CGearMapPlace places[];
+} CGearMapPlaces;
 
 // The summary's appParam from the C-Gear's Party page: the party slot, in the summary's place for a page
 #define CGEAR_SUMMARY_SLOT_PARAM 0x100

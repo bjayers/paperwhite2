@@ -13,6 +13,9 @@
 // ARM9 main for the field's scripts, the party list and the field's app calls). See docs/paperwhite2/plugins.md, HMs
 // by learners
 
+// Fly's kind of hidden move (CheckAllowHMEvent, CreateHMEvent), its place in HM_EVENTS_NORMAL
+#define HM_EVENT_FLY 4
+
 // The slot PaperWhite2_FieldMoves_FindUser gives when no party Pokémon can use the move, as PokePartyHasMoveAny's
 #define FIELD_MOVE_NO_USER PARTY_SIZE
 

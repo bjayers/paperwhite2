@@ -242,11 +242,110 @@ def pocket_marks():
     return pixels, colors
 
 
+TOWNMAP_GRA = ROOT / "res" / "graphics" / "townmap_gra"
+# The Map page's marks (map_marks.png, one palette: the user's map art's, the theme in 13-15): each sprite's place in
+# the sheet, (x, y, width, height), in the order the packer makes their frames (cgear_pages.py's SPRITES); the page
+# (src/paperwhite2/ov082/paperwhite2_cgear_map.c) puts each at the pixel given in the README
+MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT = 128, 24
+# The town map's player marker (townmap_gra: 19.nanr's sequence 6, cell 8 of 12.ncer, two OBJs over 08.png's tiles in
+# 128K mapping, palette row 1 of 02.pal), its colours moved to the map art's: its outline to 2 (black), its grey to 6,
+# its white to 1 and its three yellows to the theme's 13, 14 and 15, so that it follows the bezel's colour
+TOWNMAP_PLAYER_CELL = [(0, 0, 16, 8, 26), (0, 8, 16, 16, 27)]
+TOWNMAP_PLAYER_COLOURS = {1: 2, 2: 6, 15: 1, 9: 13, 10: 14, 11: 15}
+# The map art's palette (the user's C-Gear-Map.png) for the placeholders
+MAP_COLOURS = [(255, 0, 255), (255, 255, 255), (16, 16, 16), (32, 41, 49), (19, 27, 33), (57, 65, 82), (82, 90, 106),
+               (222, 222, 222), (180, 179, 193), (127, 131, 148), (15, 23, 29), (41, 197, 213), (41, 197, 246)] + THEME
+# The roamers' icons (map_roamers.png, the user's roamers.png, 64 by 32): three silhouettes in index 1, the bird at
+# (0, 0), the beast at (16, 0) and the force of nature at (32, 0); the palette's 2-7 the roamers' colours (2 Zapdos and
+# Raikou, 3 Moltres and Entei, 4 Articuno and Suicune, 5 Tornadus, 6 Thundurus, 7 Landorus), which cgear_pages.py
+# puts in index 1 of a palette for each roamer
+MAP_ROAMER_COLOURS = [(0, 0, 0), (33, 33, 33), (255, 228, 75), (255, 71, 39), (33, 139, 251), (76, 193, 68),
+                      (119, 74, 197), (222, 109, 45)]
+
+
+def townmap_player():
+    """The town map's player marker, 16 by 24, in the map art's indices (TOWNMAP_PLAYER_COLOURS)."""
+    width, _, pixels, _ = read_indexed_png(TOWNMAP_GRA / "08.png")
+    across = width // 8
+    out = bytearray(16 * 24)
+    for left, top, w, h, tile in TOWNMAP_PLAYER_CELL:
+        for y in range(h):
+            for x in range(w):
+                # One-dimensional 128K mapping: the cell's tile number counts 4 of the sheet's tiles
+                index = tile * 4 + y // 8 * (w // 8) + x // 8
+                value = pixels[(index // across * 8 + y % 8) * width + index % across * 8 + x % 8]
+                if value:
+                    out[(top + y) * 16 + left + x] = TOWNMAP_PLAYER_COLOURS.get(value, 2)
+    return out
+
+
+def map_marks():
+    """The Map page's marks: a plain Fly button (31 by 24, normal and in the fly mode), the town map's player marker
+    and the visited fills, a dot for the big circles (5 across, in white with the theme's shade) and one for the small
+    (3 across)."""
+    width = MAP_MARKS_WIDTH
+    pixels = bytearray(width * MAP_MARKS_HEIGHT)
+
+    def put(x, y, index):
+        pixels[y * width + x] = index
+
+    for left, face in ((0, 8), (32, 5)):
+        for y in range(24):
+            for x in range(31):
+                put(left + x, y, 2 if y in (0, 23) or x == 30 else face)
+        for y in range(7, 17):
+            for x in range(9, 21):
+                if abs(x - 15) + abs(y - 12) <= 5:
+                    put(left + x, y, 13 if left else 6)
+    player = townmap_player()
+    for y in range(24):
+        for x in range(16):
+            if player[y * 16 + x]:
+                put(64 + x, y, player[y * 16 + x])
+    for left, middle, radius in ((80, 7, 2), (96, 3, 1)):
+        for y in range(-radius, radius + 1):
+            for x in range(-radius, radius + 1):
+                if x * x + y * y <= radius * radius + 1:
+                    put(left + middle + x, middle + y, 1 if x * x + y * y < radius * radius else 15)
+    return pixels, MAP_COLOURS
+
+
+def map_roamers():
+    """The roamers' placeholders in the user's format: a bird (a V of wings), a beast (a head with ears) and a force of
+    nature (a ring), each in index 1."""
+    shapes = [
+        ["................", "................", ".111........111.", "1111........1111", "11111......11111",
+         ".11111....11111.", "..111111111111..", "...1111111111...", "....11111111....", ".....111111.....",
+         "......1111......", ".......11.......", "................", "................", "................",
+         "................"],
+        ["................", "..11........11..", ".1111......1111.", ".11111111111111.", ".11111111111111.",
+         "..111111111111..", "..111111111111..", "..111111111111..", "..111111111111..", "...1111111111...",
+         "....11111111....", ".....111111.....", "......1111......", "................", "................",
+         "................"],
+        ["................", ".....111111.....", "...1111111111...", "..111111111111..", ".1111111111111..",
+         ".11111....11111.", ".1111......1111.", ".1111......1111.", ".1111......1111.", ".1111......1111.",
+         ".11111....11111.", "..111111111111..", "...1111111111...", ".....111111.....", "................",
+         "................"],
+    ]
+    pixels = bytearray(64 * 32)
+    for s, shape in enumerate(shapes):
+        for y, row in enumerate(shape):
+            for x, c in enumerate(row):
+                if c != ".":
+                    pixels[y * 64 + s * 16 + x] = 1
+    return pixels, MAP_ROAMER_COLOURS
+
+
 def placeholders():
     """The placeholder art: the grid and the game's colors, and the marks where they are missing. The pages' art,
     Party's slot, the loading screen and the marks are the user's (2026-12-01) and stay."""
     if not (ART / "pocket_marks.png").exists():
         save("pocket_marks.png", 120, 32, *pocket_marks())
+    if not (ART / "map_marks.png").exists():
+        save("map_marks.png", MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT, *map_marks())
+    if not (ART / "map_roamers.png").exists():
+        pixels, colors = map_roamers()
+        (ART / "map_roamers.png").write_bytes(write_indexed_png(64, 32, bytes(pixels), colors))
     # The grid: the summary screen's (ARCID_P_STATUS screen 73 over characters 12, sub palette 2's row 2)
     save("grid.png", WIDTH, 256, *summary_grid())
     # The marks: the cursor (32 by 32), the arrows (8 by 16), the star off, on and disabled (16 by 16)

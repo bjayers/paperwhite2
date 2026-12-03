@@ -398,8 +398,8 @@ static void FieldSubscreen_CGear_Init(FieldSubscreen *subscreen, u32 previousScr
 #ifdef PAPERWHITE2
     // Paper White 2: the page the settings keep; one but Home is the pages' overlay's, with no startup
     subscreen->cgearPage = CGearSettings_GetPage(settings);
-    if (subscreen->cgearPage == CGEAR_PAGE_POCKET) {
-        // Pocket, in overlay 84 with its own copies of the pages' code
+    if (subscreen->cgearPage >= CGEAR_PAGE_POCKET) {
+        // Pocket and Map, in overlay 84 with its own copies of the pages' code
         GFL_OvlLoad(OVERLAY_CGEAR_POCKET);
         subscreen->work = CGearPocketPages_Create(subscreen, gsys, subscreen->cgearPage);
         CGearSettings_SetWasOn(settings, GSYS_IsCGearOn(gsys));
@@ -450,7 +450,7 @@ static void FieldSubscreen_CGear_InitPowerOn(FieldSubscreen *subscreen, u32 prev
 
 static void FieldSubscreen_CGear_Terminate(FieldSubscreen *subscreen) {
 #ifdef PAPERWHITE2
-    if (subscreen->cgearPage == CGEAR_PAGE_POCKET) {
+    if (subscreen->cgearPage >= CGEAR_PAGE_POCKET) {
         CGearPocketPages_Free(subscreen->work);
         GFL_OvlUnload(OVERLAY_CGEAR_POCKET);
         return;
@@ -476,7 +476,7 @@ static void FieldSubscreen_CGear_Draw(FieldSubscreen *subscreen) {
 
 static void FieldSubscreen_CGear_Update(FieldSubscreen *subscreen, BOOL active) {
 #ifdef PAPERWHITE2
-    if (subscreen->cgearPage == CGEAR_PAGE_POCKET) {
+    if (subscreen->cgearPage >= CGEAR_PAGE_POCKET) {
         CGearPocketPages_Update(subscreen->work, active);
         return;
     }
@@ -502,7 +502,7 @@ static void FieldSubscreen_CGear_Update(FieldSubscreen *subscreen, BOOL active) 
 
 static GameEvent *FieldSubscreen_CGear_CheckEvent(FieldSubscreen *subscreen, BOOL enabled) {
 #ifdef PAPERWHITE2
-    if (subscreen->cgearPage == CGEAR_PAGE_POCKET) {
+    if (subscreen->cgearPage >= CGEAR_PAGE_POCKET) {
         return CGearPocketPages_CheckEvent(subscreen->work, enabled);
     }
     if (subscreen->cgearPage != CGEAR_PAGE_HOME) {

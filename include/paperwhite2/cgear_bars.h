@@ -103,6 +103,13 @@ enum {
     CGEAR_ART_POCKET,
     CGEAR_ART_MAP,
     CGEAR_ART_POCKET_MARKS,
+    // The Map page's land and sea, under its art and blended over the grid; its sprites as OBJ frames of 32 by 32 (the
+    // marks: the Fly button, the player marker and the visited fills; the roamers' three shapes, a palette a roamer);
+    // its places with their anchors on the art (CGearMapPlaces, paperwhite2/cgear_pages.h)
+    CGEAR_ART_MAP_LAND,
+    CGEAR_ART_MAP_MARKS,
+    CGEAR_ART_MAP_ROAMERS,
+    CGEAR_ART_MAP_PLACES,
     CGEAR_ART_COUNT,
 };
 
@@ -120,7 +127,7 @@ typedef struct {
 } CGearArtPiece;
 
 // The pages (the settings keep one), and the tab bar's tabs from the left: Map, DexNav, Home (the raised one in the
-// middle), Party and Pocket; Map's page is only its art over the grid so far
+// middle), Party and Pocket
 enum {
     CGEAR_PAGE_HOME,
     CGEAR_PAGE_DEXNAV,
@@ -143,7 +150,8 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 //   and the game's own colours (HP bars, a prestige level); the loading screen while the pages change;
 // - the art's BG (BG2, screen 0x6800, priority 1): the page's art with its text drawn in, on Home above the picture;
 // - BG1 (screen 0x7800): Home's background picture (its characters from 0x4000, priority 2, blended over BG3), the
-//   DexNav's cursor, Party's slot frames (party_slot.png at each slot with a Pokémon, blended over the grid);
+//   DexNav's cursor, Party's slot frames (party_slot.png at each slot with a Pokémon), Pocket's hexagons, the Map's
+//   land (map_land.png), each blended over the grid;
 // - BG3 (screen 0x6000): Home's rings and vignette merged into one layer, the pages' grid.
 #define CGEAR_BG_BEZEL 4
 #define CGEAR_BG_LAYER 5
@@ -165,8 +173,8 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 // canvases, a column wider for the rows 4 pixels off the grid (the user's marks are 14 with the tool's copies of the
 // hexagons 4 pixels right). At their budgets the pages end at Party 571 (40 bezel,
 // 150 art and slot, 64 grid, 318 for the six slots' canvases), DexNav 617, Pocket 616 and Home 511 (its picture loads
-// when it shows) and Map 399 (40 bezel, 296 art, 64 grid), all below the change's first (620: the icons 620-661, the
-// clock 662-685, the loading screen 686-767)
+// when it shows) and Map 600 (40 bezel, 296 art, 200 land, 64 grid; its sprites are OBJs), all below the change's first
+// (620: the icons 620-661, the clock 662-685, the loading screen 686-767)
 #define CGEAR_BEZEL_TILES 40
 #define CGEAR_CHARS_MAX 768
 #define CGEAR_LOADING_TILES_MAX 82
@@ -184,6 +192,7 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 #define CGEAR_POCKET_ART_TILES_MAX 206
 #define CGEAR_POCKET_MARKS_TILES_MAX 88
 #define CGEAR_MAP_ART_TILES_MAX 296
+#define CGEAR_MAP_LAND_TILES_MAX 200
 
 // The BG palette rows every page keeps the same: the bezel's, the art's (CGEAR_ART_PALETTES_MAX), the loading
 // screen's (while the pages change)
@@ -325,8 +334,7 @@ void CGearBars_Update(CGearBars *bars);
 // The pages' font: the game's small font (CGEAR_FONT_FILE), on the field font's maps (GFL_FontCreateWithMaps), which
 // the bars make and free
 Font *CGearBars_GetFont(CGearBars *bars);
-// The page (CGEAR_PAGE_*) of the tab touched this frame, or -1 for none or a tab with no page (Map, which does nothing
-// yet, with no sound)
+// The page (CGEAR_PAGE_*) of the tab touched this frame, or -1 for none
 int CGearBars_GetTouchedPage(void);
 // The page of the tab left of page's for L, right of it for R, pressed this frame (the tabs' order, Map, DexNav, Home,
 // Party, Pocket, wrapping round: L on Map is Pocket, R on Pocket is Map), or -1 for none (neither or both). The game's

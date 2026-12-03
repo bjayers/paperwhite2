@@ -394,8 +394,9 @@ HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/poke
                                          "include/system/zone_weather.h", "include/paperwhite2/weather_groups.h"],
                              "a/1/2/6": ["res/paperwhite2/conditions", "res/field/events"],
                              # The C-Gear pages' art, a member before the pictures (tools/paperwhite2/cgear_pages.py),
-                             # with Home's rings merged from the C-Gear's own graphics (cgear_pages_rings.py)
-                             "a/2/8/7": ["res/paperwhite2/cgear", "res/graphics/c_gear",
+                             # with Home's rings merged from the C-Gear's own graphics (cgear_pages_rings.py) and the
+                             # Map page's places from the town map's (res/town_map)
+                             "a/2/8/7": ["res/paperwhite2/cgear", "res/graphics/c_gear", "res/town_map",
                                          "tools/paperwhite2/cgear_pages*.py"],
                              "a/0/0/7": ["res/pokemon/**/icon*", "res/pokemon/**/*.pal", "res/pokemon/*/data.json",
                                          "res/paperwhite2/icon_tone.json"],

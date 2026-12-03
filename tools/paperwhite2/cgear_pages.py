@@ -20,9 +20,12 @@ Sprite sheets page (`list`, `check`).
 
 After the PNGs' pieces come two the tool makes from the C-Gear's own graphics (cgear_pages_rings.py): Home's rings
 and vignette merged into one layer, with the C-Gear on and off; then the pieces added after them (LATE_PIECES: the
-Pocket page's art, the Map page's, Pocket's marks).
+Pocket page's art, the Map page's, Pocket's marks, the Map page's land), the Map page's sprites as OBJ frames
+(SPRITES: map_marks.png, map_roamers.png) and its places (places_blob(): map_anchors.json with res/town_map/'s kinds,
+flags and fly).
 
-The member: "CGPG", the version (8: Pocket's marks with their hexagons' copies 4 pixels right, pocket_marks_packed();
+The member: "CGPG", the version (9: the Map page's land, sprites and places; 8: Pocket's marks with their hexagons'
+copies 4 pixels right, pocket_marks_packed();
 7 put the Map page's art after Pocket's, before Pocket's marks), the piece count, then
 each piece's offset; a piece is its width and height in tiles, its tile count (with the blank tile 0), its palette
 count, its palettes (16 colors each), its map (a u16 a cell: the tile, 0 for none, with the screen's flip bits 10 and 11
@@ -36,6 +39,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.data.datajson import DataError, load, load_schema, value  # noqa: E402
 from tools.data.nitro_2d import read_indexed_png, write_indexed_png  # noqa: E402
 from tools.paperwhite2 import cgear_pages_rings  # noqa: E402
 
@@ -43,7 +47,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 8
+VERSION = 9
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -96,7 +100,46 @@ LATE_PIECES = [
      "item, TM or HM (40 by 32 at 64, 0), placed edge to edge (draw the spacing inside them) and blended over the "
      "grid; the arrows (8 by 16 at 104, 0 and 112, 0), solid. The tool adds the hexagons' copies 4 pixels right "
      "(for rows centred between the 8 pixel grid's columns), which count in the tiles."),
+    ("map_land.png", 256, 192, 200, 4, "Map land",
+     "The Map page's land and sea, under map_art.png and blended over the grid as Party's frames are. The cells "
+     "map_art.png covers with opaque pixels (its bars) are left out when it packs, so they cost no tiles."),
 ]
+# The Map page's sprites, packed as OBJ frames of 32 by 32 (each sprite at its frame's top left, in the order given),
+# not as BG cells: file, width, height, palettes, title, what it is, and each sprite's (x, y, width, height). The
+# page (src/paperwhite2/ov084/paperwhite2_cgear_map.c, MAP_FRAME_*) shows them by their frames. map_marks.png has the
+# art's one palette (the theme in 13-15). map_roamers.png (the user's roamers.png) has three silhouettes in index 1 and
+# the roamers' colours in its palette's 2-7 (ROAMER_COLOURS): the tool makes a palette for each roamer, the PNG's with
+# its colour in index 1, so the silhouettes' tiles are shared and each roamer's OBJ row colours its trio's
+SPRITES = [
+    ("map_marks.png", 128, 24, 1, "Map marks",
+     "The Map page's sprites, one palette (13-15 the theme's): the Fly button (31 by 24 in 32 by 24 at 0, 0; in the "
+     "fly mode at 32, 0), shown at (0, 83); the player marker (16 by 24 at 64, 0), its pixel (7, 23) on the place; "
+     "the visited fills, a big circle's (16 by 16 at 80, 0) and a small one's (8 by 8 at 96, 0), their pixels (7, 7) "
+     "and (3, 3) on the place's middle. x 104-127 is unused.",
+     [(0, 0, 32, 24), (32, 0, 32, 24), (64, 0, 16, 24), (80, 0, 16, 16), (96, 0, 8, 8)]),
+    ("map_roamers.png", 64, 32, 8, "Map roamers",
+     "The roamers' icons on the Map page: three 16 by 16 silhouettes drawn in index 1 (0 clear), the bird at (0, 0), "
+     "the beast at (16, 0) and the force of nature at (32, 0) (the rest unused); the palette's 2-7 are the roamers' "
+     "colours: 2 Zapdos and Raikou, 3 Moltres and Entei, 4 Articuno and Suicune, 5 Tornadus, 6 Thundurus, 7 Landorus "
+     "(not a roamer yet). Each roamer shows its trio's silhouette in its colour, its pixel (7, 7) on its route.",
+     [(0, 0, 16, 16), (16, 0, 16, 16), (32, 0, 16, 16)]),
+]
+# map_roamers.png's colour of each roamer, in roamers.json's order (Articuno, Zapdos, Moltres, Raikou, Entei, Suicune,
+# Tornadus, Thundurus): the palette index whose colour its silhouette's index 1 takes. Landorus's is 7, for when it
+# roams. Every other index the silhouettes use (8-15 for outlines or shading) is shared, the same on every roamer
+ROAMERS_PNG = "map_roamers.png"
+ROAMER_COLOURS = [4, 2, 3, 2, 3, 4, 5, 6]
+ROAMER_SILHOUETTE = 1
+MAP_ART = "map_art.png"
+MAP_LAND = "map_land.png"
+# The Map page's anchors (map_anchors.json, by zone) and the town map's places (res/town_map/, in order.json's order)
+ANCHORS = ART / "map_anchors.json"
+TOWN_MAP = ROOT / "res" / "town_map"
+# A place's kind of visited fill: none (routes and landmarks), a big circle's (the towns and cities) or a small one's
+# (the other places the player can fly to); CGEAR_MAP_KIND_* in include/paperwhite2/cgear_pages.h
+KIND_NONE, KIND_BIG, KIND_SMALL = 0, 1, 2
+# Join Avenue is flown to from Route 4, as the town map flies (townmap.c)
+FLY_ZONES = {"ZONE_JOIN_AVENUE": "ZONE_ROUTE_4"}
 # Pocket's marks as packed: the user's 120 by 32, then the hexagons' copies 4 pixels right, for the rows whose centred
 # left edge is 4 pixels off the 8 pixel grid (a BG cell is on it): the wide one in 9 cells (72 pixels), the short one in
 # 6 (48), each with clear pixels in its first cell's left half and its last cell's right half; then the cells where two
@@ -165,7 +208,101 @@ def analyse(piece, path=None):
         raise ArtError(f"{path.name}: must be {width} by {height}, not {png_width} by {png_height}")
     if name == POCKET_MARKS:
         pixels = pocket_marks_packed(pixels, width, height)
+    if name == MAP_LAND:
+        pixels = map_land_packed(pixels)
     return analyse_pixels(packed(piece), path, pixels, colors)
+
+
+def map_land_packed(pixels, art_path=None):
+    """The Map page's land without the cells that map_art.png (above it) covers with opaque pixels: they never show."""
+    width, height, art, _ = read_indexed_png(Path(art_path or ART / MAP_ART))
+    out = list(pixels)
+    for ty in range(height // 8):
+        for tx in range(width // 8):
+            cell = [(ty * 8 + y) * width + tx * 8 + x for y in range(8) for x in range(8)]
+            if all(art[i] % 16 for i in cell):
+                for i in cell:
+                    out[i] = 0
+    return out
+
+
+def analyse_sprites(sprite, path=None):
+    """A sprite sheet's pixels and palettes (16 colours each), or an ArtError naming what breaks its rules: its size,
+    one palette of 16 for map_marks.png; for map_roamers.png the roamers' colours (indices 2-7) in its palette, and a
+    palette made for each roamer (ROAMER_COLOURS). Warnings (pixels a rule doesn't expect) go to stderr."""
+    name, width, height, palettes = sprite[:4]
+    path = Path(path or ART / name)
+    try:
+        png_width, png_height, pixels, colors = read_indexed_png(path)
+    except ValueError:
+        raise ArtError(f"{path.name}: must be an indexed PNG") from None
+    if (png_width, png_height) != (width, height):
+        raise ArtError(f"{path.name}: must be {width} by {height}, not {png_width} by {png_height}")
+    if pixels and max(pixels) > 15:
+        raise ArtError(f"{path.name}: uses palette index {max(pixels)}; one palette of 16 (indices 0-15)")
+    colors = (list(colors) + [(0, 0, 0)] * 16)[:16]
+    if name != ROAMERS_PNG:
+        return pixels, colors
+    if len(read_indexed_png(path)[3]) <= max(ROAMER_COLOURS):
+        raise ArtError(f"{path.name}: its palette must have the roamers' colours in indices 2-{max(ROAMER_COLOURS)} "
+                       f"(2 Zapdos and Raikou, 3 Moltres and Entei, 4 Articuno and Suicune, 5 Tornadus, 6 Thundurus)")
+    # Index 1 is each roamer's colour; any other index is a colour every roamer shares (an outline, shading), kept as
+    # the PNG has it; the roamers' colour entries themselves would show the same on every roamer
+    shared = sorted({v for v in pixels if v in ROAMER_COLOURS})
+    if shared:
+        print(f"{path.name}: warning: the silhouettes use indices {shared}, which are roamers' colours: they show "
+              f"that colour on every roamer (draw in 1 for each roamer's own colour, or in "
+              f"{max(ROAMER_COLOURS) + 2}-15 for shared outlines and shading)", file=sys.stderr)
+    out = []
+    for index in ROAMER_COLOURS:
+        palette = list(colors)
+        palette[ROAMER_SILHOUETTE] = colors[index]
+        out += palette
+    return pixels, out
+
+
+def pack_sprites(sprite, path=None):
+    """A sprite sheet's bytes in the member, as a piece of 32 by 32 frames (4 tiles across, a frame's 16 tiles in rows,
+    after the blank tile 0, its map each tile in order) that the page sends to OBJ VRAM; and its frame count."""
+    width, palettes, rects = sprite[1], sprite[3], sprite[6]
+    pixels, colors = analyse_sprites(sprite, path)
+    tiles = [(0,) * 64]
+    for left, top, w, h in rects:
+        for ty in range(4):
+            for tx in range(4):
+                tiles.append(tuple(pixels[(top + ty * 8 + y) * width + left + tx * 8 + x] % 16
+                                   if tx * 8 + x < w and ty * 8 + y < h else 0 for y in range(8) for x in range(8)))
+    cells = list(range(1, len(tiles)))
+    return pack_analysed(("frames", 32, 32 * len(rects)), (tiles, cells, [to_555(c) for c in colors],
+                                                          palettes))[0], len(rects)
+
+
+def places_blob():
+    """The Map page's places: each town map place with an anchor (map_anchors.json), in order.json's order: its zone,
+    the zone a flight to it goes to, its arrival flag and the flag that shows it (0xffff for none), its anchor and its
+    kind of visited fill (KIND_*; only places the player can fly to have one). A u16 count first."""
+    try:
+        anchors = load(ANCHORS, load_schema(ART / "map_anchors.schema.json"))["anchors"]
+        order = json.loads((TOWN_MAP / "order.json").read_text())
+        unknown = sorted(set(anchors) - set(order))
+        if unknown:
+            raise ArtError(f"map_anchors.json: {', '.join(unknown)} are no town map places (res/town_map/order.json)")
+        place_schema = load_schema(TOWN_MAP / "place.schema.json")
+        entries = b""
+        count = 0
+        for zone in order:
+            if zone not in anchors:
+                continue
+            place = load(TOWN_MAP / (zone.removeprefix("ZONE_").lower() + ".json"), place_schema)
+            kind = (KIND_BIG if place["type"] == 0 else KIND_SMALL) if place["fly"] else KIND_NONE
+            flags = [0xFFFF if place[key] is None else value(place[key], zone) for key in ("arrival_flag", "shown_by")]
+            x, y = anchors[zone]
+            entries += struct.pack("<HHHHBBBB", value(zone, zone), value(FLY_ZONES.get(zone, zone), zone), *flags, x, y,
+                                   kind, 0)
+            count += 1
+    except DataError as error:
+        raise ArtError(str(error)) from None
+    return struct.pack("<HH", count, 0) + entries
 
 
 def analyse_pixels(piece, path, pixels, colors):
@@ -244,6 +381,9 @@ def member():
         piece, pixels, colors = cgear_pages_rings.merged(off)
         pieces.append(pack_analysed(piece, analyse_pixels(piece, Path(piece[0]), pixels, colors))[0])
     pieces += [pack_piece(piece)[0] for piece in LATE_PIECES]
+    # The Map page's sprites, then its places with their anchors
+    pieces += [pack_sprites(sprite)[0] for sprite in SPRITES]
+    pieces.append(places_blob())
     offset = 8 + 4 * len(pieces)
     offsets = []
     for data in pieces:
@@ -269,10 +409,21 @@ def sheets():
         out.append({"name": f"cgear_{name[:-4]}", "title": f"C-Gear: {title}", "path": f"res/paperwhite2/cgear/{name}",
                     "tool": TOOL, "toolArgs": ["--piece", name[:-4]], "width": width, "height": height,
                     "description": about + (rules + "." if limit else "")})
+    for name, width, height, palettes, title, about, _ in SPRITES:
+        out.append({"name": f"cgear_{name[:-4]}", "title": f"C-Gear: {title}", "path": f"res/paperwhite2/cgear/{name}",
+                    "tool": TOOL, "toolArgs": ["--piece", name[:-4]], "width": width, "height": height,
+                    "description": about})
     return out
 
 
 def check(png, piece_name, preview):
+    sprite = next((s for s in SPRITES if s[0] == f"{piece_name}.png"), None)
+    if sprite is not None:
+        pixels, colors = analyse_sprites(sprite, png)
+        if preview is not None:
+            preview.write_bytes(write_indexed_png(sprite[1], sprite[2], bytes(pixels), read_indexed_png(png)[3]))
+        print(f"{sprite[4]}: {len(sprite[6])} sprites, {sprite[3]} palette{'s' if sprite[3] > 1 else ''}; it packs")
+        return
     piece = next((p for p in ALL_PIECES if p[0] == f"{piece_name}.png"), None)
     if piece is None:
         raise ArtError(f"no piece {piece_name}")
@@ -327,6 +478,9 @@ def main():
                 _, tiles, palettes = pack_piece(piece)
                 print(f"{piece[0]}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes"
                       + (" (no page yet: not packed)" if piece in FUTURE_PIECES else ""))
+            for sprite in SPRITES:
+                print(f"{sprite[0]}: {pack_sprites(sprite)[1]} sprites, {sprite[3]} palettes")
+            print(f"map_anchors.json: {struct.unpack_from('<H', places_blob())[0]} places with an anchor")
     except (ArtError, ValueError) as error:
         sys.exit(f"cgear_pages.py: {error}")
 

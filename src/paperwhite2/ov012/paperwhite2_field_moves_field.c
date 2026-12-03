@@ -11,9 +11,6 @@
 // Paper White 2: the HMs' script command, PartyFieldMoveUser, and Fly from the Town Map, in overlay 12 beside the
 // original's commands and the field's app calls. See include/paperwhite2/field_moves.h
 
-// Fly's kind of CheckAllowHMEvent, its place in HM_EVENTS_NORMAL
-#define HM_EVENT_FLY 4
-
 BOOL Scrcmd_PaperWhite2_PartyFieldMoveUser(VM *vm, FieldScriptEnv *env) {
     u16 *result = ScriptReadVar(vm, env);
     u16 move = ScriptReadAny(vm, env);

@@ -1,0 +1,42 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "The C-Gear Map page's anchors",
+    "description": "Where each town map place (res/town_map/<zone>.json, by its zone) is on the user's map art (map_art.png): the pixel the player marker points at, a roamer's icon and a visited place's fill are centred on, and a touch in the fly mode hits. A place with no anchor shows nothing. tools/paperwhite2/cgear_pages.py packs it with the places' kinds, flags and fly into the C-Gear's art; the editor's Graphics & Palettes, C-Gear, Map anchors moves them.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "anchors"
+    ],
+    "properties": {
+        "$schema": {
+            "type": "string",
+            "description": "This schema, for editors"
+        },
+        "anchors": {
+            "type": "object",
+            "description": "Each place's anchor by its zone (a zone of res/town_map/order.json): its x and y on the screen, in pixels",
+            "additionalProperties": false,
+            "patternProperties": {
+                "^ZONE_": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "prefixItems": [
+                        {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 255,
+                            "description": "x"
+                        },
+                        {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 191,
+                            "description": "y"
+                        }
+                    ]
+                }
+            }
+        }
+    }
+}
