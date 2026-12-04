@@ -2,6 +2,49 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-03: C-Gear Map: visited routes light up, the user's vignette (ROM session)
+
+**Visited routes** (README, Map, "The routes' lines light up"; design/cgear.md, "Visited routes light up"; plugins.md,
+C-Gear, "Map"): a route's line (index 12 of `map_art.png`) shows in the theme's highlight (13) once the player has
+been on it. **Record:** `visitedRoutes`, a u32 at 0xd0 of the roamers' save (the World Trade block, 0xf8 bytes; 0xd0
+was reserved and zero, so existing saves start empty; 0xd4 used now), a bit for each of the town map's 30 routes
+(type 1 places: `ROAMERS_VISITED_ROUTE_ZONES` from `roamers.py`), set in `PaperWhite2_Roamers_OnZoneChange` by
+`TownMap_GetMapZone`; getter `Roamers_IsRouteVisited`. Towns left out (they have arrival flags; +0x70 in overlay 12).
+**Cells:** `tools/paperwhite2/cgear_routes.py` (new): anchors snapped to the line (within 8), a multi-source 8-connected
+fill, split halfway where two routes meet; `map_routes.json` + schema for cells by hand; `check --out` and
+`cgear_templates.py templates` write `map_routes_check.png` (templates and `c-gear-templates/`). Packed as
+`CGEAR_ART_MAP_ROUTES` (member version 12, 280 bytes). **Drawing:** BG row 5, the art's palette with 12 in the theme's
+highlight, loaded with the page; visited routes' cells put in it when the record changes (checked every 30 updates).
+`map_art.png` limited to 3 palettes (the user's is 1).
+
+**Detection:** 30 routes, every anchor on its line (no snapping needed), 1069 of 1114 index 12 pixels, 108 cells.
+Unclaimed (never lit; the user to choose): 8 pixels between Victory Road and the Pokémon League (x 163-166, y 39-40);
+18 and 14 either side of Reversal Mountain (x 177-185 and 191-197, y 79-80: Lentimas to Undella through the cave);
+1 under Clay Tunnel (76, 94); 4 over Join Avenue (x 126-127, y 106-107). Draw them in another index, or ask for a
+place to own them (a cave's lines would need its place treated as a route).
+
+**The user's art (18:49):** `C-Gear-Map.png` (lines in 12, 263 tiles) and `C-Gear-Map-vignette.png` (their own,
+59 tiles packed: 77 drawn less the cells under the art's opaque bars): **432 of 580**. The "Nature Preserve" circle is
+Anville Town's anchor (the town map has no Nature Preserve place); it moved **9 px right** in the art (x 19-23 to
+28-32), not 7 left as described: anchor (21, 44) to **(30, 44)**, its middle; the marker sits on it in game.
+
+**Sizes:** overlay 12 +0x80 (0x2cb20), so the arena 0x3bc0 to **0x3b40**; overlay 84 0x3ca0 to **0x3dc0**, ending at
+0x02226080, exactly the slot's top (overlay 79's end; every address 0x80 up with overlay 12): **overlay 84 is full**;
+overlay 82 0x3d60 unchanged. DSi verify ok; no compiler warnings.
+
+**Proof** (py-desmume, booted fresh, a copy of the save; `c-gear-templates/screenshots/`): the bits 0 before, 0x20
+(Route 4) at the field's load; debug-warped to Route 19, Route 20, Anville Town: 0x3000020; `map_routes_visited.png`:
+85 of 85 index 12 pixels in the two routes' cells in the highlight (32, 112, 176), Route 4 lit, Route 1 not, nothing
+else changed but the marker; bezel colour changed in RAM, DexNav and back: `map_routes_skin.png`, the lines (168, 112,
+8), the theme's 13; saved on Home, rebooted from the backup: 0x3000020, the same lines (`map_routes_reloaded.png`);
+`map_anville_marker.png` (the marker on the moved circle); `map_vignette_user.png`; Home to Map, Map to DexNav and
+back, Map to Home and back frame by frame: 0 status bar and 0 bezel pixels changed. Editor: `npm test` 302 (the
+editor itself unchanged).
+
+**Next:** the user checks `map_routes_check.png` and says which unclaimed pieces should light (or redraws them), and
+whether any route's split needs `map_routes.json`; overlay 84 needs room found before the Map grows again (the slot's
+top moves only with overlay 79).
+
 ## 2026-12-03: C-Gear Map: vignette B at 8/8, the map 4 pixels left, map_marks.png 128 by 48, a round Fly button (ROM session)
 
 **Vignette B, built** (README, Map; design/cgear.md, "The Map's vignette, round buttons and the 4 pixel shift";

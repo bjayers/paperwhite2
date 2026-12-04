@@ -360,7 +360,10 @@ there). In short:
   Suicune, no fishing, the weathers of 9.2, the groups `birds`, `beasts`, `forces`) and `routes.json` (the 22 town map
   routes, 1-9 and 11-23: Route 10 has no place in White 2; the links by hand), packed by `tools/paperwhite2/roamers.py`
   into `paperwhite2/roamers_config.h`. The walkers never go to Routes 17 and 21, which are water only.
-- **Save:** the World Trade block, 0xd0 of its 0xf8 bytes (a 16-byte header and 8 slots of 24).
+- **Save:** the World Trade block, 0xd0 of its 0xf8 bytes (a 16-byte header and 8 slots of 24). Since 2026-12-03
+  0xd0-0xd3 are `visitedRoutes`, the town map's routes the player has been on, for the C-Gear's Map (a bit for each
+  of `ROAMERS_VISITED_ROUTE_ZONES`, set in `PaperWhite2_Roamers_OnZoneChange`; design/cgear.md, "Visited routes light
+  up"): 0xd4 used, 0x24 free.
 - **Release:** script command `Roamers` (0x2f9, `Debug` moved to 0x2fa) with `ROAMERS_ACTION_RELEASE` and a roamer, a
   group or all; the debug menu's Encounters... > Roamers... > Release all calls the same function.
 - **Movement:** "settle, then scatter" on the clock, counted at every zone change and every field that opens (so a

@@ -2146,6 +2146,25 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       pulsing; `_0` its first frame), flown to Virbank City (zone 448, `map_fly_round_landed.png`); Home to Map and back
       frame by frame, 0 status bar and 0 bezel pixels changed; the editor's preview the same as the game's page outside
       the sprites (`editor_map_targets.png`, `editor_map_fly_icon.png`).
+    - **Visited routes (2026-12-03, design/cgear.md, "Visited routes light up"):** a route the player has been on
+      shows its line (the art's index 12) in the theme's highlight (13): `visitedRoutes` in the roamers' save (the
+      World Trade block's 0xd0, a bit for each of the town map's 30 routes), set by `PaperWhite2_Roamers_OnZoneChange`
+      (`Roamers_MarkRoute`, by `TownMap_GetMapZone`); each route's cells from `cgear_routes.py`
+      (`CGEAR_ART_MAP_ROUTES`, member version 12; overrides in `map_routes.json`; the check image
+      `templates/map_routes_check.png`); the cells put again in BG palette row 5, the art's first with 12 in the
+      highlight (`CGearMap_LoadRouteColours`, `CGearMap_ShowRoutes`). 30 routes found, every anchor on its line; 1069
+      of the 1114 line pixels claimed, 108 cells; 45 pixels in 5 short pieces no route takes (between Victory Road and
+      the League, either side of Reversal Mountain, one under Clay Tunnel, four over Join Avenue). The user's
+      `C-Gear-Map.png` and `C-Gear-Map-vignette.png` of 18:49 in: 263 + 59 + 110 = 432 of 580; Anville Town's anchor
+      (the user's "Nature Preserve" circle) (21, 44) to (30, 44). Overlay 12 +0x80 (the arena 0x3b40), overlay 84
+      0x3dc0, at the slot's top exactly; 82 unchanged. **Proof (py-desmume, booted fresh, a copy of the save):** the
+      save's bits 0 before, Route 4 at the field's load (0x20); warped by the debug menu to Route 19, Route 20 and
+      Anville Town: 0x3000020; the Map: 85 of 85 index 12 pixels in the two routes' cells in the highlight (32, 112,
+      176), nothing else but the marker changed (`map_routes_visited.png`); the bezel's colour changed in RAM, then
+      DexNav and back: the lines in the new highlight (168, 112, 8) (`map_routes_skin.png`); saved, rebooted from the
+      backup: 0x3000020 and the same lines (`map_routes_reloaded.png`); the marker on Anville's circle
+      (`map_anville_marker.png`); the vignette (`map_vignette_user.png`); Home to Map, Map to DexNav and back, Map to
+      Home and back frame by frame: 0 status bar and 0 bezel pixels changed.
     - **Where:** overlay 84 with Pocket (82 had 0x640 under the slot's top, the page is 0x840): the pages from
       `CGEAR_PAGE_POCKET` on are overlay 84's (`field_subscreen.c`), whose host copy dispatches Pocket and Map. The see-
       through prototype is gone (the Map's land has the blend). Overlays 79 0x43c0, 82 0x3d60, 84 0x3c60, the arena
