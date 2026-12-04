@@ -21,8 +21,13 @@
 // The Pocket page: the beacon view's overlay (84), which the hack never shows either (a shell now,
 // src/ov084/beacon_view.c), at the top of the same place; it has its own copies of the pages' host and of the bars
 // (src/paperwhite2/ov084/), under the names CGEAR_PAGES_POCKET gives them, since overlay 82 has no room for a third
-// page. The Map page is there too (the pages from CGEAR_PAGE_POCKET on)
+// page
 #define OVERLAY_CGEAR_POCKET OVERLAY_ID(84)
+// The Map page: the Funfest mission view's overlay (85), which the hack never shows either (a shell now,
+// src/ov085/fmission_view.c; docs/paperwhite2/design/wireless-shells.md), at the same address as overlay 84; its own
+// copies of the pages' host and the bars (src/paperwhite2/ov085/) under the names CGEAR_PAGES_MAP gives them, since
+// overlay 84 had no room for both Pocket and Map
+#define OVERLAY_CGEAR_MAP OVERLAY_ID(85)
 
 #ifdef CGEAR_PAGES_POCKET
 #define CGearPages_Create CGearPocketPages_Create
@@ -32,6 +37,14 @@
 #define CGearPage_AllocChars CGearPocketPage_AllocChars
 #define CGearPage_Format CGearPocketPage_Format
 #define CGearPage_CentreIcon CGearPocketPage_CentreIcon
+#elif defined(CGEAR_PAGES_MAP)
+#define CGearPages_Create CGearMapPages_Create
+#define CGearPages_Free CGearMapPages_Free
+#define CGearPages_Update CGearMapPages_Update
+#define CGearPages_CheckEvent CGearMapPages_CheckEvent
+#define CGearPage_AllocChars CGearMapPage_AllocChars
+#define CGearPage_Format CGearMapPage_Format
+#define CGearPage_CentreIcon CGearMapPage_CentreIcon
 #endif
 
 // The page the settings keep, Home for a value out of range
@@ -46,11 +59,15 @@ void CGearPages_Free(CGearPages *pages);
 // active is whether no event runs: the page takes touches and is lit only then
 void CGearPages_Update(CGearPages *pages, BOOL active);
 GameEvent *CGearPages_CheckEvent(CGearPages *pages, BOOL enabled);
-// The Pocket and Map pages' copies (overlay 84), which the field's touch screen calls for them
+// The Pocket page's copies (overlay 84) and the Map page's (overlay 85), which the field's touch screen calls for them
 CGearPages *CGearPocketPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 page);
 void CGearPocketPages_Free(CGearPages *pages);
 void CGearPocketPages_Update(CGearPages *pages, BOOL active);
 GameEvent *CGearPocketPages_CheckEvent(CGearPages *pages, BOOL enabled);
+CGearPages *CGearMapPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 page);
+void CGearMapPages_Free(CGearPages *pages);
+void CGearMapPages_Update(CGearPages *pages, BOOL active);
+GameEvent *CGearMapPages_CheckEvent(CGearPages *pages, BOOL enabled);
 
 // What the pages' own parts share: the BGs, palette rows and characters, and the text's tools. The BGs are
 // paperwhite2/cgear_bars.h's: the bezel's (with the icons and the game's colours over the art), the art's (with the
@@ -163,10 +180,11 @@ BOOL CGearPocket_Update(CGearPocket *pocket, BOOL active, CGearPageRequest *requ
 // if nothing can open (the bag in the Black Tower and White Treehollow)
 GameEvent *CGearPocket_UseItem(GameSystem *gsys, Field *field, u32 item);
 
-// The Map page (paperwhite2_cgear_map.c): the user's map (its art over its land, blended over its still background,
-// map_bg.png), the player marker at the place the town map shows for the player's zone, the released roamers' icons on
-// their routes, the visited places' fills and routes' lines (CGearMapRoutes, below), and the Fly button where Fly can
-// be used: in the fly mode a touch of a visited place flies there (docs/paperwhite2/plugins.md, C-Gear, "Map")
+// The Map page (paperwhite2_cgear_map.c, overlay 85): the user's map (its art over its land, blended over its still
+// background, map_bg.png), the player marker at the place the town map shows for the player's zone, the released
+// roamers' icons on their routes, the visited places' fills and routes' lines (CGearMapRoutes, below), and the Fly
+// button where Fly can be used: in the fly mode a touch of a visited place flies there (docs/paperwhite2/plugins.md,
+// C-Gear, "Map")
 typedef struct CGearMap CGearMap;
 CGearMap *CGearMap_Create(CGearPageContext *context);
 void CGearMap_Free(CGearMap *map);

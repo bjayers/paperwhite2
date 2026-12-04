@@ -8,6 +8,10 @@
 #include "system/fest_mission_beacon.h"
 #include "system/wordset.h"
 
+// Paper White 2: the Funfest mission view can't be reached (docs/paperwhite2/design/wireless-shells.md), and its
+// overlay holds the C-Gear's Map page (paperwhite2/cgear_pages.h): only fmission_view.c's shell is built
+#ifndef PAPERWHITE2
+
 // How the Funfest mission's view reads the festival's lists, named after the ROM's "fmission_log_accessor_fv.c". The
 // names are ours
 
@@ -171,3 +175,5 @@ void FMissionLogEntryFV_SetWords(FestMissionLogEntry *entry, WordSet *wordSet, H
     }
     GFL_StrBufFree(name);
 }
+
+#endif // PAPERWHITE2

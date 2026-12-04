@@ -27,6 +27,30 @@
 #include "system/wordset.h"
 #include "text/system/fmission_view_setup.h"
 
+#ifdef PAPERWHITE2
+// Paper White 2: the Funfest mission view can't be reached (docs/paperwhite2/design/wireless-shells.md), and its
+// overlay holds the C-Gear's Map page (paperwhite2/cgear_pages.h): its touch screen is a shell that shows nothing
+// and allocates nothing
+FMissionView *FMissionView_Create(GameSystem *gsys, FieldSubscreen *subscreen) {
+    return NULL;
+}
+
+void FMissionView_Free(FMissionView *view) {
+}
+
+void FMissionView_Update(FMissionView *view, BOOL active) {
+}
+
+BOOL FMissionView_IsPrinting(FMissionView *view) {
+    return FALSE;
+}
+
+GameEvent *FMissionView_CheckEvent(FMissionView *view, BOOL enabled) {
+    return NULL;
+}
+
+#else
+
 // The touch screen during a Funfest mission: its sequences, the log's panels and the tasks of its messages. The file's
 // name is a guess, after the ROM's "fmission_view_setup.c". The names are ours
 
@@ -1310,3 +1334,5 @@ static void FMissionView_QuitTask(TCBEx *task, void *data) {
         break;
     }
 }
+
+#endif // PAPERWHITE2

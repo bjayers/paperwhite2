@@ -54,6 +54,10 @@
 #include "system/printsys.h"
 #include "system/wordset.h"
 
+// Paper White 2: the Funfest mission view can't be reached (docs/paperwhite2/design/wireless-shells.md), and its
+// overlay holds the C-Gear's Map page (paperwhite2/cgear_pages.h): only fmission_view.c's shell is built
+#ifndef PAPERWHITE2
+
 // Sets the Funfest mission's view up and frees it, and makes the events of the screens its buttons open, named after
 // the ROM's "fmission_view_setup.c". The names are ours
 
@@ -740,3 +744,5 @@ static void FMissionViewSetup_FreePanel(FMissionView *view, u8 index) {
     ClActor_Delete(panel->frame);
     MI_CpuFill8(panel, 0, sizeof(FMissionViewPanel));
 }
+
+#endif // PAPERWHITE2

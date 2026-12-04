@@ -77,6 +77,8 @@ struct FieldSubscreen {
     // Paper White 2: whether the C-Gear's page that ends or starts now does so in FieldSubscreen_ChangeCGearPage's
     // change, without a wipe
     u32 cgearPageChange;
+    // Paper White 2: the shown page's overlay and code but on Home (sCGearPagesCode)
+    const struct CGearPagesCode *cgearPagesCode;
 #else
     // Allocated but never used
     u32 unused[2];
@@ -157,6 +159,26 @@ static const BGSetup sFieldMenuBGSetup = {
     GX_BG_AREAOVER_XLU,
     FALSE,
 };
+
+#ifdef PAPERWHITE2
+// Paper White 2: the C-Gear's pages but Home: each one's overlay and that overlay's copy of the pages' host
+// (paperwhite2/cgear_pages.h): DexNav and Party in overlay 82 (the first), Pocket in 84 and Map in 85, which load in
+// the C-Gear's place and never together
+typedef struct CGearPagesCode {
+    u32 overlay;
+    CGearPages *(*create)(FieldSubscreen *subscreen, GameSystem *gsys, u32 page);
+    void (*free)(CGearPages *pages);
+    void (*update)(CGearPages *pages, BOOL active);
+    GameEvent *(*checkEvent)(CGearPages *pages, BOOL enabled);
+} CGearPagesCode;
+
+static const CGearPagesCode sCGearPagesCode[CGEAR_PAGE_COUNT - CGEAR_PAGE_PARTY] = {
+    { OVERLAY_CGEAR_PAGES, CGearPages_Create, CGearPages_Free, CGearPages_Update, CGearPages_CheckEvent },
+    { OVERLAY_CGEAR_POCKET, CGearPocketPages_Create, CGearPocketPages_Free, CGearPocketPages_Update,
+      CGearPocketPages_CheckEvent },
+    { OVERLAY_CGEAR_MAP, CGearMapPages_Create, CGearMapPages_Free, CGearMapPages_Update, CGearMapPages_CheckEvent },
+};
+#endif
 
 static const FieldSubscreenDef sFieldSubscreenDefs[FLD_SUBSCREEN_ID_MAX] = {
     { FLD_SUBSCREEN_ID_DEFAULT, FieldSubscreen_CGear_Init, FieldSubscreen_CGear_Update, NULL,
@@ -398,16 +420,13 @@ static void FieldSubscreen_CGear_Init(FieldSubscreen *subscreen, u32 previousScr
 #ifdef PAPERWHITE2
     // Paper White 2: the page the settings keep; one but Home is the pages' overlay's, with no startup
     subscreen->cgearPage = CGearSettings_GetPage(settings);
-    if (subscreen->cgearPage >= CGEAR_PAGE_POCKET) {
-        // Pocket and Map, in overlay 84 with its own copies of the pages' code
-        GFL_OvlLoad(OVERLAY_CGEAR_POCKET);
-        subscreen->work = CGearPocketPages_Create(subscreen, gsys, subscreen->cgearPage);
-        CGearSettings_SetWasOn(settings, GSYS_IsCGearOn(gsys));
-        return;
-    }
     if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
-        GFL_OvlLoad(OVERLAY_CGEAR_PAGES);
-        subscreen->work = CGearPages_Create(subscreen, gsys, subscreen->cgearPage);
+        const CGearPagesCode *code =
+            &sCGearPagesCode[subscreen->cgearPage <= CGEAR_PAGE_PARTY ? 0 : subscreen->cgearPage - CGEAR_PAGE_PARTY];
+
+        subscreen->cgearPagesCode = code;
+        GFL_OvlLoad(code->overlay);
+        subscreen->work = code->create(subscreen, gsys, subscreen->cgearPage);
         CGearSettings_SetWasOn(settings, GSYS_IsCGearOn(gsys));
         return;
     }
@@ -450,14 +469,11 @@ static void FieldSubscreen_CGear_InitPowerOn(FieldSubscreen *subscreen, u32 prev
 
 static void FieldSubscreen_CGear_Terminate(FieldSubscreen *subscreen) {
 #ifdef PAPERWHITE2
-    if (subscreen->cgearPage >= CGEAR_PAGE_POCKET) {
-        CGearPocketPages_Free(subscreen->work);
-        GFL_OvlUnload(OVERLAY_CGEAR_POCKET);
-        return;
-    }
     if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
-        CGearPages_Free(subscreen->work);
-        GFL_OvlUnload(OVERLAY_CGEAR_PAGES);
+        const CGearPagesCode *code = subscreen->cgearPagesCode;
+
+        code->free(subscreen->work);
+        GFL_OvlUnload(code->overlay);
         return;
     }
 #endif
@@ -476,12 +492,8 @@ static void FieldSubscreen_CGear_Draw(FieldSubscreen *subscreen) {
 
 static void FieldSubscreen_CGear_Update(FieldSubscreen *subscreen, BOOL active) {
 #ifdef PAPERWHITE2
-    if (subscreen->cgearPage >= CGEAR_PAGE_POCKET) {
-        CGearPocketPages_Update(subscreen->work, active);
-        return;
-    }
     if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
-        CGearPages_Update(subscreen->work, active);
+        subscreen->cgearPagesCode->update(subscreen->work, active);
         return;
     }
 #endif
@@ -502,11 +514,8 @@ static void FieldSubscreen_CGear_Update(FieldSubscreen *subscreen, BOOL active) 
 
 static GameEvent *FieldSubscreen_CGear_CheckEvent(FieldSubscreen *subscreen, BOOL enabled) {
 #ifdef PAPERWHITE2
-    if (subscreen->cgearPage >= CGEAR_PAGE_POCKET) {
-        return CGearPocketPages_CheckEvent(subscreen->work, enabled);
-    }
     if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
-        return CGearPages_CheckEvent(subscreen->work, enabled);
+        return subscreen->cgearPagesCode->checkEvent(subscreen->work, enabled);
     }
 #endif
     return CGearSw_CheckEvent(subscreen->work, enabled, subscreen);

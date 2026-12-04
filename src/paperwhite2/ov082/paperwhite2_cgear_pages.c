@@ -35,9 +35,10 @@
 #include "system/wordset.h"
 
 // Paper White 2: the C-Gear's DexNav and Party pages, on the summary screen's diagonally scrolling grid under the
-// page's art and the bezel; compiled again into overlay 84 for the Pocket and Map pages (CGEAR_PAGES_POCKET,
-// src/paperwhite2/ov084/paperwhite2_cgear_pocket_pages.c), the Map's on its still bottom layer (its land over
-// map_bg.png) instead of the grid. See include/paperwhite2/cgear_pages.h
+// page's art and the bezel; compiled again into overlay 84 for the Pocket page (CGEAR_PAGES_POCKET,
+// src/paperwhite2/ov084/paperwhite2_cgear_pocket_pages.c) and into overlay 85 for the Map page (CGEAR_PAGES_MAP,
+// src/paperwhite2/ov085/paperwhite2_cgear_map_pages.c), the Map's on its still bottom layer (its land over map_bg.png)
+// instead of the grid. See include/paperwhite2/cgear_pages.h
 
 // The C-Gear's archive: the bezel's colours, six for each gender (c_gear_sw.c's skinColors),
 // of which the settings' sixth panel is the chosen one (CGearSw_LoadColors). The bezel's characters are the C-Gear's
@@ -215,6 +216,7 @@ static void CGearPages_LoadBezelColours(CGearPages *pages, ArcTool *arc) {
                               CGEAR_ROW_BEZEL * CGEAR_PALETTE_SIZE);
 }
 
+#ifndef CGEAR_PAGES_POCKET
 // Party's slot frames on CGEAR_BG_LAYER, under the art, at each slot with a Pokémon, or the Map's vignette, the whole
 // layer: the piece's characters after the art's; its colours (CGEAR_PAGE_ROW_PANELS) go with the art's when the page
 // shows (CGearPages_Show)
@@ -227,7 +229,7 @@ static void CGearPages_LoadPanels(CGearPages *pages, u32 piece) {
     CGearArt_GetColours(panels, pages->panelColours, context->theme);
     DC_FlushRange(pages->panelColours, sizeof(pages->panelColours));
     pages->panelPalettes = panels->paletteCount;
-#ifdef CGEAR_PAGES_POCKET
+#ifdef CGEAR_PAGES_MAP
     CGearArt_Put(panels, CGEAR_BG_LAYER, firstChar, CGEAR_PAGE_ROW_PANELS, 0, 0, 0, 0, panels->width, panels->height);
 #else
     // Paper White 2: one frame a slot, not a whole layer (the user's art, 2026-12-01): empty slots show none
@@ -235,15 +237,15 @@ static void CGearPages_LoadPanels(CGearPages *pages, u32 piece) {
 #endif
     GFL_HeapFree(panels);
 }
+#endif
 
 // The BG under the page's art and layer: the grid, which drifts, or on Map its still background
 static u32 CGearPages_GetBackPiece(CGearPages *pages) {
-#ifdef CGEAR_PAGES_POCKET
-    if (pages->shown == CGEAR_PAGE_MAP) {
-        return CGEAR_ART_MAP_BG;
-    }
-#endif
+#ifdef CGEAR_PAGES_MAP
+    return CGEAR_ART_MAP_BG;
+#else
     return CGEAR_ART_GRID;
+#endif
 }
 
 // The BGs, the bezel, the page's art and the grid (or the Map's bottom layer)
@@ -277,11 +279,9 @@ static void CGearPages_InitBG(CGearPages *pages) {
     CGearArt_Put(pages->art, CGEAR_BG_ART, CGEAR_PAGE_ART_FIRST_CHAR, CGEAR_ROW_ART, 0, 0, 0, 0, pages->art->width,
                  pages->art->height);
     context->nextChar = CGEAR_PAGE_ART_FIRST_CHAR + pages->art->tileCount - 1;
-#ifdef CGEAR_PAGES_POCKET
-    if (pages->shown == CGEAR_PAGE_MAP) {
-        CGearPages_LoadPanels(pages, CGEAR_ART_MAP_VIGNETTE);
-    }
-#else
+#if defined(CGEAR_PAGES_MAP)
+    CGearPages_LoadPanels(pages, CGEAR_ART_MAP_VIGNETTE);
+#elif !defined(CGEAR_PAGES_POCKET)
     if (pages->shown == CGEAR_PAGE_PARTY) {
         CGearPages_LoadPanels(pages, CGEAR_ART_PARTY_SLOT);
     }
@@ -322,14 +322,12 @@ static void CGearPages_InitActors(CGearPages *pages) {
 // The page's blend: Party's slot frames, Pocket's hexagons, the DexNav's cursor and the Map's vignette (BG1 on each)
 // over the grid or the Map's bottom layer (BG3). Set when the page shows and again after an event's darkening
 static void CGearPages_SetBlend(CGearPages *pages) {
-#ifdef CGEAR_PAGES_POCKET
-    if (pages->shown == CGEAR_PAGE_MAP) {
-        G2x_SetBlendAlpha_(REG_DB_BLDCNT_ADDR, GX_BLEND_PLANEMASK_BG1, GX_BLEND_PLANEMASK_BG3, MAP_VIGNETTE_EVA,
-                           MAP_VIGNETTE_EVB);
-        return;
-    }
-#endif
+#ifdef CGEAR_PAGES_MAP
+    G2x_SetBlendAlpha_(REG_DB_BLDCNT_ADDR, GX_BLEND_PLANEMASK_BG1, GX_BLEND_PLANEMASK_BG3, MAP_VIGNETTE_EVA,
+                       MAP_VIGNETTE_EVB);
+#else
     G2x_SetBlendAlpha_(REG_DB_BLDCNT_ADDR, GX_BLEND_PLANEMASK_BG1, GX_BLEND_PLANEMASK_BG3, PANEL_EVA, PANEL_EVB);
+#endif
 }
 
 // Once the page has drawn everything, its screens go in the next VBlank, which shows it (CGearPages_Show)
@@ -337,7 +335,7 @@ static void CGearPages_CheckReady(CGearPages *pages) {
     if (pages->ready) {
         return;
     }
-#ifndef CGEAR_PAGES_POCKET
+#if !defined(CGEAR_PAGES_POCKET) && !defined(CGEAR_PAGES_MAP)
     if (pages->shown == CGEAR_PAGE_PARTY && !CGearParty_IsReady(pages->page)) {
         return;
     }
@@ -408,12 +406,10 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
     // The bars' small font, for the page's text too
     context->font = CGearBars_GetFont(pages->bars);
 
-#ifdef CGEAR_PAGES_POCKET
-    if (page == CGEAR_PAGE_POCKET) {
-        pages->page = CGearPocket_Create(context);
-    } else {
-        pages->page = CGearMap_Create(context);
-    }
+#if defined(CGEAR_PAGES_POCKET)
+    pages->page = CGearPocket_Create(context);
+#elif defined(CGEAR_PAGES_MAP)
+    pages->page = CGearMap_Create(context);
 #else
     if (page == CGEAR_PAGE_DEXNAV) {
         pages->page = CGearDexnav_Create(context, pages->settings);
@@ -440,12 +436,10 @@ void CGearPages_Free(CGearPages *pages) {
     if (pages->swap != NULL) {
         CGearSwap_Free(pages->swap);
     }
-#ifdef CGEAR_PAGES_POCKET
-    if (pages->shown == CGEAR_PAGE_POCKET) {
-        CGearPocket_Free(pages->page);
-    } else {
-        CGearMap_Free(pages->page);
-    }
+#if defined(CGEAR_PAGES_POCKET)
+    CGearPocket_Free(pages->page);
+#elif defined(CGEAR_PAGES_MAP)
+    CGearMap_Free(pages->page);
 #else
     if (pages->shown == CGEAR_PAGE_DEXNAV) {
         CGearDexnav_Free(pages->page);
@@ -479,15 +473,10 @@ void CGearPages_Free(CGearPages *pages) {
     GFL_HeapFree(pages);
 }
 
-// The grid's diagonal drift, by the VBlanks since the last frame; the Map's bottom layer stays still
+#ifndef CGEAR_PAGES_MAP
+// The grid's diagonal drift, by the VBlanks since the last frame (the Map's bottom layer stays still)
 static void CGearPages_ScrollGrid(CGearPages *pages) {
     u32 vblank = OS_GetVBlankCount();
-
-#ifdef CGEAR_PAGES_POCKET
-    if (pages->shown == CGEAR_PAGE_MAP) {
-        return;
-    }
-#endif
 
     pages->scrollFrames += (u8)(vblank - pages->lastVBlank);
     pages->lastVBlank = vblank;
@@ -497,6 +486,7 @@ static void CGearPages_ScrollGrid(CGearPages *pages) {
         pages->scrollFrames -= GRID_SCROLL_FRAMES;
     }
 }
+#endif
 
 // Darkens the touch screen while an event runs, as the C-Gear's Home does
 static void CGearPages_SetDark(CGearPages *pages, BOOL dark) {
@@ -531,14 +521,14 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
     } else if (pages->visible) {
         CGearPages_SetDark(pages, !active);
     }
+#ifndef CGEAR_PAGES_MAP
     CGearPages_ScrollGrid(pages);
+#endif
     CGearBars_Update(pages->bars);
-#ifdef CGEAR_PAGES_POCKET
-    if (pages->shown == CGEAR_PAGE_POCKET) {
-        pages->requested = CGearPocket_Update(pages->page, active && !pages->requested, &pages->request);
-    } else {
-        pages->requested = CGearMap_Update(pages->page, active && !pages->requested, &pages->request);
-    }
+#if defined(CGEAR_PAGES_POCKET)
+    pages->requested = CGearPocket_Update(pages->page, active && !pages->requested, &pages->request);
+#elif defined(CGEAR_PAGES_MAP)
+    pages->requested = CGearMap_Update(pages->page, active && !pages->requested, &pages->request);
 #else
     if (pages->shown == CGEAR_PAGE_DEXNAV) {
         pages->requested = CGearDexnav_Update(pages->page, active && !pages->requested, &pages->request);
@@ -585,6 +575,8 @@ GameEvent *CGearPages_CheckEvent(CGearPages *pages, BOOL enabled) {
         GFL_SndSEPlay(event != NULL ? SEQ_SE_DECIDE3 : SEQ_SE_SYS_100);
         return event;
     }
+#endif
+#ifdef CGEAR_PAGES_MAP
     // A place of the Map page's fly mode, flown to as the party's Fly does
     if (pages->request.appId == CGEAR_REQUEST_FLY) {
         event = CGearMap_CreateFlyEvent(pages->context.gsys, field, pages->request.appParam);
