@@ -124,6 +124,10 @@ struct CGearMap {
     // The player's place, or the count for none
     u8 playerPlace;
     u8 unused;
+    // The routes' cells, and the visited routes they show
+    CGearMapRoutes *routes;
+    u32 shownRoutes;
+    u16 routeColours[16];
     u16 marksColours[MARKS_PALETTES * 16];
     u16 fillColours[16];
     u16 roamerColours[ROAMERS_COUNT * 16];
@@ -233,12 +237,48 @@ static void CGearMap_PutPlayer(CGearMap *map) {
     }
 }
 
-// Shows what the save says: the player marker, the roamers, the visited places and the Fly button
+// The visited routes' palette, in the row after the art's: the art's first, with the theme's, and its routes' lines in
+// the theme's highlight
+static void CGearMap_LoadRouteColours(CGearMap *map) {
+    const CGearArtPiece *art = map->context->art;
+
+    MI_CpuCopy16(art->colours, map->routeColours, CGEAR_PALETTE_SIZE);
+    CGearTheme_Apply(map->routeColours, 1, map->context->theme);
+    map->routeColours[CGEAR_MAP_ROUTE_INDEX] = map->context->theme[0];
+    DC_FlushRange(map->routeColours, sizeof(map->routeColours));
+    GXS_LoadBGPltt(map->routeColours, (CGEAR_ROW_ART + art->paletteCount) * CGEAR_PALETTE_SIZE, CGEAR_PALETTE_SIZE);
+}
+
+// When more routes are visited: the visited routes' cells in the highlight's palette (the art put them in its own; a
+// cell two routes share lit if either is visited). The save only ever adds routes
+static void CGearMap_ShowRoutes(CGearMap *map, const RoamersSave *save) {
+    const CGearArtPiece *art = map->context->art;
+    const CGearMapRoute *route = (const CGearMapRoute *)(map->routes + 1);
+    u32 i, j;
+
+    if (save->visitedRoutes == map->shownRoutes) {
+        return;
+    }
+    map->shownRoutes = save->visitedRoutes;
+    for (i = 0; i < map->routes->count; i++) {
+        if (Roamers_IsRouteVisited(save, route->route)) {
+            for (j = 0; j < route->cellCount; j++) {
+                CGearArt_Put(art, CGEAR_BG_ART, CGEAR_PAGE_ART_FIRST_CHAR, CGEAR_ROW_ART + art->paletteCount,
+                             route->cells[j].x, route->cells[j].y, route->cells[j].x, route->cells[j].y, 1, 1);
+            }
+        }
+        route = (const CGearMapRoute *)&route->cells[route->cellCount];
+    }
+    CGearScreens_Queue(CGEAR_BG_ART);
+}
+
+// Shows what the save says: the player marker, the roamers, the visited places and routes and the Fly button
 static void CGearMap_Refresh(CGearMap *map) {
     GameData *gameData = map->context->gameData;
     RoamersSave *save = Roamers_GetSave(gameData);
     u32 i;
 
+    CGearMap_ShowRoutes(map, save);
     map->playerPlace = CGearMap_FindPlace(map, PlayerState_GetZoneID(GameData_GetPlayerState(gameData)));
     CGearMap_PutPlayer(map);
     ClActor_SetVisible(map->player, map->playerPlace < map->places->count);
@@ -284,6 +324,8 @@ CGearMap *CGearMap_Create(CGearPageContext *context) {
     GFL_ArcToolFree(arc);
     map->chars = ClActSys_AllocChars(MAP_FRAME_COUNT * CGEAR_ICON_FRAME_SIZE, CLACT_VRAM_SUB, context->heapId);
     map->places = (CGearMapPlaces *)CGearArt_Read(context->arc, CGEAR_ART_MAP_PLACES, context->heapId);
+    map->routes = (CGearMapRoutes *)CGearArt_Read(context->arc, CGEAR_ART_MAP_ROUTES, context->heapId);
+    CGearMap_LoadRouteColours(map);
 
     // The marks in the art's colours with the theme's, the fills in a copy of them, the buttons in the player's
     // gender's; each roamer in its own block
@@ -341,6 +383,7 @@ void CGearMap_Free(CGearMap *map) {
     for (i = 0; i < map->fillCount; i++) {
         ClActor_Delete(map->fills[i]);
     }
+    GFL_HeapFree(map->routes);
     GFL_HeapFree(map->places);
     ClActSys_FreeChars(map->chars);
     ClActSys_FreeCellAnims(map->cells);

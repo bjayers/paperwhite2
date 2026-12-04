@@ -13,9 +13,11 @@ encounters' data (res/paperwhite2/encounters/areas/, by the zone's encounters co
 only, so only a roamer that surfs is met there.
 
 The header has only #defines, since the scripts include it as well as the C: the ROAMER_* and ROAMER_GROUP_* IDs, the
-counts and the movement's settings, and two initializers, ROAMERS_DATA (paperwhite2/roamers.h's RoamerData, one per
-roamer) and ROAMERS_ROUTES (RoamerRoute, one per route), for src/paperwhite2/ov012/paperwhite2_roamers.c. Only the
-hack's build runs this (configure.py --hack).
+counts and the movement's settings, and three initializers, ROAMERS_DATA (paperwhite2/roamers.h's RoamerData, one per
+roamer), ROAMERS_ROUTES (RoamerRoute, one per route) and ROAMERS_VISITED_ROUTE_ZONES (the zone of each town map place
+of type 1, a route, in res/town_map/order.json's order: the save's visited routes, for the C-Gear's Map, have a bit for
+each by that index; tools/paperwhite2/cgear_routes.py numbers them the same), for
+src/paperwhite2/ov012/paperwhite2_roamers.c. Only the hack's build runs this (configure.py --hack).
 """
 import argparse
 import json
@@ -43,6 +45,8 @@ WEATHERS = {"none": "WEATHER_NONE", "rain": "WEATHER_RAIN", "gusty_rain": "WEATH
             "thunderstorm": "WEATHER_THUNDERSTORM", "snow": "WEATHER_FLAKE", "hail": "WEATHER_BLIZZARD",
             "harsh_sun": "WEATHER_HARSH_SUN", "dry_thunderstorm": "WEATHER_DRY_THUNDERSTORM"}
 TOWN_MAP_ROUTE_TYPE = 1
+# The save's visited routes, a bit each (paperwhite2/roamers.h's RoamersSave visitedRoutes, a u32)
+VISITED_ROUTES_MAX = 32
 
 
 def route_places(town_map: Path = TOWN_MAP) -> dict[str, dict]:
@@ -55,6 +59,23 @@ def route_places(town_map: Path = TOWN_MAP) -> dict[str, dict]:
         if isinstance(data, dict) and data.get("type") == TOWN_MAP_ROUTE_TYPE:
             places[data["zone"]] = data
     return places
+
+
+def visited_routes(town_map: Path = TOWN_MAP) -> list[str]:
+    """The zones of the town map's routes (places of type 1) in order.json's order: the save's visited routes' bits,
+    at most VISITED_ROUTES_MAX."""
+    routes = route_places(town_map)
+    ids = datajson.constants()
+    order = json.loads((town_map / "order.json").read_text())
+    visited = [zone for zone in order if zone in routes]
+    unknown = [zone for zone in visited if zone not in ids]
+    if unknown:
+        raise datajson.DataError(f"{datajson.label(town_map / 'order.json')}: {', '.join(unknown)} not in "
+                                 "generated/zones.txt")
+    if len(visited) > VISITED_ROUTES_MAX:
+        raise datajson.DataError(f"{datajson.label(town_map)}: {len(visited)} routes, {VISITED_ROUTES_MAX} at most "
+                                 "(the save's visitedRoutes is a u32)")
+    return visited
 
 
 def outdoor_zones(zones: Path = ZONES) -> dict[str, list[tuple[int, dict]]]:
@@ -218,6 +239,15 @@ def header(directory: Path = SOURCE, zones: Path = ZONES, town_map: Path = TOWN_
         links = sum(1 << link for link in route["links"])
         lines.append(f"    {{ {{ {', '.join(f'0x{z:04x}' for z in zone_ids)} }}, 0x{links:08x} }}, "
                      f"/* {route['place']}: {', '.join(route['names'])} */ \\")
+    visited = visited_routes(town_map)
+    ids = datajson.constants()
+    lines += ["}", "",
+              "// Each town map place that is a route (type 1), by its zone (TownMap_GetMapZone's), in the town map's",
+              "// order: the save's visited routes (RoamersSave's visitedRoutes) have a bit for each, by this index",
+              f"#define ROAMERS_VISITED_ROUTE_COUNT {len(visited)}",
+              "#define ROAMERS_VISITED_ROUTE_ZONES { \\"]
+    for start in range(0, len(visited), 8):
+        lines.append("    " + " ".join(f"0x{ids[zone]:04x}," for zone in visited[start:start + 8]) + " \\")
     lines += ["}", "", f"#endif // {GUARD}", ""]
     return "\n".join(lines)
 

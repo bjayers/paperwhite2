@@ -116,6 +116,8 @@ enum {
     // (map_bg.png), mixed by the build as the DS would blend them (the Map page has no grid; after the others, so that
     // their numbers stay)
     CGEAR_ART_MAP_BG,
+    // The Map page's routes: each route's cells on its art (CGearMapRoutes, paperwhite2/cgear_pages.h)
+    CGEAR_ART_MAP_ROUTES,
     CGEAR_ART_COUNT,
 };
 

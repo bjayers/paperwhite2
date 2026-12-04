@@ -4,7 +4,7 @@ The C-Gear's touch screen is a watch of pages (Home, DexNav, Party, Pocket, Map;
 page's look is **one picture of the whole screen** that you draw, with its own tab lit; the game draws the moving
 parts (text, icons, the cursor, HP bars) over it, and the C-Gear's bezel always on top. The pages' art and Party's
 slot are yours (2026-12-01: `C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket` and `-Map`, Party's hexagon cut out into
-`party_slot.png`); `loading.png` is your `C-Gear-Loading.png`, the marks your `dexnav_marks.png` and `pocket_marks.png` (the latter cut to 120×32); the Map's land and roamer icons yours (2026-12-02: `C-Gear-Map-bkg.png`, `roamers.png`; the map and the land moved 4 pixels left 2026-12-03), and the Map's marks with your visited fills (2026-12-03, `map_marks.png`); the grid, the Map's background (`map_bg.png`) and the Map's Fly icon (`map_buttons.png`) are still placeholders, and the Map's vignette is Home's. Replace the PNGs, keeping their
+`party_slot.png`); `loading.png` is your `C-Gear-Loading.png`, the marks your `dexnav_marks.png` and `pocket_marks.png` (the latter cut to 120×32); the Map's land and roamer icons yours (2026-12-02: `C-Gear-Map-bkg.png`, `roamers.png`; the map and the land moved 4 pixels left 2026-12-03), the Map's marks with your visited fills (2026-12-03, `map_marks.png`), and the Map with its route lines in index 12 and its own vignette (2026-12-03 18:49, `C-Gear-Map.png`, `C-Gear-Map-vignette.png`); the grid, the Map's background (`map_bg.png`) and the Map's Fly icon (`map_buttons.png`) are still placeholders. Replace the PNGs, keeping their
 sizes, and build. The editor's **Graphics & Palettes →
 Sprite sheets** lists every file ("C-Gear: ..."), checks a replacement against the rules below and writes it here;
 `tools/paperwhite2/cgear_pages.py tiles` prints every file's tiles and palettes against its limits, and the build stops
@@ -23,14 +23,15 @@ with a message naming the problem (and where) when one breaks them.
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
 | `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show | 206 | 4 |
 | `pocket_marks.png` | 120×32 | Pocket's pieces: the two hexagons (**blended over the grid**) and the arrows (below); the build adds the hexagons' copies 4 pixels right, which count here | 88 | 1 |
-| `map_art.png` | 256×192 | Map, its tab lit: the bars, the routes and the places' circles; transparent where the vignette over the land shows | 296* | 4 |
-| `map_vignette.png` | 256×192 | Map's vignette (Home's rings and dark corners), under `map_art.png`, **blended at 8/8 over the bottom layer** (cells the art covers are left out) | 140* | 4 |
+| `map_art.png` | 256×192 | Map, its tab lit: the bars, the routes (their lines **in index 12**, which light up once visited) and the places' circles; transparent where the vignette over the land shows | 296* | 3 |
+| `map_vignette.png` | 256×192 | Map's vignette (yours: the dark sides and corners), under `map_art.png`, **blended at 8/8 over the bottom layer** (cells the art covers are left out) | 140* | 4 |
 | `map_land.png` | 256×192 | Map's land and sea, **mixed by the build over `map_bg.png`** (14/16 + 4/16) into the page's still bottom layer (below) | 144* (the bottom layer) | 4, mixed into 1 of 12 colours |
 | `map_bg.png` | 256×192 | Map's background, the scanlines, under the land in the bottom layer (below) | (the bottom layer's) | 1 |
 | `map_marks.png` | 128×48 | Map's sprites: the player marker, the visited fills; the old Fly button's places and rows 24-47 unused (below) | sprites | 1 |
 | `map_buttons.png` | 32×16 | the Map's round buttons' 16×16 icons, in Home's buttons' palette: the Fly button's, and the Local/Regional one's (reserved) (below) | sprites | the buttons' row |
 | `map_roamers.png` | 64×32 | Map's roamer icons: three silhouettes, the roamers' colours in the palette (below) | sprites | 8 entries |
 | `map_anchors.json` | | where each town map place is on your map (below; the editor's **Map anchors** moves them) | | |
+| `map_routes.json` | | cells added to or taken from a route's by hand, when the build's split of the lines isn't right (below) | | |
 | `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
 
 The method and condition icons are the Pokédex Area sheet's (`res/paperwhite2/pokedex_art/area_icons.png`), the
@@ -96,8 +97,8 @@ the tiles past it first appear.
 mixed over the background) together have **580** tiles (the 620 before the page change's tiles, less the bezel's 40),
 and the game gives each the tiles it actually has. 296, 140 and 144 are only default shares: any split passes while
 the total fits. The check prints the bottom layer's tiles and colours and each piece and the total (2026-12-03, the
-map 4 pixels left: `Map together: 263 (map_art.png) + 128 (map_vignette.png) + 110 (map_land.png over map_bg.png) = 501
-of 580 tiles; 79 left`; the bottom layer 4 colours), says when a piece is past its default share, and refuses only a
+route lines in 12 and your vignette: `Map together: 263 (map_art.png) + 59 (map_vignette.png) + 110 (map_land.png over
+map_bg.png) = 432 of 580 tiles; 148 left`; the bottom layer 4 colours), says when a piece is past its default share, and refuses only a
 total over 580. The editor's C-Gear page shows the same lines for the Map's targets.
 
 ## The pages
@@ -263,7 +264,9 @@ the page fills 13-15 with the theme): past 12, the least used colours are shown 
 which. Your land (2 colours) over the scanlines (2) makes 4. Keep drawing `C-Gear-Map-bkg.png` as the land alone; you
 may replace the scanlines too (`map_bg.png`, below).
 
-**The vignette** (version B of the 2026-12-03 experiment, the user's pick): Home's own (`res/graphics/c_gear/12.nscr`
+**The vignette** is yours since 2026-12-03 18:49 (`C-Gear-Map-vignette.png`: the bars' rows dark and the sides shaded,
+left and right in two different shades on purpose, as drawn), 59 tiles (the cells under the art's opaque bars are left
+out when it packs). Before it, version B of the 2026-12-03 experiment, the user's pick: Home's own (`res/graphics/c_gear/12.nscr`
 over `08.png`, `04.pal`'s row 3; its clear 0 and its colour 14, both (16, 16, 16), moved to 4, since the page fills
 13-15 with the theme), on the layer the land was on, **blended over the bottom layer at 8/16 + 8/16**
 (`MAP_VIGNETTE_EVA` and `MAP_VIGNETTE_EVB` in `src/paperwhite2/ov082/paperwhite2_cgear_pages.c`; the editor's preview
@@ -271,6 +274,30 @@ uses the same, `MAP_VIGNETTE_BLEND` in `tools/paperwhite2/cgear_import.py`): the
 corners darken (`c-gear-templates/screenshots/map_b88.png`). `cgear_templates.py map-vignette` writes Home's again (not
 over a changed one without `--force`); draw your own as `C-Gear-Map-vignette.png` if you like, every pixel drawn (index
 0 shows the bottom layer unblended), 13-15 the theme's. To try another mix, change the two numbers and build.
+
+**The routes' lines light up once you've been there.** Draw every route's line in **index 12** of the art's first
+palette, and nothing else in 12 (give 12 the circles' colour, 6, so the map looks the same; your 2026-12-03 map does,
+(82, 90, 106)). Dotted cave lines and anything else that shouldn't light stay in other indices. Once the player has been
+on a route (any zone whose town map place is that route, entered by walking, surfing, flying or a warp), its line's
+pixels show in the theme's **highlight** (13, the visited fills' middle) on the Map: the page shows that route's cells
+in a second palette, a copy of the art's with 12 in the highlight, so the circles (6) and shadows in the same cells
+don't change. The colour follows the bezel's as the fills do. The save records every town map place visited (85, the
+towns too; existing saves start with none), but only the routes (town map type 1: Routes 1-23, the five bridges, the
+Desert Resort, Undella Bay and the Marine Tube) have lines that light.
+
+**Which pixels are whose** (`tools/paperwhite2/cgear_routes.py`, run by the build): each route's anchor
+(`map_anchors.json`, a point on its line) is moved to the nearest index 12 pixel within 8, and the lines are filled from
+all of them at once, 8-connected, each pixel to the route nearest along the line: a line between two circles belongs to
+its one route (12 stops at the circles), and where two routes' lines join with no circle between them they split
+halfway. A route's **cells** are the 8×8 cells its pixels touch; a cell two routes share lights when either is visited.
+**`templates/map_routes_check.png`** (and `c-gear-templates/map_routes_check.png`) shows the result 3 times as large:
+each route's pixels in a colour of its own with its name at its anchor (R1-R23; SKYAB, DRIFD, TUBEB, VILLB, MARVB the
+bridges; DESER, UNDEB, MARIT), its cells outlined in a lighter shade, pixels no route takes in **red**, and every
+anchor as a white pixel. `cgear_routes.py check` lists the same: each route's pixels and cells, the anchors with no
+line within 8 and the groups of unclaimed pixels. Unclaimed pixels never light: draw them in another index, or move a
+route's anchor onto them. **`map_routes.json`** changes a route's cells by hand: `{"routes": {"ZONE_ROUTE_4": {"add":
+[[15, 13]], "remove": [[15, 15]]}}}` (cells as x 0-31, y 0-23: a pixel's x and y divided by 8; its schema says the
+same); the build applies it, and the check image shows the result.
 
 10-12. The status icons, sprites, as on Party.
 13. The map's area, y 24-167.
@@ -287,7 +314,7 @@ over a changed one without `--force`); draw your own as `C-Gear-Map-vignette.png
 15. A **visited fill** over each place you can fly to once you've been there (the towns and cities in big circles,
     the PWT, Pokéstar Studios, Join Avenue, Victory Road and the Unity Tower in small ones): 16×16 centred on a big
     circle (its pixel (7, 7) on the anchor), 8×8 on a small one ((3, 3)). Every circle of the art is in its unvisited
-    look; the fill is what visiting adds.
+    look; the fill is what visiting adds. A visited **route's line** lights in the same highlight (above).
 16. The **player marker** (the town map's own "you are here", in the theme's colours 13-15 so it follows the bezel's
     colour), 16×24, its point (7, 23) on the anchor of the player's place: the route or town, and indoors, in caves and
     gates the place the town map shows (the building's town). It bobs as the town map's does.
@@ -427,6 +454,7 @@ counts and the arrows stay solid.
 
 - `map_marks_layout.png`, `map_roamers_layout.png`, `map_buttons_layout.png`: the Map's sprite sheets at 1:1, each
   sprite's box numbered as in the tables above.
+- `map_routes_check.png`: the Map's routes as the build finds them on `map_art.png` (above, "The routes' lines").
 - `home.png`, `dexnav.png`, `party.png`, `pocket.png`, `map.png`: each page at 1:1 on the 8×8 grid, the bezel's opaque area in dark grey, and
   every place boxed with its number: **red** the bars and frames the art is expected to have, **blue** the text the game
   prints into the art (its canvas), **orange** what the game draws over the art in its own colours, **green** sprites,

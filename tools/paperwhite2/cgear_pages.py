@@ -25,9 +25,10 @@ and vignette merged into one layer, with the C-Gear on and off; then the pieces 
 Pocket page's art, the Map page's, Pocket's marks, the Map page's vignette), the Map page's sprites as OBJ frames
 (SPRITES: map_marks.png with the round buttons of map_buttons.png, map_roamers.png) and its places (places_blob():
 map_anchors.json with res/town_map/'s kinds, flags and fly), then the Map page's bottom layer (map_bottom():
-map_land.png mixed over map_bg.png).
+map_land.png mixed over map_bg.png) and its routes' cells (cgear_routes.py's routes_blob(): the lines drawn in index 12
+of map_art.png, which light up once visited).
 
-The member: "CGPG", the version (11: the Map page's vignette in the land's place, its bottom layer the land mixed over
+The member: "CGPG", the version (12: the Map page's routes after its bottom layer; 11: the Map page's vignette in the land's place, its bottom layer the land mixed over
 the background, the round buttons' frames and palettes in the marks; 10: the Map page's background after its places;
 9: the Map page's land, sprites and
 places; 8: Pocket's marks with their hexagons'
@@ -47,13 +48,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.data.datajson import DataError, load, load_schema, value  # noqa: E402
 from tools.data.nitro_2d import read_indexed_png, write_indexed_png  # noqa: E402
-from tools.paperwhite2 import cgear_pages_rings, cgear_sprites  # noqa: E402
+from tools.paperwhite2 import cgear_pages_rings, cgear_routes, cgear_sprites  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 11
+VERSION = 12
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -98,9 +99,11 @@ LATE_PIECES = [
     ("pocket_art.png", 256, 192, 206, 4, "Pocket art",
      "The Pocket page (the bag's Free Space), Pocket's tab lit, under the bezel: the bars; the hexagons "
      "(pocket_marks.png) and then the grid show where it is transparent."),
-    ("map_art.png", 256, 192, 296, 4, "Map art",
+    ("map_art.png", 256, 192, 296, 3, "Map art",
      "The Map page, Map's tab lit, under the bezel: the routes and circles; the land (map_land.png) and the "
-     "background (map_bg.png) show where it is transparent."),
+     "background (map_bg.png) show where it is transparent. The routes' lines in index 12 of the first palette and "
+     "nothing else there (the same colour as the circles' 6 if they should look alike): a visited route's line shows "
+     "in the theme's highlight (cgear_routes.py). At most 3 palettes: the highlight's copy takes the row after them."),
     ("pocket_marks.png", 120, 32, 88, 1, "Pocket marks",
      "The Pocket page's pieces: the wide hexagon of an item with a count (64 by 32 at 0, 0) and the short one of a key "
      "item, TM or HM (40 by 32 at 64, 0), placed edge to edge (draw the spacing inside them) and blended over the "
@@ -605,6 +608,11 @@ def member():
     # within the page's budget together
     pieces.append(pack_map_bottom()[0])
     map_total(strict=True)
+    # The Map page's routes' cells (the lines in index 12 of its art), after its bottom layer
+    try:
+        pieces.append(cgear_routes.routes_blob())
+    except cgear_routes.RoutesError as error:
+        raise ArtError(str(error)) from None
     offset = 8 + 4 * len(pieces)
     offsets = []
     for data in pieces:

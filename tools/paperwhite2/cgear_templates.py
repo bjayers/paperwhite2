@@ -33,7 +33,9 @@ screen covers from under the bezel (where it has a cell there, its own clear pix
 bezel.png is the bezel itself, indexed in its own (default, blue) palette, and bezel_cells.png the bezel over the bars'
 rows with the cells the art shares with it outlined.
 
-`templates` also copies the templates and the README into a `c-gear-templates` folder in the folder that
+`templates` also writes map_routes_check.png, the Map's routes as the build finds them on map_art.png
+(cgear_routes.py: each route's line in its own colour, its cells outlined, its name at its anchor, unclaimed pixels
+red), and copies the templates and the README into a `c-gear-templates` folder in the folder that
 paperwhite2.local names (where the hack's build copies paperwhite2.nds), when that file is in this checkout or, from
 a worktree, in the main one, and removes the per-piece templates it copied there before (OLD_COPIES).
 """
@@ -46,7 +48,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.data.nitro_2d import read_indexed_png, write_indexed_png  # noqa: E402
+from tools.data.nitro_2d import read_indexed_png, write_indexed_png, write_rgba_png  # noqa: E402
+from tools.paperwhite2 import cgear_routes  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
@@ -751,6 +754,10 @@ def templates():
     sheet_template("map_marks_layout", MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT, MAP_MARKS_REGIONS)
     sheet_template("map_roamers_layout", 64, 32, MAP_ROAMERS_REGIONS)
     sheet_template("map_buttons_layout", 32, 16, MAP_BUTTONS_REGIONS)
+    # The Map's routes as the build finds them, to check against the art
+    found = cgear_routes.find_routes()
+    data, width, height = cgear_routes.check_image(found)
+    (out / "map_routes_check.png").write_bytes(write_rgba_png(width, height, data))
     template("loading", LOADING, loading=True)
     bezel_templates(out)
     folder = install_folder()

@@ -90,7 +90,9 @@ typedef struct {
 
 // The roamers' save, in the World Trade block (SAVE_BLOCK_WORLDTRADE, 0xf8 bytes), which only the GTS used: its code
 // is a shell (docs/paperwhite2/design/wireless-shells.md) and never reaches it. A block without the magic and version
-// (the GTS's zeros, an old save) is cleared
+// (the GTS's zeros, an old save) is cleared. Paper White 2's other records share it: the routes the player has been
+// on (for the C-Gear's Map, paperwhite2/cgear_pages.h), in bytes that were reserved, so zero in a save from before
+// them, which starts with none
 typedef struct {
     u32 magic;   // 0x0
     u16 version; // 0x4
@@ -104,11 +106,18 @@ typedef struct {
     u16 playerZone;                     // 0xc
     u16 unused;                         // 0xe
     Roamer roamers[ROAMERS_SAVE_SLOTS]; // 0x10
-    u8 reserved[0xf8 - 0xd0];           // 0xd0
-} RoamersSave;                          // 0xf8, the World Trade block's size
+    // A bit for each of the town map's routes the player has been on (a zone whose TownMap_GetMapZone is the
+    // route's): bit i for ROAMERS_VISITED_ROUTE_ZONES's i (30 routes)
+    u32 visitedRoutes;        // 0xd0
+    u8 reserved[0xf8 - 0xd4]; // 0xd4
+} RoamersSave;                // 0xf8, the World Trade block's size
 
 // The roamers' save, cleared first if it isn't theirs
 RoamersSave *Roamers_GetSave(GameData *gameData);
+// Whether the player has been on a route of the town map (ROAMERS_VISITED_ROUTE_ZONES's index)
+static inline BOOL Roamers_IsRouteVisited(const RoamersSave *save, u32 route) {
+    return (save->visitedRoutes >> route) & 1;
+}
 const RoamerData *Roamers_GetData(u32 roamer);
 // The route of a zone (an index of ROAMERS_ROUTES), or ROAMERS_NONE
 u32 Roamers_GetRoute(u32 zoneId);
@@ -117,7 +126,9 @@ u32 Roamers_GetRoute(u32 zoneId);
 // released yet, onto a free route; returns how many
 u32 Roamers_Release(GameData *gameData, u32 target);
 // Counts the time since the last count on the roamers' clocks, the player having been in the zone of the last count,
-// moves those whose time is up and brings back those knocked out on another day; then the player is in zoneId. Every
+// moves those whose time is up and brings back those knocked out on another day; then the player is in zoneId, and
+// if its town map place is a route, the route is recorded as visited (RoamersSave's visitedRoutes, even during an
+// Entralink run or frozen). Every
 // zone change calls it (ZoneChange_OnMapChange and the field's seamless change), and every field that opens
 // (ZoneChange_OnFieldLoad), which is how a continued save counts the time the game was off
 void PaperWhite2_Roamers_OnZoneChange(GameData *gameData, u32 zoneId);

@@ -165,8 +165,8 @@ GameEvent *CGearPocket_UseItem(GameSystem *gsys, Field *field, u32 item);
 
 // The Map page (paperwhite2_cgear_map.c): the user's map (its art over its land, blended over its still background,
 // map_bg.png), the player marker at the place the town map shows for the player's zone, the released roamers' icons on
-// their routes, the visited places' fills, and the Fly button where Fly can be used: in the fly mode a touch of a
-// visited place flies there (docs/paperwhite2/plugins.md, C-Gear, "Map")
+// their routes, the visited places' fills and routes' lines (CGearMapRoutes, below), and the Fly button where Fly can
+// be used: in the fly mode a touch of a visited place flies there (docs/paperwhite2/plugins.md, C-Gear, "Map")
 typedef struct CGearMap CGearMap;
 CGearMap *CGearMap_Create(CGearPageContext *context);
 void CGearMap_Free(CGearMap *map);
@@ -203,6 +203,28 @@ typedef struct {
     u16 unused;
     CGearMapPlace places[];
 } CGearMapPlaces;
+
+// The Map page's routes (CGEAR_ART_MAP_ROUTES, tools/paperwhite2/cgear_routes.py's routes_blob): the cells of each
+// route's line on the art, the pixels drawn in CGEAR_MAP_ROUTE_INDEX of its first palette. A visited route's cells
+// (paperwhite2/roamers.h's Roamers_IsRouteVisited) show in the highlight palette, in the row after the art's: a copy of
+// the first with that index in the theme's highlight (its first colour), so only the lines' pixels change
+#define CGEAR_MAP_ROUTE_INDEX 12
+typedef struct {
+    u8 x;
+    u8 y;
+} CGearMapCell;
+typedef struct {
+    // Its index among the town map's routes (ROAMERS_VISITED_ROUTE_ZONES's: the places of type 1 in
+    // res/town_map/order.json's order)
+    u8 route;
+    u8 cellCount;
+    CGearMapCell cells[];
+} CGearMapRoute;
+// The count, then the routes, each after the last one's cells
+typedef struct {
+    u16 count;
+    u16 unused;
+} CGearMapRoutes;
 
 // The summary's appParam from the C-Gear's Party page: the party slot, in the summary's place for a page
 #define CGEAR_SUMMARY_SLOT_PARAM 0x100

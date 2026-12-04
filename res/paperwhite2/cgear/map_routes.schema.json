@@ -1,0 +1,75 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "The C-Gear Map page's route cells, by hand",
+    "description": "Changes to the cells the build finds for each route on map_art.png (tools/paperwhite2/cgear_routes.py: the route's line, drawn in index 12, filled from its anchor and split from a neighbouring route's halfway along the line). A visited route's cells show its line in the theme's highlight; add a cell the fill missed, or remove one it took that should stay unlit. Cells are 8 by 8 pixels: x 0-31 and y 0-23 (a pixel's cell is its x and y divided by 8). cgear_routes.py check --out writes the check image (map_routes_check.png) with each route's cells outlined.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "routes"
+    ],
+    "properties": {
+        "$schema": {
+            "type": "string",
+            "description": "This schema, for editors"
+        },
+        "routes": {
+            "type": "object",
+            "description": "By route's zone (a town map place of type 1 with an anchor in map_anchors.json)",
+            "additionalProperties": false,
+            "patternProperties": {
+                "^ZONE_": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "add": {
+                            "type": "array",
+                            "description": "Cells to add to the route's, [x, y]",
+                            "items": {
+                                "type": "array",
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "prefixItems": [
+                                    {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 31,
+                                        "description": "x, in cells"
+                                    },
+                                    {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 23,
+                                        "description": "y, in cells"
+                                    }
+                                ]
+                            }
+                        },
+                        "remove": {
+                            "type": "array",
+                            "description": "Cells to take out of the route's, [x, y]",
+                            "items": {
+                                "type": "array",
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "prefixItems": [
+                                    {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 31,
+                                        "description": "x, in cells"
+                                    },
+                                    {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 23,
+                                        "description": "y, in cells"
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
