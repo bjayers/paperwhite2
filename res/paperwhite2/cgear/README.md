@@ -29,9 +29,9 @@ with a message naming the problem (and where) when one breaks them.
 | `map_bg.png` | 256×192 | Map's background, the scanlines, under the land in the bottom layer (below) | (the bottom layer's) | 1 |
 | `map_marks.png` | 128×48 | Map's sprites: the player marker, the visited fills; the old Fly button's places and rows 24-47 unused (below) | sprites | 1 |
 | `map_buttons.png` | 32×16 | the Map's round buttons' 16×16 icons, in Home's buttons' palette: the Fly button's, and the Local/Regional one's (reserved) (below) | sprites | the buttons' row |
-| `map_roamers.png` | 64×32 | Map's roamer icons: three silhouettes, the roamers' colours in the palette (below) | sprites | 8 entries |
+| `map_roamers.png` | 144×16 (or 128) / 72×8 (or 64) | Map's roamer icons: a 16×16 or 8×8 cell for each roamer, the roamers' colours in the palette (below); the old 64×32 sheet still taken | sprites | 8 entries |
 | `map_anchors.json` | | where each town map place is on your map (below; the editor's **Map anchors** moves them) | | |
-| `map_routes.json` | | cells added to or taken from a route's by hand, when the build's split of the lines isn't right (below) | | |
+| `map_routes.json` | | cells added to or taken from a route's by hand, when the build's split of the lines isn't right, and connectors by hand (below) | | |
 | `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
 
 The method and condition icons are the Pokédex Area sheet's (`res/paperwhite2/pokedex_art/area_icons.png`), the
@@ -281,9 +281,10 @@ palette, and nothing else in 12 (give 12 the circles' colour, 6, so the map look
 on a route (any zone whose town map place is that route, entered by walking, surfing, flying or a warp), its line's
 pixels show in the theme's **highlight** (13, the visited fills' middle) on the Map: the page shows that route's cells
 in a second palette, a copy of the art's with 12 in the highlight, so the circles (6) and shadows in the same cells
-don't change. The colour follows the bezel's as the fills do. The save records every town map place visited (85, the
-towns too; existing saves start with none), but only the routes (town map type 1: Routes 1-23, the five bridges, the
-Desert Resort, Undella Bay and the Marine Tube) have lines that light.
+don't change. The colour follows the bezel's as the fills do. The save records the routes visited (town map type 1:
+Routes 1-23, the five bridges, the Desert Resort, Undella Bay and the Marine Tube, 30; existing saves start with none)
+and the places with no arrival flag (for the connectors, below); the towns' and landmarks' arrival flags are the
+game's own.
 
 **Which pixels are whose** (`tools/paperwhite2/cgear_routes.py`, run by the build): each route's anchor
 (`map_anchors.json`, a point on its line) is moved to the nearest index 12 pixel within 8, and the lines are filled from
@@ -294,10 +295,25 @@ halfway. A route's **cells** are the 8×8 cells its pixels touch; a cell two rou
 each route's pixels in a colour of its own with its name at its anchor (R1-R23; SKYAB, DRIFD, TUBEB, VILLB, MARVB the
 bridges; DESER, UNDEB, MARIT), its cells outlined in a lighter shade, pixels no route takes in **red**, and every
 anchor as a white pixel. `cgear_routes.py check` lists the same: each route's pixels and cells, the anchors with no
-line within 8 and the groups of unclaimed pixels. Unclaimed pixels never light: draw them in another index, or move a
-route's anchor onto them. **`map_routes.json`** changes a route's cells by hand: `{"routes": {"ZONE_ROUTE_4": {"add":
-[[15, 13]], "remove": [[15, 15]]}}}` (cells as x 0-31, y 0-23: a pixel's x and y divided by 8; its schema says the
-same); the build applies it, and the check image shows the result.
+line within 8, the connectors (below) and the groups of unclaimed pixels. **`map_routes.json`** changes a route's cells
+by hand: `{"routes": {"ZONE_ROUTE_4": {"add": [[15, 13]], "remove": [[15, 15]]}}}` (cells as x 0-31, y 0-23: a pixel's
+x and y divided by 8; its schema says the same); the build applies it, and the check image shows the result.
+
+**Connectors** (2026-12-04): a piece of index 12 line that no route's fill reaches (it runs between two circles with no
+route's anchor on it) lights once the places at **both** its ends are visited. The build finds the ends: the circles
+the piece comes within 2 pixels of (the circles' indices 5 and 6, each circle the place whose anchor is nearest its
+middle), or a route line it touches, the two nearest. A town or landmark is visited by its town map arrival flag (as
+its visited fill), a route by the save's visited routes, and a place with no arrival flag (the caves, Reversal
+Mountain, Clay Tunnel, Anville Town...) by the save's visited places, which records every such place entered (30, in the
+World Trade block after the routes; existing saves start with none). On your 2026-12-03 map: the **Pokémon League and
+Victory Road** (8 pixels), **Lentimas Town and Reversal Mountain** (18), **Reversal Mountain and Undella Town** (14),
+**Driftveil City and Clay Tunnel** (the 1 pixel at (76, 94)) and **Nimbasa City and Join Avenue** (4, above Join
+Avenue); nothing is left unclaimed. A connector lights its cells as a route does, so a cell it shares with a route
+lights with either (the Clay Tunnel pixel's cell holds the end of Route 6's line, Join Avenue's the Desert Resort's).
+The check image shows each connector in a pale colour of its own, its cells outlined in it and both ends' names under
+it (POKEL+VICTR...); unclaimed pixels (red) are only a piece with fewer than two ends found. `map_routes.json`'s
+**`connectors`** give one by hand, its cells and its two ends by zone, replacing a found one that has any of those
+cells: `{"connectors": [{"cells": [[20, 4], [20, 5]], "ends": ["ZONE_POKEMON_LEAGUE", "ZONE_VICTORY_ROAD"]}]}`.
 
 10-12. The status icons, sprites, as on Party.
 13. The map's area, y 24-167.
@@ -318,8 +334,8 @@ same); the build applies it, and the check image shows the result.
 16. The **player marker** (the town map's own "you are here", in the theme's colours 13-15 so it follows the bezel's
     colour), 16×24, its point (7, 23) on the anchor of the player's place: the route or town, and indoors, in caves and
     gates the place the town map shows (the building's town). It bobs as the town map's does.
-17. A **roamer's icon**, 16×16 (`map_roamers.png`), its (7, 7) on its route's anchor: only roaming roamers (released;
-    not caught, not knocked out); two never share a route.
+17. A **roamer's icon**, its cell of `map_roamers.png` (16×16 or 8×8), the cell's middle ((7, 7) or (3, 3)) on its
+    route's anchor: only roaming roamers (released; not caught, not knocked out); two never share a route.
 
 The page is read again every half second: the marker follows a zone change, the icons a roamer's move. (A Local mode,
 the area round the player, may come later.)
@@ -353,14 +369,20 @@ sprite palette with the theme. Import an icon in the editor (**Side buttons → 
 `C-Gear-Map-fly.png` or `fly.png`): its colours are matched to the buttons' row as Home's icons are. The placeholder
 Fly icon is the wing of your old Fly button; the Local/Regional one is a dot.
 
-**`map_roamers.png`** (64×32, yours: `roamers.png`): three 16×16 silhouettes, the **bird** at (0, 0), the **beast**
-at (16, 0) and the **force of nature** at (32, 0) (the rest unused), drawn in **index 1**. The palette's entries 2-7
-are the roamers' colours: **2** Zapdos and Raikou, **3** Moltres and Entei, **4** Articuno and Suicune, **5** Tornadus,
-**6** Thundurus, **7** Landorus (not a roamer yet). Each roamer shows its trio's silhouette with index 1 in its colour
-(the build makes a palette for each roamer from yours with its colour in 1, so the silhouettes are drawn once). **Every
-other index is shared**: an outline or shading in 8-15 looks the same on every roamer, so those are free for it (the
-table of which roamer takes which entry is `ROAMER_COLOURS` in `tools/paperwhite2/cgear_pages.py`). The check warns of
-pixels in 2-7, which would show that one colour on every roamer.
+**`map_roamers.png`** (2026-12-04): **one cell for each roamer**, left to right **Articuno, Zapdos, Moltres, Raikou,
+Entei, Suicune, Tornadus, Thundurus, Landorus** (Landorus optional: not a roamer yet), each shape drawn in **index 1**
+and centred in its cell. The sheet's height sets the cells' size: **16 high, 16×16 cells** (144 wide with Landorus,
+128 without), **8 high, 8×8 cells** (72 or 64 wide). The game puts each icon's cell middle on its route's anchor (an
+8×8 cell is centred where a 16×16 one is), so smaller art drawn centred in a 16×16 cell works too. The palette's entries
+2-7 are the roamers' colours: **2** Zapdos and Raikou, **3** Moltres and Entei, **4** Articuno and Suicune, **5**
+Tornadus, **6** Thundurus, **7** Landorus. Each roamer shows its cell with index 1 in its colour (the build makes a
+palette for each roamer from yours with its colour in 1). **Every other index is shared**: an outline or shading in 8-15
+looks the same on every roamer. The table of which roamer takes which colour and which cell (its **shape**: several
+roamers may share one cell, e.g. a trio drawn once) is `ROAMER_ICONS` in `tools/paperwhite2/cgear_pages.py`. The check
+warns of pixels in 2-7, which would show that one colour on every roamer. **The old sheet** (64×32, your first
+`roamers.png`: the bird at (0, 0), the beast at (16, 0), the force of nature at (32, 0)) is still taken, each roamer
+showing its trio's silhouette, until the new one arrives. Templates: `map_roamers_layout.png` (16×16 cells) and
+`map_roamers_layout_8.png` (8×8).
 
 **`map_anchors.json`**: each town map place's pixel on your map, by its zone (`"ZONE_ACCUMULA_TOWN": [ 215, 136 ]`):
 the big circles' and small dots' middles, a route's point on its line. The first ones were the town map's places
@@ -452,9 +474,11 @@ counts and the arrows stay solid.
 `templates/` (from `tools/paperwhite2/cgear_templates.py templates`, which also copies them with this README into
 `c-gear-templates` in the folder the hack's build copies `paperwhite2.nds` to):
 
-- `map_marks_layout.png`, `map_roamers_layout.png`, `map_buttons_layout.png`: the Map's sprite sheets at 1:1, each
-  sprite's box numbered as in the tables above.
-- `map_routes_check.png`: the Map's routes as the build finds them on `map_art.png` (above, "The routes' lines").
+- `map_marks_layout.png`, `map_roamers_layout.png` (16×16 cells), `map_roamers_layout_8.png` (8×8 cells),
+  `map_buttons_layout.png`: the Map's sprite sheets at 1:1, each sprite's box numbered as in the tables above (the
+  roamers' cells 1-9, Articuno to Landorus).
+- `map_routes_check.png`: the Map's routes and connectors as the build finds them on `map_art.png` (above, "The
+  routes' lines").
 - `home.png`, `dexnav.png`, `party.png`, `pocket.png`, `map.png`: each page at 1:1 on the 8×8 grid, the bezel's opaque area in dark grey, and
   every place boxed with its number: **red** the bars and frames the art is expected to have, **blue** the text the game
   prints into the art (its canvas), **orange** what the game draws over the art in its own colours, **green** sprites,

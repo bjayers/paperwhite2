@@ -1863,7 +1863,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   power-on event) is always Home. Before the C-Gear is had the touch screen stays NoGear's. Design and limits:
   design/cgear.md, "The pages"; art: `res/paperwhite2/cgear/README.md`.
   - **How:** the C-Gear's mode (`FLD_SUBSCREEN_ID_DEFAULT`, `src/ov036/field_subscreen.c`) shows the saved page:
-    Home is the C-Gear (overlay 79); DexNav and Party are `CGearPages` in overlay 82 (Pocket and Map in overlay 84), the Union Room's touch screen's
+    Home is the C-Gear (overlay 79); DexNav and Party are `CGearPages` in overlay 82 (Pocket in overlay 84, Map in 85), the Union Room's touch screen's
     (a shell now, `src/ov082/union_subdisp.c`; the Union Room can't be reached), which loads at the C-Gear's address,
     so the pages cost the DS arena nothing up to that slot's size. `FieldSubscreen_GetCGear` is NULL on the other
     pages. A new overlay isn't possible (Memory, above).
@@ -2096,7 +2096,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       status bar never change (top screen held 6-9 frames, as the other pages). Screenshots
       `c-gear-templates/screenshots/pocket_*.png`.
   - **Map** (2026-12-01 its art; the page 2026-12-02, `CGEAR_PAGE_MAP`, the first tab;
-    `src/paperwhite2/ov084/paperwhite2_cgear_map.c`; design/cgear.md, "The Map page"): the user's map, `map_art.png` on
+    `src/paperwhite2/ov085/paperwhite2_cgear_map.c`; design/cgear.md, "The Map page"): the user's map, `map_art.png` on
     the art's BG over Home's vignette, `map_vignette.png` on BG1 (`CGEAR_ART_MAP_VIGNETTE`, `CGearPages_LoadPanels` with
     the whole piece, its colours in rows 8-11 sent when it shows), blended at `MAP_VIGNETTE_EVA` 8 + `MAP_VIGNETTE_EVB` 8
     sixteenths over the page's **still bottom layer** on BG3 in the grid's place (`CGEAR_ART_MAP_BG`, not scrolled; Map
@@ -2110,8 +2110,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       taken (`cgear_pages.py`'s `SPRITE_OLD_HEIGHTS`), and the editor's import makes it 48 high.
     - **The player marker** (the town map's, recoloured to the theme's 13-15 in `map_marks.png`) with its point on the
       anchor of the town map's place for the player's zone (`TownMap_GetMapZone`: indoors their town's), bobbing.
-    - **The roamers' icons** (`map_roamers.png`, the user's: their trio's silhouette, index 1 in each roamer's colour;
-      OBJ rows 0-7, one a roamer, made by the build) on their routes (`Roamers_GetSave`'s slots, `ROAMER_STATE_ROAMING`
+    - **The roamers' icons** (`map_roamers.png`: since 2026-12-04 a cell for each roamer, below; the user's first
+      sheet, their trio's silhouette, still taken; index 1 in each roamer's colour; OBJ rows 0-7, one a roamer, made by
+      the build) on their routes (`Roamers_GetSave`'s slots, `ROAMER_STATE_ROAMING`
       only).
     - **Visited fills** (the user's, 2026-12-03) on each place the player can fly to that is shown and arrived at
       (`TownMap_CheckFlag` of its flags; Black City or White Forest by `PaperWhite2_IsPlaceBlack2`), a big one on the
@@ -2165,7 +2166,52 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       backup: 0x3000020 and the same lines (`map_routes_reloaded.png`); the marker on Anville's circle
       (`map_anville_marker.png`); the vignette (`map_vignette_user.png`); Home to Map, Map to DexNav and back, Map to
       Home and back frame by frame: 0 status bar and 0 bezel pixels changed.
-    - **Where:** overlay 84 with Pocket (82 had 0x640 under the slot's top, the page is 0x840): the pages from
+    - **Its own overlay, connectors and one icon a roamer (2026-12-04, design/cgear.md, "The Map's own overlay,
+      connectors and roamer icons"):**
+      - **Overlay 85**, the Funfest mission view's (`FLD_SUBSCREEN_ID_FUNFEST`), a shell now (wireless-shells.md):
+        `fmission_view.c`'s five entry points do nothing and its other two files build nothing under `PAPERWHITE2`. Map
+        has its own copies of the pages' host and bars there (`src/paperwhite2/ov085/paperwhite2_cgear_map_pages.c`,
+        `_bars.c`, the names `CGEAR_PAGES_MAP` gives them; the host's Map and Pocket branches are per copy now), and
+        `field_subscreen.c` picks each page's overlay and host from a table (`sCGearPagesCode`: 82 for DexNav and Party,
+        84 Pocket, 85 Map; the shown page's kept in the subscreen), 4 bytes smaller than the two branches it replaces.
+        **Unreachable:** the field shows mode 10 only while `getStatusOfFesMission` is non-zero
+        (`FieldSubscreen_GetOverrideScreen`); no caller asks for it (the script command's table has only the save
+        report; the menus and the report return to the screen already shown); the status is the festival's config,
+        set only by `FestMissionConfig_Start` from `LinkFestival_StartMission`, whose callers are the monolith's mission
+        select (not in the hack's screen table: the Entree's menu), overlay 157's fest mission event (from the beacon
+        view, a shell, and `FunfestMissionStart`, only in `entralink.s` after the hack's `VMReturn`); the festival is
+        made at boot and never loaded from the save. Overlay 85 is loaded nowhere else. **Sizes:** overlay 84 0x3dc0 to
+        0x3380 (Pocket alone), 85 0x2c20 (the mission view) to 0x2400 (Map), both from 0x022222c0; overlay 36
+        unchanged; the arena unchanged by the move (0x3b40).
+      - **Connectors:** a piece of index 12 line no route takes (`cgear_routes.py`) is lit once both its ends are
+        visited. Ends: the circles it comes within 2 pixels of (indices 5 and 6, each the place whose anchor is nearest
+        its middle) or a route line it touches. Found: the Pokémon League and Victory Road (8 pixels), Lentimas Town
+        and Reversal Mountain (18), Undella Town and Reversal Mountain (14), Driftveil City and Clay Tunnel (1, (76,
+        94)), Nimbasa City and Join Avenue (4); nothing unclaimed. `map_routes.json`'s `connectors` (cells, ends) give
+        one by hand. The member's routes are now lines (`CGearMapLines`, member version 13): two ends each
+        (`CGEAR_MAP_END_*`: a route's visited bit, a flagless place's, or a place of the places blob, its arrival flag as
+        its fill reads it); a route's ends are itself. The page lights each line once (`shownLines`, 64 at most),
+        checked every 30 updates. Reversal Mountain and Clay Tunnel have no arrival flag, so the roamers' save has
+        `visitedPlaces` (0xd4, reserved and zero in older saves): the town map's 30 places that aren't routes and have
+        no flag (`ROAMERS_VISITED_PLACE_ZONES`), set by `Roamers_MarkVisited`. Overlay 12 +0x80 (the arena 0x3b40 to
+        0x3ac0). A connector lights whole cells, as routes do: the Clay Tunnel pixel's cell holds Route 6's end and Join
+        Avenue's the Desert Resort's, and the two Reversal Mountain connectors share two cells.
+      - **Roamer icons:** `map_roamers.png` has a cell for each roamer (Articuno to Thundurus, Landorus optional),
+        16×16 in a sheet 16 high or 8×8 in one 8 high; `cgear_pages.py`'s `ROAMER_ICONS` gives each roamer its colour
+        and its cell (several may share one). The build makes a frame for each roamer (`MAP_FRAME_ROAMERS` + the
+        roamer), an 8×8 cell centred on the frame's (7, 7) as a 16×16 one's middle is; the old 64×32 sheet is still
+        taken (each roamer its group's silhouette). Checker, editor import (`roamers.png`, five sizes) and the templates
+        (`map_roamers_layout.png`, `_8.png`).
+      - **Proof (py-desmume, booted fresh, a copy of the save):** the Map in overlay 85 (`map_overlay85.png`); Map to
+        and from Pocket, DexNav, Party and Home, every frame: 0 status bar and 0 bezel pixels changed; the page back
+        after the menu; Victory Road's flag and Reversal Mountain's bit set in RAM: no connector pixel lit
+        (`map_connectors_one_end.png`); the League's and Lentimas Town's flags too: the League's 8 pixels and Lentimas's
+        18 (22 in its cells) in the highlight (`map_connectors.png`; the arrival flags show those places' fills too);
+        the HM in the bag: the round button, the fly mode, Virbank City touched: landed in zone 448 with the Map shown
+        (`map_overlay85_fly_button.png`, `map_overlay85_landed.png`); the roamers put on eight routes in RAM with the
+        old sheet (`map_roamers_old_sheet.png`), a test sheet of 8×8 cells and one of 16×16, a letter each in its colour
+        with a shared white outline (`map_roamers_8.png`, `map_roamers_16.png`): each centred on its route's anchor.
+    - **Where (until 2026-12-04, above):** overlay 84 with Pocket (82 had 0x640 under the slot's top, the page is 0x840): the pages from
       `CGEAR_PAGE_POCKET` on are overlay 84's (`field_subscreen.c`), whose host copy dispatches Pocket and Map. The see-
       through prototype is gone (the Map's land has the blend). Overlays 79 0x43c0, 82 0x3d60, 84 0x3c60, the arena
       0x3bc0 (all as before but 84).

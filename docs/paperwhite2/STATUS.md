@@ -2,6 +2,42 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-04: C-Gear Map: its own overlay, connectors, one icon a roamer (ROM session)
+
+**Overlay 85 for Map** (plugins.md, C-Gear, "Map"; design/cgear.md; wireless-shells.md): overlay 84 was full with
+Pocket and Map. Overlay 85, the Funfest mission view's (`FLD_SUBSCREEN_ID_FUNFEST`), is unreachable in the hack: shown
+only while a mission runs (`getStatusOfFesMission`), and the only mission starts are the monolith's mission select
+(replaced by the Entree's menu), overlay 157's start event (from the beacon view, a shell, and `FunfestMissionStart`,
+after `entralink.s`'s hack `VMReturn`); no caller asks for mode 10; the festival is made at boot, never loaded. Its three
+files are a shell under `PAPERWHITE2`; Map has its own host and bars there (`CGEAR_PAGES_MAP`); `field_subscreen.c`
+picks overlay and host from a table. Overlay 84 0x3dc0 → 0x3380, 85 0x2c20 → 0x2400 (both from 0x022222c0, under the
+slot's top, overlay 79's end, 0x02226080 at the move), overlay 36 unchanged; the move left
+the arena at 0x3b40. Plain build: the code modules still match (`modules.ok`).
+
+**Connectors** (README, "Connectors"): the five unclaimed pieces of route line light when both their ends are
+visited: the Pokémon League and Victory Road (8 px), Lentimas Town and Reversal Mountain (18), Undella Town and
+Reversal Mountain (14), Driftveil City and Clay Tunnel (1, at (76, 94): a connector, not Route 6's: it touches the
+two circles, Route 6's line is 3 px away), Nimbasa City and Join Avenue (4). Ends from the circles each touches;
+`map_routes.json`'s `connectors` by hand; the check image shows them (pale colours, both ends' names). Places with no
+arrival flag are recorded in the roamers' save's new `visitedPlaces` (0xd4; the 30 flagless places). Member version 13.
+Overlay 12 +0x80: **the arena 0x3b40 → 0x3ac0**. Cells are the unit: the Clay Tunnel pixel's cell holds Route 6's end,
+Join Avenue's the Desert Resort's, and the two Reversal connectors share two cells.
+
+**Roamer icons:** `map_roamers.png` a cell for each roamer (Articuno ... Thundurus, Landorus optional), 16×16 cells
+in a sheet 16 high or 8×8 in one 8 high; `ROAMER_ICONS` (colour and shape) in `cgear_pages.py`; the old 64×32 sheet
+still taken. Templates `map_roamers_layout.png` and `map_roamers_layout_8.png`; the editor imports all five sizes.
+
+**Proof (py-desmume, booted fresh, a copy of the save):** Map in overlay 85; Map to and from Pocket, DexNav, Party and
+Home every frame: 0 status bar and 0 bezel pixels changed; the page back after the menu; Victory Road's flag and
+Reversal Mountain's bit only: no connector lit (`map_connectors_one_end.png`); with the League's and Lentimas's flags:
+8 of 8 and 22 of 22 cell pixels in the highlight (`map_connectors.png`); Fly from the round button to Virbank City
+(zone 448, `map_overlay85_landed.png`); roamers on eight routes with the old sheet and test sheets of 8×8 and 16×16
+cells, each centred on its anchor (`map_roamers_old_sheet.png`, `map_roamers_8.png`, `map_roamers_16.png`, in
+`c-gear-templates/screenshots/`). Editor: npm test 303, typecheck, vite build.
+
+**Next:** the user's new roamer sheet (either size) into `roamers.png`; whether a connector should share cells with
+routes (per-pixel lighting would need its own tiles).
+
 ## 2026-12-03: C-Gear Map: visited routes light up, the user's vignette (ROM session)
 
 **Visited routes** (README, Map, "The routes' lines light up"; design/cgear.md, "Visited routes light up"; plugins.md,

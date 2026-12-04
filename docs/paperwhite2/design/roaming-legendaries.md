@@ -363,7 +363,9 @@ there). In short:
 - **Save:** the World Trade block, 0xd0 of its 0xf8 bytes (a 16-byte header and 8 slots of 24). Since 2026-12-03
   0xd0-0xd3 are `visitedRoutes`, the town map's routes the player has been on, for the C-Gear's Map (a bit for each
   of `ROAMERS_VISITED_ROUTE_ZONES`, set in `PaperWhite2_Roamers_OnZoneChange`; design/cgear.md, "Visited routes light
-  up"): 0xd4 used, 0x24 free.
+  up"). Since 2026-12-04 0xd4-0xd7 are `visitedPlaces`, the town map's 30 places that aren't routes and have no
+  arrival flag the player has been in (`ROAMERS_VISITED_PLACE_ZONES`), for the Map's connectors (plugins.md, C-Gear,
+  "Map"): 0xd8 used, 0x20 free.
 - **Release:** script command `Roamers` (0x2f9, `Debug` moved to 0x2fa) with `ROAMERS_ACTION_RELEASE` and a roamer, a
   group or all; the debug menu's Encounters... > Roamers... > Release all calls the same function.
 - **Movement:** "settle, then scatter" on the clock, counted at every zone change and every field that opens (so a

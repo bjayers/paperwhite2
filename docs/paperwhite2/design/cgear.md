@@ -556,6 +556,24 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     263 + 59 + 110 = **432 of 580**. The circle the user called the Nature Preserve's is Anville Town's anchor (no
     Nature Preserve place exists in the town map): in the new art it is 9 pixels right of the old (its circle x 28-32,
     was 19-23; the user wrote 7 left), so the anchor moved (21, 44) to (30, 44), on the circle's middle.
+- **The Map's own overlay, connectors and roamer icons (2026-12-04, the user's; as built, plugins.md, C-Gear,
+  "Map"):**
+  - **Overlay 85 for Map:** overlay 84 (Pocket and Map) was full to the slot's top. Of the slot's siblings (79 Home, 80
+    NoGear, 81 the PWT's touch screen, 82 the pages, 83 the beacon view's common code, 84 Pocket, 85 the Funfest
+    mission view, 86 dowsing, 87 the save report, 88 the power on and off), the hack can never load 85: the Funfest
+    mission's touch screen shows only while a mission runs, and none can start (plugins.md has the proof). 81 (the
+    PWT), 86 and 87 are used; 83 is the base of 84 and 85, which are placed after it. 85 starts where 84 does, so Map
+    has 84's room (0x3dc0 of it was used), less Pocket. Each overlay's copy of the host and bars has its own names
+    (`CGEAR_PAGES_MAP`), the linker trap of the copies.
+  - **Connectors:** the five pieces of line the routes' fill left unclaimed are lit when both their ends are visited;
+    the ends come from the circles each touches. A place with no arrival flag (Reversal Mountain, Clay Tunnel) needed
+    a record: the roamers' save's `visitedPlaces`, every flagless place, so the bits don't depend on the art. Cells
+    stay the unit (a cell shared with a route lights with either); per-pixel lighting would need tiles of their own.
+    The 1-pixel piece under Clay Tunnel is a connector to Driftveil, not Route 6's: it touches the two circles and not
+    Route 6's line (3 pixels away).
+  - **Roamer icons:** one cell a roamer, 16×16 or 8×8 by the sheet's height, positioned by the cell's middle (the build
+    centres an 8×8 cell in the 32×32 frame where a 16×16 one's middle is, so the page's code is the same); a shape
+    column (`ROAMER_ICONS`) lets roamers share a cell; the user's first sheet still works until the new one arrives.
 - **The review of 2026-12-01 (the user's list; as built, plugins.md, C-Gear, "The review of 2026-12-01"):** decided
   and why:
   - **Status icons at 79, 112, 145:** the user's spacing. As BG tiles (DexNav, Pocket, the loading screen) the first's
