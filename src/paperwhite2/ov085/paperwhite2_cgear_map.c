@@ -39,8 +39,8 @@
 // its frame's top left (cgear_pages.py's SPRITES), so a sprite's top left is where it is placed
 
 // The sprites' frames: the round buttons (Home's circle with map_buttons.png's icons: Fly's, and the Local/Regional
-// toggle's, kept for the Local mode), map_marks.png's, then map_roamers.png's shapes (the roamer's group: bird, beast,
-// force of nature)
+// toggle's, kept for the Local mode), map_marks.png's, then a roamer's icon for each roamer (its shape's cell of
+// map_roamers.png, which the build centres on the frame's (7, 7) for 8 by 8 cells)
 enum {
     MAP_FRAME_FLY_BUTTON,
     MAP_FRAME_TOGGLE_BUTTON,
@@ -49,7 +49,7 @@ enum {
     MAP_FRAME_FILL_SMALL,
     MAP_FRAME_MARKS_COUNT,
     MAP_FRAME_ROAMERS = MAP_FRAME_MARKS_COUNT,
-    MAP_FRAME_COUNT = MAP_FRAME_ROAMERS + ROAMERS_GROUP_COUNT,
+    MAP_FRAME_COUNT = MAP_FRAME_ROAMERS + ROAMERS_COUNT,
 };
 
 // The OBJ palette rows: a roamer's own (map_roamers.png's palette with the roamer's colour in 1, made by the build),
@@ -363,8 +363,7 @@ CGearMap *CGearMap_Create(CGearPageContext *context) {
     // The player marker over the roamers, both over the fills; the round Fly button over the bezel
     map->player = CGearMap_CreateActor(map, MAP_FRAME_PLAYER, ROW_MARKS, 0, 1);
     for (i = 0; i < ROAMERS_COUNT; i++) {
-        map->roamers[i] =
-            CGearMap_CreateActor(map, MAP_FRAME_ROAMERS + Roamers_GetData(i)->group, ROW_ROAMERS + i, 1, 1);
+        map->roamers[i] = CGearMap_CreateActor(map, MAP_FRAME_ROAMERS + i, ROW_ROAMERS + i, 1, 1);
     }
     for (i = 0; i < map->places->count && map->fillCount < FILLS_MAX; i++) {
         const CGearMapPlace *place = &map->places->places[i];

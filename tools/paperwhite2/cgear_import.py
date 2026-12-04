@@ -90,9 +90,12 @@ TARGETS = [
      "The Map page's sprites: the player marker and the visited fills; the old Fly button's places (0, 0) and "
      "(32, 0) and rows 24-47 are unused (the buttons are round side buttons, map_buttons.png). A sheet 24 high is made "
      "48 with those rows empty."),
-    ("map_roamers", "Map roamers", "piece", [(64, 32)], ["map_roamers.png"], ["roamers", "map_roamers", "map-roamers"],
-     "The roamers' three silhouettes in index 1 (bird, beast, force of nature) and their colours in the palette's "
-     "2-7; indices 8-15 are free for outlines and shading every roamer shares."),
+    ("map_roamers", "Map roamers", "piece", [(144, 16), (128, 16), (72, 8), (64, 8), (64, 32)], ["map_roamers.png"],
+     ["roamers", "map_roamers", "map-roamers"],
+     "The roamers' icons, a cell each, left to right Articuno, Zapdos, Moltres, Raikou, Entei, Suicune, Tornadus, "
+     "Thundurus and Landorus (optional): 16 by 16 cells in a sheet 16 high or 8 by 8 in one 8 high, each shape in "
+     "index 1 and centred in its cell; the roamers' colours in the palette's 2-7, indices 8-15 free for outlines and "
+     "shading every roamer shares. The old 64 by 32 sheet (the trio's three silhouettes) is still taken."),
 ]
 # The Map page's targets: the art over the vignette, blended over the bottom layer (the land mixed over the background)
 MAP_TARGETS = ("map", "map_land", "map_bg", "map_vignette")
@@ -281,11 +284,13 @@ def check_piece(file, path, report, art_path=None):
     if piece in cgear_pages.SPRITES:
         try:
             cgear_pages.analyse_sprites(piece, path)
+            width, height = read(path)[:2]
+            count, summary = cgear_pages.sprite_summary(piece, width, height)
         except (cgear_pages.ArtError, ValueError) as error:
             report["errors"].append(str(error))
             return None
-        report["checks"].append(f"{file}: {len(piece[6])} sprites, {piece[3]} palette{'s' if piece[3] > 1 else ''}")
-        return len(piece[6])
+        report["checks"].append(f"{file}: {summary}")
+        return count
     try:
         _, tiles, palettes = cgear_pages.pack_piece(piece, path, art_path)
     except (cgear_pages.ArtError, ValueError) as error:

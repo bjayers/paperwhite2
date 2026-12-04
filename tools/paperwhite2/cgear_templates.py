@@ -199,9 +199,10 @@ MAP = list(STATUS_ICONS) + [
     (15, OBJ, 208, 146, 16, 16, "a visited place's fill, 16 by 16 on a town's circle (its (7, 7) on the anchor; 8 by 8 "
      "for a small circle, its (3, 3))"),
     (16, OBJ, 208, 122, 16, 24, "the player marker, 16 by 24, its point (7, 23) on the anchor of the player's place"),
-    (17, OBJ, 208, 138, 16, 16, "a roamer's icon, 16 by 16 (map_roamers.png), its (7, 7) on its route's anchor"),
+    (17, OBJ, 208, 138, 16, 16, "a roamer's icon, its cell of map_roamers.png (16 by 16 or 8 by 8), the cell's "
+     "middle (7, 7) or (3, 3) on its route's anchor"),
 ]
-# The sheets' layouts (templates/map_marks_layout.png, map_roamers_layout.png): each sprite's box in the sheet
+# The sheets' layouts (templates/map_marks_layout.png, map_roamers_layout.png and _8.png): each sprite's box
 MAP_MARKS_REGIONS = [
     (1, OBJ, 0, 0, 32, 24, "unused: the old Fly button (the button is a round side button now, map_buttons.png)"),
     (2, OBJ, 32, 0, 32, 24, "unused: the old Fly button's fly mode look"),
@@ -216,11 +217,13 @@ MAP_BUTTONS_REGIONS = [
     (1, OBJ, 0, 0, 16, 16, "the Fly button's icon"),
     (2, OBJ, 16, 0, 16, 16, "the Local/Regional button's icon (reserved)"),
 ]
-MAP_ROAMERS_REGIONS = [
-    (1, OBJ, 0, 0, 16, 16, "the bird (Articuno, Zapdos, Moltres)"),
-    (2, OBJ, 16, 0, 16, 16, "the beast (Raikou, Entei, Suicune)"),
-    (3, OBJ, 32, 0, 16, 16, "the force of nature (Tornadus, Thundurus)"),
-]
+# map_roamers.png's layouts: a cell for each roamer, left to right (cgear_pages.py's ROAMER_ICONS), 16 by 16 or 8 by 8
+MAP_ROAMER_NAMES = ["Articuno", "Zapdos", "Moltres", "Raikou", "Entei", "Suicune", "Tornadus", "Thundurus",
+                    "Landorus (optional)"]
+
+
+def map_roamers_regions(size):
+    return [(n + 1, OBJ, n * size, 0, size, size, name) for n, name in enumerate(MAP_ROAMER_NAMES)]
 
 LAYER_COLORS = {TEXT: (64, 128, 255), GAME: (240, 128, 32), OBJ: (64, 208, 96), TOUCH: (240, 208, 48),
                 FRAME: (232, 64, 64)}
@@ -752,7 +755,8 @@ def templates():
     # Map: the map's art over its land over the grid; its sprites (status icons, the Fly button, the marks)
     template("map", COMMON + MAP)
     sheet_template("map_marks_layout", MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT, MAP_MARKS_REGIONS)
-    sheet_template("map_roamers_layout", 64, 32, MAP_ROAMERS_REGIONS)
+    sheet_template("map_roamers_layout", 16 * len(MAP_ROAMER_NAMES), 16, map_roamers_regions(16))
+    sheet_template("map_roamers_layout_8", 8 * len(MAP_ROAMER_NAMES), 8, map_roamers_regions(8))
     sheet_template("map_buttons_layout", 32, 16, MAP_BUTTONS_REGIONS)
     # The Map's routes as the build finds them, to check against the art
     found = cgear_routes.find_routes()
