@@ -398,7 +398,8 @@ HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/poke
                              # Map page's places from the town map's (res/town_map) and its routes' cells
                              # (cgear_routes.py)
                              "a/2/8/7": ["res/paperwhite2/cgear", "res/graphics/c_gear", "res/town_map",
-                                         "tools/paperwhite2/cgear_pages*.py", "tools/paperwhite2/cgear_routes.py"],
+                                         "tools/paperwhite2/cgear_pages*.py", "tools/paperwhite2/cgear_routes.py",
+                                         "tools/paperwhite2/roamers.py"],
                              "a/0/0/7": ["res/pokemon/**/icon*", "res/pokemon/**/*.pal", "res/pokemon/*/data.json",
                                          "res/paperwhite2/icon_tone.json"],
                              # The digits' member's number (DAMAGE_DIGITS_MEMBER) and the tiers' colours

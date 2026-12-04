@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "The C-Gear Map page's route cells, by hand",
-    "description": "Changes to the cells the build finds for each route on map_art.png (tools/paperwhite2/cgear_routes.py: the route's line, drawn in index 12, filled from its anchor and split from a neighbouring route's halfway along the line). A visited route's cells show its line in the theme's highlight; add a cell the fill missed, or remove one it took that should stay unlit. Cells are 8 by 8 pixels: x 0-31 and y 0-23 (a pixel's cell is its x and y divided by 8). cgear_routes.py check --out writes the check image (map_routes_check.png) with each route's cells outlined.",
+    "description": "Changes to the cells the build finds for each route on map_art.png (tools/paperwhite2/cgear_routes.py: the route's line, drawn in index 12, filled from its anchor and split from a neighbouring route's halfway along the line), and connectors by hand. A visited route's cells show its line in the theme's highlight; add a cell the fill missed, or remove one it took that should stay unlit. A piece of line no route takes is a connector, lit when the places at both its ends are visited; the build finds its ends from the circles it touches, and \"connectors\" gives one by hand. Cells are 8 by 8 pixels: x 0-31 and y 0-23 (a pixel's cell is its x and y divided by 8). cgear_routes.py check --out writes the check image (map_routes_check.png) with each route's and connector's cells outlined.",
     "type": "object",
     "additionalProperties": false,
     "required": [
@@ -66,6 +66,54 @@
                                     }
                                 ]
                             }
+                        }
+                    }
+                }
+            }
+        },
+        "connectors": {
+            "type": "array",
+            "description": "Connectors by hand: each replaces any connector the build found that has one of its cells",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "cells",
+                    "ends"
+                ],
+                "properties": {
+                    "cells": {
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "The cells it lights, [x, y]",
+                        "items": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "prefixItems": [
+                                {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 31,
+                                    "description": "x, in cells"
+                                },
+                                {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 23,
+                                    "description": "y, in cells"
+                                }
+                            ]
+                        }
+                    },
+                    "ends": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "description": "The town map places at its two ends, by zone (a route, or a place with an anchor in map_anchors.json): it lights when both are visited",
+                        "items": {
+                            "type": "string",
+                            "pattern": "^ZONE_"
                         }
                     }
                 }

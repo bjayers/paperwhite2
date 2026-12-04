@@ -42,6 +42,7 @@
 static const RoamerData sRoamerData[ROAMERS_COUNT] = ROAMERS_DATA;
 static const RoamerRoute sRoamerRoutes[ROAMERS_ROUTE_COUNT] = ROAMERS_ROUTES;
 static const u16 sVisitedRouteZones[ROAMERS_VISITED_ROUTE_COUNT] = ROAMERS_VISITED_ROUTE_ZONES;
+static const u16 sVisitedPlaceZones[ROAMERS_VISITED_PLACE_COUNT] = ROAMERS_VISITED_PLACE_ZONES;
 
 static void Roamers_InitSave(RoamersSave *save);
 static u32 Roamers_GetSeconds(void);
@@ -52,7 +53,7 @@ static void Roamers_CountDown(GameData *gameData, u32 slot, u32 elapsed);
 static u32 Roamers_GetTakenRoutes(GameData *gameData, RoamersSave *save, u32 slot);
 static void Roamers_GetDistances(u32 route, u8 *distances);
 static u32 Roamers_PickRoute(u32 routes);
-static void Roamers_MarkRoute(RoamersSave *save, u32 mapZone);
+static void Roamers_MarkVisited(RoamersSave *save, u32 mapZone);
 
 RoamersSave *Roamers_GetSave(GameData *gameData) {
     RoamersSave *save = SaveControl_GetBlockPtr(GameData_GetSaveControl(gameData), SAVE_BLOCK_WORLDTRADE);
@@ -207,7 +208,7 @@ void PaperWhite2_Roamers_OnZoneChange(GameData *gameData, u32 zoneId) {
     }
     save->lastSeconds = now;
     save->playerZone = zoneId;
-    Roamers_MarkRoute(save, TownMap_GetMapZone(gameData, zoneId));
+    Roamers_MarkVisited(save, TownMap_GetMapZone(gameData, zoneId));
     if (save->frozen || EntralinkRun_IsActive(gameData)) {
         return;
     }
@@ -227,13 +228,20 @@ void PaperWhite2_Roamers_OnZoneChange(GameData *gameData, u32 zoneId) {
     }
 }
 
-// Records the town map's route whose zone is mapZone as visited, for the C-Gear's Map (nothing for another zone)
-static void Roamers_MarkRoute(RoamersSave *save, u32 mapZone) {
+// Records the town map's place whose zone is mapZone as visited, for the C-Gear's Map: a route in visitedRoutes, a
+// place with no arrival flag in visitedPlaces (nothing for another zone)
+static void Roamers_MarkVisited(RoamersSave *save, u32 mapZone) {
     u32 i;
 
     for (i = 0; i < ROAMERS_VISITED_ROUTE_COUNT; i++) {
         if (sVisitedRouteZones[i] == mapZone) {
             save->visitedRoutes |= 1 << i;
+            return;
+        }
+    }
+    for (i = 0; i < ROAMERS_VISITED_PLACE_COUNT; i++) {
+        if (sVisitedPlaceZones[i] == mapZone) {
+            save->visitedPlaces |= 1 << i;
             return;
         }
     }

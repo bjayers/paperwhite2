@@ -222,27 +222,35 @@ typedef struct {
     CGearMapPlace places[];
 } CGearMapPlaces;
 
-// The Map page's routes (CGEAR_ART_MAP_ROUTES, tools/paperwhite2/cgear_routes.py's routes_blob): the cells of each
-// route's line on the art, the pixels drawn in CGEAR_MAP_ROUTE_INDEX of its first palette. A visited route's cells
-// (paperwhite2/roamers.h's Roamers_IsRouteVisited) show in the highlight palette, in the row after the art's: a copy of
-// the first with that index in the theme's highlight (its first colour), so only the lines' pixels change
+// The Map page's lines (CGEAR_ART_MAP_ROUTES, tools/paperwhite2/cgear_routes.py's routes_blob): the cells of each
+// route's line on the art, the pixels drawn in CGEAR_MAP_ROUTE_INDEX of its first palette, then of each connector, a
+// piece of line between two places that no route takes. A line whose two ends are visited (a route's are itself:
+// paperwhite2/roamers.h's Roamers_IsRouteVisited) shows its cells in the highlight palette, in the row after the
+// art's: a copy of the first with that index in the theme's highlight (its first colour), so only the lines' pixels
+// change
 #define CGEAR_MAP_ROUTE_INDEX 12
+// The most lines, routes and connectors (cgear_routes.py's LINES_MAX)
+#define CGEAR_MAP_LINES_MAX 64
+// A line's end: below CGEAR_MAP_END_VISITED_PLACE a route's index among the town map's routes
+// (ROAMERS_VISITED_ROUTE_ZONES's: the places of type 1 in res/town_map/order.json's order), visited by the save's
+// visited routes; from it a place with no arrival flag (ROAMERS_VISITED_PLACE_ZONES's index), by the save's visited
+// places; from CGEAR_MAP_END_PLACE a place of CGearMapPlaces, visited when its fill shows
+#define CGEAR_MAP_END_VISITED_PLACE 0x40
+#define CGEAR_MAP_END_PLACE 0x80
 typedef struct {
     u8 x;
     u8 y;
 } CGearMapCell;
 typedef struct {
-    // Its index among the town map's routes (ROAMERS_VISITED_ROUTE_ZONES's: the places of type 1 in
-    // res/town_map/order.json's order)
-    u8 route;
+    u8 ends[2];
     u8 cellCount;
     CGearMapCell cells[];
-} CGearMapRoute;
-// The count, then the routes, each after the last one's cells
+} CGearMapLine;
+// The count, then the lines (the routes', then the connectors), each after the last one's cells
 typedef struct {
     u16 count;
     u16 unused;
-} CGearMapRoutes;
+} CGearMapLines;
 
 // The summary's appParam from the C-Gear's Party page: the party slot, in the summary's place for a page
 #define CGEAR_SUMMARY_SLOT_PARAM 0x100

@@ -1,4 +1,5 @@
 {
     "$schema": "map_routes.schema.json",
-    "routes": {}
+    "routes": {},
+    "connectors": []
 }

@@ -125,9 +125,9 @@ struct CGearMap {
     // The player's place, or the count for none
     u8 playerPlace;
     u8 unused;
-    // The routes' cells, and the visited routes they show
-    CGearMapRoutes *routes;
-    u32 shownRoutes;
+    // The routes' and connectors' cells, and which of them show (a bit each)
+    CGearMapLines *lines;
+    u32 shownLines[CGEAR_MAP_LINES_MAX / 32];
     u16 routeColours[16];
     u16 marksColours[MARKS_PALETTES * 16];
     u16 fillColours[16];
@@ -250,27 +250,41 @@ static void CGearMap_LoadRouteColours(CGearMap *map) {
     GXS_LoadBGPltt(map->routeColours, (CGEAR_ROW_ART + art->paletteCount) * CGEAR_PALETTE_SIZE, CGEAR_PALETTE_SIZE);
 }
 
-// When more routes are visited: the visited routes' cells in the highlight's palette (the art put them in its own; a
-// cell two routes share lit if either is visited). The save only ever adds routes
+// Whether a line's end (CGEAR_MAP_END_*) is visited: a route or a place with no arrival flag by the save, another
+// place as its fill shows
+static BOOL CGearMap_IsEndVisited(CGearMap *map, const RoamersSave *save, u32 end) {
+    if (end >= CGEAR_MAP_END_PLACE) {
+        return CGearMap_IsVisited(map, &map->places->places[end - CGEAR_MAP_END_PLACE]);
+    }
+    if (end >= CGEAR_MAP_END_VISITED_PLACE) {
+        return Roamers_IsPlaceVisited(save, end - CGEAR_MAP_END_VISITED_PLACE);
+    }
+    return Roamers_IsRouteVisited(save, end);
+}
+
+// Each route and connector whose ends are both visited, once: its cells in the highlight's palette (the art put them
+// in its own; a cell two lines share lit if either is). The save and the arrival flags only ever add places
 static void CGearMap_ShowRoutes(CGearMap *map, const RoamersSave *save) {
     const CGearArtPiece *art = map->context->art;
-    const CGearMapRoute *route = (const CGearMapRoute *)(map->routes + 1);
+    const CGearMapLine *line = (const CGearMapLine *)(map->lines + 1);
+    BOOL changed = FALSE;
     u32 i, j;
 
-    if (save->visitedRoutes == map->shownRoutes) {
-        return;
-    }
-    map->shownRoutes = save->visitedRoutes;
-    for (i = 0; i < map->routes->count; i++) {
-        if (Roamers_IsRouteVisited(save, route->route)) {
-            for (j = 0; j < route->cellCount; j++) {
+    for (i = 0; i < map->lines->count; i++) {
+        if (!(map->shownLines[i / 32] & (1 << (i % 32))) && CGearMap_IsEndVisited(map, save, line->ends[0]) &&
+            CGearMap_IsEndVisited(map, save, line->ends[1])) {
+            map->shownLines[i / 32] |= 1 << (i % 32);
+            changed = TRUE;
+            for (j = 0; j < line->cellCount; j++) {
                 CGearArt_Put(art, CGEAR_BG_ART, CGEAR_PAGE_ART_FIRST_CHAR, CGEAR_ROW_ART + art->paletteCount,
-                             route->cells[j].x, route->cells[j].y, route->cells[j].x, route->cells[j].y, 1, 1);
+                             line->cells[j].x, line->cells[j].y, line->cells[j].x, line->cells[j].y, 1, 1);
             }
         }
-        route = (const CGearMapRoute *)&route->cells[route->cellCount];
+        line = (const CGearMapLine *)&line->cells[line->cellCount];
     }
-    CGearScreens_Queue(CGEAR_BG_ART);
+    if (changed) {
+        CGearScreens_Queue(CGEAR_BG_ART);
+    }
 }
 
 // Shows what the save says: the player marker, the roamers, the visited places and routes and the Fly button
@@ -325,7 +339,7 @@ CGearMap *CGearMap_Create(CGearPageContext *context) {
     GFL_ArcToolFree(arc);
     map->chars = ClActSys_AllocChars(MAP_FRAME_COUNT * CGEAR_ICON_FRAME_SIZE, CLACT_VRAM_SUB, context->heapId);
     map->places = (CGearMapPlaces *)CGearArt_Read(context->arc, CGEAR_ART_MAP_PLACES, context->heapId);
-    map->routes = (CGearMapRoutes *)CGearArt_Read(context->arc, CGEAR_ART_MAP_ROUTES, context->heapId);
+    map->lines = (CGearMapLines *)CGearArt_Read(context->arc, CGEAR_ART_MAP_ROUTES, context->heapId);
     CGearMap_LoadRouteColours(map);
 
     // The marks in the art's colours with the theme's, the fills in a copy of them, the buttons in the player's
@@ -384,7 +398,7 @@ void CGearMap_Free(CGearMap *map) {
     for (i = 0; i < map->fillCount; i++) {
         ClActor_Delete(map->fills[i]);
     }
-    GFL_HeapFree(map->routes);
+    GFL_HeapFree(map->lines);
     GFL_HeapFree(map->places);
     ClActSys_FreeChars(map->chars);
     ClActSys_FreeCellAnims(map->cells);

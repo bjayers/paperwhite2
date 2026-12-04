@@ -108,8 +108,11 @@ typedef struct {
     Roamer roamers[ROAMERS_SAVE_SLOTS]; // 0x10
     // A bit for each of the town map's routes the player has been on (a zone whose TownMap_GetMapZone is the
     // route's): bit i for ROAMERS_VISITED_ROUTE_ZONES's i (30 routes)
-    u32 visitedRoutes;        // 0xd0
-    u8 reserved[0xf8 - 0xd4]; // 0xd4
+    u32 visitedRoutes; // 0xd0
+    // A bit for each of the town map's other places with no arrival flag the player has been in (the dungeons, Anville
+    // Town and the places a flag shows): bit i for ROAMERS_VISITED_PLACE_ZONES's i (30 places)
+    u32 visitedPlaces;        // 0xd4
+    u8 reserved[0xf8 - 0xd8]; // 0xd8
 } RoamersSave;                // 0xf8, the World Trade block's size
 
 // The roamers' save, cleared first if it isn't theirs
@@ -117,6 +120,10 @@ RoamersSave *Roamers_GetSave(GameData *gameData);
 // Whether the player has been on a route of the town map (ROAMERS_VISITED_ROUTE_ZONES's index)
 static inline BOOL Roamers_IsRouteVisited(const RoamersSave *save, u32 route) {
     return (save->visitedRoutes >> route) & 1;
+}
+// Whether the player has been in a town map place with no arrival flag (ROAMERS_VISITED_PLACE_ZONES's index)
+static inline BOOL Roamers_IsPlaceVisited(const RoamersSave *save, u32 place) {
+    return (save->visitedPlaces >> place) & 1;
 }
 const RoamerData *Roamers_GetData(u32 roamer);
 // The route of a zone (an index of ROAMERS_ROUTES), or ROAMERS_NONE
@@ -127,8 +134,8 @@ u32 Roamers_GetRoute(u32 zoneId);
 u32 Roamers_Release(GameData *gameData, u32 target);
 // Counts the time since the last count on the roamers' clocks, the player having been in the zone of the last count,
 // moves those whose time is up and brings back those knocked out on another day; then the player is in zoneId, and
-// if its town map place is a route, the route is recorded as visited (RoamersSave's visitedRoutes, even during an
-// Entralink run or frozen). Every
+// if its town map place is a route or a place with no arrival flag, it is recorded as visited (RoamersSave's
+// visitedRoutes and visitedPlaces, even during an Entralink run or frozen). Every
 // zone change calls it (ZoneChange_OnMapChange and the field's seamless change), and every field that opens
 // (ZoneChange_OnFieldLoad), which is how a continued save counts the time the game was off
 void PaperWhite2_Roamers_OnZoneChange(GameData *gameData, u32 zoneId);

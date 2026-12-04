@@ -16,7 +16,8 @@ The header has only #defines, since the scripts include it as well as the C: the
 counts and the movement's settings, and three initializers, ROAMERS_DATA (paperwhite2/roamers.h's RoamerData, one per
 roamer), ROAMERS_ROUTES (RoamerRoute, one per route) and ROAMERS_VISITED_ROUTE_ZONES (the zone of each town map place
 of type 1, a route, in res/town_map/order.json's order: the save's visited routes, for the C-Gear's Map, have a bit for
-each by that index; tools/paperwhite2/cgear_routes.py numbers them the same), for
+each by that index; tools/paperwhite2/cgear_routes.py numbers them the same) and ROAMERS_VISITED_PLACE_ZONES (each
+other place with no arrival flag: the save's visited places, which the Map's connectors' ends use), for
 src/paperwhite2/ov012/paperwhite2_roamers.c. Only the hack's build runs this (configure.py --hack).
 """
 import argparse
@@ -45,8 +46,10 @@ WEATHERS = {"none": "WEATHER_NONE", "rain": "WEATHER_RAIN", "gusty_rain": "WEATH
             "thunderstorm": "WEATHER_THUNDERSTORM", "snow": "WEATHER_FLAKE", "hail": "WEATHER_BLIZZARD",
             "harsh_sun": "WEATHER_HARSH_SUN", "dry_thunderstorm": "WEATHER_DRY_THUNDERSTORM"}
 TOWN_MAP_ROUTE_TYPE = 1
-# The save's visited routes, a bit each (paperwhite2/roamers.h's RoamersSave visitedRoutes, a u32)
+# The save's visited routes, a bit each (paperwhite2/roamers.h's RoamersSave visitedRoutes, a u32), and its visited
+# places, the town map's other places with no arrival flag (visitedPlaces, a u32)
 VISITED_ROUTES_MAX = 32
+VISITED_PLACES_MAX = 32
 
 
 def route_places(town_map: Path = TOWN_MAP) -> dict[str, dict]:
@@ -75,6 +78,28 @@ def visited_routes(town_map: Path = TOWN_MAP) -> list[str]:
     if len(visited) > VISITED_ROUTES_MAX:
         raise datajson.DataError(f"{datajson.label(town_map)}: {len(visited)} routes, {VISITED_ROUTES_MAX} at most "
                                  "(the save's visitedRoutes is a u32)")
+    return visited
+
+
+def visited_places(town_map: Path = TOWN_MAP) -> list[str]:
+    """The zones of the town map's places that aren't routes and have no arrival flag (the dungeons, Anville Town and
+    the places a flag shows), in order.json's order: the save's visited places' bits (RoamersSave's visitedPlaces), at
+    most VISITED_PLACES_MAX. The C-Gear Map's connectors (tools/paperwhite2/cgear_routes.py) light when both their
+    ends are visited, and a place like these has no flag to say so."""
+    ids = datajson.constants()
+    order = json.loads((town_map / "order.json").read_text())
+    visited = []
+    for zone in order:
+        data = json.loads((town_map / (zone.removeprefix("ZONE_").lower() + ".json")).read_text())
+        if data["type"] != TOWN_MAP_ROUTE_TYPE and data.get("arrival_flag") is None:
+            visited.append(zone)
+    unknown = [zone for zone in visited if zone not in ids]
+    if unknown:
+        raise datajson.DataError(f"{datajson.label(town_map / 'order.json')}: {', '.join(unknown)} not in "
+                                 "generated/zones.txt")
+    if len(visited) > VISITED_PLACES_MAX:
+        raise datajson.DataError(f"{datajson.label(town_map)}: {len(visited)} places with no arrival flag, "
+                                 f"{VISITED_PLACES_MAX} at most (the save's visitedPlaces is a u32)")
     return visited
 
 
@@ -248,6 +273,14 @@ def header(directory: Path = SOURCE, zones: Path = ZONES, town_map: Path = TOWN_
               "#define ROAMERS_VISITED_ROUTE_ZONES { \\"]
     for start in range(0, len(visited), 8):
         lines.append("    " + " ".join(f"0x{ids[zone]:04x}," for zone in visited[start:start + 8]) + " \\")
+    places = visited_places(town_map)
+    lines += ["}", "",
+              "// Each other town map place with no arrival flag, by its zone, in the town map's order: the save's",
+              "// visited places (RoamersSave's visitedPlaces) have a bit for each, by this index",
+              f"#define ROAMERS_VISITED_PLACE_COUNT {len(places)}",
+              "#define ROAMERS_VISITED_PLACE_ZONES { \\"]
+    for start in range(0, len(places), 8):
+        lines.append("    " + " ".join(f"0x{ids[zone]:04x}," for zone in places[start:start + 8]) + " \\")
     lines += ["}", "", f"#endif // {GUARD}", ""]
     return "\n".join(lines)
 
