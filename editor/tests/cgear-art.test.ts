@@ -259,14 +259,13 @@ test("map_roamers.png: a cell for each trio (24 by 8 or 48 by 16) or each roamer
   }
 });
 
-test("a Map round button's icon: matched to the buttons' palette, written into map_buttons.png at its place, previewed on the Map", () => {
+test("the Map's Fly button's icon: matched to the buttons' palette, written into map_buttons.png, previewed on the Map", () => {
   const list = targets();
   const guess = (file: string) => guessTarget(file, list)?.name ?? null;
   assert.equal(guess("C-Gear-Map-fly.png"), "map_button_fly");
   assert.equal(guess("fly.png"), "map_button_fly");
-  assert.equal(guess("map-toggle.png"), "map_button_toggle");
-  assert.equal(guess("Local.png"), "map_button_toggle");
-  assert.equal(guess("Region.png"), "map_button_region");
+  // The Local/Regional toggle was dropped (2026-12-04): no target takes its icons
+  assert.ok(!list.some((t) => t.name === "map_button_toggle" || t.name === "map_button_region"));
   const fly = list.find((t) => t.name === "map_button_fly")!;
   assert.equal(fly.group, "button");
   assert.deepEqual(fly.files, ["res/paperwhite2/cgear/map_buttons.png"]);
@@ -274,13 +273,13 @@ test("a Map round button's icon: matched to the buttons' palette, written into m
   const dir = scratch();
   const icon = join(dir, "fly.png");
   fixture(icon, 16, 16, "3 if abs(x - 7) + abs(y - 7) < 5 else 0", "[(0, 0, 0), (41, 197, 246), (16, 139, 180), (0, 82, 115)]");
-  const report = check("map_button_toggle", icon, join(dir, "out"), "--preview", join(dir, "preview"));
+  const report = check("map_button_fly", icon, join(dir, "out"), "--preview", join(dir, "preview"));
   assert.ok(report.ok, report.errors.join("; "));
   assert.deepEqual(report.files.map((f) => f.path), ["res/paperwhite2/cgear/map_buttons.png"]);
   assert.deepEqual(report.previews.map((p) => p.caption), ["Boy", "Boy, pressed", "Girl", "Girl, pressed", "On the Map page (the boy's colors)"]);
-  // The toggle's icon at (16, 0); the Fly icon's place keeps res/'s
-  const out = inspect(report.files[0].file, [16, 0, 16, 16]);
-  assert.deepEqual([out.w, out.h, out.inside], [48, 16, [0, 3]]);
+  // The sheet is the Fly icon alone, 16 by 16
+  const out = inspect(report.files[0].file, [0, 0, 16, 16]);
+  assert.deepEqual([out.w, out.h, out.inside], [16, 16, [0, 3]]);
   const wrong = join(dir, "wrong.png");
   fixture(wrong, 32, 32, "0");
   assert.ok(!check("map_button_fly", wrong, join(dir, "out2")).ok);

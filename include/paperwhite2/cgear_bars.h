@@ -135,9 +135,9 @@ enum {
     CGEAR_ART_MAP,
     CGEAR_ART_POCKET_MARKS,
     // The Map page's vignette (map_vignette.png, Home's), under its art and blended over its bottom layer; its sprites
-    // as OBJ frames of 32 by 32 (the marks: the round Fly button and the reserved Local/Regional one, each with its
-    // palettes normal and pressed for the boy and the girl, the player marker and the visited fills; the roamers'
-    // three shapes, a palette a roamer); its places with their anchors on the art (CGearMapPlaces,
+    // as OBJ frames of 32 by 32 (the marks: the round Fly button, with its palettes normal and pressed for the boy and
+    // the girl, the player marker, the visited fills and the minor places' marker; a roamer's icon for each roamer, a
+    // palette a roamer); its places with their anchors on the art (CGearMapPlaces,
     // paperwhite2/cgear_pages.h)
     CGEAR_ART_MAP_VIGNETTE,
     CGEAR_ART_MAP_MARKS,

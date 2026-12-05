@@ -446,8 +446,8 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     status icons; 40 actors (the unit had 32).
   - **The see-through prototype** (`SEE_THROUGH_ART`) is gone: Map now has the one blend (its land), the last page it
     reached.
-  - **Left for later:** a Local mode (the area round the player; the page keeps a mode for it), the user's visited
-    fills.
+  - **Left for later:** the user's visited fills (done 2026-12-03). A Local mode (the area round the player) was kept
+    for later until 2026-12-04, when the user dropped it (below).
 - **The Map's still background (2026-12-03, the user's decision):**
   - **No grid on Map.** BG3 shows `map_bg.png` (256 by 192, one palette, the art's rules) in the grid's place, not
     scrolled: the pages' host (compiled into overlay 84) reads `CGEAR_ART_MAP_BG` instead of `CGEAR_ART_GRID` on Map
@@ -511,7 +511,7 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     drawing in rows 24-47, now unused.
   - **Round side buttons.** The Fly button is Home's: the 32 by 32 circle of 16.png (cell 69's second object) with a
     16 by 16 icon at (8, 8), built by the packer as the marks' first frame (the second the Local/Regional toggle's,
-    packed but not shown: no Local mode), so OBJ VRAM is unchanged (5 marks frames, 3 roamers'). Its colours are
+    packed but not shown until the Local mode was dropped on 2026-12-04), so OBJ VRAM is unchanged (5 marks frames, 3 roamers'). Its colours are
     Home's: four palettes after the marks' (14.pal rows 0 and 1, 15.pal rows 0 and 1; icon colours in 13-15 moved to a
     free entry, since `CGearArt_GetColours` fills 13-15 with the theme), loaded by the player's gender
     (`getTrainerGender`) to OBJ rows 14 (normal) and 15 (pressed): free on Map (roamers 0-7, status icons 8-11, marks
@@ -575,6 +575,27 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     centres an 8×8 cell in the 32×32 frame where a 16×16 one's middle is, so the page's code is the same); a shape
     column (`ROAMER_ICONS`) lets roamers share a cell; the user's first sheet still works. The user's 8×8 shapes (2026-12-04) are one cell a trio (birds, beasts,
     forces of nature) in a 24×8 sheet.
+- **Minor places' markers; the Local mode dropped (2026-12-04, the user's; as built, plugins.md, C-Gear, "Map"):**
+  - **Markers:** every place with an anchor that is neither a town, a fly place nor a route (the caves, forests,
+    towers, Anville Town, the Entralink...: the town map's dots, 30) shows the user's marker (`map_marks.png` (96, 8),
+    8 by 8, a lighter take on the small fill: an index 8 ring round index 6, centred on (3, 3)) once the player has
+    been there. These are exactly the places with no arrival flag that aren't routes, so the roamers' save's
+    `visitedPlaces` (the connectors' record) already covers every one, and nothing was added to the save: the places
+    blob gives each its bit (`CGEAR_MAP_KIND_MINOR`, the entry's spare byte `visitedPlace`). A place a flag shows (N's
+    Castle, the Plasma Frigate, the Abyssal Ruins) shows its marker only while the town map shows it, as the fills.
+  - **In the fly mode:** chosen with the user's brief: the markers stay shown and still (the marks' OBJ row, not the
+    fills' pulsing copy), and a touch on one does nothing (the touch is checked against the fills only): they aren't
+    fly targets. Only the roamers hide.
+  - **Sprites:** one more frame (the marker), one less (the dropped toggle), so OBJ VRAM is unchanged (5 marks
+    frames, 8 roamers'); 30 more actors (`MINORS_MAX` 32), so the Map's host makes its unit 73 actors (3 status icons,
+    the button, the marker, 8 roamers, 28 fills, 32 markers; 68 used); the other pages keep 40. A ClActor is 0xe4
+    bytes: +7.5 KB of `HEAPID_FIELD_MENU` on Map, 22.4 KB still free there and 17.7 KB at the least while it loads.
+    Sub OAM: the field's ClAct system has 124 (from 4), the Map at most 73.
+  - **The Local mode is dropped** (the user's decision): not useful enough, and it would make small areas trivial. Its
+    reservations are gone: the toggle's frame and place (15, 96), the page's mode enum, `map_buttons.png`'s Local and
+    Regional icons (the sheet is the Fly icon alone, 16 by 16; the user keeps `Local.png` and `Region.png`), the
+    editor's two targets, the templates' boxes. `map_marks.png`'s rows 24-47 (the user's first toggle drawings) stay
+    in the sheet, unread.
 - **The review of 2026-12-01 (the user's list; as built, plugins.md, C-Gear, "The review of 2026-12-01"):** decided
   and why:
   - **Status icons at 79, 112, 145:** the user's spacing. As BG tiles (DexNav, Pocket, the loading screen) the first's

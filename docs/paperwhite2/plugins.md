@@ -2105,7 +2105,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     colours) — version B of the vignette experiment, the user's pick of 2026-12-03; Party's and Pocket's blends stay
     13 + 16. And the page's sprites (the Pokémon icons' 32 by 32 cell, each picture at its frame's top left: the cell
     puts its OBJ 16 pixels left of and above the actor, measured):
-    - **`map_marks.png` is 128 by 48** (2026-12-03, the user's sheet): the marker and the fills are read; the old Fly
+    - **`map_marks.png` is 128 by 48** (2026-12-03, the user's sheet): the marker, the fills and (2026-12-04) the minor places' marker are read; the old Fly
       button's places and rows 24-47 (the user's first Local/Regional toggle) are unused; a 128 by 24 sheet is still
       taken (`cgear_pages.py`'s `SPRITE_OLD_HEIGHTS`), and the editor's import makes it 48 high.
     - **The player marker** (the town map's, recoloured to the theme's 13-15 in `map_marks.png`) with its point on the
@@ -2118,15 +2118,13 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       (`TownMap_CheckFlag` of its flags; Black City or White Forest by `PaperWhite2_IsPlaceBlack2`), a big one on the
       towns' circles and a small one on the PWT's, Pokéstar Studios', Join Avenue's, Victory Road's and the Unity
       Tower's, in an OBJ row of their own (13; the marks' is 12).
-    - **The Fly button** (the user's `Fly.png` installed 2026-12-04; `map_buttons.png` is 48×16 now: Fly at (0, 0), the
-      toggle's Local at (16, 0), its Regional at (32, 0), reserved and not packed; the files' colours were the
-      buttons' row's own, none approximated), a round side button like Home's since 2026-12-03 (Home's circle with `map_buttons.png`'s
+    - **The Fly button** (the user's `Fly.png` installed 2026-12-04, its colours the buttons' row's own, none
+      approximated; `map_buttons.png` is the Fly icon alone, 16×16, since the Local mode was dropped, below), a round side button like Home's since 2026-12-03 (Home's circle with `map_buttons.png`'s
       16 by 16 icon, packed by the build as the marks' first frame with four palettes after the marks', the boy's and
       the girl's rows 0 and 1 of 14.pal and 15.pal, loaded by the player's gender to OBJ rows 14 and 15), its middle at
       Home's Trainer Card's (19, 70), over the bezel, its touch area the circle (radius 10), where Fly can be used and
       a party Pokémon can use it (`CalcPlayerActionPossibilities`, `PaperWhite2_FieldMoves_FindFlyUser`: the HM in the
-      bag and a Pokémon that knows or can learn Fly). The second round button's frame (the Local/Regional toggle, at
-      the Follower's (15, 96)) is packed but not shown. Touched, the **fly mode**: the button pressed (its pressed row,
+      bag and a Pokémon that knows or can learn Fly). Touched, the **fly mode**: the button pressed (its pressed row,
       `ClActor_SetPalette`), the roamers hidden, the fills pulsing
       (`BlendColors` towards the theme's highlight); a touch of a visited place asks the host for
       `CGEAR_REQUEST_FLY` with its zone, and the host's event check flies with the party's Fly event
@@ -2218,6 +2216,42 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
         (`map_overlay85_fly_button.png`, `map_overlay85_landed.png`); the roamers put on eight routes in RAM with the
         old sheet (`map_roamers_old_sheet.png`), a test sheet of 8×8 cells and one of 16×16, a letter each in its colour
         with a shared white outline (`map_roamers_8.png`, `map_roamers_16.png`): each centred on its route's anchor.
+    - **Minor places' markers; the Local mode dropped (2026-12-04, design/cgear.md, "Minor places' markers"):**
+      - **The marker:** the user's (`map_marks_guide.png` of 20:19, RGBA, every colour the marks' palette's, converted;
+        21 pixels new, all at (97-101, 9-13)): **8×8 at (96, 8)** of `map_marks.png`, a lighter small fill (an index 8
+        ring round 6), its pixel (3, 3) on the anchor (`MINOR_MIDDLE`), frame `MAP_FRAME_MINOR`.
+      - **Which places:** the places blob's new kind `CGEAR_MAP_KIND_MINOR` (`cgear_pages.py`'s `KIND_MINOR`): every
+        place with an anchor that isn't a fly place or a route, which is exactly `roamers.py`'s `visited_places()`
+        (the 30 with no arrival flag); the entry's spare byte is now its bit there (`visitedPlace`). So each one's
+        visit is known from `visitedPlaces` (0xd4 of the roamers' save, `Roamers_MarkVisited`); no bit was needed:
+        Anville Town, the Entralink, the Poké Transfer Lab, the Dreamyard, Pinwheel Forest, the Relic Castle,
+        Chargestone Cave, Twist Mountain, Dragonspiral Tower, Giant Chasm, Liberty Garden, the P2 Laboratory, Wellspring
+        Cave, Mistralton Cave, Celestial Tower, the Moor of Icirrus, the Abundant Shrine, Lostlorn Forest, the Castelia
+        Sewers, Floccesy Ranch, the Virbank Complex, Reversal Mountain, the Strange House, the Relic Passage, Seaside
+        Cave, Clay Tunnel, the Cave of Being, N's Castle, the Plasma Frigate and the Abyssal Ruins (the last three also
+        need their shown flag, `CGearMap_IsShown`). Member version 14.
+      - **On the page:** one actor a minor place (`minors`, `MINORS_MAX` 32), in the marks' OBJ row (12), so it doesn't
+        pulse; shown when visited (`CGearMap_IsMinorVisited`), read with the rest every 30 updates; in the fly mode it
+        stays shown and still, and `CGearMap_GetTouchedPlace` checks only the fills, so a touch on it does nothing. The
+        Map's host makes its unit 73 actors (`ACTOR_MAX` under `CGEAR_PAGES_MAP`: 3 status icons, the button, the
+        marker, 8 roamers, 28 fills, 32 markers; 68 used); the other pages keep 40. OBJ VRAM unchanged (the toggle's
+        frame became the marker's: 5 marks frames and 8 roamers'). Overlay 85 0x2400 to 0x24e0 (0x02222340 to
+        0x02224840, under the slot's top, overlay 79's end 0x02226100); the arena unchanged (0x3ac0).
+        `HEAPID_FIELD_MENU` (a ClActor is 0xe4 bytes, 33 more): 22,368 bytes free on Map, 17,676 at the least while
+        it loads; the change's lowest point, 2,768 (3,224 the second time), is while Home and the loading screen are
+        both up, before the Map's host is made, so not the markers'.
+      - **The Local mode is dropped** (the user's decision: not useful enough, it would make small areas trivial):
+        `MAP_FRAME_TOGGLE_BUTTON`, the toggle's place, the page's `MAP_MODE_*` and `mode` field are gone;
+        `map_buttons.png` is the Fly icon alone (16×16; the user keeps `Local.png` and `Region.png`), the editor's
+        `map_button_toggle` and `map_button_region` targets and the templates' boxes too; `map_marks.png`'s rows 24-47
+        (the user's toggle drawings) stay, unread.
+      - **Proof (py-desmume, booted fresh, a copy of the save):** `visitedPlaces` 0 in the save; set in RAM to the
+        Dreamyard, Pinwheel Forest, Chargestone Cave, Giant Chasm, the Castelia Sewers, Floccesy Ranch, Anville Town
+        and N's Castle: 21 pixels changed round each of the seven, none round the other 23 nor N's Castle (its flag
+        unset) (`map_minor_markers.png`); the HM in the bag, the fly mode: the seven markers the same in all of 40
+        frames while the fills pulse (12 looks) (`map_minor_markers_fly.png`); Anville Town's marker touched (41 pixels
+        from any fill): the zone unchanged, the fly mode still on; Home to Map, Map to Home and back frame by frame:
+        0 status bar and 0 bezel pixels changed.
     - **Where (until 2026-12-04, above):** overlay 84 with Pocket (82 had 0x640 under the slot's top, the page is 0x840): the pages from
       `CGEAR_PAGE_POCKET` on are overlay 84's (`field_subscreen.c`), whose host copy dispatches Pocket and Map. The see-
       through prototype is gone (the Map's land has the blend). Overlays 79 0x43c0, 82 0x3d60, 84 0x3c60, the arena

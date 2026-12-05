@@ -196,11 +196,15 @@ GameEvent *CGearMap_CreateFlyEvent(GameSystem *gsys, Field *field, u32 zone);
 #define CGEAR_REQUEST_FLY (-3)
 
 // The Map page's places (CGEAR_ART_MAP_PLACES, tools/paperwhite2/cgear_pages.py's places_blob): each town map place
-// with an anchor on the map art, its fill's kind (CGEAR_MAP_KIND_*: only the places the player can fly to have one)
+// with an anchor on the map art, its kind of visited mark (CGEAR_MAP_KIND_*): a fill for the places the player can fly
+// to (a big circle's for the towns, a small one's for the others), a marker for the minor places (the dungeons,
+// forests, Anville Town and the places a flag shows: no arrival flag, so the save's visited places say whether the
+// player has been there), none for the routes
 enum {
     CGEAR_MAP_KIND_NONE,
     CGEAR_MAP_KIND_BIG,
     CGEAR_MAP_KIND_SMALL,
+    CGEAR_MAP_KIND_MINOR,
 };
 
 typedef struct {
@@ -213,7 +217,8 @@ typedef struct {
     u8 x;
     u8 y;
     u8 kind;
-    u8 unused;
+    // A minor place's bit in the roamers' save's visited places (ROAMERS_VISITED_PLACE_ZONES's index), 0 for another
+    u8 visitedPlace;
 } CGearMapPlace;
 
 typedef struct {

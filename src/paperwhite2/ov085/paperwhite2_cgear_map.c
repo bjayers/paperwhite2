@@ -38,23 +38,24 @@
 // docs/paperwhite2/plugins.md, C-Gear, "Map". Its sprites are OBJs of the Pokémon icons' 32 by 32 cell, each picture at
 // its frame's top left (cgear_pages.py's SPRITES), so a sprite's top left is where it is placed
 
-// The sprites' frames: the round buttons (Home's circle with map_buttons.png's icons: Fly's, and the Local/Regional
-// toggle's, kept for the Local mode), map_marks.png's, then a roamer's icon for each roamer (its shape's cell of
-// map_roamers.png, which the build centres on the frame's (7, 7) for 8 by 8 cells)
+// The sprites' frames: the round Fly button (Home's circle with map_buttons.png's icon), map_marks.png's, then a
+// roamer's icon for each roamer (its shape's cell of map_roamers.png, which the build centres on the frame's (7, 7) for
+// 8 by 8 cells)
 enum {
     MAP_FRAME_FLY_BUTTON,
-    MAP_FRAME_TOGGLE_BUTTON,
     MAP_FRAME_PLAYER,
     MAP_FRAME_FILL_BIG,
     MAP_FRAME_FILL_SMALL,
+    MAP_FRAME_MINOR,
     MAP_FRAME_MARKS_COUNT,
     MAP_FRAME_ROAMERS = MAP_FRAME_MARKS_COUNT,
     MAP_FRAME_COUNT = MAP_FRAME_ROAMERS + ROAMERS_COUNT,
 };
 
 // The OBJ palette rows: a roamer's own (map_roamers.png's palette with the roamer's colour in 1, made by the build),
-// the status icons' (the bars'), the marks', the visited fills' (a copy of the marks' that pulses in the fly mode) and
-// the round buttons', normal and pressed (Home's buttons' rows 0 and 1, the player's gender's)
+// the status icons' (the bars'), the marks' (the player marker's and the minor places' markers'), the visited fills' (a
+// copy of the marks' that pulses in the fly mode) and the round Fly button's, normal and pressed (Home's buttons' rows
+// 0 and 1, the player's gender's)
 #define ROW_ROAMERS 0
 #define ROW_MARKS 12
 #define ROW_FILLS 13
@@ -63,18 +64,19 @@ enum {
 #define MARKS_PALETTES 5
 #define BUTTON_PALETTES 2
 
-// The round Fly button, as Home's side buttons: its middle at Home's Trainer Card's, its touch area a circle round it.
-// The Local/Regional toggle's would be at the Follower's (15, 96)
+// The round Fly button, as Home's side buttons: its middle at Home's Trainer Card's, its touch area a circle round it
 #define BUTTON_MIDDLE_X 19
 #define BUTTON_MIDDLE_Y 70
 #define BUTTON_RADIUS 10
 // The circle's middle in its 32 by 32 frame (Home's cells put the circle at -16, -16)
 #define BUTTON_MIDDLE 16
-// Each sprite's pixel that is on its place: the player marker's point, a fill's and a roamer's middle
+// Each sprite's pixel that is on its place: the player marker's point, a fill's, a minor place's marker's and a
+// roamer's middle
 #define PLAYER_POINT_X 7
 #define PLAYER_POINT_Y 23
 #define FILL_BIG_MIDDLE 7
 #define FILL_SMALL_MIDDLE 3
+#define MINOR_MIDDLE 3
 #define ROAMER_MIDDLE 7
 // How near a touch must be to a visited place's middle to fly there, in the fly mode
 #define FILL_BIG_REACH 8
@@ -88,6 +90,8 @@ enum {
 #define BOB_STEPS 6
 // The most places with a fill (the places the player can fly to: 25 in White 2's town map)
 #define FILLS_MAX 28
+// The most minor places with a marker (the save's visited places, a bit each in a u32: 30 in White 2's town map)
+#define MINORS_MAX 32
 // How often the places, the roamers and whether Fly can be used are read again
 #define REFRESH_FRAMES 30
 // The record a flight adds to, as the town map's Fly does (FieldAppCall_GetTownMapResult)
@@ -98,12 +102,6 @@ enum {
 #define OBJ_OFFSET 16
 #define OBJ_X(left) ((left) + OBJ_OFFSET)
 #define OBJ_Y(top) ((top) + OBJ_OFFSET)
-
-// The page's modes: only Unova's map so far. A later Local mode (the area round the player) would be a second value,
-// chosen on the page, with places of its own
-enum {
-    MAP_MODE_UNOVA,
-};
 
 struct CGearMap {
     CGearPageContext *context;
@@ -116,8 +114,11 @@ struct CGearMap {
     // A fill for each place with a kind, in the places' order
     ClActor *fills[FILLS_MAX];
     u8 fillPlaces[FILLS_MAX];
+    // A marker for each minor place, in the places' order
+    ClActor *minors[MINORS_MAX];
+    u8 minorPlaces[MINORS_MAX];
     u8 fillCount;
-    u8 mode;
+    u8 minorCount;
     u8 canFly;
     u8 flyMode;
     u8 refreshWait;
@@ -189,6 +190,11 @@ static u32 CGearMap_FindPlace(CGearMap *map, u32 zone) {
     return i;
 }
 
+// Whether the town map shows a place (some only once a flag is set)
+static BOOL CGearMap_IsShown(GameData *gameData, const CGearMapPlace *place) {
+    return place->shownFlag == TOWNMAP_NO_FLAG || TownMap_CheckFlag(gameData, place->shownFlag);
+}
+
 // Whether the player can fly to a place: it is shown and arrived at, and it isn't the other one of Black City and
 // White Forest, which share a circle (TownMap_GetMapZone's choice)
 static BOOL CGearMap_IsVisited(CGearMap *map, const CGearMapPlace *place) {
@@ -198,10 +204,15 @@ static BOOL CGearMap_IsVisited(CGearMap *map, const CGearMapPlace *place) {
     if ((place->zone == ZONE_BLACK_CITY && !black2) || (place->zone == ZONE_WHITE_FOREST && black2)) {
         return FALSE;
     }
-    if (place->shownFlag != TOWNMAP_NO_FLAG && !TownMap_CheckFlag(gameData, place->shownFlag)) {
+    if (!CGearMap_IsShown(gameData, place)) {
         return FALSE;
     }
     return place->arrivalFlag != TOWNMAP_NO_FLAG && TownMap_CheckFlag(gameData, place->arrivalFlag);
+}
+
+// Whether the player has been in a minor place that is shown: by the save's visited places, as it has no arrival flag
+static BOOL CGearMap_IsMinorVisited(CGearMap *map, const RoamersSave *save, const CGearMapPlace *place) {
+    return CGearMap_IsShown(map->context->gameData, place) && Roamers_IsPlaceVisited(save, place->visitedPlace);
 }
 
 // Whether Fly can be used where the player stands, by a party Pokémon that knows it or can learn it with the HM in
@@ -287,7 +298,8 @@ static void CGearMap_ShowRoutes(CGearMap *map, const RoamersSave *save) {
     }
 }
 
-// Shows what the save says: the player marker, the roamers, the visited places and routes and the Fly button
+// Shows what the save says: the player marker, the roamers, the visited places (fills and minor places' markers) and
+// routes and the Fly button
 static void CGearMap_Refresh(CGearMap *map) {
     GameData *gameData = map->context->gameData;
     RoamersSave *save = Roamers_GetSave(gameData);
@@ -311,6 +323,10 @@ static void CGearMap_Refresh(CGearMap *map) {
     for (i = 0; i < map->fillCount; i++) {
         ClActor_SetVisible(map->fills[i], CGearMap_IsVisited(map, &map->places->places[map->fillPlaces[i]]));
     }
+    for (i = 0; i < map->minorCount; i++) {
+        ClActor_SetVisible(map->minors[i],
+                           CGearMap_IsMinorVisited(map, save, &map->places->places[map->minorPlaces[i]]));
+    }
     map->canFly = CGearMap_CanFly(map->context->gsys);
     if (!map->canFly) {
         map->flyMode = FALSE;
@@ -318,12 +334,21 @@ static void CGearMap_Refresh(CGearMap *map) {
     ClActor_SetVisible(map->button, map->canFly);
 }
 
-// The fly mode on or off: the button pressed (its pressed row) while it is on, the roamers hidden, the fills' pulse
+// The fly mode on or off: the button pressed (its pressed row) while it is on, the roamers hidden, the fills' pulse;
+// the minor places' markers, which aren't places to fly to, stay as they are
 static void CGearMap_SetFlyMode(CGearMap *map, BOOL on) {
     map->flyMode = on;
     ClActor_SetPalette(map->button, on, TRUE);
     CGearMap_Refresh(map);
     CGearMap_LoadFillColours(map);
+}
+
+// A place's visited mark, hidden until the place is visited: its frame's middle on the place's anchor
+static ClActor *CGearMap_CreateMark(CGearMap *map, const CGearMapPlace *place, u32 frame, u32 row, int middle) {
+    ClActor *mark = CGearMap_CreateActor(map, frame, row, 2, 1);
+
+    CGearMap_SetPos(mark, place->x - middle, place->y - middle);
+    return mark;
 }
 
 CGearMap *CGearMap_Create(CGearPageContext *context) {
@@ -334,7 +359,6 @@ CGearMap *CGearMap_Create(CGearPageContext *context) {
     u32 i;
 
     map->context = context;
-    map->mode = MAP_MODE_UNOVA;
     map->cells = ClActSys_LoadCellAnims(arc, PokeIcon_GetCellFile_Sub(), getOBJTileMapping_SubEng(), context->heapId);
     GFL_ArcToolFree(arc);
     map->chars = ClActSys_AllocChars(MAP_FRAME_COUNT * CGEAR_ICON_FRAME_SIZE, CLACT_VRAM_SUB, context->heapId);
@@ -342,7 +366,7 @@ CGearMap *CGearMap_Create(CGearPageContext *context) {
     map->lines = (CGearMapLines *)CGearArt_Read(context->arc, CGEAR_ART_MAP_ROUTES, context->heapId);
     CGearMap_LoadRouteColours(map);
 
-    // The marks in the art's colours with the theme's, the fills in a copy of them, the buttons in the player's
+    // The marks in the art's colours with the theme's, the fills in a copy of them, the Fly button in the player's
     // gender's; each roamer in its own block
     piece = CGearArt_Read(context->arc, CGEAR_ART_MAP_MARKS, HEAPID_TAIL(context->heapId));
     CGearMap_LoadFrames(map, piece, MAP_FRAME_FLY_BUTTON);
@@ -360,25 +384,31 @@ CGearMap *CGearMap_Create(CGearPageContext *context) {
     DC_FlushRange(map->roamerColours, sizeof(map->roamerColours));
     GXS_LoadOBJPltt(map->roamerColours, ROW_ROAMERS * CGEAR_PALETTE_SIZE, sizeof(map->roamerColours));
 
-    // The player marker over the roamers, both over the fills; the round Fly button over the bezel
+    // The player marker over the roamers, both over the fills and the minor places' markers (in the marks' row, so
+    // they don't pulse); the round Fly button over the bezel
     map->player = CGearMap_CreateActor(map, MAP_FRAME_PLAYER, ROW_MARKS, 0, 1);
     for (i = 0; i < ROAMERS_COUNT; i++) {
         map->roamers[i] = CGearMap_CreateActor(map, MAP_FRAME_ROAMERS + i, ROW_ROAMERS + i, 1, 1);
     }
-    for (i = 0; i < map->places->count && map->fillCount < FILLS_MAX; i++) {
+    for (i = 0; i < map->places->count; i++) {
         const CGearMapPlace *place = &map->places->places[i];
-        BOOL big = place->kind == CGEAR_MAP_KIND_BIG;
-        u32 middle = big ? FILL_BIG_MIDDLE : FILL_SMALL_MIDDLE;
-        ClActor *fill;
 
-        if (place->kind == CGEAR_MAP_KIND_NONE) {
-            continue;
+        if (place->kind == CGEAR_MAP_KIND_MINOR) {
+            if (map->minorCount < MINORS_MAX) {
+                map->minors[map->minorCount] =
+                    CGearMap_CreateMark(map, place, MAP_FRAME_MINOR, ROW_MARKS, MINOR_MIDDLE);
+                map->minorPlaces[map->minorCount] = i;
+                map->minorCount++;
+            }
+        } else if (place->kind != CGEAR_MAP_KIND_NONE && map->fillCount < FILLS_MAX) {
+            BOOL big = place->kind == CGEAR_MAP_KIND_BIG;
+            u32 frame = big ? MAP_FRAME_FILL_BIG : MAP_FRAME_FILL_SMALL;
+
+            map->fills[map->fillCount] =
+                CGearMap_CreateMark(map, place, frame, ROW_FILLS, big ? FILL_BIG_MIDDLE : FILL_SMALL_MIDDLE);
+            map->fillPlaces[map->fillCount] = i;
+            map->fillCount++;
         }
-        fill = CGearMap_CreateActor(map, big ? MAP_FRAME_FILL_BIG : MAP_FRAME_FILL_SMALL, ROW_FILLS, 2, 1);
-        CGearMap_SetPos(fill, place->x - middle, place->y - middle);
-        map->fills[map->fillCount] = fill;
-        map->fillPlaces[map->fillCount] = i;
-        map->fillCount++;
     }
     map->button = CGearMap_CreateActor(map, MAP_FRAME_FLY_BUTTON, ROW_BUTTONS, 0, 0);
     CGearMap_SetPos(map->button, BUTTON_MIDDLE_X - BUTTON_MIDDLE, BUTTON_MIDDLE_Y - BUTTON_MIDDLE);
@@ -397,6 +427,9 @@ void CGearMap_Free(CGearMap *map) {
     for (i = 0; i < map->fillCount; i++) {
         ClActor_Delete(map->fills[i]);
     }
+    for (i = 0; i < map->minorCount; i++) {
+        ClActor_Delete(map->minors[i]);
+    }
     GFL_HeapFree(map->lines);
     GFL_HeapFree(map->places);
     ClActSys_FreeChars(map->chars);
@@ -404,7 +437,8 @@ void CGearMap_Free(CGearMap *map) {
     GFL_HeapFree(map);
 }
 
-// The visited place a touch in the fly mode is on, or the count for none
+// The visited place a touch in the fly mode is on, or the count for none (only the places with a fill: the minor
+// places aren't places to fly to)
 static u32 CGearMap_GetTouchedPlace(CGearMap *map, u32 x, u32 y) {
     u32 i;
 

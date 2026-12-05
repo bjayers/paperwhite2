@@ -2,6 +2,34 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-04 (evening): C-Gear Map: minor places' markers; the Local mode dropped (ROM session helper)
+
+**Minor places' markers** (plugins.md, C-Gear, "Map"; design/cgear.md; README): the user's new marker, found in
+`c-gear-templates/map_marks_guide.png` (20:19, RGBA saved over the guide again, every colour the marks' palette's:
+converted; 21 new pixels, a lighter small fill at (97-101, 9-13)) is **8×8 at (96, 8)** of `map_marks.png`, anchored
+(3, 3). It shows on each of the 30 minor places (not a town, fly place or route: the caves, forests, towers, Anville
+Town, the Entralink...) once visited: they are exactly the flagless places the roamers' save's `visitedPlaces` records
+(the connectors' bits), so no new bit; the places blob's new `KIND_MINOR` carries each one's bit; N's Castle, the
+Plasma Frigate and the Abyssal Ruins also need their shown flag. In the marks' OBJ row: no pulse; **shown and still in
+the fly mode** (only the roamers hide), not touchable as fly targets. The Map's host unit 40 → 73 actors (68 used),
+OBJ VRAM unchanged (the marker took the toggle's frame). Overlay 85 0x2400 → 0x24e0 (end 0x02224840, slot top
+0x02226100); arena 0x3ac0 unchanged; `HEAPID_FIELD_MENU` on Map 22.4 KB free, 17.7 KB at its least while Map loads
+(the change's low point, 2.8 KB, is Home plus the loading screen before Map's host exists, not the markers).
+Member version 14.
+
+**Local mode dropped** (the user: not useful enough, it would trivialise small areas): the toggle's frame, place and
+the page's mode enum are gone; `map_buttons.png` is the Fly icon alone (16×16; the user keeps `Local.png` and
+`Region.png`); the editor's Local and Regional targets, README and template mentions removed; ROADMAP.md and
+design/cgear.md record the decision. `map_marks.png`'s rows 24-47 (the old toggle drawings) stay, unread.
+
+Build clean (no compiler warnings), `verify_dsi_rom` ok. py-desmume (booted fresh, a copy of the save; visitedPlaces
+set in RAM to seven minor places and N's Castle): 21 pixels at each of the seven, none elsewhere nor at N's Castle
+(`screenshots/map_minor_markers.png`); the fly mode: markers identical over 40 frames while fills pulse
+(`map_minor_markers_fly.png`); touching Anville Town's marker did nothing (zone unchanged, still in the fly mode);
+Home to Map and back frame by frame: 0 status bar and 0 bezel pixels changed. Templates regenerated
+(`map_marks_layout.png` with box 6 the marker, `map_buttons_layout.png` 16×16, `map.png` box 18 a marker). Editor: npm
+test 303, typecheck, vite build.
+
 ## 2026-12-04 (later): the user's roamer 8×8 shapes, Fly, Local and Regional icons (ROM session helper)
 
 `roamers.png` (64×32, 19:13): the second row's three 8×8 shapes (bird x 0-7, cat 8-15, force 16-23, y 16-23) are the

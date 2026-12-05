@@ -49,12 +49,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.data.datajson import DataError, load, load_schema, value  # noqa: E402
 from tools.data.nitro_2d import read_indexed_png, write_indexed_png  # noqa: E402
 from tools.paperwhite2 import cgear_pages_rings, cgear_routes, cgear_sprites  # noqa: E402
+from tools.paperwhite2.roamers import visited_places  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 13
+VERSION = 14
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -145,10 +146,11 @@ SPRITES = [
     ("map_marks.png", 128, 48, 1, "Map marks",
      "The Map page's sprites, one palette (13-15 the theme's): the player marker (16 by 24 at 64, 0), its pixel "
      "(7, 23) on the place; the visited fills, a big circle's (16 by 16 at 80, 0) and a small one's (8 by 8 at 96, "
-     "0), their pixels (7, 7) and (3, 3) on the place's middle. The rest is unused: the old Fly button's places (0, 0) "
-     "and (32, 0), x 104-127 and rows 24-47 (reserved). The round Fly button is Home's circle with "
-     "map_buttons.png's icon. A sheet 24 high (the first layout) is taken.",
-     ["fly", "toggle", (64, 0, 16, 24), (80, 0, 16, 16), (96, 0, 8, 8)]),
+     "0), their pixels (7, 7) and (3, 3) on the place's middle; a minor place's visited marker (8 by 8 at 96, 8), "
+     "its pixel (3, 3) on the place's middle. The rest is unused: the old Fly button's places (0, 0) and (32, 0), "
+     "x 104-127 and rows 24-47. The round Fly button is Home's circle with map_buttons.png's icon. A sheet 24 high "
+     "(the first layout) is taken.",
+     ["fly", (64, 0, 16, 24), (80, 0, 16, 16), (96, 0, 8, 8), (96, 8, 8, 8)]),
     ("map_roamers.png", 144, 16, 8, "Map roamers",
      "The roamers' icons on the Map page: one cell for each trio, left to right the birds' (Articuno, Zapdos, "
      "Moltres), the beasts' (Raikou, Entei, Suicune) and the forces of nature's (Tornadus, Thundurus, Landorus): "
@@ -169,26 +171,16 @@ ROAMERS_PNG = "map_roamers.png"
 # A sprite sheet's older, shorter layouts that are still taken: map_marks.png was 128 by 24 before the user added rows
 # 24-47 (MAP_MARKS_RESERVED), which such a sheet has empty
 SPRITE_OLD_HEIGHTS = {"map_marks.png": (24,)}
-# map_marks.png's unused places: the old Fly button's two looks (32 by 24 at (0, 0) and (32, 0)) and rows 24-47, which
-# the user drew a Local/Regional toggle's two looks in (32 by 24 at (0, 24) and (32, 24)) before the buttons became
-# round side buttons (MAP_BUTTONS). None of it is packed
-MAP_MARKS_UNUSED = [(0, 0, 32, 24), (32, 0, 32, 24)]
-MAP_MARKS_RESERVED = [(0, 24, 32, 24), (32, 24, 32, 24)]
-# The Map page's round side buttons, as Home's (cgear_sprites.py's BUTTONS): Home's 32 by 32 circle with a 16 by 16
-# icon from map_buttons.png (48 by 16 in Home's buttons' palette row 0: the Fly button's icon at (0, 0), the
-# Local/Regional toggle's Local icon at (16, 0) and its Regional icon at (32, 0), both reserved until the toggle is
-# shown; a sheet 32 wide, the first layout, has no Regional icon), packed as map_marks.png's first two frames (the
-# Regional icon isn't packed yet); their colours are four palettes
-# after the marks' (the boy's buttons' rows 0 and 1 of 14.pal, normal and pressed, then the girl's of 15.pal), with
-# any colour in 13-15 moved to a free entry, since the page fills 13-15 of every palette with the theme. The page
-# (paperwhite2_cgear_map.c, BUTTON_*) puts the Fly button's middle at Home's Trainer Card's (19, 70) and keeps the
-# toggle's, at the Follower's (15, 96), for the Local mode
+# The Map page's round side button, as Home's (cgear_sprites.py's BUTTONS): Home's 32 by 32 circle with the Fly icon,
+# 16 by 16, from map_buttons.png (in Home's buttons' palette row 0), packed as map_marks.png's first frame; its colours
+# are four palettes after the marks' (the boy's buttons' rows 0 and 1 of 14.pal, normal and pressed, then the girl's of
+# 15.pal), with any colour in 13-15 moved to a free entry, since the page fills 13-15 of every palette with the theme.
+# The page (paperwhite2_cgear_map.c, BUTTON_*) puts its middle at Home's Trainer Card's (19, 70). (A Local/Regional
+# toggle was planned beside it until 2026-12-04, when the user dropped the Local mode: design/cgear.md)
 MAP_BUTTONS = "map_buttons.png"
-MAP_BUTTON_ICONS = {"fly": (0, 0), "toggle": (16, 0), "region": (32, 0)}
+MAP_BUTTON_ICONS = {"fly": (0, 0)}
 MAP_BUTTON_ICON = 16
-# map_buttons.png's widths: the Fly and Local icons (the first layout, 32) or those and the Regional icon too (48)
-MAP_BUTTON_WIDTHS = (32, 48)
-MAP_BUTTON_CENTRES = {"fly": (19, 70), "toggle": (15, 96)}
+MAP_BUTTON_CENTRES = {"fly": (19, 70)}
 # The cell of Home's Trainer Card button, whose second object is the circle all the side buttons share
 HOME_BUTTON_CELL = 69
 # The roamers' icons: each roamer by its name in roamers.json, its colour (the palette index of map_roamers.png that
@@ -280,9 +272,11 @@ MAP_BOTTOM_COLOURS = 12
 # The Map page's anchors (map_anchors.json, by zone) and the town map's places (res/town_map/, in order.json's order)
 ANCHORS = ART / "map_anchors.json"
 TOWN_MAP = ROOT / "res" / "town_map"
-# A place's kind of visited fill: none (routes and landmarks), a big circle's (the towns and cities) or a small one's
-# (the other places the player can fly to); CGEAR_MAP_KIND_* in include/paperwhite2/cgear_pages.h
-KIND_NONE, KIND_BIG, KIND_SMALL = 0, 1, 2
+# A place's kind of visited mark: none (the routes), a big circle's fill (the towns and cities), a small one's (the other
+# places the player can fly to) or a minor place's marker (every other place: the dungeons, forests, Anville Town and
+# the places a flag shows, none of which has an arrival flag, so the roamers' save's visitedPlaces says whether the
+# player has been there: roamers.py's visited_places()); CGEAR_MAP_KIND_* in include/paperwhite2/cgear_pages.h
+KIND_NONE, KIND_BIG, KIND_SMALL, KIND_MINOR = 0, 1, 2, 3
 # Join Avenue is flown to from Route 4, as the town map flies (townmap.c)
 FLY_ZONES = {"ZONE_JOIN_AVENUE": "ZONE_ROUTE_4"}
 # Pocket's marks as packed: the user's 120 by 32, then the hexagons' copies 4 pixels right, for the rows whose centred
@@ -453,7 +447,7 @@ def pack_map_bottom(land_path=None, bg_path=None, art_path=None):
 
 
 def map_buttons(path=None):
-    """The Map page's round buttons (MAP_BUTTONS) as map_marks.png's first frames: {name: 32 by 32 pixels} (the circle
+    """The Map page's round button (MAP_BUTTONS) as map_marks.png's first frame: {name: 32 by 32 pixels} (the circle
     and the icon at (8, 8), as Home's cells have them) and their four palettes (the boy's normal and pressed, the
     girl's), with any colour in 13-15 moved to an entry the buttons don't use."""
     path = Path(path or ART / MAP_BUTTONS)
@@ -461,9 +455,8 @@ def map_buttons(path=None):
         width, height, icons, _ = read_indexed_png(path)
     except ValueError:
         raise ArtError(f"{path.name}: must be an indexed PNG") from None
-    if width not in MAP_BUTTON_WIDTHS or height != MAP_BUTTON_ICON:
-        sizes = " or ".join(str(w) for w in MAP_BUTTON_WIDTHS)
-        raise ArtError(f"{path.name}: must be {sizes} by {MAP_BUTTON_ICON}, not {width} by {height}")
+    if (width, height) != (MAP_BUTTON_ICON, MAP_BUTTON_ICON):
+        raise ArtError(f"{path.name}: must be {MAP_BUTTON_ICON} by {MAP_BUTTON_ICON}, not {width} by {height}")
     if icons and max(icons) > 15:
         raise ArtError(f"{path.name}: uses palette index {max(icons)}; one palette of 16 (the buttons' row)")
     sheet = cgear_sprites.Sheet(cgear_sprites.GRAPHICS / "16.png")
@@ -472,10 +465,6 @@ def map_buttons(path=None):
     frames = {}
     for name, (left, top) in MAP_BUTTON_ICONS.items():
         frame = bytearray(circle)
-        if left + MAP_BUTTON_ICON > width:
-            # The first layout has no Regional icon: its frame is the plain circle
-            frames[name] = frame
-            continue
         for y in range(MAP_BUTTON_ICON):
             for x in range(MAP_BUTTON_ICON):
                 value = icons[(top + y) * width + left + x]
@@ -557,7 +546,7 @@ def pack_sprites(sprite, path=None, buttons_path=None):
         rects = roamer_rects(width, height, sheet)
     tiles = [(0,) * 64]
     if any(isinstance(rect, str) for rect in rects):
-        # map_marks.png: the round buttons first, their palettes after the marks'
+        # map_marks.png: the round button first, its palettes after the marks'
         buttons, button_colours = map_buttons(buttons_path)
         colors = list(colors) + button_colours
         palettes += len(button_colours) // 16
@@ -581,8 +570,9 @@ def pack_sprites(sprite, path=None, buttons_path=None):
 
 def places_blob():
     """The Map page's places: each town map place with an anchor (map_anchors.json), in order.json's order: its zone,
-    the zone a flight to it goes to, its arrival flag and the flag that shows it (0xffff for none), its anchor and its
-    kind of visited fill (KIND_*; only places the player can fly to have one). A u16 count first."""
+    the zone a flight to it goes to, its arrival flag and the flag that shows it (0xffff for none), its anchor, its
+    kind of visited mark (KIND_*: the places the player can fly to a fill, the minor places a marker) and, for a minor
+    place, its bit in the save's visited places (roamers.py's visited_places()). A u16 count first."""
     try:
         anchors = load(ANCHORS, load_schema(ART / "map_anchors.schema.json"))["anchors"]
         order = json.loads((TOWN_MAP / "order.json").read_text())
@@ -590,17 +580,22 @@ def places_blob():
         if unknown:
             raise ArtError(f"map_anchors.json: {', '.join(unknown)} are no town map places (res/town_map/order.json)")
         place_schema = load_schema(TOWN_MAP / "place.schema.json")
+        visited = visited_places(TOWN_MAP)
         entries = b""
         count = 0
         for zone in order:
             if zone not in anchors:
                 continue
             place = load(TOWN_MAP / (zone.removeprefix("ZONE_").lower() + ".json"), place_schema)
-            kind = (KIND_BIG if place["type"] == 0 else KIND_SMALL) if place["fly"] else KIND_NONE
+            if place["fly"]:
+                kind = KIND_BIG if place["type"] == 0 else KIND_SMALL
+            else:
+                kind = KIND_MINOR if zone in visited else KIND_NONE
+            bit = visited.index(zone) if kind == KIND_MINOR else 0
             flags = [0xFFFF if place[key] is None else value(place[key], zone) for key in ("arrival_flag", "shown_by")]
             x, y = anchors[zone]
             entries += struct.pack("<HHHHBBBB", value(zone, zone), value(FLY_ZONES.get(zone, zone), zone), *flags, x, y,
-                                   kind, 0)
+                                   kind, bit)
             count += 1
     except DataError as error:
         raise ArtError(str(error)) from None

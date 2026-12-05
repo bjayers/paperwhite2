@@ -4,7 +4,7 @@ The C-Gear's touch screen is a watch of pages (Home, DexNav, Party, Pocket, Map;
 page's look is **one picture of the whole screen** that you draw, with its own tab lit; the game draws the moving
 parts (text, icons, the cursor, HP bars) over it, and the C-Gear's bezel always on top. The pages' art and Party's
 slot are yours (2026-12-01: `C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket` and `-Map`, Party's hexagon cut out into
-`party_slot.png`); `loading.png` is your `C-Gear-Loading.png`, the marks your `dexnav_marks.png` and `pocket_marks.png` (the latter cut to 120×32); the Map's land and roamer icons yours (2026-12-02: `C-Gear-Map-bkg.png`, `roamers.png`; the map and the land moved 4 pixels left 2026-12-03), the Map's marks with your visited fills (2026-12-03, `map_marks.png`), and the Map with its route lines in index 12 and its own vignette (2026-12-03 18:49, `C-Gear-Map.png`, `C-Gear-Map-vignette.png`); the grid, the Map's background (`map_bg.png`) and the Map's Fly icon (`map_buttons.png`) are still placeholders. Replace the PNGs, keeping their
+`party_slot.png`); `loading.png` is your `C-Gear-Loading.png`, the marks your `dexnav_marks.png` and `pocket_marks.png` (the latter cut to 120×32); the Map's land and roamer icons yours (2026-12-02: `C-Gear-Map-bkg.png`, `roamers.png`; the map and the land moved 4 pixels left 2026-12-03), the Map's marks with your visited fills (2026-12-03) and minor places' marker (2026-12-04, `map_marks.png`), and the Map with its route lines in index 12 and its own vignette (2026-12-03 18:49, `C-Gear-Map.png`, `C-Gear-Map-vignette.png`), the Map's Fly icon (2026-12-04, `Fly.png`); the grid and the Map's background (`map_bg.png`) are still placeholders. Replace the PNGs, keeping their
 sizes, and build. The editor's **Graphics & Palettes →
 Sprite sheets** lists every file ("C-Gear: ..."), checks a replacement against the rules below and writes it here;
 `tools/paperwhite2/cgear_pages.py tiles` prints every file's tiles and palettes against its limits, and the build stops
@@ -27,8 +27,8 @@ with a message naming the problem (and where) when one breaks them.
 | `map_vignette.png` | 256×192 | Map's vignette (yours: the dark sides and corners), under `map_art.png`, **blended at 8/8 over the bottom layer** (cells the art covers are left out) | 140* | 4 |
 | `map_land.png` | 256×192 | Map's land and sea, **mixed by the build over `map_bg.png`** (14/16 + 4/16) into the page's still bottom layer (below) | 144* (the bottom layer) | 4, mixed into 1 of 12 colours |
 | `map_bg.png` | 256×192 | Map's background, the scanlines, under the land in the bottom layer (below) | (the bottom layer's) | 1 |
-| `map_marks.png` | 128×48 | Map's sprites: the player marker, the visited fills; the old Fly button's places and rows 24-47 unused (below) | sprites | 1 |
-| `map_buttons.png` | 48×16 (or 32) | the Map's round buttons' 16×16 icons, in Home's buttons' palette: the Fly button's, and the Local and Regional icons of the toggle (reserved) (below) | sprites | the buttons' row |
+| `map_marks.png` | 128×48 | Map's sprites: the player marker, the visited fills, the minor places' marker; the old Fly button's places and rows 24-47 unused (below) | sprites | 1 |
+| `map_buttons.png` | 16×16 | the Map's round Fly button's icon, in Home's buttons' palette (below) | sprites | the buttons' row |
 | `map_roamers.png` | 24×8 | Map's roamer icons: an 8×8 cell for each trio (birds, beasts, forces of nature), the roamers' colours in the palette (below); 48×16, a cell a roamer (144×16, 72×8...) and the 64×32 `roamers.png` still taken | sprites | 8 entries |
 | `map_anchors.json` | | where each town map place is on your map (below; the editor's **Map anchors** moves them) | | |
 | `map_routes.json` | | cells added to or taken from a route's by hand, when the build's split of the lines isn't right, and connectors by hand (below) | | |
@@ -325,8 +325,8 @@ cells: `{"connectors": [{"cells": [[20, 4], [20, 5]], "ends": ["ZONE_POKEMON_LEA
     Home button while it is held), the roamers' icons hide and the visited places' fills **pulse** (towards the
     theme's highlight, 13, and back, about once a second); touching a pulsing place flies there with the game's Fly
     (the town map's landing place), and the C-Gear is back on Map after it lands. Touching the button again ends the
-    fly mode. A second round button, at Home's Follower's place **(15, 96)**, is kept for a Local/Regional toggle: its
-    icon is packed, but it doesn't show until a Local mode is built.
+    fly mode. The minor places' markers (18) stay as they are in the fly mode, still, and touching one does nothing:
+    they aren't places to fly to.
 15. A **visited fill** over each place you can fly to once you've been there (the towns and cities in big circles,
     the PWT, Pokéstar Studios, Join Avenue, Victory Road and the Unity Tower in small ones): 16×16 centred on a big
     circle (its pixel (7, 7) on the anchor), 8×8 on a small one ((3, 3)). Every circle of the art is in its unvisited
@@ -336,9 +336,16 @@ cells: `{"connectors": [{"cells": [[20, 4], [20, 5]], "ends": ["ZONE_POKEMON_LEA
     gates the place the town map shows (the building's town). It bobs as the town map's does.
 17. A **roamer's icon**, its cell of `map_roamers.png` (16×16 or 8×8), the cell's middle ((7, 7) or (3, 3)) on its
     route's anchor: only roaming roamers (released; not caught, not knocked out); two never share a route.
+18. A **minor place's marker** (2026-12-04) on each other place you've been in: the dots that are neither towns, fly
+    places nor routes (the caves, forests, towers, Anville Town, the Entralink, the P2 Laboratory..., and N's Castle,
+    the Plasma Frigate and the Abyssal Ruins once the town map shows them: 30), 8×8, its pixel (3, 3) on the anchor.
+    None of them has an arrival flag, so the save's visited places say whether you've been there (the same record the
+    connectors read; existing saves start with none, so a place shows its marker once you next enter it). It's drawn
+    in the marks' own colours: it doesn't pulse in the fly mode and stays shown there (the roamers hide).
 
 The page is read again every half second: the marker follows a zone change, the icons a roamer's move. (A Local mode,
-the area round the player, may come later.)
+the area round the player, was planned and dropped on 2026-12-04: not useful enough, and it would make small areas
+trivial.)
 
 **`map_marks.png`** (128×48, one palette, **13-15 the theme's**: the bezel's colours, as in the art; 0 clear), each
 sprite at its place in the sheet (`templates/map_marks_layout.png`):
@@ -350,27 +357,28 @@ sprite at its place in the sheet (`templates/map_marks_layout.png`):
 | Player marker | (64, 0) | 16×24 | its pixel (7, 23) on the anchor |
 | Visited fill, big circle | (80, 0) | 16×16 | its pixel (7, 7) on the anchor (the big circles are 11 across) |
 | Visited fill, small circle | (96, 0) | 8×8 | its pixel (3, 3) on the anchor (the small circles are 5 across) |
-| *Unused (reserved):* rows 24-47 | (0, 24), (32, 24) | 32×24 each | your first Local/Regional toggle; not read |
+| Minor place's marker | (96, 8) | 8×8 | its pixel (3, 3) on the anchor (the minor places' dots are 5 across) |
+| *Unused:* rows 24-47 | (0, 24) | 128×24 | (your drawings of the dropped Local/Regional toggle are still there; not read) |
 
 x 104-127 of the first rows and all of rows 24-47 are unused, as are the old Fly button's two places (the layout's boxes
-1, 2, 6 and 7): draw there freely, the game doesn't read them. A sheet 128×24 (the first layout) is still taken; the
+1, 2 and 7): draw there freely, the game doesn't read them. A sheet 128×24 (the first layout) is still taken; the
 editor's import makes it 48 high. The fills are yours (2026-12-03: a white ring round the theme's highlight); the
 marker is the town map's, recoloured: its body 13, its shading 14 and 15, its outline 2, its shine 1. A fill pulses in
 the fly mode by its colours mixing towards 13 and back, so the parts of a fill drawn in 13 itself (the middle of yours)
-don't seem to pulse: its ring does. Save the sheet as an **indexed** PNG for the editor (yours of 2026-12-03 came as
-RGBA, `map_marks_guide.png`, and was converted to the marks' palette, every colour matching).
+don't seem to pulse: its ring does. The minor places' marker is yours (2026-12-04, a lighter take on the small fill:
+index 8's outline round index 6), drawn in the marks' palette as it is, never pulsing. Save the sheet as an
+**indexed** PNG for the editor (yours of 2026-12-03 and 2026-12-04 came as RGBA, `map_marks_guide.png`, and were
+converted to the marks' palette, every colour matching).
 
-**`map_buttons.png`** (48×16, in Home's buttons' palette row 0, `res/graphics/c_gear/14.pal`; 0 clear;
-`templates/map_buttons_layout.png`): the Map's round buttons' 16×16 icons, the **Fly button's at (0, 0)**, the
-**Local/Regional button's Local icon at (16, 0)** and its **Regional icon at (32, 0)** (both reserved: the toggle
-isn't shown yet, and only Fly and Local are packed). A sheet 32 wide (the first layout) is still taken, with no
-Regional icon. The build puts each on Home's button circle (the icon at the circle's (8, 8)) in the buttons' colours,
+**`map_buttons.png`** (16×16, in Home's buttons' palette row 0, `res/graphics/c_gear/14.pal`; 0 clear;
+`templates/map_buttons_layout.png`): the Map's round **Fly button's icon**. (Until 2026-12-04 it was 48×16 with a
+Local/Regional toggle's Local and Regional icons beside it; the toggle was dropped, and those icons with it: your own
+`Local.png` and `Region.png` are untouched.) The build puts it on Home's button circle (the icon at the circle's (8, 8)) in the buttons' colours,
 normal and pressed, for the boy (14.pal rows 0 and 1) and the girl (15.pal), as Home's side buttons are; an icon colour
 in 13-15 is moved to a free entry, since the page fills 13-15 of every sprite palette with the theme. Import an icon in
-the editor (**Side buttons → Map's Fly / Local / Regional button**, files named `Fly.png`, `Local.png`, `Region.png`
-or `C-Gear-Map-fly.png`...): its colours are matched to the buttons' row as Home's icons are. Your `Fly.png`, `Local.png`
-and `Region.png` of 2026-12-04 are installed (their colours were the row's own, none approximated); to change one,
-import the new file the same way.
+the editor (**Side buttons → Map's Fly button**, files named `Fly.png` or `C-Gear-Map-fly.png`...): its colours are
+matched to the buttons' row as Home's icons are. Your `Fly.png` of 2026-12-04 is installed (its colours were the row's
+own, none approximated); to change it, import the new file the same way.
 
 **`map_roamers.png`** (2026-12-04): **one cell for each trio**, left to right the **birds'** (Articuno, Zapdos,
 Moltres), the **beasts'** (Raikou, Entei, Suicune) and the **forces of nature's** (Tornadus, Thundurus, Landorus), each
@@ -521,8 +529,8 @@ left), or move them in the editor's Map anchors.
 page (or **Import PNG…**), and its name chooses the target (`C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket`, `-Map`,
 `-Map-bkg` (the land), `-Map-bg` (the background, or `map_bg.png`), `-Map-vignette` (or `map_vignette.png`), `-Loading`,
 `dexnav_marks.png`, `pocket_marks.png`, `map_marks.png`, `roamers.png`, `grid.png`; the buttons `TrainerID.png`, `Follower.png`,
-`Settings.png`, and names with edit, wallpaper or help, save or power; the Map's `C-Gear-Map-fly.png` or `fly.png`, and
-`map-toggle.png`), which you can change. It does the steps by hand
+`Settings.png`, and names with edit, wallpaper or help, save or power; the Map's `C-Gear-Map-fly.png` or `fly.png`),
+which you can change. It does the steps by hand
 before: **Party**'s working file has the slot's hexagon at x 24-127, y 32-71, which becomes `party_slot.png` and is
 cleared from `party_art.png`; a **`pocket_marks.png` 160 wide** is cut to its left 120 (it says what it left out); a
 **button's icon** has its colours matched to the buttons' row. Then it runs the build's checks (above: the palettes'

@@ -87,9 +87,10 @@ TARGETS = [
     ("grid", "Pages' grid", "piece", [(256, 256)], ["grid.png"], ["grid"],
      "The scrolling background of DexNav, Party, Pocket and Map; it must repeat with a period that divides 256."),
     ("map_marks", "Map marks", "piece", [(128, 48), (128, 24)], ["map_marks.png"], ["map_marks", "map-marks"],
-     "The Map page's sprites: the player marker and the visited fills; the old Fly button's places (0, 0) and "
-     "(32, 0) and rows 24-47 are unused (the buttons are round side buttons, map_buttons.png). A sheet 24 high is made "
-     "48 with those rows empty."),
+     "The Map page's sprites: the player marker, the visited fills (big at 80, 0; small at 96, 0) and the minor "
+     "places' visited marker (8 by 8 at 96, 8); the old Fly button's places (0, 0) and (32, 0), x 104-127 and rows "
+     "24-47 are unused (the Fly button is a round side button, map_buttons.png). A sheet 24 high is made 48 with "
+     "those rows empty."),
     ("map_roamers", "Map roamers", "piece", [(24, 8), (48, 16), (144, 16), (128, 16), (72, 8), (64, 8), (64, 32)],
      ["map_roamers.png"],
      ["roamers", "map_roamers", "map-roamers"],
@@ -109,18 +110,10 @@ MAP_MARKS_HEIGHT = 48
 # src/paperwhite2/ov082/paperwhite2_cgear_pages.c): 8 sixteenths of each; the bottom layer's own mix of the land over
 # the background is the build's (cgear_pages.py's MAP_LAND_MIX)
 MAP_VIGNETTE_BLEND = (8, 8)
-# The Map page's round buttons (cgear_pages.py's MAP_BUTTONS): their icons in map_buttons.png, each target's place there
+# The Map page's round button (cgear_pages.py's MAP_BUTTONS): its icon in map_buttons.png, the target's place there
 MAP_BUTTON_TARGETS = [
     ("map_button_fly", "Map's Fly button", "fly", ["c-gear-map-fly", "map-fly", "fly"],
      "the Map page's round Fly button, left, top (19, 70), Home's Trainer Card's place; pressed in the fly mode"),
-    ("map_button_toggle", "Map's Local button (reserved)", "toggle",
-     ["c-gear-map-toggle", "map-toggle", "toggle", "local"],
-     "the Map page's round Local/Regional button's Local icon, left, middle (15, 96), Home's Follower's place: not "
-     "shown yet (no Local mode)"),
-    ("map_button_region", "Map's Regional button (reserved)", "region",
-     ["c-gear-map-region", "map-region", "region", "regional"],
-     "the Map page's round Local/Regional button's Regional icon, its other state: not shown or packed yet (no Local "
-     "mode)"),
 ]
 MAP_BUTTONS_PATH = f"{ART_PATH}/{cgear_pages.MAP_BUTTONS}"
 BUTTON_TARGETS = [(f"button_{name}", title, place) for name, title, place, _, _ in cgear_sprites.BUTTONS]

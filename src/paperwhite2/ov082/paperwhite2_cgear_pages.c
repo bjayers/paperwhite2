@@ -68,8 +68,14 @@
 #define MAP_VIGNETTE_EVB 8
 
 #define SCREEN_SIZE 0x800
-// The Map page's: the status icons, the Fly button, the player marker, 8 roamers and the fills of 25 places
+#ifdef CGEAR_PAGES_MAP
+// The Map page's, at most: the 3 status icons, the Fly button, the player marker, 8 roamers, 28 places' fills and 32
+// minor places' markers (paperwhite2_cgear_map.c's FILLS_MAX and MINORS_MAX; 68 in White 2: 25 fills, 30 markers)
+#define ACTOR_MAX 73
+#else
+// DexNav's, Party's and Pocket's (the Map page's needed 38 before its minor places' markers)
 #define ACTOR_MAX 40
+#endif
 
 struct CGearPages {
     FieldSubscreen *subscreen;
