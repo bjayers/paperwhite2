@@ -63,7 +63,7 @@ static const u8 sThemeIndices[CGEAR_THEME_COUNT] = { 1, 2, 8 };
 // that as BG tiles no cell has two icons (113 and 146 put the second's last column in the third's cell, in its palette
 // row). Paper White 2: the user's spacing of 2026-12-01, the season a pixel left of 80 and the weather a pixel right of
 // 144: the first's left column and the third's right one each have a cell of their own (columns 9 and 22)
-#define STATUS_ICON_COUNT 3
+#define STATUS_ICON_COUNT CGEAR_STATUS_ICON_COUNT
 static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 79, 112, 145 };
 #define STATUS_ICON_Y 4
 // The icons' canvas on the bezel's BG, columns 9 to 22 of the bar (CGEAR_BARS_ICON_CHARS)
@@ -145,8 +145,14 @@ struct CGearBars {
 };
 
 struct CGearSwap {
-    CGearArtPiece *loading;
-    CGearArtPiece *art;
+    // The loading screen's and the next art's tiles from the clear tile 0, and how many with it: all the VBlank sends
+    // of the two pieces (their tiles but the clear one)
+    u8 *loadingTiles;
+    u8 *artTiles;
+    u16 loadingTileCount;
+    u16 artTileCount;
+    u8 loadingPalettes;
+    u8 artPalettes;
     u32 artFirstChar;
     u16 artColours[CGEAR_ART_PALETTES_MAX * 16];
     u16 loadingColours[CGEAR_LOADING_PALETTES_MAX * 16];
@@ -191,15 +197,24 @@ void CGearScreens_Hold(BOOL held) {
 
 // ------------------------------------------------------------------------------------------------ The art
 
-CGearArtPiece *CGearArt_Read(ArcTool *arc, u32 piece, HeapID heapId) {
+// A piece's last size bytes (its last tiles), or the whole piece for 0, flushed from the cache for a DMA
+static void *CGearArt_ReadEnd(ArcTool *arc, u32 piece, u32 size, HeapID heapId) {
     u32 offsets[CGEAR_ART_COUNT + 1];
-    CGearArtPiece *data;
+    void *data;
 
     GFL_ArcToolReadRange(arc, CGEAR_ART_MEMBER, ART_HEADER_SIZE, sizeof(u32) * CGEAR_ART_COUNT, offsets);
     offsets[CGEAR_ART_COUNT] = GFL_ArcToolGetDataLength(arc, CGEAR_ART_MEMBER);
-    data = GFL_HeapAllocate(heapId, offsets[piece + 1] - offsets[piece], FALSE, "paperwhite2_cgear_bars.c", __LINE__);
-    GFL_ArcToolReadRange(arc, CGEAR_ART_MEMBER, offsets[piece], offsets[piece + 1] - offsets[piece], data);
+    if (size == 0) {
+        size = offsets[piece + 1] - offsets[piece];
+    }
+    data = GFL_HeapAllocate(heapId, size, FALSE, "paperwhite2_cgear_bars.c", __LINE__);
+    GFL_ArcToolReadRange(arc, CGEAR_ART_MEMBER, offsets[piece + 1] - size, size, data);
+    DC_FlushRange(data, size);
     return data;
+}
+
+CGearArtPiece *CGearArt_Read(ArcTool *arc, u32 piece, HeapID heapId) {
+    return CGearArt_ReadEnd(arc, piece, 0, heapId);
 }
 
 const u16 *CGearArt_GetMap(const CGearArtPiece *piece) {
@@ -212,11 +227,6 @@ static const u8 *CGearArt_GetTiles(const CGearArtPiece *piece) {
         (PIECE_HEADER_SIZE + piece->paletteCount * CGEAR_PALETTE_SIZE + piece->width * piece->height * 2 + 3) & ~3;
 
     return (const u8 *)piece + offset;
-}
-
-// A piece's size in bytes
-static u32 CGearArt_GetSize(const CGearArtPiece *piece) {
-    return CGearArt_GetTiles(piece) - (const u8 *)piece + piece->tileCount * CGEAR_TILE_SIZE;
 }
 
 void CGearArt_LoadTiles(const CGearArtPiece *piece, u8 bg, u32 firstChar) {
@@ -689,17 +699,17 @@ static void CGearSwap_VBlank(TCB *tcb, void *data) {
     if (swap->shown) {
         return;
     }
-    if (swap->loading->tileCount > 1) {
-        GXS_LoadBG0Char(CGearArt_GetTiles(swap->loading) + CGEAR_TILE_SIZE, CGEAR_LOADING_FIRST_CHAR * CGEAR_TILE_SIZE,
-                        (swap->loading->tileCount - 1) * CGEAR_TILE_SIZE);
+    if (swap->loadingTileCount > 1) {
+        GXS_LoadBG0Char(swap->loadingTiles + CGEAR_TILE_SIZE, CGEAR_LOADING_FIRST_CHAR * CGEAR_TILE_SIZE,
+                        (swap->loadingTileCount - 1) * CGEAR_TILE_SIZE);
     }
-    if (swap->art->tileCount > 1) {
-        GXS_LoadBG0Char(CGearArt_GetTiles(swap->art) + CGEAR_TILE_SIZE, swap->artFirstChar * CGEAR_TILE_SIZE,
-                        (swap->art->tileCount - 1) * CGEAR_TILE_SIZE);
+    if (swap->artTileCount > 1) {
+        GXS_LoadBG0Char(swap->artTiles + CGEAR_TILE_SIZE, swap->artFirstChar * CGEAR_TILE_SIZE,
+                        (swap->artTileCount - 1) * CGEAR_TILE_SIZE);
     }
-    GXS_LoadBGPltt(swap->artColours, CGEAR_ROW_ART * CGEAR_PALETTE_SIZE, swap->art->paletteCount * CGEAR_PALETTE_SIZE);
+    GXS_LoadBGPltt(swap->artColours, CGEAR_ROW_ART * CGEAR_PALETTE_SIZE, swap->artPalettes * CGEAR_PALETTE_SIZE);
     GXS_LoadBGPltt(swap->loadingColours, CGEAR_ROW_LOADING * CGEAR_PALETTE_SIZE,
-                   swap->loading->paletteCount * CGEAR_PALETTE_SIZE);
+                   swap->loadingPalettes * CGEAR_PALETTE_SIZE);
     CGearSwap_LoadCanvas(&swap->time);
     CGearSwap_LoadCanvas(&swap->date);
     CGearSwap_LoadCanvas(&swap->icons);
@@ -716,7 +726,9 @@ static void CGearSwap_VBlank(TCB *tcb, void *data) {
 
 CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours, CGearBars *bars, HeapID heapId) {
     CGearSwap *swap = GFL_HeapAllocate(heapId, sizeof(CGearSwap), TRUE, "paperwhite2_cgear_bars.c", __LINE__);
+    u32 artPiece = CGearArt_GetPagePiece(nextPage);
     u16 theme[CGEAR_THEME_COUNT];
+    CGearArtPiece *piece;
     const u16 *map;
     u16 *screen;
     u16 *artScreen;
@@ -725,31 +737,41 @@ CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours,
     RTCDate date;
     RTCTime time;
 
-    swap->loading = CGearArt_Read(arc, CGEAR_ART_LOADING, heapId);
-    swap->art = CGearArt_Read(arc, CGearArt_GetPagePiece(nextPage), heapId);
+    // Paper White 2: the two pieces are read whole one at a time, at the heap's tail, and freed once their colours and
+    // maps are used: only their tiles stay for the VBlank, read again at the end. Both kept whole, with the page left
+    // still up, they took the touch screen's heap down to 3.1 KB free from Home to Map (design/cgear.md, "The page
+    // changes' heap")
     swap->artFirstChar = nextPage == CGEAR_PAGE_HOME ? CGEAR_HOME_ART_FIRST_CHAR : CGEAR_PAGE_ART_FIRST_CHAR;
     CGearTheme_Read(bezelColours, theme);
-    CGearArt_GetColours(swap->art, swap->artColours, theme);
-    CGearArt_GetColours(swap->loading, swap->loadingColours, theme);
 
     // The bezel's BG: the bezel, and the loading screen in every cell the bezel leaves clear. The art's BG: the next
     // page's art, and the loading screen in the bezel's cells, under the bezel, so that it shows through the bezel's
     // clear pixels there too and nothing of the art does where the loading screen has a cell
     CGearArt_BufferBezel(arc, heapId);
+    piece = CGearArt_Read(arc, artPiece, HEAPID_TAIL(heapId));
+    swap->artTileCount = piece->tileCount;
+    swap->artPalettes = piece->paletteCount;
+    CGearArt_GetColours(piece, swap->artColours, theme);
     GFL_BGSysFillScrArea(CGEAR_BG_ART, 0, 0, 0, 32, 32, 0);
-    CGearArt_Put(swap->art, CGEAR_BG_ART, swap->artFirstChar, CGEAR_ROW_ART, 0, 0, 0, 0, swap->art->width,
-                 swap->art->height);
+    CGearArt_Put(piece, CGEAR_BG_ART, swap->artFirstChar, CGEAR_ROW_ART, 0, 0, 0, 0, piece->width, piece->height);
     // The status bar's time and date drawn into the next page's art as the page draws them, in the change's
-    // characters, which the next page draws the same (or Home leaves alone until it shows), so that they stay
-    CGearBars_InitClock(&swap->time, &swap->date, swap->art, CGEAR_SWAP_CLOCK_FIRST_CHAR, heapId);
+    // characters, which the next page draws the same (or Home leaves alone until it shows), so that they stay. Printed
+    // here once: the canvases don't read the art again
+    CGearBars_InitClock(&swap->time, &swap->date, piece, CGEAR_SWAP_CLOCK_FIRST_CHAR, heapId);
     RTC_GetCachedDateTime(&date, &time);
     CGearBars_PrintClock(bars, &swap->time, &swap->date, &date, &time);
     CGearCanvas_PutCells(&swap->time);
     CGearCanvas_PutCells(&swap->date);
+    GFL_HeapFree(piece);
+
+    piece = CGearArt_Read(arc, CGEAR_ART_LOADING, HEAPID_TAIL(heapId));
+    swap->loadingTileCount = piece->tileCount;
+    swap->loadingPalettes = piece->paletteCount;
+    CGearArt_GetColours(piece, swap->loadingColours, theme);
     screen = GFL_BGSysIsScrHeapExists(CGEAR_BG_BEZEL);
     artScreen = GFL_BGSysIsScrHeapExists(CGEAR_BG_ART);
-    map = CGearArt_GetMap(swap->loading);
-    for (i = 0; i < swap->loading->width * swap->loading->height; i++) {
+    map = CGearArt_GetMap(piece);
+    for (i = 0; i < piece->width * piece->height; i++) {
         if ((map[i] & SCREEN_TILE) == 0) {
             continue;
         }
@@ -761,6 +783,8 @@ CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours,
             artScreen[i] = entry;
         }
     }
+    GFL_HeapFree(piece);
+
     // The status icons the page left shows, as the DexNav draws them, over the loading screen
     CGearBars_InitIcons(&swap->icons, CGEAR_SWAP_ICONS_FIRST_CHAR, heapId);
     CGearBars_DrawIcons(bars, &swap->icons);
@@ -770,8 +794,9 @@ CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours,
     DC_FlushRange(GFL_BitmapGetPixelData(swap->date.bitmap), DATE_CANVAS_WIDTH * CLOCK_CANVAS_HEIGHT * CGEAR_TILE_SIZE);
     DC_FlushRange(GFL_BitmapGetPixelData(swap->icons.bitmap), ICON_CANVAS_WIDTH * CGEAR_BAR_HEIGHT * CGEAR_TILE_SIZE);
 
-    DC_FlushRange(swap->loading, CGearArt_GetSize(swap->loading));
-    DC_FlushRange(swap->art, CGearArt_GetSize(swap->art));
+    // A piece's tiles are its end
+    swap->loadingTiles = CGearArt_ReadEnd(arc, CGEAR_ART_LOADING, swap->loadingTileCount * CGEAR_TILE_SIZE, heapId);
+    swap->artTiles = CGearArt_ReadEnd(arc, artPiece, swap->artTileCount * CGEAR_TILE_SIZE, heapId);
     DC_FlushRange(swap->artColours,
                   sizeof(swap->artColours) + sizeof(swap->loadingColours) + sizeof(swap->iconColours));
     swap->tcb = GFL_VBlankTCBAdd(CGearSwap_VBlank, swap, 0);
@@ -787,7 +812,7 @@ void CGearSwap_Free(CGearSwap *swap) {
     CGearCanvas_Free(&swap->icons);
     CGearCanvas_Free(&swap->date);
     CGearCanvas_Free(&swap->time);
-    GFL_HeapFree(swap->art);
-    GFL_HeapFree(swap->loading);
+    GFL_HeapFree(swap->artTiles);
+    GFL_HeapFree(swap->loadingTiles);
     GFL_HeapFree(swap);
 }

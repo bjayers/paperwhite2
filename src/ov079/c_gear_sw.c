@@ -2492,7 +2492,14 @@ static void CGearSw_InitGraphics(CGearSw *work, BOOL startup) {
     for (i = 0; i < PANEL_COUNT + 1; i++) {
         work->panels[i] = CGearSettings_GetPanel(work->settings, (u8)i);
     }
+#ifdef PAPERWHITE2
+    // Paper White 2: room for the actors Home makes (its own, the touch effects and the status icons: 39), not 84 (228
+    // bytes each), so that a page change from Home, which reads the next page's art while Home is still up, keeps
+    // the touch screen's heap clear of its end (design/cgear.md, "The page changes' heap")
+    work->unit = ClActUnit_Create(ACTOR_COUNT + TOUCH_EFFECT_COUNT + CGEAR_STATUS_ICON_COUNT, 0, work->heapId);
+#else
     work->unit = ClActUnit_Create(84, 0, work->heapId);
+#endif
     work->renderer = ClActRenderer_Create(&sSurfaceSetup, 1, work->heapId);
     ClActUnit_SetRenderer(work->unit, work->renderer);
     ClActUnit_SetVisibleAnimOnly(work->unit, TRUE);

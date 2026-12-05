@@ -2,6 +2,27 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-04 (night): C-Gear page changes' heap: the low point from Home to Map fixed (ROM session helper)
+
+The last helper saw `HEAPID_FIELD_MENU` at 2,768 bytes free from Home to Map. Measured again in py-desmume (booted
+fresh, a copy of the save, the eight roamers out, 48 items in the Free Space, with and without a background picture)
+with exec hooks on the expanded heap's alloc, free and resize, the free bytes and largest block before every
+operation, in all **20 directions**: the true low was **3,168 free, largest block 2,596** (the 2,768 was a sample taken
+mid-allocation), and the bezel's screen read (2,112 bytes) had **956 bytes to spare**. Proved cause from the log: the
+swap held the loading screen's whole piece (4,228) and Map's whole art (10,052) while Home, whose actor unit is the
+original's 84 actors (19,196 bytes; Home makes 39), was still up; DexNav to Map 6,232, Home to Pocket 7,776, and to
+Home with a picture 7,308 (the picture's buffer at Home's creation).
+
+**Fix:** `CGearSwap_Create` reads each piece whole at the heap's tail, one at a time, uses its colours and map and
+frees it, then reads only the two pieces' tiles back for the VBlank (`CGearArt_ReadEnd`); Home's unit is
+`ACTOR_COUNT + TOUCH_EFFECT_COUNT + CGEAR_STATUS_ICON_COUNT` = 39 (`c_gear_sw.c`, #ifdef; 35 in use at most in a
+stress run). After: the least free in any change **9,432** (DexNav to Map), every allocation leaves **≥ 8,092** in its
+largest block; Home at rest 27,340 free (17,080). The table: design/cgear.md, "The page changes' heap". The loading
+screen pixel for pixel the same in all 40 runs (clock digits masked), the bezel 0 pixels on every frame; the tiles'
+second read costs 133-190 scanlines in the touch's frame. No debug-menu allocation in this heap. Overlays 79, 82, 84,
+85 +0x40 each; **arena 0x3ac0 → 0x3a80** (overlay 79 is the slot's top). A bigger `HEAPID_FIELD_MENU` was not taken:
+it comes out of `HEAPID_FIELDMAP` on every map. Build clean, `verify_dsi_rom` ok.
+
 ## 2026-12-04 (evening): C-Gear Map: minor places' markers; the Local mode dropped (ROM session helper)
 
 **Minor places' markers** (plugins.md, C-Gear, "Map"; design/cgear.md; README): the user's new marker, found in

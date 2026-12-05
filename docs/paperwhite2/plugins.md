@@ -1953,6 +1953,18 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     the register), and toggling planes from it turned every BG off on the first try. A DMA can't read the stack
     (DTCM): colours sent with `GFL_BGSysUploadStdPalette` must be in main RAM (the grid's and the marks' are sent from
     their pieces; from a stack array they arrived as zeros).
+  - **Changing pages' heap (2026-12-04, fix):** the swap is made while the page left is whole, so it sets the change's
+    lowest point in `HEAPID_FIELD_MENU`. It kept the loading screen's and the next art's whole pieces until the
+    VBlank: from Home to Map 3,168 bytes were left free, the largest block 2,596, and the bezel's screen read had 956
+    bytes to spare (Map's art is 10 KB; Home held a unit of 84 actors, 19 KB, for the 39 it makes). Now
+    `CGearSwap_Create` reads each piece whole at the heap's tail, one at a time, takes its colours and map, frees it,
+    and keeps only the two pieces' tiles, read back at the end (`CGearArt_ReadEnd`, a piece's last bytes), and Home's
+    unit is `ACTOR_COUNT + TOUCH_EFFECT_COUNT + CGEAR_STATUS_ICON_COUNT` (39; `c_gear_sw.c`, 10 KB less). In all 20
+    directions, with and without a background picture, the least free is 9,432 (DexNav to Map; 9,572 to DexNav, its
+    own load) and every allocation leaves at least 8,092 bytes in its largest block; the loading frame is pixel for
+    pixel the same and the bezel never changes (py-desmume; the table and the proof in design/cgear.md, "The page
+    changes' heap"). The tiles' second read costs about half a frame in the touch's frame. Overlays 79, 82, 84 and 85
+    +0x40 each; overlay 79 is the slot's top, so the arena 0x3ac0 → 0x3a80.
   - **The bars' code** (`paperwhite2_cgear_bars.c`): the art, canvases of BG tiles drawn in RAM (text and icons at any
     pixel, over the art's cells or clear), the clock, the date, the status icons and the tabs' touch areas. Home's copy
     is the same file compiled into overlay 79 (`src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c`) under the names
@@ -2239,7 +2251,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
         0x02224840, under the slot's top, overlay 79's end 0x02226100); the arena unchanged (0x3ac0).
         `HEAPID_FIELD_MENU` (a ClActor is 0xe4 bytes, 33 more): 22,368 bytes free on Map, 17,676 at the least while
         it loads; the change's lowest point, 2,768 (3,224 the second time), is while Home and the loading screen are
-        both up, before the Map's host is made, so not the markers'.
+        both up, before the Map's host is made, so not the markers'. (Measured again on 2026-12-04, "Changing pages'
+        heap" above: 3,168, the 2,768 a sample taken inside the heap's code; 16,628 since.)
       - **The Local mode is dropped** (the user's decision: not useful enough, it would make small areas trivial):
         `MAP_FRAME_TOGGLE_BUTTON`, the toggle's place, the page's `MAP_MODE_*` and `mode` field are gone;
         `map_buttons.png` is the Fly icon alone (16×16; the user keeps `Local.png` and `Region.png`), the editor's

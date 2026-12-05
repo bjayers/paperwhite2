@@ -683,6 +683,76 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   paging was seen only with entries forced in RAM (no area with more than 18 by one method was found in the save's
   season).
 
+### The page changes' heap (2026-12-04)
+
+`HEAPID_FIELD_MENU` (0xf000, a child of `HEAPID_USER` beside the field's own heap) holds the touch screen. During a
+page change the page left is still whole while `CGearSwap_Create` reads what the loading frame needs, so the change's
+lowest point is the page left plus the swap. Measured in py-desmume (booted fresh, a copy of the save, the user's art,
+the eight roamers out, 48 items in the Free Space) with exec hooks on `NNS_FndAllocFromExpHeapEx`,
+`NNS_FndFreeToExpHeap` and `NNS_FndResizeForMBlockExpHeap`: the heap's free bytes and largest free block before every
+allocation and free on it, with the caller from `GFL_HeapAllocate`'s file and line, in all 20 directions, with no
+background picture and with one (`e16/measure.py`, `table.py`; samples at a frame's end are left out, since a frame
+can end inside the heap's code with its lists half changed: an earlier "2,768 bytes" was one).
+
+- **The cause, proved from the log:** from Home to Map the swap held the loading screen's whole piece (4,228 bytes)
+  and Map's whole art (10,052: 264 tiles and a 1,536-byte map) while Home was up, and Home holds a 19,196-byte actor
+  unit (`ClActUnit_Create(84, ...)`, the original's: 84 actors of 228 bytes, of which Home makes 39 at most). The log:
+  Home frees its art (3,524) at 17,080 free; the swap 440; the loading screen 4,228; Map's art 10,052 (15,904 → 5,836
+  free); the bezel's screen read at the tail, 2,112 bytes into a largest block of 3,068 (956 to spare); then the
+  clock's and icons' canvases: 3,168 free, the largest block 2,596. The same shape from DexNav to Map (6,232) and
+  from Home to Pocket (7,776). Changing to Home with a picture, the low point (7,308) is Home's creation with the
+  picture's 9,756-byte buffer until its VBlank, and Home's unit again.
+- **The fix:** the swap reads each piece whole at the heap's tail, one at a time, uses its colours and map (the art's
+  put on the art's BG and the clock printed over it, the loading screen's cells), frees it, and at the end reads only
+  the two pieces' tiles back (`CGearArt_ReadEnd`, a piece's last bytes); the loading frame is the same (it sent only
+  the tiles). Home's unit is 39 actors (`ACTOR_COUNT` + `TOUCH_EFFECT_COUNT` + `CGEAR_STATUS_ICON_COUNT`: its own
+  32, at most 4 touch effects, which reuse their slot, and the 3 status icons; py-desmume: 35 in use after taps, page
+  changes and back), 10.0 KB less on Home always. The swap reads the two pieces' tiles a second time (up to 11 KB
+  more from the card in the touch's frame). Overlays 79 0x43c0 → 0x4400, 82 0x3d60 → 0x3da0, 84 0x3380 → 0x33c0,
+  85 0x2500 → 0x2540; overlay 79 is the slot's top, so the DS arena 0x3ac0 → 0x3a80.
+- **The least free bytes and largest free block in each change** (the same with and without a picture but where
+  marked):
+
+| Change | Before: free; largest | After: free; largest |
+| --- | --- | --- |
+| Home → DexNav | 8,896; 6,260 | 9,572; 9,464 (DexNav's own load) |
+| Home → Party | 9,312; 6,676 | 20,512; 20,512 |
+| Home → Pocket | 7,776; 5,140 | 14,668; 14,668 |
+| Home → Map | **3,168; 2,596** | 16,628; 16,072 |
+| DexNav → Home | 12,768; 12,748 (picture: 7,308; 7,200) | 15,960; 14,604 |
+| DexNav → Party | 12,376; 8,940 | 15,576; 14,220 |
+| DexNav → Pocket | 10,840; 7,404 | 14,040; 12,684 |
+| DexNav → Map | 6,232; 3,868 | 9,432; 8,076 |
+| Party → Home | 15,184; 12,272 (picture: 7,308; 7,200) | 18,384; 17,552 (picture: 17,568; 17,460) |
+| Party → DexNav | 9,572; 9,464 | 9,572; 9,464 |
+| Party → Pocket | 13,264; 10,352 | 14,668; 14,668 |
+| Party → Map | 8,656; 5,744 | 11,856; 11,024 |
+| Pocket → Home | 17,572; 17,464 (picture: 7,308; 7,200) | 21,408; 19,204 (picture: 17,568; 17,460) |
+| Pocket → DexNav | 9,572; 9,464 | 9,572; 9,464 |
+| Pocket → Party | 17,824; 17,396 | 20,512; 19,204 |
+| Pocket → Map | 11,680; 11,252 | 14,880; 12,288 |
+| Map → Home | 17,016; 16,908 (picture: 7,308; 7,200) | 22,368; 18,016 (picture: 17,568; 17,460) |
+| Map → DexNav | 9,572; 9,464 | 9,572; 9,464 |
+| Map → Party | 20,512; 20,132 | 20,512; 18,016 |
+| Map → Pocket | 14,668; 14,668 | 14,668; 14,668 |
+
+- Before, the least room an allocation left in its largest free block was 956 bytes (the bezel's screen, Home to Map)
+  and under 8,000 in 18 of the 40 runs; after, at least 8,092 in every run. The changes to DexNav keep their 9.6 KB
+  (DexNav's own load, after the swap is freed). On the pages at rest: Home 27,340 bytes free (17,080 before), DexNav
+  19,344, Party 22,184, Pocket 23,672, Map 22,368. No debug menu allocation is in this heap (its used blocks listed
+  by file on Home, DexNav and Map).
+- **The loading frame unchanged** (`e16/loadframes.py`, both builds, the 40 runs frame by frame, the frames with only
+  BG0 and BG2 on): the loading screen's picture is pixel for pixel the same before and after in all 40 (the clock's
+  digits masked, the runs' clocks differ), 0 of the bezel's pixels change on any frame, the status bar only in the
+  clock's digits. It shows from a frame earlier to two later than before and for as many frames to two more (the
+  two builds' savestates start a frame apart in places): the tiles' second reads take 133 to 190 scanlines (half a
+  frame to 0.7, Map's the longest) of `CGearSwap_Create`'s 609 to 731 from Home (`e16/swaptime.py`), in the touch's
+  frame, while the page left still shows.
+- **Not taken:** a bigger `HEAPID_FIELD_MENU`: its 0xf000 comes out of the zone's field heap
+  (`GetFieldmapZoneHeapSize` less 0xf000 is `HEAPID_FIELDMAP`), so 8 KB more there is 8 KB less for the field on
+  every map (here 241,768 bytes of `HEAPID_FIELDMAP` free and 110,696 of `HEAPID_USER`, but the tightest maps weren't
+  measured); the arena isn't involved.
+
 ## To decide
 
 - **The buttons:** what each one starts (our apps, scripts, menus), and how many markers there should be.

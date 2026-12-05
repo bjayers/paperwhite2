@@ -370,6 +370,9 @@ typedef struct {
 #define CGEAR_BARS_ICON_CHARS 42
 // The status icons' palette rows (the Area tab's sheet's, tools/paperwhite2/pokedex_area.py)
 #define CGEAR_STATUS_ICON_ROWS 4
+// The status icons (the season, the time of day and the weather): as OBJs (Home, Party, Map), one actor each in the
+// page's unit (setup's unit)
+#define CGEAR_STATUS_ICON_COUNT 3
 
 CGearBars *CGearBars_Create(const CGearBarsSetup *setup, HeapID heapId);
 void CGearBars_Free(CGearBars *bars);
