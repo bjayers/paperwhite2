@@ -2,6 +2,21 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-04 (later): the user's roamer 8×8 shapes, Fly, Local and Regional icons (ROM session helper)
+
+`roamers.png` (64×32, 19:13): the second row's three 8×8 shapes (bird x 0-7, cat 8-15, force 16-23, y 16-23) are the
+roamers' icons now: `ROAMER_ICONS` points the birds at cell 0, the beasts at 1, Tornadus, Thundurus and Landorus at 2;
+`res/paperwhite2/cgear/map_roamers.png` is the 24×8 sheet (the editor's import cuts it from the user's file; the packer
+and `cgear_pages.py check` read the 64×32 file directly when its second row isn't empty, else the old silhouettes).
+`ROAMER_COLOURS` kept. `Fly.png`, `Local.png`, `Region.png` (16×16, already in the buttons' row 0 colours: nothing
+approximated): `map_buttons.png` is 48×16, Fly (0, 0), Local (16, 0), Regional (32, 0) (a 32-wide sheet still taken;
+the Regional icon is reserved, not packed); new editor target `map_button_region` (Local.png and Region.png are
+guessed). Templates regenerated (`map_buttons_layout.png` 48×16; the roamers' layouts have a cell a trio). Build clean,
+no warnings, `verify_dsi_rom` ok, arena 0x3ac0 (data only). py-desmume (booted fresh, a copy of the save, the debug
+menu's Release all, HM02 in RAM): birds, cats and forces on their routes in the roamers' colours; the Fly icon in its
+button, normal and pressed (`screenshots/map_roamers_8x8_user.png`, `map_fly_icon_user.png`,
+`map_fly_icon_user_pressed.png`). Editor: npm test 303 (cgear-art tests updated), typecheck.
+
 ## 2026-12-04: C-Gear Map: its own overlay, connectors, one icon a roamer (ROM session)
 
 **Overlay 85 for Map** (plugins.md, C-Gear, "Map"; design/cgear.md; wireless-shells.md): overlay 84 was full with
@@ -35,7 +50,7 @@ Reversal Mountain's bit only: no connector lit (`map_connectors_one_end.png`); w
 cells, each centred on its anchor (`map_roamers_old_sheet.png`, `map_roamers_8.png`, `map_roamers_16.png`, in
 `c-gear-templates/screenshots/`). Editor: npm test 303, typecheck, vite build.
 
-**Next:** the user's new roamer sheet (either size) into `roamers.png`; whether a connector should share cells with
+**Next:** whether a connector should share cells with
 routes (per-pixel lighting would need its own tiles).
 
 ## 2026-12-03: C-Gear Map: visited routes light up, the user's vignette (ROM session)

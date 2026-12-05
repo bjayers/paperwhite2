@@ -28,8 +28,8 @@ with a message naming the problem (and where) when one breaks them.
 | `map_land.png` | 256×192 | Map's land and sea, **mixed by the build over `map_bg.png`** (14/16 + 4/16) into the page's still bottom layer (below) | 144* (the bottom layer) | 4, mixed into 1 of 12 colours |
 | `map_bg.png` | 256×192 | Map's background, the scanlines, under the land in the bottom layer (below) | (the bottom layer's) | 1 |
 | `map_marks.png` | 128×48 | Map's sprites: the player marker, the visited fills; the old Fly button's places and rows 24-47 unused (below) | sprites | 1 |
-| `map_buttons.png` | 32×16 | the Map's round buttons' 16×16 icons, in Home's buttons' palette: the Fly button's, and the Local/Regional one's (reserved) (below) | sprites | the buttons' row |
-| `map_roamers.png` | 144×16 (or 128) / 72×8 (or 64) | Map's roamer icons: a 16×16 or 8×8 cell for each roamer, the roamers' colours in the palette (below); the old 64×32 sheet still taken | sprites | 8 entries |
+| `map_buttons.png` | 48×16 (or 32) | the Map's round buttons' 16×16 icons, in Home's buttons' palette: the Fly button's, and the Local and Regional icons of the toggle (reserved) (below) | sprites | the buttons' row |
+| `map_roamers.png` | 24×8 | Map's roamer icons: an 8×8 cell for each trio (birds, beasts, forces of nature), the roamers' colours in the palette (below); 48×16, a cell a roamer (144×16, 72×8...) and the 64×32 `roamers.png` still taken | sprites | 8 entries |
 | `map_anchors.json` | | where each town map place is on your map (below; the editor's **Map anchors** moves them) | | |
 | `map_routes.json` | | cells added to or taken from a route's by hand, when the build's split of the lines isn't right, and connectors by hand (below) | | |
 | `game_colours.png` | 8×8 | Only its palette: the game's own colours (below) | 0 | 1 |
@@ -360,28 +360,35 @@ the fly mode by its colours mixing towards 13 and back, so the parts of a fill d
 don't seem to pulse: its ring does. Save the sheet as an **indexed** PNG for the editor (yours of 2026-12-03 came as
 RGBA, `map_marks_guide.png`, and was converted to the marks' palette, every colour matching).
 
-**`map_buttons.png`** (32×16, in Home's buttons' palette row 0, `res/graphics/c_gear/14.pal`; 0 clear;
-`templates/map_buttons_layout.png`): the Map's round buttons' 16×16 icons, the **Fly button's at (0, 0)** and the
-**Local/Regional button's at (16, 0)** (reserved). The build puts each on Home's button circle (the icon at the
-circle's (8, 8)) in the buttons' colours, normal and pressed, for the boy (14.pal rows 0 and 1) and the girl (15.pal),
-as Home's side buttons are; an icon colour in 13-15 is moved to a free entry, since the page fills 13-15 of every
-sprite palette with the theme. Import an icon in the editor (**Side buttons → Map's Fly button**, a file named
-`C-Gear-Map-fly.png` or `fly.png`): its colours are matched to the buttons' row as Home's icons are. The placeholder
-Fly icon is the wing of your old Fly button; the Local/Regional one is a dot.
+**`map_buttons.png`** (48×16, in Home's buttons' palette row 0, `res/graphics/c_gear/14.pal`; 0 clear;
+`templates/map_buttons_layout.png`): the Map's round buttons' 16×16 icons, the **Fly button's at (0, 0)**, the
+**Local/Regional button's Local icon at (16, 0)** and its **Regional icon at (32, 0)** (both reserved: the toggle
+isn't shown yet, and only Fly and Local are packed). A sheet 32 wide (the first layout) is still taken, with no
+Regional icon. The build puts each on Home's button circle (the icon at the circle's (8, 8)) in the buttons' colours,
+normal and pressed, for the boy (14.pal rows 0 and 1) and the girl (15.pal), as Home's side buttons are; an icon colour
+in 13-15 is moved to a free entry, since the page fills 13-15 of every sprite palette with the theme. Import an icon in
+the editor (**Side buttons → Map's Fly / Local / Regional button**, files named `Fly.png`, `Local.png`, `Region.png`
+or `C-Gear-Map-fly.png`...): its colours are matched to the buttons' row as Home's icons are. Your `Fly.png`, `Local.png`
+and `Region.png` of 2026-12-04 are installed (their colours were the row's own, none approximated); to change one,
+import the new file the same way.
 
-**`map_roamers.png`** (2026-12-04): **one cell for each roamer**, left to right **Articuno, Zapdos, Moltres, Raikou,
-Entei, Suicune, Tornadus, Thundurus, Landorus** (Landorus optional: not a roamer yet), each shape drawn in **index 1**
-and centred in its cell. The sheet's height sets the cells' size: **16 high, 16×16 cells** (144 wide with Landorus,
-128 without), **8 high, 8×8 cells** (72 or 64 wide). The game puts each icon's cell middle on its route's anchor (an
-8×8 cell is centred where a 16×16 one is), so smaller art drawn centred in a 16×16 cell works too. The palette's entries
-2-7 are the roamers' colours: **2** Zapdos and Raikou, **3** Moltres and Entei, **4** Articuno and Suicune, **5**
-Tornadus, **6** Thundurus, **7** Landorus. Each roamer shows its cell with index 1 in its colour (the build makes a
-palette for each roamer from yours with its colour in 1). **Every other index is shared**: an outline or shading in 8-15
-looks the same on every roamer. The table of which roamer takes which colour and which cell (its **shape**: several
-roamers may share one cell, e.g. a trio drawn once) is `ROAMER_ICONS` in `tools/paperwhite2/cgear_pages.py`. The check
-warns of pixels in 2-7, which would show that one colour on every roamer. **The old sheet** (64×32, your first
-`roamers.png`: the bird at (0, 0), the beast at (16, 0), the force of nature at (32, 0)) is still taken, each roamer
-showing its trio's silhouette, until the new one arrives. Templates: `map_roamers_layout.png` (16×16 cells) and
+**`map_roamers.png`** (2026-12-04): **one cell for each trio**, left to right the **birds'** (Articuno, Zapdos,
+Moltres), the **beasts'** (Raikou, Entei, Suicune) and the **forces of nature's** (Tornadus, Thundurus, Landorus), each
+shape drawn in **index 1** and centred in its cell. The game's sheet is **24×8: three 8×8 cells**. The sheet's height
+sets the cells' size, so **48×16 (16×16 cells)** works too, and a sheet with a cell for each roamer (**Articuno, Zapdos,
+Moltres, Raikou, Entei, Suicune, Tornadus, Thundurus, Landorus** at 144×16 or 72×8, Landorus optional) is taken if
+`ROAMER_ICONS` points the roamers at its cells. The game puts each icon's cell middle on its route's anchor (an 8×8 cell
+is centred where a 16×16 one is). The palette's entries 2-7 are the roamers' colours: **2** Zapdos and Raikou, **3**
+Moltres and Entei, **4** Articuno and Suicune, **5** Tornadus, **6** Thundurus, **7** Landorus. Each roamer shows its
+trio's cell with index 1 in its colour (the build makes a palette for each roamer from yours with its colour in 1).
+**Every other index is shared**: an outline or shading in 8-15 looks the same on every roamer. The table of which roamer
+takes which colour and which cell (its **shape**) is `ROAMER_ICONS` in `tools/paperwhite2/cgear_pages.py`. The check
+warns of pixels in 2-7, which would show that one colour on every roamer. **Your `roamers.png` (64×32)** is taken as it
+is: when its second row has the three 8×8 shapes (y 16-23, the bird at x 0-7, the beast at 8-15, the force of nature at
+16-23, as of 2026-12-04), they are the icons and the old 16×16 silhouettes in the top row are ignored; with that row
+empty, the old silhouettes are the icons, as before. The editor's import (**Map roamers**, `roamers.png`) cuts your file
+to the 24×8 sheet in `res/`; the packer reads your 64×32 file too (`cgear_pages.py check --piece map_roamers`). The 8×8
+shapes are installed (2026-12-04). Templates: `map_roamers_layout.png` (16×16 cells) and
 `map_roamers_layout_8.png` (8×8).
 
 **`map_anchors.json`**: each town map place's pixel on your map, by its zone (`"ZONE_ACCUMULA_TOWN": [ 215, 136 ]`):

@@ -229,30 +229,33 @@ test("map_marks.png: 128 by 48; the first layout's 128 by 24 is made 48 with row
   assert.equal(report.steps.length, 0);
 });
 
-test("map_roamers.png: a cell for each roamer, 16 by 16 in a sheet 16 high or 8 by 8 in one 8 high; the old 64 by 32 taken", () => {
+test("map_roamers.png: a cell for each trio (24 by 8 or 48 by 16) or each roamer; the user's 64 by 32 taken, its 8 by 8 row or its old silhouettes", () => {
   const list = targets();
   const roamers = list.find((t) => t.name === "map_roamers")!;
-  for (const size of [[144, 16], [128, 16], [72, 8], [64, 8], [64, 32]] as [number, number][]) assert.ok(sizeFits(roamers, size), size.join("x"));
+  for (const size of [[24, 8], [48, 16], [144, 16], [128, 16], [72, 8], [64, 8], [64, 32]] as [number, number][]) assert.ok(sizeFits(roamers, size), size.join("x"));
   assert.ok(!sizeFits(roamers, [64, 16]) && !sizeFits(roamers, [144, 8]));
   const dir = scratch();
   // The roamers' colours in 2-7, a white outline in 8 every roamer shares
   const colors = "[(0, 0, 0), (33, 33, 33), (255, 228, 75), (255, 71, 39), (33, 139, 251), (76, 193, 68), (119, 74, 197), (222, 109, 45), (248, 248, 248)]";
-  for (const [w, h, cells] of [[144, 16, 9], [72, 8, 9], [128, 16, 8], [64, 32, 0]] as const) {
-    const png = join(dir, `roamers_${w}x${h}.png`);
-    fixture(png, w, h, "1 if (x % 8) in (3, 4) else (8 if (x % 8) in (2, 5) else 0)", colors);
-    const report = check("map_roamers", png, join(dir, `out_${w}x${h}`));
+  for (const [w, h, cells, old] of [[24, 8, 3, false], [48, 16, 3, false], [144, 16, 9, false], [72, 8, 9, false], [128, 16, 8, false],
+                                    [64, 32, 3, false], [64, 32, 0, true]] as const) {
+    const png = join(dir, `roamers_${w}x${h}${old ? "_old" : ""}.png`);
+    // The old sheet of the user's first roamers.png has nothing in its second row (y 16-31)
+    fixture(png, w, h, old ? "1 if (x % 8) in (3, 4) and y < 16 else 0" : "1 if (x % 8) in (3, 4) else (8 if (x % 8) in (2, 5) else 0)", colors);
+    const report = check("map_roamers", png, join(dir, `out_${w}x${h}${old ? "_old" : ""}`));
     assert.ok(report.ok, report.errors.join("; "));
-    const expected = cells ? `from ${cells} cells of ${h} by ${h}` : "from the old sheet's three silhouettes of 16 by 16";
+    const cell = h === 32 ? 8 : h;
+    const expected = cells ? `from ${cells} cells of ${cell} by ${cell}` : "from the old sheet's three silhouettes of 16 by 16";
     assert.ok(report.checks.some((c) => c.includes(`8 roamers' icons ${expected}, 8 palettes`)), report.checks.join("; "));
   }
-  // Too few cells for Thundurus's (its own, the eighth), or a height that is no cell size: refused
-  for (const [w, h] of [[112, 16], [48, 12]] as const) {
+  // Too few cells for the three trios, or a height that is no cell size: refused
+  for (const [w, h] of [[32, 16], [48, 12]] as const) {
     const png = join(dir, `bad_${w}x${h}.png`);
     fixture(png, w, h, "1 if x == 3 else 0", colors);
     const run = spawnSync("python3", ["-I", join(ROOT, "tools/paperwhite2/cgear_pages.py"), "check", png, "--piece", "map_roamers"],
                           { cwd: ROOT, encoding: "utf8" });
     assert.notEqual(run.status, 0);
-    assert.match(run.stderr + run.stdout, /must be 128 to 144 by 16 or 64 to 72 by 8/);
+    assert.match(run.stderr + run.stdout, /must be 48 to 144 by 16 or 24 to 72 by 8/);
   }
 });
 
@@ -262,6 +265,8 @@ test("a Map round button's icon: matched to the buttons' palette, written into m
   assert.equal(guess("C-Gear-Map-fly.png"), "map_button_fly");
   assert.equal(guess("fly.png"), "map_button_fly");
   assert.equal(guess("map-toggle.png"), "map_button_toggle");
+  assert.equal(guess("Local.png"), "map_button_toggle");
+  assert.equal(guess("Region.png"), "map_button_region");
   const fly = list.find((t) => t.name === "map_button_fly")!;
   assert.equal(fly.group, "button");
   assert.deepEqual(fly.files, ["res/paperwhite2/cgear/map_buttons.png"]);
@@ -275,7 +280,7 @@ test("a Map round button's icon: matched to the buttons' palette, written into m
   assert.deepEqual(report.previews.map((p) => p.caption), ["Boy", "Boy, pressed", "Girl", "Girl, pressed", "On the Map page (the boy's colors)"]);
   // The toggle's icon at (16, 0); the Fly icon's place keeps res/'s
   const out = inspect(report.files[0].file, [16, 0, 16, 16]);
-  assert.deepEqual([out.w, out.h, out.inside], [32, 16, [0, 3]]);
+  assert.deepEqual([out.w, out.h, out.inside], [48, 16, [0, 3]]);
   const wrong = join(dir, "wrong.png");
   fixture(wrong, 32, 32, "0");
   assert.ok(!check("map_button_fly", wrong, join(dir, "out2")).ok);

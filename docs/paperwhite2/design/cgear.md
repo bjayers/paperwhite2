@@ -517,8 +517,8 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     (`getTrainerGender`) to OBJ rows 14 (normal) and 15 (pressed): free on Map (roamers 0-7, status icons 8-11, marks
     12, fills 13). Pressed in the fly mode is the actor's palette offset (`ClActor_SetPalette(button, flyMode, TRUE)`),
     which replaced the frame switch, so overlay 84 stayed 0x3ca0. Middle at (19, 70) (Home's Trainer Card's), the touch
-    a circle of radius 10 as Home's; the toggle's place (15, 96). The icons are `map_buttons.png` (32 by 16 in the
-    buttons' row 0), imported in the editor as Home's are; the placeholder Fly icon is the wing of the user's old
+    a circle of radius 10 as Home's; the toggle's place (15, 96). The icons are `map_buttons.png` (48 by 16 in the
+    buttons' row 0: Fly, Local, Regional), imported in the editor as Home's are; the placeholder Fly icon is the wing of the user's old
     button.
 - **Visited routes light up (2026-12-03, decided with the user; as built, plugins.md, C-Gear, "Map"):**
   - **The record:** the town map's 30 routes (its places of type 1: Routes 1-23, the five bridges, the Desert Resort,
@@ -573,7 +573,8 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     Route 6's line (3 pixels away).
   - **Roamer icons:** one cell a roamer, 16×16 or 8×8 by the sheet's height, positioned by the cell's middle (the build
     centres an 8×8 cell in the 32×32 frame where a 16×16 one's middle is, so the page's code is the same); a shape
-    column (`ROAMER_ICONS`) lets roamers share a cell; the user's first sheet still works until the new one arrives.
+    column (`ROAMER_ICONS`) lets roamers share a cell; the user's first sheet still works. The user's 8×8 shapes (2026-12-04) are one cell a trio (birds, beasts,
+    forces of nature) in a 24×8 sheet.
 - **The review of 2026-12-01 (the user's list; as built, plugins.md, C-Gear, "The review of 2026-12-01"):** decided
   and why:
   - **Status icons at 79, 112, 145:** the user's spacing. As BG tiles (DexNav, Pocket, the loading screen) the first's

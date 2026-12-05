@@ -90,12 +90,16 @@ TARGETS = [
      "The Map page's sprites: the player marker and the visited fills; the old Fly button's places (0, 0) and "
      "(32, 0) and rows 24-47 are unused (the buttons are round side buttons, map_buttons.png). A sheet 24 high is made "
      "48 with those rows empty."),
-    ("map_roamers", "Map roamers", "piece", [(144, 16), (128, 16), (72, 8), (64, 8), (64, 32)], ["map_roamers.png"],
+    ("map_roamers", "Map roamers", "piece", [(24, 8), (48, 16), (144, 16), (128, 16), (72, 8), (64, 8), (64, 32)],
+     ["map_roamers.png"],
      ["roamers", "map_roamers", "map-roamers"],
-     "The roamers' icons, a cell each, left to right Articuno, Zapdos, Moltres, Raikou, Entei, Suicune, Tornadus, "
-     "Thundurus and Landorus (optional): 16 by 16 cells in a sheet 16 high or 8 by 8 in one 8 high, each shape in "
-     "index 1 and centred in its cell; the roamers' colours in the palette's 2-7, indices 8-15 free for outlines and "
-     "shading every roamer shares. The old 64 by 32 sheet (the trio's three silhouettes) is still taken."),
+     "The roamers' icons, a cell for each trio, left to right the birds' (Articuno, Zapdos, Moltres), the beasts' "
+     "(Raikou, Entei, Suicune) and the forces of nature's (Tornadus, Thundurus, Landorus): 8 by 8 cells in a sheet 24 "
+     "by 8, or 16 by 16 in one 48 by 16 (a cell for each roamer is still taken), each shape in index 1 and centred "
+     "in its cell; the roamers' colours in the palette's 2-7, indices 8-15 free for outlines and shading every "
+     "roamer shares. Your roamers.png (64 by 32) works as it is: its second row's 8 by 8 shapes (y 16-23, x 0-7, "
+     "8-15, 16-23) are cut into the 24 by 8 sheet; with that row empty, its old 16 by 16 silhouettes (top row) are "
+     "the icons."),
 ]
 # The Map page's targets: the art over the vignette, blended over the bottom layer (the land mixed over the background)
 MAP_TARGETS = ("map", "map_land", "map_bg", "map_vignette")
@@ -109,10 +113,14 @@ MAP_VIGNETTE_BLEND = (8, 8)
 MAP_BUTTON_TARGETS = [
     ("map_button_fly", "Map's Fly button", "fly", ["c-gear-map-fly", "map-fly", "fly"],
      "the Map page's round Fly button, left, top (19, 70), Home's Trainer Card's place; pressed in the fly mode"),
-    ("map_button_toggle", "Map's Local/Regional button (reserved)", "toggle",
-     ["c-gear-map-toggle", "map-toggle", "toggle", "regional", "local"],
-     "the Map page's round Local/Regional button, left, middle (15, 96), Home's Follower's place: not shown yet (no "
-     "Local mode)"),
+    ("map_button_toggle", "Map's Local button (reserved)", "toggle",
+     ["c-gear-map-toggle", "map-toggle", "toggle", "local"],
+     "the Map page's round Local/Regional button's Local icon, left, middle (15, 96), Home's Follower's place: not "
+     "shown yet (no Local mode)"),
+    ("map_button_region", "Map's Regional button (reserved)", "region",
+     ["c-gear-map-region", "map-region", "region", "regional"],
+     "the Map page's round Local/Regional button's Regional icon, its other state: not shown or packed yet (no Local "
+     "mode)"),
 ]
 MAP_BUTTONS_PATH = f"{ART_PATH}/{cgear_pages.MAP_BUTTONS}"
 BUTTON_TARGETS = [(f"button_{name}", title, place) for name, title, place, _, _ in cgear_sprites.BUTTONS]
@@ -285,7 +293,7 @@ def check_piece(file, path, report, art_path=None):
         try:
             cgear_pages.analyse_sprites(piece, path)
             width, height = read(path)[:2]
-            count, summary = cgear_pages.sprite_summary(piece, width, height)
+            count, summary = cgear_pages.sprite_summary(piece, width, height, read(path)[2])
         except (cgear_pages.ArtError, ValueError) as error:
             report["errors"].append(str(error))
             return None
@@ -367,6 +375,15 @@ def check_page(target, png, out, preview):
             made["pocket_marks.png"] = (POCKET_MARKS_WIDTH, height, cut, colors)
             report["steps"].append(f"Cut to its left {POCKET_MARKS_WIDTH} by {height} (the game's sheet)"
                                    + (f"; x {POCKET_MARKS_WIDTH}-{width - 1} had {dropped} opaque pixels, left out"
+                                      if dropped else ""))
+        elif target == "map_roamers" and cgear_pages.roamer_trio(width, height, pixels):
+            top, size, count = cgear_pages.ROAMER_TRIO_ROW
+            cut = [pixels[(top + y) * width + x] for y in range(size) for x in range(size * count)]
+            dropped = sum(1 for v in pixels if v % 16) - sum(1 for v in cut if v % 16)
+            made["map_roamers.png"] = (size * count, size, cut, colors)
+            report["steps"].append(f"Cut its second row's {count} shapes ({size} by {size}, x 0-{size * count - 1}, y "
+                                   f"{top}-{top + size - 1}) into the {size * count} by {size} sheet"
+                                   + (f"; the {dropped} opaque pixels of the old silhouettes are left out"
                                       if dropped else ""))
         elif target == "map_marks" and height != MAP_MARKS_HEIGHT:
             made["map_marks.png"] = (width, MAP_MARKS_HEIGHT,

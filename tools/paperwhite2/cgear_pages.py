@@ -150,13 +150,16 @@ SPRITES = [
      "map_buttons.png's icon. A sheet 24 high (the first layout) is taken.",
      ["fly", "toggle", (64, 0, 16, 24), (80, 0, 16, 16), (96, 0, 8, 8)]),
     ("map_roamers.png", 144, 16, 8, "Map roamers",
-     "The roamers' icons on the Map page: one cell for each roamer, left to right Articuno, Zapdos, Moltres, Raikou, "
-     "Entei, Suicune, Tornadus, Thundurus and Landorus (optional: not a roamer yet), 16 by 16 cells in a sheet 16 high "
-     "(144 or 128 wide) or 8 by 8 in one 8 high (72 or 64 wide), each shape drawn in index 1 (0 clear) and centred in "
-     "its cell; the palette's 2-7 are the roamers' colours: 2 Zapdos and Raikou, 3 Moltres and Entei, 4 Articuno and "
-     "Suicune, 5 Tornadus, 6 Thundurus, 7 Landorus; 8-15 are outlines and shading every roamer shares. Each roamer "
-     "shows its cell in its colour, the cell's middle on its route. The old sheet (64 by 32, the trio's three "
-     "silhouettes at (0, 0), (16, 0) and (32, 0)) is still taken.",
+     "The roamers' icons on the Map page: one cell for each trio, left to right the birds' (Articuno, Zapdos, "
+     "Moltres), the beasts' (Raikou, Entei, Suicune) and the forces of nature's (Tornadus, Thundurus, Landorus): "
+     "8 by 8 cells in a sheet 8 high (24 wide, the game's) or 16 by 16 in one 16 high (48 wide); a cell for each "
+     "roamer is still taken (ROAMER_ICONS names the cell of each: 72, 64, 144 or 128 wide). Each shape is drawn in "
+     "index 1 (0 clear) and centred in its cell; the palette's 2-7 are the roamers' colours: 2 Zapdos and Raikou, 3 "
+     "Moltres and Entei, 4 Articuno and Suicune, 5 Tornadus, 6 Thundurus, 7 Landorus; 8-15 are outlines and shading "
+     "every roamer shares. Each roamer shows its trio's cell in its colour, the cell's middle on its route. The "
+     "user's roamers.png (64 by 32: the old 16 by 16 silhouettes in the top row, the trio's 8 by 8 shapes at y 16-23, "
+     "x 0-7, 8-15 and 16-23) is taken as it is, and the editor's import cuts it to the 24 by 8 sheet; without the 8 "
+     "by 8 shapes the sheet gives the old silhouettes.",
      []),
 ]
 # map_roamers.png's colour of each roamer, in roamers.json's order (Articuno, Zapdos, Moltres, Raikou, Entei, Suicune,
@@ -172,15 +175,19 @@ SPRITE_OLD_HEIGHTS = {"map_marks.png": (24,)}
 MAP_MARKS_UNUSED = [(0, 0, 32, 24), (32, 0, 32, 24)]
 MAP_MARKS_RESERVED = [(0, 24, 32, 24), (32, 24, 32, 24)]
 # The Map page's round side buttons, as Home's (cgear_sprites.py's BUTTONS): Home's 32 by 32 circle with a 16 by 16
-# icon from map_buttons.png (32 by 16 in Home's buttons' palette row 0: the Fly button's icon at (0, 0), the
-# Local/Regional toggle's at (16, 0)), packed as map_marks.png's first two frames; their colours are four palettes
+# icon from map_buttons.png (48 by 16 in Home's buttons' palette row 0: the Fly button's icon at (0, 0), the
+# Local/Regional toggle's Local icon at (16, 0) and its Regional icon at (32, 0), both reserved until the toggle is
+# shown; a sheet 32 wide, the first layout, has no Regional icon), packed as map_marks.png's first two frames (the
+# Regional icon isn't packed yet); their colours are four palettes
 # after the marks' (the boy's buttons' rows 0 and 1 of 14.pal, normal and pressed, then the girl's of 15.pal), with
 # any colour in 13-15 moved to a free entry, since the page fills 13-15 of every palette with the theme. The page
 # (paperwhite2_cgear_map.c, BUTTON_*) puts the Fly button's middle at Home's Trainer Card's (19, 70) and keeps the
 # toggle's, at the Follower's (15, 96), for the Local mode
 MAP_BUTTONS = "map_buttons.png"
-MAP_BUTTON_ICONS = {"fly": (0, 0), "toggle": (16, 0)}
+MAP_BUTTON_ICONS = {"fly": (0, 0), "toggle": (16, 0), "region": (32, 0)}
 MAP_BUTTON_ICON = 16
+# map_buttons.png's widths: the Fly and Local icons (the first layout, 32) or those and the Regional icon too (48)
+MAP_BUTTON_WIDTHS = (32, 48)
 MAP_BUTTON_CENTRES = {"fly": (19, 70), "toggle": (15, 96)}
 # The cell of Home's Trainer Card button, whose second object is the circle all the side buttons share
 HOME_BUTTON_CELL = 69
@@ -188,9 +195,10 @@ HOME_BUTTON_CELL = 69
 # its shape's index 1 takes) and its shape (the cell of map_roamers.png it shows: several roamers may share one).
 # Landorus's is for when it roams. Every other index a shape uses (8-15 for outlines or shading) is shared, the same on
 # every roamer
+# (the user's 8 by 8 shapes: a cell for each trio, 0 the birds', 1 the beasts' and 2 the forces of nature's)
 ROAMER_ICONS = {
-    "articuno": (4, 0), "zapdos": (2, 1), "moltres": (3, 2), "raikou": (2, 3), "entei": (3, 4), "suicune": (4, 5),
-    "tornadus": (5, 6), "thundurus": (6, 7), "landorus": (7, 8),
+    "articuno": (4, 0), "zapdos": (2, 0), "moltres": (3, 0), "raikou": (2, 1), "entei": (3, 1), "suicune": (4, 1),
+    "tornadus": (5, 2), "thundurus": (6, 2), "landorus": (7, 2),
 }
 ROAMER_COLOURS = sorted({colour for colour, _ in ROAMER_ICONS.values()})
 ROAMER_SILHOUETTE = 1
@@ -201,6 +209,10 @@ ROAMER_CELL_SIZES = (16, 8)
 ROAMER_CELLS_MAX = len(ROAMER_ICONS)
 # The old sheet, 64 by 32: three 16 by 16 silhouettes at y 0, each roamer its group's (roamers.json's groups' order)
 ROAMER_OLD_SIZE = (64, 32)
+# The user's roamers.png since 2026-12-04 is that sheet with three 8 by 8 shapes added in its second row, at y 16-23,
+# the bird at x 0-7, the beast at 8-15 and the force of nature at 16-23: when any of them has a pixel, the sheet gives
+# the trio's cells in place of the old silhouettes, 8 by 8 (a sheet 24 by 8 cut from them is the same)
+ROAMER_TRIO_ROW = (16, 8, 3)
 ROAMERS_JSON = ROOT / "res" / "paperwhite2" / "roamers" / "roamers.json"
 
 
@@ -210,14 +222,24 @@ def roamers():
     return [(roamer["name"], data["groups"].index(roamer["group"])) for roamer in data["roamers"]]
 
 
-def roamer_layout(width, height):
+def roamer_trio(width, height, pixels):
+    """Whether a sheet of the old size (64 by 32) has the trio's 8 by 8 shapes in its second row (ROAMER_TRIO_ROW)."""
+    if (width, height) != ROAMER_OLD_SIZE or pixels is None:
+        return False
+    top, size, count = ROAMER_TRIO_ROW
+    return any(pixels[y * width + x] % 16 for y in range(top, top + size) for x in range(size * count))
+
+
+def roamer_layout(width, height, pixels=None):
     """map_roamers.png's layout by its size: (cell size, cell count, each roamer's cell in roamers.json's order); an
-    ArtError if the size isn't one."""
+    ArtError if the size isn't one. For the old size, its pixels say whether the trio's 8 by 8 shapes are there."""
     listed = roamers()
     unknown = [name for name, _ in listed if name not in ROAMER_ICONS]
     if unknown:
         raise ArtError(f"roamers.json: {', '.join(unknown)} have no icon (cgear_pages.py's ROAMER_ICONS)")
     if (width, height) == ROAMER_OLD_SIZE:
+        if roamer_trio(width, height, pixels):
+            return ROAMER_TRIO_ROW[1], ROAMER_TRIO_ROW[2], [ROAMER_ICONS[name][1] for name, _ in listed]
         return 16, 3, [group for _, group in listed]
     shapes = [ROAMER_ICONS[name][1] for name, _ in listed]
     needed = max(shapes) + 1
@@ -229,12 +251,13 @@ def roamer_layout(width, height):
     return height, width // height, shapes
 
 
-def roamer_rects(width, height):
+def roamer_rects(width, height, pixels=None):
     """Each roamer's frame's source in map_roamers.png, in roamers.json's order: (left, top, width, height, offset), the
     offset where its cell goes in the frame (both ways) so that the cell's middle is a 16 by 16 cell's."""
-    size, _, shapes = roamer_layout(width, height)
+    size, _, shapes = roamer_layout(width, height, pixels)
     offset = (16 - size) // 2
-    return [(shape * size, 0, size, size, offset) for shape in shapes]
+    top = ROAMER_TRIO_ROW[0] if roamer_trio(width, height, pixels) else 0
+    return [(shape * size, top, size, size, offset) for shape in shapes]
 MAP_ART = "map_art.png"
 MAP_LAND = "map_land.png"
 MAP_BG = "map_bg.png"
@@ -438,8 +461,9 @@ def map_buttons(path=None):
         width, height, icons, _ = read_indexed_png(path)
     except ValueError:
         raise ArtError(f"{path.name}: must be an indexed PNG") from None
-    if (width, height) != (2 * MAP_BUTTON_ICON, MAP_BUTTON_ICON):
-        raise ArtError(f"{path.name}: must be {2 * MAP_BUTTON_ICON} by {MAP_BUTTON_ICON}, not {width} by {height}")
+    if width not in MAP_BUTTON_WIDTHS or height != MAP_BUTTON_ICON:
+        sizes = " or ".join(str(w) for w in MAP_BUTTON_WIDTHS)
+        raise ArtError(f"{path.name}: must be {sizes} by {MAP_BUTTON_ICON}, not {width} by {height}")
     if icons and max(icons) > 15:
         raise ArtError(f"{path.name}: uses palette index {max(icons)}; one palette of 16 (the buttons' row)")
     sheet = cgear_sprites.Sheet(cgear_sprites.GRAPHICS / "16.png")
@@ -448,6 +472,10 @@ def map_buttons(path=None):
     frames = {}
     for name, (left, top) in MAP_BUTTON_ICONS.items():
         frame = bytearray(circle)
+        if left + MAP_BUTTON_ICON > width:
+            # The first layout has no Regional icon: its frame is the plain circle
+            frames[name] = frame
+            continue
         for y in range(MAP_BUTTON_ICON):
             for x in range(MAP_BUTTON_ICON):
                 value = icons[(top + y) * width + left + x]
@@ -488,7 +516,7 @@ def analyse_sprites(sprite, path=None):
         raise ArtError(f"{path.name}: must be an indexed PNG") from None
     old = SPRITE_OLD_HEIGHTS.get(name, ())
     if name == ROAMERS_PNG:
-        roamer_layout(png_width, png_height)
+        roamer_layout(png_width, png_height, pixels)
     elif png_width != width or (png_height != height and png_height not in old):
         allowed = " or ".join(f"{width} by {h}" for h in (height, *old))
         raise ArtError(f"{path.name}: must be {allowed}, not {png_width} by {png_height}")
@@ -525,8 +553,8 @@ def pack_sprites(sprite, path=None, buttons_path=None):
     width, palettes, rects = sprite[1], sprite[3], sprite[6]
     pixels, colors = analyse_sprites(sprite, path)
     if sprite[0] == ROAMERS_PNG:
-        width, height = read_indexed_png(Path(path or ART / sprite[0]))[:2]
-        rects = roamer_rects(width, height)
+        width, height, sheet = read_indexed_png(Path(path or ART / sprite[0]))[:3]
+        rects = roamer_rects(width, height, sheet)
     tiles = [(0,) * 64]
     if any(isinstance(rect, str) for rect in rects):
         # map_marks.png: the round buttons first, their palettes after the marks'
@@ -714,13 +742,15 @@ def sheets():
     return out
 
 
-def sprite_summary(sprite, width, height):
+def sprite_summary(sprite, width, height, pixels=None):
     """What a sprite sheet of that size gives: (its sprites' count, the line that says so with its palettes, and for
     map_roamers.png its cells)."""
     if sprite[0] != ROAMERS_PNG:
         return len(sprite[6]), f"{len(sprite[6])} sprites, {sprite[3]} palette{'s' if sprite[3] > 1 else ''}"
-    size, cells, shapes = roamer_layout(width, height)
-    kind = "the old sheet's three silhouettes" if (width, height) == ROAMER_OLD_SIZE else f"{cells} cells"
+    size, cells, shapes = roamer_layout(width, height, pixels)
+    kind = ("the old sheet's three silhouettes" if (width, height) == ROAMER_OLD_SIZE and size == 16 else
+            "the old sheet's three 8 by 8 shapes (second row)" if (width, height) == ROAMER_OLD_SIZE else
+            f"{cells} cells")
     return len(shapes), f"{len(shapes)} roamers' icons from {kind} of {size} by {size}, {len(shapes)} palettes"
 
 
@@ -732,7 +762,7 @@ def check(png, piece_name, preview):
         if preview is not None:
             preview.write_bytes(write_indexed_png(width, height, bytes(pixels),
                                                   (list(read_indexed_png(png)[3]) + [(0, 0, 0)] * 16)[:16]))
-        print(f"{sprite[4]}: {sprite_summary(sprite, width, height)[1]}; it packs")
+        print(f"{sprite[4]}: {sprite_summary(sprite, width, height, read_indexed_png(png)[2])[1]}; it packs")
         return
     piece = next((p for p in ALL_PIECES if p[0] == f"{piece_name}.png"), None)
     if piece is None:
@@ -859,8 +889,8 @@ def main():
             for sprite in SPRITES:
                 buttons = (" and the round buttons' 4 (normal and pressed, boy and girl)"
                            if sprite[0] == "map_marks.png" else "")
-                width, height = read_indexed_png(ART / sprite[0])[:2]
-                print(f"{sprite[0]}: {sprite_summary(sprite, width, height)[1]}{buttons}")
+                width, height, sheet = read_indexed_png(ART / sprite[0])[:3]
+                print(f"{sprite[0]}: {sprite_summary(sprite, width, height, sheet)[1]}{buttons}")
             print(f"map_anchors.json: {struct.unpack_from('<H', places_blob())[0]} places with an anchor")
     except (ArtError, ValueError) as error:
         sys.exit(f"cgear_pages.py: {error}")

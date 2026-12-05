@@ -215,11 +215,12 @@ MAP_MARKS_REGIONS = [
 # map_buttons.png's layout: the round buttons' 16 by 16 icons
 MAP_BUTTONS_REGIONS = [
     (1, OBJ, 0, 0, 16, 16, "the Fly button's icon"),
-    (2, OBJ, 16, 0, 16, 16, "the Local/Regional button's icon (reserved)"),
+    (2, OBJ, 16, 0, 16, 16, "the Local/Regional button's Local icon (reserved)"),
+    (3, OBJ, 32, 0, 16, 16, "the Local/Regional button's Regional icon (reserved)"),
 ]
-# map_roamers.png's layouts: a cell for each roamer, left to right (cgear_pages.py's ROAMER_ICONS), 16 by 16 or 8 by 8
-MAP_ROAMER_NAMES = ["Articuno", "Zapdos", "Moltres", "Raikou", "Entei", "Suicune", "Tornadus", "Thundurus",
-                    "Landorus (optional)"]
+# map_roamers.png's layouts: a cell for each trio, left to right (cgear_pages.py's ROAMER_ICONS), 8 by 8 or 16 by 16
+MAP_ROAMER_NAMES = ["the birds' (Articuno, Zapdos, Moltres)", "the beasts' (Raikou, Entei, Suicune)",
+                    "the forces of nature's (Tornadus, Thundurus, Landorus)"]
 
 
 def map_roamers_regions(size):
@@ -403,7 +404,7 @@ def placeholders():
     if not (ART / "map_vignette.png").exists():
         save("map_vignette.png", WIDTH, HEIGHT, *map_vignette())
     if not (ART / "map_buttons.png").exists():
-        save("map_buttons.png", 32, 16, *map_buttons())
+        save("map_buttons.png", 48, 16, *map_buttons())
     # The marks: the cursor (32 by 32), the arrows (8 by 16), the star off, on and disabled (16 by 16)
     marks = bytearray(64 * 32)
 
@@ -528,17 +529,20 @@ MAP_BUTTON_WING = [
 
 
 def map_buttons():
-    """The placeholder icons: the wing at (0, 0), a dot at (16, 0), in the buttons' row 0 of 14.pal."""
-    pixels = bytearray(32 * 16)
+    """The placeholder icons: the wing at (0, 0), a dot at (16, 0) and a ring at (32, 0), in the buttons' row 0 of
+    14.pal."""
+    pixels = bytearray(48 * 16)
     for y, row in enumerate(MAP_BUTTON_WING):
         for x, c in enumerate(row):
             if c != ".":
-                pixels[y * 32 + x] = int(c)
+                pixels[y * 48 + x] = int(c)
     for y in range(16):
         for x in range(16):
             d = (x - 7.5) ** 2 + (y - 7.5) ** 2
             if d <= 16:
-                pixels[y * 32 + 16 + x] = 3 if d > 9 else 2
+                pixels[y * 48 + 16 + x] = 3 if d > 9 else 2
+            if 9 <= d <= 16:
+                pixels[y * 48 + 32 + x] = 3
     lines = (C_GEAR / "14.pal").read_text().split("\n")[3:]
     colors = [tuple(int(v) for v in line.split()) for line in lines if line.strip()][:16]
     return pixels, colors
@@ -549,7 +553,7 @@ def write_map_buttons(force=False):
     pixels, colors = map_buttons()
     if path.exists() and not force and read_indexed_png(path)[2] != bytes(pixels):
         sys.exit("cgear_templates.py: map_buttons.png is drawn (not the placeholder): --force to replace it")
-    save("map_buttons.png", 32, 16, pixels, colors)
+    save("map_buttons.png", 48, 16, pixels, colors)
     print("wrote map_buttons.png: the placeholder icons")
 
 
@@ -757,7 +761,7 @@ def templates():
     sheet_template("map_marks_layout", MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT, MAP_MARKS_REGIONS)
     sheet_template("map_roamers_layout", 16 * len(MAP_ROAMER_NAMES), 16, map_roamers_regions(16))
     sheet_template("map_roamers_layout_8", 8 * len(MAP_ROAMER_NAMES), 8, map_roamers_regions(8))
-    sheet_template("map_buttons_layout", 32, 16, MAP_BUTTONS_REGIONS)
+    sheet_template("map_buttons_layout", 48, 16, MAP_BUTTONS_REGIONS)
     # The Map's routes as the build finds them, to check against the art
     found = cgear_routes.find_routes()
     data, width, height = cgear_routes.check_image(found)

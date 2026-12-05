@@ -2110,15 +2110,17 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       taken (`cgear_pages.py`'s `SPRITE_OLD_HEIGHTS`), and the editor's import makes it 48 high.
     - **The player marker** (the town map's, recoloured to the theme's 13-15 in `map_marks.png`) with its point on the
       anchor of the town map's place for the player's zone (`TownMap_GetMapZone`: indoors their town's), bobbing.
-    - **The roamers' icons** (`map_roamers.png`: since 2026-12-04 a cell for each roamer, below; the user's first
-      sheet, their trio's silhouette, still taken; index 1 in each roamer's colour; OBJ rows 0-7, one a roamer, made by
+    - **The roamers' icons** (`map_roamers.png`: since 2026-12-04 a cell for each trio, the user's 8 by 8 birds, beasts
+      and forces of nature, below; the user's first sheet, their trio's silhouette, still taken; index 1 in each roamer's colour; OBJ rows 0-7, one a roamer, made by
       the build) on their routes (`Roamers_GetSave`'s slots, `ROAMER_STATE_ROAMING`
       only).
     - **Visited fills** (the user's, 2026-12-03) on each place the player can fly to that is shown and arrived at
       (`TownMap_CheckFlag` of its flags; Black City or White Forest by `PaperWhite2_IsPlaceBlack2`), a big one on the
       towns' circles and a small one on the PWT's, Pokéstar Studios', Join Avenue's, Victory Road's and the Unity
       Tower's, in an OBJ row of their own (13; the marks' is 12).
-    - **The Fly button**, a round side button like Home's since 2026-12-03 (Home's circle with `map_buttons.png`'s
+    - **The Fly button** (the user's `Fly.png` installed 2026-12-04; `map_buttons.png` is 48×16 now: Fly at (0, 0), the
+      toggle's Local at (16, 0), its Regional at (32, 0), reserved and not packed; the files' colours were the
+      buttons' row's own, none approximated), a round side button like Home's since 2026-12-03 (Home's circle with `map_buttons.png`'s
       16 by 16 icon, packed by the build as the marks' first frame with four palettes after the marks', the boy's and
       the girl's rows 0 and 1 of 14.pal and 15.pal, loaded by the player's gender to OBJ rows 14 and 15), its middle at
       Home's Trainer Card's (19, 70), over the bezel, its touch area the circle (radius 10), where Fly can be used and
@@ -2198,7 +2200,12 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
         Avenue's the Desert Resort's, and the two Reversal Mountain connectors share two cells.
       - **Roamer icons:** `map_roamers.png` has a cell for each roamer (Articuno to Thundurus, Landorus optional),
         16×16 in a sheet 16 high or 8×8 in one 8 high; `cgear_pages.py`'s `ROAMER_ICONS` gives each roamer its colour
-        and its cell (several may share one). The build makes a frame for each roamer (`MAP_FRAME_ROAMERS` + the
+        and its cell (several may share one). **Installed 2026-12-04 (the user's 8×8 shapes):** `ROAMER_ICONS` points
+        the birds (Articuno, Zapdos, Moltres) at cell 0, the beasts (Raikou, Entei, Suicune) at 1 and the forces
+        (Tornadus, Thundurus, Landorus) at 2, `res/.../map_roamers.png` is the 24×8 sheet cut from the second row
+        (y 16-23) of the user's 64×32 `roamers.png`; the packer reads that 64×32 file itself when its second row has a
+        pixel (`roamer_trio()`), the editor's import cuts it to 24×8, and with the row empty the old silhouettes are
+        the icons. The colours (`ROAMER_COLOURS`) are unchanged. No code growth (arena 0x3ac0). The build makes a frame for each roamer (`MAP_FRAME_ROAMERS` + the
         roamer), an 8×8 cell centred on the frame's (7, 7) as a 16×16 one's middle is; the old 64×32 sheet is still
         taken (each roamer its group's silhouette). Checker, editor import (`roamers.png`, five sizes) and the templates
         (`map_roamers_layout.png`, `_8.png`).
