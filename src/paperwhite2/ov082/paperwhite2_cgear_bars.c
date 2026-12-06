@@ -13,6 +13,7 @@
 #include "gfl/str.h"
 #include "gfl/tcb.h"
 #include "gfl/touchpanel.h"
+#include "gfl/ui.h"
 #include "nitro/gx.h"
 #include "nitro/mi.h"
 #include "nitro/os.h"
@@ -93,6 +94,28 @@ static const u8 sStatusIconX[STATUS_ICON_COUNT] = { 79, 112, 145 };
 // The letters in the theme's highlight instead (CGEAR_STATUS_BAR_HIGHLIGHT), the shadow the art's
 #define STATUS_TEXT_HIGHLIGHT_COLOR PRINT_COLOR(CGEAR_THEME_FIRST, CGEAR_TEXT_SHADOW, 0)
 #define HOURS_12 12
+// The battery: three dots under the date (2 by 2 pixels, 2 apart, the screen's x 195-204, y 20-21, in the date's
+// canvas, so that the page changes' copy of the date has them too), lit from the left in the art's colour 1, the others
+// in its colour 2; at its lowest one dot in the theme's highlight (13) instead. The level as the original C-Gear read
+// it (GCTX_HIDGetBatteryLevel, which the system reads every 600 VBlanks, src/gfl/ui.c): in DSi mode 0 to 5, mapped as
+// its battery icon's four frames were (the original's sBatteryFrames in src/ov079/c_gear_sw.c) to 0 to 3 dots, 0 the
+// warning; in DS mode only 5 (the battery high) or 1 (low), 3 dots or the warning
+#define BATTERY_DOTS 3
+#define BATTERY_DOT_X 11
+#define BATTERY_DOT_Y 12
+#define BATTERY_DOT_SIZE 2
+#define BATTERY_DOT_STEP 4
+#define BATTERY_LEVELS 6
+#define BATTERY_LIT CGEAR_TEXT_LETTER
+#define BATTERY_EMPTY CGEAR_TEXT_SHADOW
+#define BATTERY_WARNING CGEAR_THEME_FIRST
+static const u8 sBatteryDots[BATTERY_LEVELS] = { 0, 0, 1, 1, 2, 3 };
+static const u8 sBatteryColours[BATTERY_DOTS + 1][BATTERY_DOTS] = {
+    { BATTERY_WARNING, BATTERY_EMPTY, BATTERY_EMPTY },
+    { BATTERY_LIT, BATTERY_EMPTY, BATTERY_EMPTY },
+    { BATTERY_LIT, BATTERY_LIT, BATTERY_EMPTY },
+    { BATTERY_LIT, BATTERY_LIT, BATTERY_LIT },
+};
 // The words the time and the date fill in
 #define BARS_WORDS 2
 #define BARS_WORD_LENGTH 16
@@ -140,8 +163,9 @@ struct CGearBars {
     u8 shownIcons[STATUS_ICON_COUNT];
     u8 shownMinute;
     u8 shownDay;
-    // The settings the clock and the date were printed with (CGEAR_STATUS_BAR_*)
+    // The settings the clock and the date were printed with (CGEAR_STATUS_BAR_*), and the battery's dots
     u8 shownStyle;
+    u8 shownBattery;
 };
 
 struct CGearSwap {
@@ -535,6 +559,16 @@ static u32 CGearBars_GetStyle(CGearBars *bars) {
     return CGearSettings_GetFromGameData(bars->setup.gameData)->statusBar;
 }
 
+// The battery's dots under the date, on its canvas (sBatteryDots' number)
+static void CGearBars_DrawBattery(CGearCanvas *dateCanvas, u32 dots) {
+    u32 i;
+
+    for (i = 0; i < BATTERY_DOTS; i++) {
+        CGearCanvas_Fill(dateCanvas, BATTERY_DOT_X + i * BATTERY_DOT_STEP, BATTERY_DOT_Y, BATTERY_DOT_SIZE,
+                         BATTERY_DOT_SIZE, sBatteryColours[dots][i]);
+    }
+}
+
 // The time and the date on their canvases (the bars' own, or the loading screen's for the next page), as the settings
 // say: 24 hours (0:00 to 23:59) or 12 (1:00 to 12:59), the hour unpadded in both, centred in the time's slot, the
 // letters white or in the theme's highlight
@@ -563,6 +597,7 @@ static void CGearBars_PrintClock(CGearBars *bars, CGearCanvas *timeCanvas, CGear
     GFL_MsgDataLoadStrbuf(bars->msgData, Dexnav_Text_CGearDate, bars->format);
     GFL_WordSetFormatStrbuf(bars->wordSet, bars->text, bars->format);
     CGearCanvas_Print(dateCanvas, bars->font, bars->text, DATE_TEXT_X, STATUS_TEXT_Y, color, FALSE);
+    CGearBars_DrawBattery(dateCanvas, bars->shownBattery);
 }
 
 // The time's and the date's canvases over a piece of art, from firstChar
@@ -644,12 +679,15 @@ void CGearBars_Update(CGearBars *bars) {
     RTCDate date;
     RTCTime time;
     u32 style = CGearBars_GetStyle(bars);
+    u32 battery = sBatteryDots[GCTX_HIDGetBatteryLevel()];
 
     RTC_GetCachedDateTime(&date, &time);
-    if (time.minute != bars->shownMinute || date.day != bars->shownDay || style != bars->shownStyle) {
+    if (time.minute != bars->shownMinute || date.day != bars->shownDay || style != bars->shownStyle ||
+        battery != bars->shownBattery) {
         bars->shownMinute = time.minute;
         bars->shownDay = date.day;
         bars->shownStyle = style;
+        bars->shownBattery = battery;
         CGearBars_PrintClock(bars, &bars->time, &bars->date, &date, &time);
         CGearCanvas_Flush(&bars->time);
         CGearCanvas_Flush(&bars->date);

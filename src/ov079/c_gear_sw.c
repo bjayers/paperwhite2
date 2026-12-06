@@ -463,7 +463,9 @@ static void CGearSw_SetDragging(CGearSw *work, int marker, BOOL dragging);
 static void CGearSw_InitGraphics(CGearSw *work, BOOL startup);
 static void CGearSw_FreeObjects(CGearSw *work);
 static void CGearSw_ExitGraphics(CGearSw *work);
+#ifndef PAPERWHITE2
 static u8 CGearSw_GetBatteryFrame(void);
+#endif
 static void CGearSw_UpdateClock(CGearSw *work);
 static void CGearSw_UpdateMain(CGearSw *work);
 static void CGearSw_StateMain(CGearSw *work);
@@ -1783,8 +1785,10 @@ static const CGearSwMarkerPos sMarkerPositions[MARKER_POS_COUNT] = {
 
 static const ClActSurfaceSetup sSurfaceSetup = { 0, 0, 256, 192, 1, 2 };
 
+#ifndef PAPERWHITE2
 // The battery icon's frame, by the DSi's battery level
 static u8 sBatteryFrames[8] = { 0, 0, 1, 1, 2, 3 };
+#endif
 
 static ClActor *CGearSw_AddActor(CGearSw *work, s16 x, s16 y, u8 anim, u8 bgPriority, u8 priority, u8 res) {
     ClActorSetup setup;
@@ -2561,11 +2565,18 @@ static void CGearSw_ExitGraphics(CGearSw *work) {
     GFL_BGSysReleaseBG(7);
 }
 
+#ifndef PAPERWHITE2
 static u8 CGearSw_GetBatteryFrame(void) {
     return sBatteryFrames[GCTX_HIDGetBatteryLevel()];
 }
+#endif
 
 static void CGearSw_UpdateClock(CGearSw *work) {
+#ifdef PAPERWHITE2
+    // Paper White 2: nothing: the time, the date and the battery are the status bar's (paperwhite2_cgear_bars.c,
+    // the battery's dots from the same level and table), and the clock's, the date's and the battery's actors are kept
+    // off the screen (CGearSw_InitGraphics)
+#else
     RTCTime time;
     ClActor *actor;
     int frame;
@@ -2611,25 +2622,6 @@ static void CGearSw_UpdateClock(CGearSw *work) {
         frame = GCTX_HIDGetBatteryLevel() == 5 ? 1 : 0;
         if (frame != ClActor_GetAnimFrame(actor)) {
             ClActor_SetAnimFrame(actor, frame);
-        }
-    }
-#ifdef PAPERWHITE2
-    // Paper White 2: the month and the day
-    {
-        RTCDate date;
-        int digits[4];
-        int i;
-
-        RTC_GetCachedDateTime(&date, &time);
-        digits[0] = date.month / 10;
-        digits[1] = date.month % 10;
-        digits[2] = date.day / 10;
-        digits[3] = date.day % 10;
-        for (i = 0; i < 4; i++) {
-            actor = work->actors[ACTOR_DATE_DIGIT + i];
-            if (digits[i] != ClActor_GetAnimFrame(actor)) {
-                ClActor_SetAnimFrame(actor, digits[i]);
-            }
         }
     }
 #endif
