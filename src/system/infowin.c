@@ -108,7 +108,13 @@ void InfoWin_Init(u8 bg, u8 palette, GameData *gameData, HeapID heapId) {
     }
     sInfoWin->blinkFrame = 0;
     InfoWin_Update();
+#ifdef PAPERWHITE2
+    // Paper White 2: no IR, ONLINE (Wi-Fi) or WIRELESS icons, since the hack has no wireless: the bar draws only the
+    // clock and the battery, and its blank tiles stay where the icons were (InfoWin_Update)
+    sInfoWin->flags = INFOWIN_DRAW_CLOCK | INFOWIN_DRAW_BATTERY;
+#else
     sInfoWin->flags = INFOWIN_DRAW_ALL;
+#endif
 }
 
 void InfoWin_Update(void) {
@@ -132,6 +138,10 @@ void InfoWin_Update(void) {
         }
         sInfoWin->batteryTimer = 0;
     }
+#ifdef PAPERWHITE2
+    // Paper White 2: the wireless icons' state isn't read, so none of them is ever drawn (InfoWin_Init)
+    return;
+#endif
     if (GFL_NetIsInitialized() == TRUE) {
         netInit = GFL_NetGetInitData();
         connectNum = GFL_NetGetNegotiatedCount();
