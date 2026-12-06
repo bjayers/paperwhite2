@@ -406,8 +406,9 @@ Font *CGearBars_GetFont(CGearBars *bars);
 int CGearBars_GetTouchedPage(void);
 // The page of the tab left of page's for L, right of it for R, pressed this frame (the tabs' order, Map, DexNav, Home,
 // Party, Pocket, wrapping round: L on Map is Pocket, R on Pocket is Map), or -1 for none (neither or both). The game's
-// options have no button mode, so L is always L (the keys' L = A table, KeyRemap's, is never chosen)
-int CGearBars_GetKeyedPage(u32 page);
+// options have no button mode, so L is always L (the keys' L = A table, KeyRemap's, is never chosen). While the C-Gear
+// is focused (paperwhite2/cgear_focus.h) START is Home on the other pages
+int CGearBars_GetKeyedPage(u32 page, BOOL focused);
 // The season, the time of day and the weather group shown now
 void CGearBars_GetConditions(GameData *gameData, u8 *season, u8 *period, u8 *weatherGroup);
 

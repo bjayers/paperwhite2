@@ -86,6 +86,11 @@ void FieldMenu_UpdateScroll(FieldMenu *menu);
 void FieldMenu_LoadBar(HeapID heapId, BOOL hideBg4);
 // The kind of menu the zone has (FIELD_MENU_TYPE_)
 u8 FieldMenu_GetMenuType(GameData *gameData, EventWork *eventWork, u32 zoneId);
+#ifdef PAPERWHITE2
+// Paper White 2: whether the field menu has the item (FIELD_MENU_ITEM_) here and now, by the kind of menu
+// FieldMenu_GetMenuType gives: the C-Gear's buttons follow it (paperwhite2/cgear_event.h)
+BOOL FieldMenu_HasItem(GameData *gameData, u32 zoneId, u32 itemId);
+#endif
 // The item chosen (FIELD_MENU_ITEM_), and moves the cursor to an item
 u32 FieldMenu_GetSelectedItem(FieldMenu *menu);
 void FieldMenu_SetCursorItem(FieldMenu *menu, u32 itemId);

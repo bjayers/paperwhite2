@@ -11,6 +11,7 @@
 #include "gfl/clact.h"
 #include "gfl/gx_layers.h"
 #include "gfl/heap.h"
+#include "gfl/key.h"
 #include "gfl/msg.h"
 #include "gfl/sound.h"
 #include "gfl/str.h"
@@ -514,6 +515,7 @@ static void CGearPages_SetDark(CGearPages *pages, BOOL dark) {
 
 void CGearPages_Update(CGearPages *pages, BOOL active) {
     int touched;
+    BOOL focused;
 
     // Leaving for another page: nothing changes on the screen once the loading screen is asked for, and once it
     // shows the field's touch screen changes the page
@@ -547,15 +549,22 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
         return;
     }
 #ifdef CGEAR_PAGES_PARTY
-    // Party's menu open, or a second Pokémon being chosen: the tabs wait
+    // Party's menu open, or a second Pokémon being chosen: the tabs wait (and, focused, B, START, L and R: the next
+    // pass gives them the menu's levels and the party's members)
     if (CGearParty_IsBusy(pages->page)) {
         return;
     }
 #endif
-    // A tab, or L or R for the tab left or right of this page's
+    // Focused (paperwhite2/cgear_focus.h): nothing on these pages takes the highlight yet, so B ends the focus
+    focused = FieldSubscreen_IsCGearFocused(pages->subscreen);
+    if (focused && (GCTX_HIDGetPressedKeys() & PAD_BUTTON_B)) {
+        FieldSubscreen_SetCGearFocus(pages->subscreen, CGEAR_FOCUS_ENDING);
+        return;
+    }
+    // A tab, or L or R for the tab left or right of this page's (focused, START for Home)
     touched = CGearBars_GetTouchedPage();
     if (touched < 0) {
-        touched = CGearBars_GetKeyedPage(pages->shown);
+        touched = CGearBars_GetKeyedPage(pages->shown, focused);
     }
     if (touched >= 0 && touched != pages->shown) {
         GFL_SndSEPlay(SEQ_SE_MSCL_07);

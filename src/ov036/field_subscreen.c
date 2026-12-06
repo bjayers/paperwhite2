@@ -79,6 +79,8 @@ struct FieldSubscreen {
     u32 cgearPageChange;
     // Paper White 2: the shown page's overlay and code but on Home (sCGearPagesCode)
     const struct CGearPagesCode *cgearPagesCode;
+    // Paper White 2: the C-Gear's X focus, CGEAR_FOCUS_*
+    u32 cgearFocus;
 #else
     // Allocated but never used
     u32 unused[2];
@@ -367,6 +369,14 @@ BOOL FieldSubscreen_IsCGearPageChange(FieldSubscreen *subscreen) {
     return subscreen->cgearPageChange;
 }
 
+BOOL FieldSubscreen_IsCGearFocused(FieldSubscreen *subscreen) {
+    return subscreen->cgearFocus == CGEAR_FOCUS_ON;
+}
+
+void FieldSubscreen_SetCGearFocus(FieldSubscreen *subscreen, u32 focus) {
+    subscreen->cgearFocus = focus;
+}
+
 #endif
 void FieldSubscreen_ChangeImm(FieldSubscreen *subscreen, u32 mode) {
     u32 screenId = FieldSubscreen_GetIDForChange(subscreen, mode);
@@ -493,6 +503,14 @@ static void FieldSubscreen_CGear_Draw(FieldSubscreen *subscreen) {
 
 static void FieldSubscreen_CGear_Update(FieldSubscreen *subscreen, BOOL active) {
 #ifdef PAPERWHITE2
+    // Paper White 2: the focus's event runs while the C-Gear is focused, and the page stays lit, until the field has
+    // no event once the focus ends
+    if (subscreen->cgearFocus == CGEAR_FOCUS_ENDING && active) {
+        subscreen->cgearFocus = CGEAR_FOCUS_NONE;
+    }
+    if (subscreen->cgearFocus != CGEAR_FOCUS_NONE) {
+        active = TRUE;
+    }
     if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
         subscreen->cgearPagesCode->update(subscreen->work, active);
         return;

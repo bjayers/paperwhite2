@@ -78,6 +78,7 @@
 #include "system/game_system.h"
 #include "system/wipe.h"
 #ifdef PAPERWHITE2
+#include "paperwhite2/cgear_focus.h"
 #include "paperwhite2/entralink_run.h"
 #include "paperwhite2/entralink_run_actions.h"
 #include "paperwhite2/field_moves.h"
@@ -426,6 +427,12 @@ static GameEvent *FieldEventProvider_Grid_CheckForEvent(GameSystem *gsys, Field 
             return NULL;
         }
         *menuOpened = TRUE;
+#ifdef PAPERWHITE2
+        // Paper White 2: on the C-Gear's pages X focuses the C-Gear instead (paperwhite2/cgear_focus.h)
+        if (FieldSubscreen_GetScreenID(Field_GetSubscreen(field)) == FLD_SUBSCREEN_ID_DEFAULT) {
+            return PaperWhite2_EventCGearFocus_Create(gsys, field);
+        }
+#endif
         return EventFieldMenu_Create(gsys, field, wk.heapId);
     }
     if (GFL_WipeIsFinished()) {
@@ -674,6 +681,12 @@ static GameEvent *FieldEventProvider_NoGrid_CheckForEvent(GameSystem *gsys, Fiel
         if (FieldSubscreen_GetScreenID(Field_GetSubscreen(field)) == FLD_SUBSCREEN_ID_DOWSING) {
             return NULL;
         }
+#ifdef PAPERWHITE2
+        // Paper White 2: the C-Gear's focus on rails too
+        if (FieldSubscreen_GetScreenID(Field_GetSubscreen(field)) == FLD_SUBSCREEN_ID_DEFAULT) {
+            return PaperWhite2_EventCGearFocus_Create(gsys, field);
+        }
+#endif
         return EventFieldMenu_Create(gsys, field, wk.heapId);
     }
     event = FieldSubscreen_CheckGameEvents(Field_GetSubscreen(field), wk.idle && GFL_WipeIsFinished());

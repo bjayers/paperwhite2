@@ -582,6 +582,20 @@ u8 FieldMenu_GetMenuType(GameData *gameData, EventWork *eventWork, u32 zoneId) {
     return type;
 }
 
+#ifdef PAPERWHITE2
+BOOL FieldMenu_HasItem(GameData *gameData, u32 zoneId, u32 itemId) {
+    const u32 *items = FIELD_MENU_ITEMS[FieldMenu_GetMenuType(gameData, GameData_GetEventWork(gameData), zoneId)];
+    int i;
+
+    for (i = 0; i < FIELD_MENU_SLOT_COUNT; i++) {
+        if (items[i] == itemId) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+#endif
 // How many items the kind of menu has
 static int FieldMenu_CountItems(u8 menuType) {
     int i = 0;

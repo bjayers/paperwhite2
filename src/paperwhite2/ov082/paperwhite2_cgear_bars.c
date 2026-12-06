@@ -705,9 +705,13 @@ int CGearBars_GetTouchedPage(void) {
     return sTabPages[tab];
 }
 
-int CGearBars_GetKeyedPage(u32 page) {
+int CGearBars_GetKeyedPage(u32 page, BOOL focused) {
     u32 keys = GCTX_HIDGetPressedKeys() & (PAD_BUTTON_L | PAD_BUTTON_R);
     u32 tab = 0;
+
+    if (focused && page != CGEAR_PAGE_HOME && (GCTX_HIDGetPressedKeys() & PAD_BUTTON_START)) {
+        return CGEAR_PAGE_HOME;
+    }
 
     while (tab < CGEAR_TAB_COUNT - 1 && sTabPages[tab] != page) {
         tab++;

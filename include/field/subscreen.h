@@ -63,6 +63,16 @@ CGearSw *FieldSubscreen_GetCGear(FieldSubscreen *subscreen);
 void FieldSubscreen_ChangeCGearPage(FieldSubscreen *subscreen);
 // Whether the C-Gear's page that ends or starts now does so in such a change
 BOOL FieldSubscreen_IsCGearPageChange(FieldSubscreen *subscreen);
+// Paper White 2: the C-Gear's X focus (paperwhite2/cgear_focus.h): none, focused (the page takes the keys and stays lit
+// while the focus's event runs), or ending (the page lets go of the keys but stays lit until the event has ended, so
+// that it doesn't darken for a frame). The focus's event sets it; a page sets CGEAR_FOCUS_ENDING when B ends the focus
+enum {
+    CGEAR_FOCUS_NONE,
+    CGEAR_FOCUS_ON,
+    CGEAR_FOCUS_ENDING,
+};
+BOOL FieldSubscreen_IsCGearFocused(FieldSubscreen *subscreen);
+void FieldSubscreen_SetCGearFocus(FieldSubscreen *subscreen, u32 focus);
 #endif
 
 #endif // POKEBW2_FIELD_SUBSCREEN_H

@@ -48,12 +48,15 @@
 // Home's copy of the bars (src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c), named before any header includes
 // paperwhite2/cgear_bars.h
 #define CGEAR_BARS_HOME
+#include "constants/directions.h"
 #include "field/app_call.h"
 #include "field/field_msgbg.h"
 #include "field/subscreen.h"
+#include "gfl/key.h"
 #include "gfl/rtc_cache.h"
 #include "paperwhite2/cgear_bars.h"
 #include "paperwhite2/cgear_event.h"
+#include "paperwhite2/cgear_focus.h"
 #include "paperwhite2/cgear_pages.h"
 #include "paperwhite2/following_field.h"
 #endif
@@ -305,6 +308,13 @@ struct CGearSw {
     u16 startColours[14 * 16];
     CGearSwap *swap;
     u8 visible;
+    // Paper White 2: the X focus (paperwhite2/cgear_focus.h): whether Home is focused, the highlighted control (an
+    // index of sFocusControls), the frames of a side button's pulse, and whether the save button shows (where the
+    // field menu has Save)
+    u8 focused;
+    u8 highlight;
+    u8 focusFrame;
+    u8 saveUsable;
 #endif
     u8 panels[PANEL_COUNT + 1];
     u8 gender;
@@ -483,6 +493,11 @@ static void CGearSw_LoadQueuedPicture(CGearSw *work);
 static void CGearSw_SleepCallback(void *data);
 #endif
 #ifdef PAPERWHITE2
+static void CGearSw_ShowHighlight(CGearSw *work, BOOL shown);
+static void CGearSw_SetHighlight(CGearSw *work, u32 highlight);
+static void CGearSw_MoveHighlightTo(CGearSw *work, int touched);
+static int CGearSw_GetKeyedButton(CGearSw *work);
+static void CGearSw_UpdateFocus(CGearSw *work);
 static void CGearSw_CreateBars(CGearSw *work);
 static void CGearSw_LoadArtColours(CGearSw *work);
 static void CGearSw_LoadRings(CGearSw *work);
@@ -687,6 +702,23 @@ static const u8 sMarkerTouchAnims[MARKER_COUNT] = { 28, 29, 30, 36, 37 };
 static const u8 sMarkerPalettes[MARKER_COUNT] = { 2, 3, 4, 7, 8 };
 // Each lamp's palette of 13.pal while nothing is going on: a slow blink in its own color, dark
 static const u8 sIdleLampPalettes[LAMP_COUNT] = { 6, 8, 7, 11, 12 };
+
+// What the X focus's highlight moves between (paperwhite2/cgear_focus.h), by their touch areas: the markers, then the
+// buttons up the left side from the top (the trainer card, the follower's switch, save) and up the right side (edit,
+// the background pictures, the options)
+static const u8 sFocusControls[] = {
+    TOUCH_MARKER,   TOUCH_MARKER + 1, TOUCH_MARKER + 2, TOUCH_MARKER + 3, TOUCH_MARKER + 4, TOUCH_TRAINER_CARD,
+    TOUCH_FOLLOWER, TOUCH_POWER,      TOUCH_EDIT,       TOUCH_HELP,       TOUCH_OPTIONS,
+};
+#define FOCUS_CONTROL_COUNT NELEMS(sFocusControls)
+// The side buttons' columns in sFocusControls, three buttons each, and the edit button
+#define FOCUS_LEFT_COLUMN MARKER_COUNT
+#define FOCUS_RIGHT_COLUMN (MARKER_COUNT + 3)
+#define FOCUS_COLUMN_SIZE 3
+#define FOCUS_EDIT FOCUS_RIGHT_COLUMN
+// The updates of each half of a highlighted side button's pulse, in its normal palette and then its pressed one (two
+// VBlanks each: the field runs at 30 frames a second)
+#define FOCUS_PULSE_FRAMES 12
 #else
 static const u8 sMarkerActions[MARKER_COUNT] = { ACTION_IRC, ACTION_TVT, ACTION_GSYNC };
 #endif
@@ -1486,6 +1518,10 @@ static int CGearSw_GetTouchedButton(CGearSw *work) {
     if ((touched == TOUCH_SKIN || touched == TOUCH_CLOCK_LEFT || touched == TOUCH_CLOCK_RIGHT) && !work->editing) {
         touched = TOUCH_RECT_NONE;
     }
+    // Paper White 2: the save button is hidden where the field menu has no Save
+    if (touched == TOUCH_POWER && !work->saveUsable) {
+        touched = TOUCH_RECT_NONE;
+    }
 #else
     if (touched == TOUCH_RECT_NONE || (!work->beacons && touched != TOUCH_POWER)) {
         touched = TOUCH_RECT_NONE;
@@ -1543,7 +1579,7 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
     // (paperwhite2/cgear_pages.h)
     touched = CGearBars_GetTouchedPage();
     if (touched < 0) {
-        touched = CGearBars_GetKeyedPage(CGEAR_PAGE_HOME);
+        touched = CGearBars_GetKeyedPage(CGEAR_PAGE_HOME, work->focused);
     }
     if (touched > CGEAR_PAGE_HOME && !work->editing && work->visible && FieldSubscreen_IsReady(work->subscreen)) {
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
@@ -1555,11 +1591,20 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
             CGearSwap_Create(work->arc, touched, work->skinColors[work->panels[PANEL_COUNT]], work->bars, work->heapId);
         return;
     }
-#endif
+    // Paper White 2: A presses the X focus's highlight as a touch would (paperwhite2/cgear_focus.h)
+    touched = CGearSw_GetKeyedButton(work);
+    if (touched == TOUCH_RECT_NONE) {
+        if (!GFL_HIDIsTouchPressed()) {
+            return;
+        }
+        touched = CGearSw_GetTouchedButton(work);
+    }
+#else
     if (!GFL_HIDIsTouchPressed()) {
         return;
     }
     touched = CGearSw_GetTouchedButton(work);
+#endif
     if (touched == TOUCH_RECT_NONE) {
         touched = CGearSw_GetTouchedColorButton(work);
     }
@@ -1571,6 +1616,7 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
     if (touched == TOUCH_RADAR || touched == TOUCH_LOG) {
         return;
     }
+    CGearSw_MoveHighlightTo(work, touched);
 #endif
     GCTX_HIDSetUsingTouch(TRUE);
     switch (touched) {
@@ -1951,6 +1997,12 @@ static void CGearSw_SetActorsVisible(CGearSw *work, BOOL visible) {
     if (!work->noticeShown) {
         ClActor_SetVisible(work->actors[ACTOR_NOTICE], FALSE);
     }
+#ifdef PAPERWHITE2
+    // Paper White 2: the save button is hidden where the field menu has no Save (CGearSw_UpdateUsable)
+    if (!work->saveUsable) {
+        ClActor_SetVisible(work->actors[ACTOR_POWER], FALSE);
+    }
+#endif
     if (visible == TRUE) {
         CGearSw_UpdateClock(work);
     }
@@ -2634,6 +2686,7 @@ static void CGearSw_UpdateClock(CGearSw *work) {
 // middle colors one step darker and its lamp unlit; the power button likewise
 static void CGearSw_UpdateUsable(CGearSw *work, BOOL force) {
     int i;
+    BOOL usable;
 
     // Not while the screen darkens, whose palettes this would light
     if (!force && (++work->usableWait < USABLE_CHECK_FRAMES || CGearSw_IsDarkOrChanging(work))) {
@@ -2650,18 +2703,182 @@ static void CGearSw_UpdateUsable(CGearSw *work, BOOL force) {
             CGearSw_SetLampColor(work, i, 0, 31);
         }
     }
-    // The power button, which saves, in its pressed palette where saving can't be done
-    if (PaperWhite2_CGearEvent_CanOpen(work->gsys, FIELD_APP_SAVE)) {
-        ClActor_SetPalette(work->actors[ACTOR_POWER], 0, 0);
-    } else {
-        ClActor_SetPalette(work->actors[ACTOR_POWER], 1, 1);
+    // The power button, which saves, hidden where the field menu has no Save (the field menu's own check,
+    // FieldMenu_HasItem), shown again where it has
+    usable = PaperWhite2_CGearEvent_CanOpen(work->gsys, FIELD_APP_SAVE) != FALSE;
+    if (usable != work->saveUsable) {
+        ClActor_SetVisible(work->actors[ACTOR_POWER], usable);
+        work->saveUsable = usable;
     }
+}
+
+// The X focus (paperwhite2/cgear_focus.h)
+
+// The actor of a side button's touch area
+static ClActor *CGearSw_GetButtonActor(CGearSw *work, u32 touch) {
+    if (touch <= TOUCH_EDIT) {
+        return work->actors[ACTOR_POWER + touch - TOUCH_POWER];
+    }
+    return work->actors[ACTOR_TRAINER_CARD + touch - TOUCH_TRAINER_CARD];
+}
+
+// Shows the highlight on its control, or the control without it: a marker with the rings it has while editing (all
+// have them then), a side button pulsing between its normal and pressed palettes (CGearSw_UpdateFocus), from the
+// normal one
+static void CGearSw_ShowHighlight(CGearSw *work, BOOL shown) {
+    u32 touch = sFocusControls[work->highlight];
+
+    if (touch < MARKER_COUNT) {
+        if (!work->editing) {
+            CGearSw_SetMarkerMode(work, touch, shown ? MARKER_EDIT : MARKER_NORMAL);
+        }
+    } else {
+        ClActor_SetPalette(CGearSw_GetButtonActor(work, touch), 0, 0);
+    }
+    work->focusFrame = 0;
+}
+
+// Moves the highlight, which the next focus starts from
+static void CGearSw_SetHighlight(CGearSw *work, u32 highlight) {
+    CGearSw_ShowHighlight(work, FALSE);
+    work->highlight = highlight;
+    PaperWhite2_CGearFocus_SetHighlight(CGEAR_PAGE_HOME, highlight);
+    CGearSw_ShowHighlight(work, TRUE);
+}
+
+// Moves the highlight the D-pad's way: from a marker to the nearest control that way, where the markers are now; from a
+// side button up and down its column, and toward the rings to the nearest marker that way
+static void CGearSw_MoveHighlight(CGearSw *work, u32 dir) {
+    CGearFocusPoint points[FOCUS_CONTROL_COUNT];
+    ClActorPos pos;
+    u32 column = work->highlight < FOCUS_RIGHT_COLUMN ? FOCUS_LEFT_COLUMN : FOCUS_RIGHT_COLUMN;
+    int i;
+    int next;
+
+    for (i = 0; i < FOCUS_CONTROL_COUNT; i++) {
+        u32 touch = sFocusControls[i];
+
+        if (i < MARKER_COUNT) {
+            CGearSw_GetMarkerPos(work, i, &pos);
+            points[i].x = pos.x;
+            points[i].y = pos.y;
+            points[i].enabled = TRUE;
+        } else {
+            // A circle's touch area has its middle in its bottom and left
+            const TouchRect *rect = &sCGearSwButtonRects[touch - TOUCH_CLOCK_LEFT];
+
+            points[i].x = rect->bottom;
+            points[i].y = rect->left;
+            points[i].enabled = touch != TOUCH_POWER || work->saveUsable;
+        }
+        if (work->highlight >= MARKER_COUNT) {
+            if (dir == DIR_UP || dir == DIR_DOWN) {
+                if (i < column || i >= column + FOCUS_COLUMN_SIZE) {
+                    points[i].enabled = FALSE;
+                }
+            } else if (i >= MARKER_COUNT) {
+                points[i].enabled = FALSE;
+            }
+        }
+    }
+    next = PaperWhite2_CGearFocus_FindNearest(points, FOCUS_CONTROL_COUNT, work->highlight, dir);
+    if (next >= 0) {
+        GFL_SndSEPlay(SEQ_SE_SELECT1);
+        CGearSw_SetHighlight(work, next);
+    }
+}
+
+// A touch or A moves the highlight to what it pressed; while editing the highlight stays on the edit button
+static void CGearSw_MoveHighlightTo(CGearSw *work, int touched) {
+    u32 i;
+
+    if (!work->focused) {
+        return;
+    }
+    if (touched == TOUCH_EDIT || work->editing) {
+        if (work->highlight != FOCUS_EDIT) {
+            CGearSw_SetHighlight(work, FOCUS_EDIT);
+        }
+        return;
+    }
+    for (i = 0; i < FOCUS_CONTROL_COUNT; i++) {
+        if (sFocusControls[i] == touched && i != work->highlight) {
+            CGearSw_SetHighlight(work, i);
+            return;
+        }
+    }
+}
+
+// The keys while focused: the touch area that A presses, the highlight's, or TOUCH_RECT_NONE. B leaves the edit mode
+// (as the edit button) or ends the focus, START saves (as the save button, where it shows), and the D-pad moves the
+// highlight but while editing
+static int CGearSw_GetKeyedButton(CGearSw *work) {
+    u32 keys = GCTX_HIDGetPressedKeys();
+    int dir;
+
+    if (!work->focused) {
+        return TOUCH_RECT_NONE;
+    }
+    if (keys & PAD_BUTTON_A) {
+        return sFocusControls[work->highlight];
+    }
+    if (keys & PAD_BUTTON_B) {
+        if (work->editing) {
+            return TOUCH_EDIT;
+        }
+        FieldSubscreen_SetCGearFocus(work->subscreen, CGEAR_FOCUS_ENDING);
+        return TOUCH_RECT_NONE;
+    }
+    if (keys & PAD_BUTTON_START) {
+        return work->saveUsable ? TOUCH_POWER : TOUCH_RECT_NONE;
+    }
+    dir = PaperWhite2_CGearFocus_GetDirection();
+    if (dir >= 0 && !work->editing) {
+        CGearSw_MoveHighlight(work, dir);
+    }
+    return TOUCH_RECT_NONE;
+}
+
+// Follows the field's touch screen's focus: the highlight shows when it starts (where the last focus left it, on the
+// first marker before any, on the edit button while editing) and goes when it ends, as does the edit mode; a
+// highlighted side button pulses
+static void CGearSw_UpdateFocus(CGearSw *work) {
+    BOOL focused = FieldSubscreen_IsCGearFocused(work->subscreen);
+    u32 touch;
+    u32 lit;
+
+    if (focused == work->focused) {
+        touch = sFocusControls[work->highlight];
+        if (focused && touch >= MARKER_COUNT) {
+            work->focusFrame++;
+            lit = work->focusFrame / FOCUS_PULSE_FRAMES % 2;
+            ClActor_SetPalette(CGearSw_GetButtonActor(work, touch), lit, lit);
+        }
+        return;
+    }
+    work->focused = focused;
+    if (!focused) {
+        CGearSw_ShowHighlight(work, FALSE);
+        if (work->editing) {
+            work->editing = FALSE;
+            CGearSw_SetEditing(work, FALSE);
+        }
+        return;
+    }
+    work->highlight = PaperWhite2_CGearFocus_GetHighlight(CGEAR_PAGE_HOME);
+    if (work->editing) {
+        work->highlight = FOCUS_EDIT;
+    } else if (sFocusControls[work->highlight] == TOUCH_POWER && !work->saveUsable) {
+        work->highlight = 0;
+    }
+    CGearSw_ShowHighlight(work, TRUE);
 }
 #endif
 
 static void CGearSw_UpdateMain(CGearSw *work) {
 #ifdef PAPERWHITE2
     CGearSw_UpdateUsable(work, FALSE);
+    CGearSw_UpdateFocus(work);
 #endif
     CGearSw_UpdateTouch(work);
     CGearSw_UpdateDark(work);
@@ -2961,6 +3178,10 @@ static void CGearSw_Init(CGearSw *work, CGearSettings *settings, FieldSubscreen 
         CGearSw_SetStateDebug(work, CGearSw_StateMain, 4095);
     }
     CGearSw_InitBG(work);
+#ifdef PAPERWHITE2
+    // Paper White 2: whether the save button shows, before the actors are shown (CGearSw_SetActorsVisible)
+    work->saveUsable = PaperWhite2_CGearEvent_CanOpen(gsys, FIELD_APP_SAVE) != FALSE;
+#endif
     CGearSw_InitGraphics(work, startup);
 #ifdef PAPERWHITE2
     // Paper White 2: the hack's background picture in place of a downloaded one
@@ -3236,6 +3457,12 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
 #endif
     }
     if (event != NULL) {
+#ifdef PAPERWHITE2
+        // Paper White 2: the event ends the X focus; the pressed button's own effect shows
+        if (work->focused) {
+            CGearSw_ShowHighlight(work, FALSE);
+        }
+#endif
         work->action = work->touchAction;
         CGearSw_SetStateDebug(work, CGearSw_StateLeave, 4455);
     }

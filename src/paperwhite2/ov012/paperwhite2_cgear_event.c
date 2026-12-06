@@ -4,15 +4,16 @@
 #include "field/app_call.h"
 #include "field/field.h"
 #include "field/field_actor.h"
+#include "field/field_menu.h"
 #include "field/field_script_event.h"
 #include "field/hidden_event.h"
 #include "field/itemuse_event.h"
 #include "field/player_state.h"
 #include "field/subscreen.h"
-#include "field/zone.h"
 #include "gfl/heap.h"
 #include "gfl/std.h"
 #include "paperwhite2/cgear_event.h"
+#include "paperwhite2/cgear_focus.h"
 #include "save/bag.h"
 #include "save/event_work.h"
 #include "system/game_data.h"
@@ -35,35 +36,36 @@ BOOL PaperWhite2_CGearEvent_CanOpen(GameSystem *gsys, s32 appId) {
     GameData *gameData = GSYS_GetGameData(gsys);
     EventWork *eventWork = GameData_GetEventWork(gameData);
     BagSave *bag = GameData_GetBag(gameData);
+    u16 zoneId = PlayerState_GetZoneID(GSYS_GetPlayerState(gsys));
 
     switch (appId) {
+    // The field menu's apps where the field menu has them here and now (its kind of menu, FieldMenu_GetMenuType):
+    // the Pokédex once it is had, the party once there is a Pokémon, the bag but in the Black Tower and White
+    // Treehollow, saving but in the Union Room, Royal Unova and while the season syncs, the trainer card and the
+    // options always
     case FIELD_APP_POKEDEX:
-        return EventWork_FlagGet(eventWork, EVENT_FLAG_0x0962);
+        return FieldMenu_HasItem(gameData, zoneId, FIELD_MENU_ITEM_POKEDEX);
     case FIELD_APP_POKELIST:
+        return FieldMenu_HasItem(gameData, zoneId, FIELD_MENU_ITEM_POKEMON);
+    case FIELD_APP_BAG:
+        return FieldMenu_HasItem(gameData, zoneId, FIELD_MENU_ITEM_BAG);
+    case FIELD_APP_TRAINER_CARD:
+        return FieldMenu_HasItem(gameData, zoneId, FIELD_MENU_ITEM_TRAINER_CARD);
+    case FIELD_APP_CONFIG:
+        return FieldMenu_HasItem(gameData, zoneId, FIELD_MENU_ITEM_OPTIONS);
+    case FIELD_APP_SAVE:
+        return FieldMenu_HasItem(gameData, zoneId, FIELD_MENU_ITEM_SAVE);
     // A party Pokémon's summary, from the C-Gear's Party page
     case FIELD_APP_POKESTATUS:
         return EventWork_FlagGet(eventWork, EVENT_FLAG_0x0961);
     // A species' Pokédex page, from the C-Gear's DexNav page
     case FIELD_APP_POKEDEX_INFO:
         return EventWork_FlagGet(eventWork, EVENT_FLAG_0x0962);
-    case FIELD_APP_BAG:
-        return !IsZoneBlackTowerOrWhiteTreehollow(PlayerState_GetZoneID(GSYS_GetPlayerState(gsys)));
     // The Medal Box, from Home's green marker (the DexNav's until 2026-12-05: the DexNav is a page of its own)
     case FIELD_APP_MEDALBOX:
         return BagSave_GetItemCountByID(bag, ITEM_MEDAL_BOX, HEAPID_GAMEEVENT) != 0;
     case FIELD_APP_TOWNMAP:
         return BagSave_GetItemCountByID(bag, ITEM_TOWN_MAP, HEAPID_GAMEEVENT) != 0;
-    // The trainer card and the options, from Home's left buttons, as the field menu always has them
-    case FIELD_APP_TRAINER_CARD:
-    case FIELD_APP_CONFIG:
-        return TRUE;
-    case FIELD_APP_SAVE: {
-        // Where the field menu has no Save
-        u16 zoneId = PlayerState_GetZoneID(GSYS_GetPlayerState(gsys));
-
-        return !GetZoneIsUnionRoom(zoneId) && !IsZone150Or151(zoneId) && !IsZoneRoyalUnova(zoneId) &&
-               !GameData_IsForceSeasonSync(gameData);
-    }
     }
     return FALSE;
 }
@@ -100,6 +102,11 @@ static GameEventReturnCode PaperWhite2_CGearEvent_Main(GameEvent *event, u32 *st
             break;
         default:
             EnableAllActorsMovement(Field_GetActorSystem(work->field));
+            // Closed as the field menu's apps return to the menu: the C-Gear's focus that opened it comes back
+            // (paperwhite2/cgear_focus.h)
+            if (input->eventType == 0) {
+                PaperWhite2_CGearFocus_NoteAppCancelled();
+            }
             // Saving's No changes the touch screen back to the C-Gear, the screen the report came from (report_event.c;
             // the field menu in the original, which showed for a moment); the field as a cancelled menu leaves it
             // (FieldMenu_RestoreSubscreenOnCancel), undoing the dimming done above

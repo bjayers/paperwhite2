@@ -7,9 +7,9 @@
 // Paper White 2: what the C-Gear's markers open (src/ov079/c_gear_sw.c), each one of the field's apps
 // (FIELD_PROC_LINK_LIST) as the Y button's shortcuts open them, in src/paperwhite2/ov012/paperwhite2_cgear_event.c
 
-// Whether the player can open the app now: the Pokédex (and a species' page) once it is had, the party (and a
-// summary) once there is a Pokémon, the bag but in the Black Tower and White Treehollow, the Medal Box once it is
-// had, the map with the Town Map, saving where the field menu has Save, and the trainer card and the options always
+// Whether the player can open the app now: the field menu's (the Pokédex, the party, the bag, the trainer card, the
+// options and saving) where the field menu has them here and now (FieldMenu_HasItem), a species' Pokédex page once the
+// Pokédex is had, a summary once there is a Pokémon, the Medal Box once it is had, and the map with the Town Map
 BOOL PaperWhite2_CGearEvent_CanOpen(GameSystem *gsys, s32 appId);
 // Opens the app and then does what it chose, as the field menu does: a field move, an item's event, or the field
 GameEvent *PaperWhite2_CGearEvent_Create(GameSystem *gsys, Field *field, s32 appId);
