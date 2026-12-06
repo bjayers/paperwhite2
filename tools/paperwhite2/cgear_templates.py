@@ -166,18 +166,20 @@ for r, (hy, row) in enumerate(POCKET_ROWS):
                            "the count's place (x999 from the hexagon's x 34, letters y 13-22; its canvas the 4 by 2 "
                            "cells from the one with the text's first pixel); a Repel's steps here too, at 50 or fewer "
                            "in the game's yellow, 20 or fewer red"))
-# The slots, centred down between the bars (paperwhite2_cgear_party.c's SLOT_TOP): y 37, 77 and 117, 5 pixels under
-# the 8 pixel grid; the canvases are the cells the text covers there
+# The slots, the block centred down between the bars (paperwhite2_cgear_party.c's SLOT_TOP and SLOT_STAGGER): the
+# left column at y 33, 73 and 113, the right 8 lower (41, 81 and 121) as the party screen's plates, a pixel under the 8
+# pixel grid; the canvases are the cells the text covers there
 SLOT_X = [24, 128]
-SLOT_Y = [37, 77, 117]
+SLOT_Y = [33, 73, 113]
+SLOT_STAGGER = 8
 PARTY = list(STATUS_ICONS)
-for i, (sx, sy) in enumerate((x, y) for y in SLOT_Y for x in SLOT_X):
+for i, (sx, sy) in enumerate((x, y + (SLOT_STAGGER if x == SLOT_X[1] else 0)) for y in SLOT_Y for x in SLOT_X):
     first = i == 0
     row = sy // 8 * 8
     PARTY += [
-        (13 if first else 0, FRAME, sx, sy, 104, 40, "a slot (104 by 40, at x 24 and 128, y 37, 77 and 117): its "
-         "frame is party_slot.png, blended over the grid, only where the party has a Pokemon; the whole slot is its "
-         "touch area"),
+        (13 if first else 0, FRAME, sx, sy, 104, 40, "a slot (104 by 40, at x 24, y 33, 73 and 113, and x 128, y 41, "
+         "81 and 121): its frame is party_slot.png's first frame, blended over the grid, only where the party has a "
+         "Pokemon (the selected one in its looks); the whole slot is its touch area"),
         (14 if first else 0, OBJ, sx + 6, sy - 3, 32, 32, "the Pokemon's icon, its art centred at the slot's (22, 13)"),
         (15 if first else 0, TEXT, sx + 40, row + 8, 64, 16, "the nickname's canvas: from the slot's (41, 7)"),
         (16 if first else 0, TEXT, sx + 16, row + 32, 80, 16, "the line's canvas: Lv. from the slot's (16, 27), the HP "
@@ -328,14 +330,16 @@ MAP_ROAMER_COLOURS = [(0, 0, 0), (33, 33, 33), (255, 228, 75), (255, 71, 39), (3
 APP_MENU_COMMON = ROOT / "res" / "graphics" / "app_menu_common"
 TASK_MENU_WIDTH = 13
 # The Party page's menu (party_menu.png, cgear_pages.py's FINAL_PIECES): the button (64 by 16) and the button pressed
-# under it (no panel round the buttons since 2026-12-05); the placeholder's palette: 1 and 2 the text's (the party
-# screen's white and grey), 4-7 the button's colours and 8-11 the pressed one's, 13-15 the theme's
+# under it (no panel round the buttons since 2026-12-05); the placeholder's palette: 1 and 3 the label's (the game
+# fills them with the page text's white and shadow), 4-7 the button's colours and 8-11 the pressed one's, 13-15 the
+# theme's
 PARTY_MENU_WIDTH, PARTY_MENU_HEIGHT = 64, 32
 PARTY_MENU_REGIONS = [
-    (1, OBJ, 0, 0, 64, 16, "a button, 64 by 16 (the text centred on it in colours 1 and 2, 2 pixels lower than its "
-     "box for the small font); the buttons are laid edge to edge: draw the spacing inside it"),
+    (1, OBJ, 0, 0, 64, 16, "a button, 64 by 16 (the label centred on it in colours 1 and 3, white letters and the "
+     "page text's shadow, 2 pixels lower than its box for the small font: keep 1 and 3 out of the art); the buttons "
+     "are laid edge to edge: draw the spacing inside it"),
     (2, OBJ, 0, 16, 64, 16, "the button pressed (shown for 8 frames when it is touched), in the first palette or "
-     "the second (indices 16-31, its text in 17 and 18)"),
+     "the second (indices 16-31, its label in 17 and 19)"),
 ]
 # The task menu's indices (031.pal's) in the placeholder's palette: the button's (row 1's colours) and pressed (row 0's)
 TASK_MENU_NORMAL = {2: 7, 3: 6, 5: 4, 6: 5}
@@ -383,8 +387,8 @@ def party_menu():
             pixels[(16 + y) * PARTY_MENU_WIDTH + x] = TASK_MENU_PRESSED.get(value, 0)
     task = read_pal(APP_MENU_COMMON / "031.pal")
     normal, pressed = task[16:32], task[:16]
-    colors = [(0, 0, 0), task[14], task[15], (24, 28, 36), normal[5], normal[6], normal[3], normal[2], pressed[5],
-              pressed[6], pressed[3], pressed[2], (0, 0, 0)] + THEME
+    colors = [(0, 0, 0), (255, 255, 255), (24, 28, 36), (16, 16, 16), normal[5], normal[6], normal[3], normal[2],
+              pressed[5], pressed[6], pressed[3], pressed[2], (0, 0, 0)] + THEME
     return pixels, colors
 
 

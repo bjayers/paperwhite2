@@ -25,6 +25,7 @@
 #include "gfl/sound.h"
 #include "gfl/str.h"
 #include "gfl/touchpanel.h"
+#include "nitro/fx.h"
 #include "nitro/mi.h"
 #include "nitro/os.h"
 #include "nnsys/g2d.h"
@@ -64,29 +65,32 @@
 #define SLOT_HEIGHT_TILES 5
 #define SLOT_HEIGHT (SLOT_HEIGHT_TILES * 8)
 // Each slot's top left corner (pixels): two columns, three rows, 104 by 40 (party_slot.png's hexagon inside it, its
-// rows 1-38). Paper White 2: the block of six centred down between the user's bars of 2026-12-01 (the status bar's
-// art to y 25, the tab bar's from y 169, so y 26-168), the hexagons' 118 rows from y 38: 12 rows clear above them and
-// 13 below (the middle is half a pixel off). The slots are SLOT_TOP_SHIFT under the 8 pixel grid; the frames' BG is
-// scrolled by it and everything else is placed to the pixel (the canvases below)
-#define SLOT_TOP 37
+// rows 1-38), the right column SLOT_STAGGER lower than the left, as the party screen's plates (plist_plate.c's
+// sPlatePos: the right column's a tile lower). Paper White 2: the whole block centred down between the user's bars of
+// 2026-12-01 (the status bar's art to y 25, the tab bar's from y 169, so y 26-168), the hexagons' 126 rows from y 34
+// (the left column's to 151, the right's from 42 to 159): 8 rows clear above them and 9 below (the middle is half a
+// pixel off). The slots are SLOT_TOP_SHIFT under the 8 pixel grid in both columns (the stagger is a whole cell); the
+// frames' BG is scrolled by it and everything else is placed to the pixel (the canvases below)
+#define SLOT_TOP 33
+#define SLOT_STAGGER 8
 #define SLOT_TOP_SHIFT (SLOT_TOP % 8)
 static const u8 sSlotX[SLOT_COUNT] = { 24, 128, 24, 128, 24, 128 };
 static const u8 sSlotY[SLOT_COUNT] = {
     SLOT_TOP,
-    SLOT_TOP,
+    SLOT_TOP + SLOT_STAGGER,
     SLOT_TOP + SLOT_HEIGHT,
-    SLOT_TOP + SLOT_HEIGHT,
+    SLOT_TOP + SLOT_STAGGER + SLOT_HEIGHT,
     SLOT_TOP + SLOT_HEIGHT * 2,
-    SLOT_TOP + SLOT_HEIGHT * 2,
+    SLOT_TOP + SLOT_STAGGER + SLOT_HEIGHT * 2,
 };
 // The places in a slot (pixels from its corner), after the mockup in the small font: the nickname right of the icon,
 // the HP bar under it, and the level under the icon with the HP right-aligned under the bar; each text's y is its
 // box's, the small font CGEAR_FONT_DROP lower, its letters TEXT_HEIGHT rows from there. Over the art: the nickname from
 // the slot's 41, 7, the line's level from 16, 27 and the HP right-aligned to 89. On the bezel's BG in the game's
 // colours: the HP bar at 41, 19, 48 by 3, and a prestige level where the line's level is. Each is drawn on a canvas of
-// the cells its pixels cover at the slot's place: with SLOT_TOP_SHIFT 5 the name's are rows 1-2 from the slot's grid
-// row (its top's), the HP bar's row 3, the line's and a prestige level's rows 4-5, so a slot takes 5 rows of cells
-// (its row 5 is the next slot's grid row, whose row 0 that slot leaves free) and 53 characters
+// the cells its pixels cover at the slot's place: with SLOT_TOP_SHIFT 1 the name's are rows 1-2 from the slot's grid
+// row (its top's), the HP bar's row 2, the line's and a prestige level's rows 3-4, so a slot's cells are within its
+// own 5 rows
 #define TEXT_HEIGHT 10
 #define NAME_LEFT 41
 #define NAME_TOP (5 + CGEAR_FONT_DROP)
@@ -158,18 +162,23 @@ static const u8 sSlotY[SLOT_COUNT] = {
 // The menu's buttons (party_menu.png): a button is 8 by 2 cells, from the piece's cell (0, 0), pressed from (0, 2)
 // (in the piece's second palette where the user drew it there: the next BG row). The buttons go in one column, edge to
 // edge with no panel, over the other column's slots: a Pokémon on the left has its menu over the right column and one
-// on the right over the left. The column is MENU_COLUMN_X_LEFT's or _RIGHT's cells across (x 48-111 or 144-207: each
-// column's slots are 104 wide and the cells 8, so the buttons sit 4 pixels nearer the middle than the slots' centres)
-// and centred down on the slots' block (y SLOT_TOP to SLOT_TOP + 120, its middle 97: a pixel higher on the cells'
-// grid), MENU_MIDDLE_ROW less a cell a button. Up to MENU_BUTTON_MAX buttons, the field moves' 7 and CANCEL (y
-// 32-159); each button's label is a canvas of the cells its letters cover, the rest of the button the piece's own cells
+// on the right over the left. The column is MENU_COLUMN_X_LEFT's or _RIGHT's cells across (x 56-119 or 136-199: a
+// cell nearer the selected Pokémon's side than the other column's slots' centres, the user's choice of 2026-12-06)
+// and centred down on the slots' block (y SLOT_TOP to SLOT_TOP + SLOT_STAGGER + 120, its middle 97: a pixel higher on
+// the cells' grid), MENU_MIDDLE_ROW less a cell a button. Up to MENU_BUTTON_MAX buttons, the field moves' 7 and CANCEL
+// (y 32-159); each button's label is a canvas of the cells its letters cover, the rest of the button the piece's own
+// cells. The labels print in MENU_LABEL_LETTER and _SHADOW of the button's palette (party_menu.png leaves them out of
+// its art), which take the page text's colours (the art's CGEAR_TEXT_LETTER and _SHADOW: white letters)
 #define MENU_BUTTON_WIDTH 8
 #define MENU_BUTTON_HEIGHT 2
 #define MENU_BUTTON_MAX 8
 #define MENU_PALETTES 2
 #define MENU_FIELD_MOVES_MAX (MENU_BUTTON_MAX - 1)
-#define MENU_COLUMN_X_LEFT 6
-#define MENU_COLUMN_X_RIGHT 18
+#define MENU_COLUMN_X_LEFT 7
+#define MENU_COLUMN_X_RIGHT 17
+#define MENU_LABEL_LETTER 1
+#define MENU_LABEL_SHADOW 3
+#define MENU_LABEL_COLOR PRINT_COLOR(MENU_LABEL_LETTER, MENU_LABEL_SHADOW, 0)
 #define MENU_MIDDLE_ROW 12
 // The label's box in a button, the small font CGEAR_FONT_DROP lower (its letters TEXT_HEIGHT rows from there)
 #define MENU_TEXT_Y ((MENU_BUTTON_HEIGHT * 8 - TEXT_HEIGHT) / 2 + CGEAR_FONT_DROP)
@@ -192,6 +201,16 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define SELECTED_ICON_Y 3
 #define BOUNCE_FRAMES 10
 #define BOUNCE_HEIGHT 6
+// The selected slot's frame, in its own BG row (CGEAR_PAGE_ROW_PANELS' next), written every VBlank from the slot's
+// colours by party_slot.png's looks (CGearPartySlotLooks), as the party screen's selected plate (plist_sys.c's
+// PokeList_UpdateGlow, counted in VBlanks as it counts its frames at 60 a second): on selecting, a flash that goes to
+// the bright look in FLASH_PEAK VBlanks and back in as many (the plates' flashTimer of 12, its level up to 6 and down
+// to 0), over a pulse between the two pulse states that goes on for as long, a sine of PULSE_ANGLE_STEP an angle a
+// VBlank (64 VBlanks a cycle) from the first state (PULSE_START_ANGLE, where the sine is lowest, as the plates' glow
+// held). Each colour is mixed channel by channel, so the steps between two looks are in-between colours
+#define FLASH_PEAK 6
+#define PULSE_START_ANGLE 0xc000
+#define PULSE_ANGLE_STEP 0x400
 
 // The moves usable outside battle (plist_sys.c's sHMMoves), each at its kind: CheckAllowHMEvent's and CreateHMEvent's,
 // the party screen's result less FIELD_MOVE_RESULT_FIRST; Milk Drink and Soft-Boiled share HP in the party
@@ -354,6 +373,8 @@ struct CGearParty {
     u8 flashWait;
     u8 flashOn;
     u32 bounceStart;
+    // party_slot.png's selected looks
+    CGearPartySlotLooks looks;
     // The faded slots (a bit each), the slots whose icons' OBJ rows the next VBlank writes (faded or as they are), and
     // whether the faded BG rows are made (CGearParty_VBlank)
     u8 faded;
@@ -381,6 +402,40 @@ static void CGearParty_FadeRow(u16 *palettes, u32 from, u32 to) {
     }
 }
 
+// A colour part of the way from one to another, each channel to the nearest step below: part of whole
+static u16 CGearParty_Mix(u16 from, u16 to, s32 part, s32 whole) {
+    s32 red = (from & GX_RGB_R_MASK) >> GX_RGB_R_SHIFT;
+    s32 green = (from & GX_RGB_G_MASK) >> GX_RGB_G_SHIFT;
+    s32 blue = (from & GX_RGB_B_MASK) >> GX_RGB_B_SHIFT;
+
+    red += (((to & GX_RGB_R_MASK) >> GX_RGB_R_SHIFT) - red) * part / whole;
+    green += (((to & GX_RGB_G_MASK) >> GX_RGB_G_SHIFT) - green) * part / whole;
+    blue += (((to & GX_RGB_B_MASK) >> GX_RGB_B_SHIFT) - blue) * part / whole;
+    return GX_RGB(red, green, blue);
+}
+
+// The selected slot's frame's row, elapsed VBlanks after its selection: the pulse's colours with the flash's over them
+static void CGearParty_ShowSelectedLook(CGearParty *party, u16 *bgRows, u32 elapsed) {
+    const u16 *slot = &bgRows[CGEAR_PAGE_ROW_PANELS * 16];
+    u16 *selected = &bgRows[(CGEAR_PAGE_ROW_PANELS + 1) * 16];
+    const CGearPartySlotLooks *looks = &party->looks;
+    s32 pulse = (FX_SinIdx((u16)(PULSE_START_ANGLE + elapsed * PULSE_ANGLE_STEP)) + FX32_ONE) / 2;
+    s32 flash = 0;
+    u32 i;
+
+    if (elapsed <= FLASH_PEAK) {
+        flash = elapsed;
+    } else if (elapsed < FLASH_PEAK * 2) {
+        flash = FLASH_PEAK * 2 - elapsed;
+    }
+    for (i = 0; i < 16; i++) {
+        u16 colour = CGearParty_Mix(slot[looks->index[CGEAR_PARTY_LOOK_PULSE][i]],
+                                    slot[looks->index[CGEAR_PARTY_LOOK_PULSE_OTHER][i]], pulse, FX32_ONE);
+
+        selected[i] = CGearParty_Mix(colour, slot[looks->index[CGEAR_PARTY_LOOK_FLASH][i]], flash, FLASH_PEAK);
+    }
+}
+
 void CGearParty_VBlank(CGearParty *party) {
     u16 *objRows = (u16 *)HW_DB_OBJ_PLTT;
     u32 rows = party->iconRows;
@@ -396,6 +451,9 @@ void CGearParty_VBlank(CGearParty *party) {
         CGearParty_FadeRow(bgRows, CGEAR_PAGE_ROW_PARTY_CONDITIONS, CGEAR_PAGE_ROW_PARTY_FADED_CONDITIONS);
         CGearParty_FadeRow(objRows, ITEM_MARK_OBJ_ROW, ITEM_MARK_OBJ_ROW + ITEM_MARK_FADED_PALETTE);
         party->fadedRowsMade = TRUE;
+    }
+    if (party->state != PARTY_STATE_SLOTS) {
+        CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT, OS_GetVBlankCount() - party->bounceStart);
     }
     // The icons' rows that changed, faded or as they are, in the VBlank that sends the cells' rows and the OAM
     party->iconRows = 0;
@@ -415,8 +473,7 @@ static void CGearParty_SetCanvasRow(CGearCanvas *canvas, u32 row) {
     GFL_BGSysSetScrPaletteNo(canvas->bg, canvas->x, canvas->y, canvas->width, canvas->height, row);
 }
 
-// A slot's frame's palette row: its colours, selected (party_slot.png's second palette, CGEAR_PAGE_ROW_PANELS' next
-// row) or faded
+// A slot's frame's palette row: its colours, selected (its looks, CGEAR_PAGE_ROW_PANELS' next row) or faded
 static void CGearParty_SetFrameRow(u32 slot, u32 row) {
     GFL_BGSysSetScrPaletteNo(CGEAR_BG_LAYER, sSlotX[slot] / 8, sSlotY[slot] / 8, SLOT_WIDTH_TILES, SLOT_HEIGHT_TILES,
                              row);
@@ -607,6 +664,7 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
     ArcTool *arc = GFL_ArcSysCreateFileHandle(ARCID_POKEICON, context->heapId);
     ClActorSetup setup;
     CGearArtPiece *gameColours;
+    CGearPartySlotLooks *looks;
     NNSG2dPaletteData *palette;
     void *file;
     u32 i;
@@ -643,6 +701,10 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
     GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, party->prestigeColours, CGEAR_PALETTE_SIZE,
                               CGEAR_PAGE_ROW_PARTY_CONDITIONS * CGEAR_PALETTE_SIZE);
     GFL_HeapFree(gameColours);
+    looks =
+        (CGearPartySlotLooks *)CGearArt_Read(context->arc, CGEAR_ART_PARTY_SLOT_LOOKS, HEAPID_TAIL(context->heapId));
+    party->looks = *looks;
+    GFL_HeapFree(looks);
     MI_CpuFill8(&setup, 0, sizeof(ClActorSetup));
     setup.bgPriority = 1;
     for (i = 0; i < party->count; i++) {
@@ -932,7 +994,7 @@ static void CGearParty_DrawButton(CGearParty *party, u32 button, BOOL pressed) {
     CGearCanvas_Clear(canvas);
     CGearCanvas_DrawPiece(canvas, menu->piece, first, srcY, cells, MENU_BUTTON_HEIGHT, 0, 0,
                           CGearParty_GetMenuRow(menu->piece, first, srcY), context->heapId);
-    CGearCanvas_Print(canvas, context->font, menu->label, textX - first * 8, MENU_TEXT_Y, CGEAR_TEXT_COLOR, FALSE);
+    CGearCanvas_Print(canvas, context->font, menu->label, textX - first * 8, MENU_TEXT_Y, MENU_LABEL_COLOR, FALSE);
     CGearCanvas_Flush(canvas);
 }
 
@@ -971,6 +1033,12 @@ static void CGearParty_ShowMenu(CGearParty *party) {
         menu->firstChar = context->nextChar;
         CGearArt_LoadTiles(menu->piece, CGEAR_BG_BEZEL, menu->firstChar);
         CGearArt_GetColours(menu->piece, menu->colours, context->theme);
+        for (i = 0; i < menu->piece->paletteCount; i++) {
+            const u16 *art = (const u16 *)HW_DB_BG_PLTT + CGEAR_ROW_ART * 16;
+
+            menu->colours[i * 16 + MENU_LABEL_LETTER] = art[CGEAR_TEXT_LETTER];
+            menu->colours[i * 16 + MENU_LABEL_SHADOW] = art[CGEAR_TEXT_SHADOW];
+        }
         DC_FlushRange(menu->colours, sizeof(menu->colours));
         GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, menu->colours, menu->piece->paletteCount * CGEAR_PALETTE_SIZE,
                                   CGEAR_PAGE_ROW_PARTY_MENU * CGEAR_PALETTE_SIZE);

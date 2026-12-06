@@ -4,7 +4,8 @@ button's 16 by 16 icon, a Map round button's or a Home marker's label, into the 
 Palettes → C-Gear page).
 
 Each target (TARGETS) takes one PNG and does the mechanical steps the files need: Party's working file holds the slot's
-hexagon, which the game takes as party_slot.png (cut out of x 24-127, y 32-71 and cleared from the art); the user's
+hexagon (at x 24-127, y 32-71) and its three selected looks (the bright flash below it, the two pulse states right of
+the two), which the game takes as party_slot.png's four frames, cut out and cleared from the art; the user's
 pocket_marks.png may be 160 wide, of which the game's is the left 120. Then it runs the build's own checks
 (cgear_pages.py: the palette blocks, the theme and text slots, each piece's tile budget) and the places the README asks
 to keep clear, and writes previews: the page as the touch screen shows it (over the grid or Home's rings, Party's
@@ -39,8 +40,11 @@ SHEET_PATH = "res/graphics/c_gear/16.png"
 # Party's slot in the user's working file (C-Gear-Party.png): one slot's frame, 104 by 40, at the first slot's place
 # before the frames' layer scrolls 5 pixels down (src/paperwhite2/ov082/paperwhite2_cgear_pages.c, SLOT_TOP)
 PARTY_SLOT = (24, 32, 104, 40)
-# Where the game puts the slots' frames on the screen (x 24 and 128, y 37, 77 and 117)
-PARTY_SLOTS = [(x, 37 + row * 40) for row in range(3) for x in (24, 128)]
+# Where the selected looks may be drawn in it: between the bars (the status bar's art to y 25, the lit tab's from 167)
+PARTY_MIDDLE = (26, 167)
+# Where the game puts the slots' frames on the screen: x 24 and 128, the left column at y 33, 73 and 113 and the right
+# 8 lower (paperwhite2_cgear_party.c's SLOT_TOP and SLOT_STAGGER, the party screen's stagger)
+PARTY_SLOTS = [(x, 33 + row * 40 + (8 if x == 128 else 0)) for row in range(3) for x in (24, 128)]
 POCKET_MARKS_WIDTH = 120
 # party_menu.png's width: an old sheet 88 wide (its panel's place at x 64-87) is cut to it
 PARTY_MENU_WIDTH = 64
@@ -59,7 +63,8 @@ TARGETS = [
      "The DexNav page, its tab lit; the grid shows where it is transparent."),
     ("party", "Party (art and slot)", "page", [(256, 192)], ["party_art.png", "party_slot.png"],
      ["c-gear-party", "party_art", "party"],
-     "The Party page with one slot's hexagon drawn at x 24-127, y 32-71: the hexagon becomes party_slot.png (put at "
+     "The Party page with one slot's hexagon drawn at x 24-127, y 32-71, its bright flash below it and its two "
+     "pulse states right of the two (the same shape recoloured): the four become party_slot.png's frames (put at "
      "each slot, blended over the grid) and is cleared from the art."),
     ("pocket", "Pocket", "page", [(256, 192)], ["pocket_art.png"], ["c-gear-pocket", "pocket_art", "pocket"],
      "The Pocket page, its tab lit, with the pockets' buttons; the hexagons and the grid show where it is "
@@ -263,7 +268,8 @@ def page_preview(target, pieces, sheet=None, buttons=None):
     else:
         canvas.draw(*get("grid.png"))
     if target == "party":
-        width, height, pixels, colors = get("party_slot.png")
+        width, _, pixels, colors = get("party_slot.png")
+        height = cgear_pages.PARTY_SLOT_HEIGHT
         for x, y in PARTY_SLOTS:
             # 13/16 of the frame plus all of the grid (PANEL_EVA, PANEL_EVB)
             canvas.draw(width, height, pixels, colors, x, y, blend=(13, 16))
@@ -347,6 +353,86 @@ def clear_places(target, width, pixels):
     return notes
 
 
+def shapes(width, pixels, top, bottom):
+    """The drawn shapes (8-connected opaque pixels) between rows top and bottom: each its pixels' places."""
+    seen = set()
+    found = []
+    for start in range(top * width, bottom * width):
+        if pixels[start] % 16 == 0 or start in seen:
+            continue
+        seen.add(start)
+        stack, shape = [start], []
+        while stack:
+            i = stack.pop()
+            shape.append(i)
+            x, y = i % width, i // width
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    nx, ny = x + dx, y + dy
+                    j = ny * width + nx
+                    if 0 <= nx < width and top <= ny < bottom and j not in seen and pixels[j] % 16:
+                        seen.add(j)
+                        stack.append(j)
+        found.append(shape)
+    return found
+
+
+def party_slot_sheet(width, pixels):
+    """Party's working file cut: the art without the hexagons, party_slot.png's frames (the slot at PARTY_SLOT, then
+    its looks: the shape below it in its column, then the right column's top and bottom), the steps and notes."""
+    x0, y0, w, h = PARTY_SLOT
+    found = shapes(width, pixels, *PARTY_MIDDLE)
+
+    def box(shape):
+        xs = [i % width for i in shape]
+        ys = [i // width for i in shape]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    inside = [s for s in found if all(x0 <= i % width < x0 + w and y0 <= i // width < y0 + h for i in s)]
+    others = [s for s in found if s not in inside]
+    art = list(pixels)
+    slot = [pixels[(y0 + y) * width + x0 + x] for y in range(h) for x in range(w)]
+    for y in range(y0, y0 + h):
+        for x in range(x0, x0 + w):
+            art[y * width + x] = 0
+    steps = [f"Cut the slot's hexagon out of x {x0}-{x0 + w - 1}, y {y0}-{y0 + h - 1} into party_slot.png's first "
+             "frame and cleared it from the art"]
+    notes = []
+    if not any(v % 16 for v in slot):
+        notes.append("the slot's place (x 24-127, y 32-71) is empty: party_slot.png would be blank, so a Pokémon's "
+                     "slot shows no frame")
+    if not inside or not others:
+        notes.append("no selected looks drawn (the bright flash below the slot, the two pulse states right of the "
+                     "two): a selected slot shows the slot as it is")
+        return art, slot * 4, steps, notes
+    left, top, right, bottom = box([i for s in inside for i in s])
+    # The looks: the left column's shape below the slot, then the right column's from the top
+    lefts = sorted((s for s in others if box(s)[0] < 128), key=lambda s: box(s)[1])
+    rights = sorted((s for s in others if box(s)[0] >= 128), key=lambda s: box(s)[1])
+    looks = lefts[:1] + rights[:2]
+    if len(looks) != 3 or len(others) != 3:
+        notes.append(f"{len(others)} shapes besides the slot between the bars, not the three looks (the bright flash "
+                     "below the slot, the two pulse states right of the two): left in the art, and a selected slot "
+                     "shows the slot as it is")
+        return art, slot * 4, steps, notes
+    sheet = list(slot)
+    for shape, title in zip(looks, ("the bright flash", "the first pulse state", "the second pulse state")):
+        l, t, r, b = box(shape)
+        if (r - l, b - t) != (right - left, bottom - top):
+            notes.append(f"{title} (x {l}-{r}, y {t}-{b}) isn't the slot's size ({right - left + 1} by "
+                         f"{bottom - top + 1}): left in the art, and a selected slot shows the slot as it is")
+            return art, slot * 4, steps, notes
+        fx, fy = l - (left - x0), t - (top - y0)
+        frame = [0] * (w * h)
+        for i in shape:
+            frame[(i // width - fy) * w + i % width - fx] = pixels[i]
+            art[i] = 0
+        sheet += frame
+        steps.append(f"Cut {title} (x {l}-{r}, y {t}-{b}) into party_slot.png's next frame and cleared it from the "
+                     "art")
+    return art, sheet, steps, notes
+
+
 def check_page(target, png, out, preview):
     entry = next(t for t in TARGETS if t[0] == target)
     _, title, _, sizes, files, _, _ = entry
@@ -368,19 +454,11 @@ def check_page(target, png, out, preview):
             return finish(report)
         made = {}
         if target == "party":
-            x0, y0, w, h = PARTY_SLOT
-            slot = [pixels[(y0 + y) * width + x0 + x] for y in range(h) for x in range(w)]
-            art = list(pixels)
-            for y in range(y0, y0 + h):
-                for x in range(x0, x0 + w):
-                    art[y * width + x] = 0
+            art, slot, steps, notes = party_slot_sheet(width, pixels)
             made["party_art.png"] = (width, height, art, colors)
-            made["party_slot.png"] = (w, h, slot, colors)
-            report["steps"].append(f"Cut the slot's hexagon out of x {x0}-{x0 + w - 1}, y {y0}-{y0 + h - 1} into "
-                                   "party_slot.png (104 by 40) and cleared it from the art")
-            if not any(v % 16 for v in slot):
-                report["notes"].append("the slot's place (x 24-127, y 32-71) is empty: party_slot.png would be "
-                                       "blank, so a Pokémon's slot shows no frame")
+            made["party_slot.png"] = (PARTY_SLOT[2], len(slot) // PARTY_SLOT[2], slot, colors)
+            report["steps"] += steps
+            report["notes"] += notes
         elif target == "pocket_marks" and width != POCKET_MARKS_WIDTH:
             dropped = sum(1 for y in range(height) for x in range(POCKET_MARKS_WIDTH, width) if pixels[y * width + x] % 16)
             cut = [pixels[y * width + x] for y in range(height) for x in range(POCKET_MARKS_WIDTH)]

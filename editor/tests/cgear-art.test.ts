@@ -90,11 +90,40 @@ test("Party's working file: the slot's hexagon is cut out into party_slot.png an
   assert.deepEqual(report.files.map((f) => f.path).sort(),
                    ["res/paperwhite2/cgear/party_art.png", "res/paperwhite2/cgear/party_slot.png"]);
   const slot = inspect(report.files.find((f) => f.path.endsWith("party_slot.png"))!.file);
-  assert.deepEqual([slot.w, slot.h, slot.outside], [104, 40, [5]]);
+  // No selected looks drawn: the slot's frame four times (the looks the slot as it is)
+  assert.deepEqual([slot.w, slot.h, slot.outside], [104, 160, [5]]);
+  assert.ok(report.notes.some((n) => /no selected looks drawn/.test(n)), report.notes.join("; "));
   const art = inspect(report.files.find((f) => f.path.endsWith("party_art.png"))!.file, [24, 32, 104, 40]);
   assert.deepEqual([art.w, art.h, art.inside, art.outside], [256, 192, [0], [0, 1]]);
   assert.ok(report.checks.some((c) => /Party together: .* of 150 tiles/.test(c)), report.checks.join("; "));
   assert.ok(report.previews.some((p) => p.caption === "The touch screen"));
+});
+
+test("Party's working file with the selected looks: the four hexagons become party_slot.png's frames", () => {
+  const dir = scratch();
+  const png = join(dir, "C-Gear-Party.png");
+  // The slot (5, edged in 2) at x 24-127, y 32-71; the bright flash (7, edged 1) 48 lower; the pulses (9 and 11,
+  // edged 1) 112 right of the two; the top bar in 1
+  const shape = (x0: number, y0: number, edge: number, fill: number) =>
+    `(${edge} if (x in (${x0 + 2}, ${x0 + 101}) or y in (${y0 + 1}, ${y0 + 38})) else ${fill}) ` +
+    `if ${x0 + 2} <= x <= ${x0 + 101} and ${y0 + 1} <= y <= ${y0 + 38} else `;
+  fixture(png, 256, 192, shape(24, 32, 2, 5) + shape(24, 80, 1, 7) + shape(136, 32, 1, 9) + shape(136, 80, 1, 11) +
+          "(1 if y < 8 else 0)");
+  const report = check("party", png, join(dir, "out"));
+  assert.ok(report.ok, report.errors.join("; "));
+  assert.equal(report.steps.length, 4, report.steps.join("; "));
+  assert.match(report.steps[1], /bright flash \(x 26-125, y 81-118\)/);
+  const slot = report.files.find((f) => f.path.endsWith("party_slot.png"))!.file;
+  assert.deepEqual([inspect(slot).w, inspect(slot).h], [104, 160]);
+  assert.deepEqual(inspect(slot, [0, 40, 104, 40]).inside, [0, 1, 7]);
+  const art = inspect(report.files.find((f) => f.path.endsWith("party_art.png"))!.file, [0, 26, 256, 141]);
+  assert.deepEqual(art.inside, [0]);
+  // A look that isn't the slot's shape (a hole in the second pulse) is refused by the build's check
+  fixture(png, 256, 192, "0 if (x, y) == (180, 100) else " + shape(24, 32, 2, 5) + shape(24, 80, 1, 7) +
+          shape(136, 32, 1, 9) + shape(136, 80, 1, 11) + "(1 if y < 8 else 0)");
+  const bad = check("party", png, join(dir, "out2"));
+  assert.ok(!bad.ok);
+  assert.ok(bad.errors.some((e) => /the second pulse state .* isn't the slot's shape/.test(e)), bad.errors.join("; "));
 });
 
 test("a 160-wide pocket_marks.png is cut to the game's 120, saying what it left out", () => {

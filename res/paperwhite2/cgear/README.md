@@ -17,7 +17,7 @@ with a message naming the problem (and where) when one breaks them.
 | `home_art.png` | 256×192 | Home: the bars (or whatever frame you like), Home's tab lit; transparent where the background picture and the C-Gear's rings show | 181 | 4 |
 | `dexnav_art.png` | 256×192 | DexNav, its tab lit: the bars, the info bar, the method bar; transparent where the grid shows | 272 | 4 |
 | `party_art.png` | 256×192 | Party, its tab lit: the solid parts (the bars); transparent where the slots' frames and the grid show | 85 | 4 |
-| `party_slot.png` | 104×40 | One slot's frame, put at each slot that has a Pokémon, **blended over the grid**; its second palette (indices 16-31) is the slot **selected** for the menu (below) | 65 | 1 (+ the selected one) |
+| `party_slot.png` | 104×160 | One slot's frame (104×40, the top), put at each slot that has a Pokémon, **blended over the grid**; below it its three **selected looks** (the bright flash, the two pulse states: the same shape recoloured, below) | 65 | 1 |
 | `party_menu.png` | 64×32 | Party's menu: the button (64×16) and the button pressed (below it, in the first palette or the second); no panel (below) | 32 | 2 |
 | `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the status bar (below) | 82 | 2 |
 | `grid.png` | 256×256 | the scrolling background of DexNav, Party and Pocket (below) | 64 | 1 |
@@ -53,18 +53,25 @@ over), `cgear_pages.py tiles` gives each and the two together. The blend's weigh
 `src/paperwhite2/ov082/paperwhite2_cgear_pages.c` (13 and 16, the summary's; 10 and 6 is a true mix):
 `c-gear-templates/screenshots/party_blend_13_16.png`, `party_blend_10_6.png` and `party_blend_off.png` show them.
 
-**A selected slot (2026-12-05):** touching a Pokémon selects it and opens its menu (below, `party_menu.png`); its frame
-then shows in `party_slot.png`'s **second palette**, the PNG's indices 16-31 (the same pixels, drawn in the first
-palette's indices 0-15, in those colours: index 16 + n stands for n). Put the selected colours there in Aseprite
-(Sprite → Palette size 32); with no second palette (all black after the first 16) the build brightens the first
-(each colour a third of the way to white), the placeholder you see now. 13-15 of it are the theme's as in the first.
-While a second Pokémon is chosen (SWITCH, or Milk Drink and Soft-Boiled) the selected slot flashes between the two.
-So the slot is drawn in **one** palette now (its pixels in 0-15).
+**A selected slot (2026-12-06, your four hexagons):** touching a Pokémon selects it and opens its menu (below,
+`party_menu.png`); its frame **flashes to the bright look, then pulses between the two pulse states** for as long as it
+is selected, as the party screen's selected plate does (`plist_sys.c`'s glow: a flash of 12 frames, 6 up to the bright
+look and 6 back, over a pulse of 64 frames a cycle, a sine from the first state to the second and back; the steps in
+between are in-between colours). `party_slot.png` is four frames down, 104×40 each, in **one palette**: the slot
+(y 0-39), the bright flash (40-79), the first pulse state (80-119), the second (120-159). Each look must be the slot's
+**shape recoloured**: the same pixels drawn, and each of the slot's colours one colour in each look (where the slot
+uses 4, the flash may use 7 and a pulse 15: everywhere). Theme colours (13-15) in a look follow the bezel as anywhere
+else. The build checks both and says where a look differs. You draw them in your working file `C-Gear-Party.png`:
+the slot at x 24-127, y 32-71 as before, **the bright flash below it** in the left column and **the two pulse states
+right of those** (top the first, bottom the second), anywhere between the bars; the import cuts all four out (each
+lined up as the slot is in its 104×40) and clears them from the art. A file with the slot alone still imports: the
+looks are the slot as it is. While a second Pokémon is chosen (SWITCH, or Milk Drink and Soft-Boiled) the selected
+slot flashes between its looks and the slot.
 
 **The other slots fade (2026-12-05, later):** while a Pokémon's menu is open, every other slot is shown faded: its
 frame, text, HP bar, badge, icon and held item's mark in copies of their colours at half their red, green and blue
 (`FADE_SIXTEENTHS`, 8, in `paperwhite2_cgear_party.c`). Nothing to draw for it: the game makes the copies from your
-colours. The selected one stays as it is, its frame in the selected colours.
+colours. The selected one stays as it is, its frame in its looks (above).
 
 ## Palettes
 
@@ -197,16 +204,18 @@ markers can't be dragged under the bars' rows.
 **Party** (`party_art.png`, the frame in `party_slot.png`)
 
 10-12. The status icons, sprites, as on Home.
-13. A slot, 104×40, at x 24 and 128, y 37, 77 and 117 (only as many as the party has; the six centred down between
-    your bars, the status bar's art to y 25 and the tab bar's from y 169: the hexagons y 38-155, 12 rows clear above
-    and 13 below; the frames' layer scrolls 5 pixels and the text and bars are placed to the pixel): its frame is
-    `party_slot.png` (blended over the grid; anything solid in `party_art.png`), the same piece at every slot, put
-    only where the party has a Pokémon; the whole slot is its touch area (the summary).
+13. A slot, 104×40, the left column's at x 24, y 33, 73 and 113 and the right column's **8 lower** at x 128, y 41,
+    81 and 121, as the party screen staggers its plates (2026-12-06; only as many as the party has; the whole block
+    centred down between your bars, the status bar's art to y 25 and the tab bar's from y 169: the hexagons y 34-159,
+    8 rows clear above and 9 below; the stagger is a whole cell, so one scroll of the frames' layer, 1 pixel, serves
+    both columns, and the text and bars are placed to the pixel): its frame is `party_slot.png`'s first (blended over
+    the grid; anything solid in `party_art.png`), the same piece at every slot, put only where the party has a
+    Pokémon; the whole slot is its touch area (it selects the Pokémon).
 14. The Pokémon's icon, a sprite 32×32, its art centred at the slot's (22, 13).
-15. The nickname, letters from the slot's (41, 7) (its canvas the cells under them: x 64-127 and 168-231, y 40-55,
-    80-95 and 120-135).
-16. The line: "Lv.22" from the slot's (16, 27), the HP ("53/77") right-aligned to its x 89 (canvas x 40-119 and
-    144-223, y 64-79, 104-119 and 144-159).
+15. The nickname, letters from the slot's (41, 7) (its canvas the cells under them: x 64-127, y 40-55, 80-95 and
+    120-135 on the left; x 168-231, y 48-63, 88-103 and 128-143 on the right).
+16. The line: "Lv.22" from the slot's (16, 27), the HP ("53/77") right-aligned to its x 89 (canvas x 40-119, y 56-71,
+    96-111 and 136-151 on the left; x 144-223, y 64-79, 104-119 and 144-159 on the right).
 17. The HP bar, 48×3 at the slot's (41, 19), in the game's colours.
 18. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 16-55); the line leaves that
     place empty then.
@@ -215,8 +224,8 @@ markers can't be dragged under the bars' rows.
 18c. The held item's mark (the party list's: a capsule for an item, an envelope for mail), a sprite 8 right of and 8
     below the icon's sprite as the party list puts it (its picture, 6×8, at about the slot's (23, 21)), in front of the icon.
 19. **The menu** (2026-12-05), when a Pokémon is touched: `party_menu.png`'s buttons edge to edge in **one column
-    over the other column's slots** (a Pokémon on the left has its buttons at x 144-207, one on the right at x
-    48-111: the cells are 8 wide, so the column sits 4 pixels nearer the middle than the slots' centres), centred down
+    over the other column's slots** (a Pokémon on the left has its buttons at x 136-199, one on the right at x
+    56-119: a cell nearer the selected Pokémon than the other column's slots' centres, since 2026-12-06), centred down
     on the slots (16 rows a button from y 96 less 8 a button; 8 buttons, the most, y 32-159), with no panel: their
     clear pixels show the faded slots under them. In the party screen's order: SUMMARY, POKéDEX (when the species is
     in the Pokédex), FIELD MOVES (when it has a field move), SWITCH, ITEM (MAIL for mail); an egg's SUMMARY and SWITCH.
@@ -499,15 +508,18 @@ across and down. Keep it low in contrast under the icons.
 
 ### `party_menu.png`
 
-The Party page's menu (two palettes: the first the button's, 1 and 2 its label's letters and shadow; the second, if
-you use it, the pressed button's, 17 and 18 its label's; 13-15 of each the theme's). It is drawn on the bezel's layer,
-solid, over the other column's slots.
+The Party page's menu (two palettes: the first the button's, the second, if you use it, the pressed button's; 13-15
+of each the theme's). **1 and 3 of each palette are the label's letters and shadow**, and the game fills them with the
+page text's own colours (your art's 1 and 2: white letters, near-black shadow), so keep 1 and 3 (17 and 19) out of the
+button's pixels; the build refuses a sheet that uses them. (Until 2026-12-06 the label printed in 1 and 2, which your
+sheet, drawn from the party screen's button palette, had as a dark grey and the button's grey edge: the labels showed
+grey.) It is drawn on the bezel's layer, solid, over the other column's slots.
 
 - **button** 64×16 at (0, 0): every button is this piece with its label (the party screen's words, or a move's name)
   centred on it in the small font, the letters' box 3 pixels from its top (and 2 lower, the small font's drop).
   Buttons are put **edge to edge** down one column: the space between two is what you leave clear inside it.
 - **button pressed** 64×16 at (0, 16): shown for a moment when it is touched. Drawn in the second palette (indices
-  16-31), it shows in those colours, its label in 17 and 18; in the first, in the button's.
+  16-31), it shows in those colours; its label is white either way.
 - There is **no panel** round the buttons (since 2026-12-05): the sheet is 64×32; an 88-wide sheet (the old one, with
   the panel's place at x 64-87) is cut to its left 64 by the import.
 
@@ -586,8 +598,9 @@ page (or **Import PNG…**), and its name chooses the target (`C-Gear-Home.png`,
 `Settings.png`, and names with edit, wallpaper or help, save or power; the Map's `C-Gear-Map-fly.png` or `fly.png`;
 Home's markers' labels `Medals-label.png`, `map-label.png`, `pokedex-label.png`, `bag-label.png`, `party-label.png`
 or `red-label.png` and the like; `party_menu.png` or `party_menu_layout.png`), which you can change. It does the steps by hand
-before: **Party**'s working file has the slot's hexagon at x 24-127, y 32-71, which becomes `party_slot.png` and is
-cleared from `party_art.png`; a **`pocket_marks.png` 160 wide** is cut to its left 120 (it says what it left out); a
+before: **Party**'s working file has the slot's hexagon at x 24-127, y 32-71 and its three selected looks (the bright
+flash below it, the pulse states right of the two), which become `party_slot.png`'s four frames and are cleared from
+`party_art.png`; a **`pocket_marks.png` 160 wide** is cut to its left 120 (it says what it left out); a
 **button's icon** has its colours matched to the buttons' row. Then it runs the build's checks (above: the palettes'
 blocks, the tiles' budgets; and warns of opaque pixels where the README asks for clear ones) and shows the page as the
 touch screen will (over the grid or the rings, Party's slots blended, the Map's vignette blended over its land mixed

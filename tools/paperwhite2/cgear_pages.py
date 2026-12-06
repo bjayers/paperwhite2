@@ -26,10 +26,13 @@ Pocket page's art, the Map page's, Pocket's marks, the Map page's vignette), the
 (SPRITES: map_marks.png with the round buttons of map_buttons.png, map_roamers.png) and its places (places_blob():
 map_anchors.json with res/town_map/'s kinds, flags and fly), then the Map page's bottom layer (map_bottom():
 map_land.png mixed over map_bg.png) and its routes' cells (cgear_routes.py's routes_blob(): the lines drawn in index 12
-of map_art.png, which light up once visited), and last the Party page's menu (FINAL_PIECES: party_menu.png).
-party_slot.png packs with a second palette, its selected look (party_slot_selected()).
+of map_art.png, which light up once visited), then the Party page's menu (FINAL_PIECES: party_menu.png) and last
+the Party slot's selected looks (party_slot_looks_blob(): party_slot.png is four frames, the slot and its three
+selected looks, the same shape recoloured; the slot's frame packs, and each look as the index each of its colours
+takes, so that the theme's slots follow the bezel in every look).
 
-The member: "CGPG", the version (16: the Party page's menu 64 by 32 with no panel, its pressed button's palette second; 15: the Party page's menu last, party_slot.png's selected palette; 12:the Map page's routes after its bottom layer; 11: the Map page's vignette in the land's place, its bottom layer the land mixed over
+The member: "CGPG", the version (17: the Party slot's looks last, party_slot.png's selected palette gone;
+16: the Party page's menu 64 by 32 with no panel, its pressed button's palette second; 15: the Party page's menu last, party_slot.png's selected palette; 12:the Map page's routes after its bottom layer; 11: the Map page's vignette in the land's place, its bottom layer the land mixed over
 the background, the round buttons' frames and palettes in the marks; 10: the Map page's background after its places;
 9: the Map page's land, sprites and
 places; 8: Pocket's marks with their hexagons'
@@ -56,7 +59,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 16
+VERSION = 17
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -90,11 +93,12 @@ PIECES = [
      "Only its palette counts: the game's own colors, drawn over the art in a palette row of their own: 1-4 the "
      "Party HP bar's green, yellow, red and empty part, 5 and 6 a prestige level's gold letters and black shadow "
      "(Pocket's Repel steps in 2 and 3, 6 their shadow)."),
-    ("party_slot.png", 104, 40, 65, 1, "Party slot",
+    ("party_slot.png", 104, 160, 65, 1, "Party slot",
      "A Party slot's frame (the slot is 104 by 40), put at each slot that has a Pokemon, under party_art.png and "
      "blended over the grid as the summary screen's panels are (the grid adds to them); the text, icons and HP bars "
-     "over it stay solid. Drawn in the first palette (indices 0-15); the PNG's second palette (16-31) is the slot "
-     "selected for the menu (the same pixels in those colours; without one the build brightens the first)."),
+     "over it stay solid. Four frames down, one palette: the slot (y 0-39), then its selected looks, the bright flash "
+     "(y 40-79) and the two pulse states (y 80-119 and 120-159), each the slot's shape recoloured (every index of the "
+     "slot one index in each look); a selected slot flashes to the bright look, then pulses between the other two."),
 ]
 # The pieces after the merged rings, in the member's order (CGEAR_ART_POCKET on): the later pages' pictures in the
 # pages' order (CGearArt_GetPagePiece), then Pocket's marks
@@ -129,12 +133,19 @@ PARTY_MENU = "party_menu.png"
 FINAL_PIECES = [
     (PARTY_MENU, 64, 32, 32, 2, "Party menu",
      "The Party page's menu, which a touched Pokemon opens: its button (64 by 16 at 0, 0; pressed at 0, 16, which may "
-     "use the second palette, indices 16-31), the small font's text centred on it in colours 1 and 2 (17 and 18 on a "
-     "pressed button in the second palette), the buttons edge to edge in one column over the other column's slots "
-     "(draw the spacing inside the button), with no panel round them: clear pixels show the page."),
+     "use the second palette, indices 16-31), the small font's label centred on it in colours 1 (letters) and 3 "
+     "(shadow) of each palette, which the game fills with the page text's white and shadow (keep 1 and 3 out of the "
+     "art), the buttons edge to edge in one column over the other column's slots (draw the spacing inside the "
+     "button), with no panel round them: clear pixels show the page."),
 ]
-# party_slot.png's selected look when its PNG has no second palette: each colour this much of the way to white
-PARTY_SLOT_SELECTED_LIGHTEN = 3
+# party_menu.png's label slots in each palette (MENU_LABEL_LETTER and _SHADOW in paperwhite2_cgear_party.c): the game
+# fills them with the page text's colours, so the art leaves them out
+PARTY_MENU_LABEL_SLOTS = (1, 3)
+# party_slot.png: the slot's frame and its selected looks down the sheet (the bright flash, the two pulse states), each
+# PARTY_SLOT_HEIGHT high (CGEAR_PARTY_SLOT_LOOKS in include/paperwhite2/cgear_bars.h)
+PARTY_SLOT = "party_slot.png"
+PARTY_SLOT_HEIGHT = 40
+PARTY_SLOT_LOOK_NAMES = ("the bright flash", "the first pulse state", "the second pulse state")
 # The Map page's land and background as the user draws them: not packed themselves, but mixed into its bottom layer
 # (map_bottom()); their tile limits are the Map's shared budget's, which the bottom layer counts against
 MAP_SOURCE_PIECES = [
@@ -319,8 +330,49 @@ def pocket_marks_packed(pixels, width=120, height=32):
 
 
 def packed(piece):
-    """The piece as packed: Pocket's marks wider (pocket_marks_packed()), the others as drawn."""
+    """The piece as packed: Pocket's marks wider (pocket_marks_packed()), Party's slot its first frame, the others as
+    drawn."""
+    if piece[0] == PARTY_SLOT:
+        return (piece[0], piece[1], PARTY_SLOT_HEIGHT) + piece[3:]
     return (piece[0], POCKET_MARKS_WIDTH) + piece[2:] if piece[0] == POCKET_MARKS else piece
+
+
+def party_slot_looks(pixels, width=104, name=PARTY_SLOT):
+    """party_slot.png's selected looks (its frames after the first): for each, the index of the look's colour at each
+    of the slot's indices (16 a look), or an ArtError where a look isn't the slot's shape recoloured."""
+    size = width * PARTY_SLOT_HEIGHT
+    slot = pixels[:size]
+    looks = []
+    for look, title in enumerate(PARTY_SLOT_LOOK_NAMES, 1):
+        frame = pixels[look * size:(look + 1) * size]
+        top = look * PARTY_SLOT_HEIGHT
+        index = list(range(16))
+        seen = {}
+        for i, (a, b) in enumerate(zip(slot, frame)):
+            x, y = i % width, top + i // width
+            if b >= 16:
+                raise ArtError(f"{name}: {title} (y {top}-{top + PARTY_SLOT_HEIGHT - 1}) uses index {b} at ({x}, {y}); "
+                               "the slot has one palette (indices 0-15)")
+            if (a == 0) != (b == 0):
+                raise ArtError(f"{name}: {title} (y {top}-{top + PARTY_SLOT_HEIGHT - 1}) isn't the slot's shape: "
+                               f"({x}, {y}) is {'clear' if b == 0 else 'drawn'} there and "
+                               f"{'clear' if a == 0 else 'drawn'} in the slot (y {i // width}); each look must be the "
+                               "slot recoloured")
+            if a in seen and seen[a][0] != b:
+                raise ArtError(f"{name}: {title} gives the slot's index {a} two colours, {seen[a][0]} at "
+                               f"{seen[a][1]} and {b} at ({x}, {y}); each of the slot's colours must be one colour in "
+                               "each look (use another index in the slot where they should differ)")
+            seen.setdefault(a, (b, (x, y)))
+            index[a] = b
+        looks.append(index)
+    return looks
+
+
+def party_slot_looks_blob(path=None):
+    """The Party slot's looks (CGearPartySlotLooks): 16 indices a look, after the menu."""
+    path = Path(path or ART / PARTY_SLOT)
+    width, _, pixels, _ = read_indexed_png(path)
+    return bytes(v for look in party_slot_looks(pixels, width, path.name) for v in look)
 # Art for pages not built yet: checked against the rules and listed for the editor, not packed
 FUTURE_PIECES = []
 ALL_PIECES = PIECES + LATE_PIECES + FINAL_PIECES + MAP_SOURCE_PIECES + FUTURE_PIECES
@@ -363,6 +415,15 @@ def analyse(piece, path=None, art_path=None):
         pixels = pocket_marks_packed(pixels, width, height)
     if name == MAP_VIGNETTE:
         pixels = map_land_packed(pixels, art_path)
+    if name == PARTY_SLOT:
+        party_slot_looks(pixels, width, path.name)
+        pixels = pixels[:width * PARTY_SLOT_HEIGHT]
+    if name == PARTY_MENU:
+        for i, v in enumerate(pixels):
+            if v % 16 in PARTY_MENU_LABEL_SLOTS:
+                raise ArtError(f"{path.name}: index {v} at ({i % width}, {i // width}); colours "
+                               f"{' and '.join(str(v) for v in PARTY_MENU_LABEL_SLOTS)} of each palette are the "
+                               "label's letters and shadow (the game fills them): draw the button in others")
     if name in MAP_SOURCES:
         theme_pixels(path, pixels)
     return analyse_pixels(packed(piece), path, pixels, colors)
@@ -689,26 +750,8 @@ def pack_analysed(piece, analysed):
     return data, len(tiles) - 1, palettes
 
 
-def party_slot_selected(path=None):
-    """The colours of party_slot.png selected (the Party page's menu open on it): the PNG's second palette, where it has
-    one with a colour in it, else its first one brightened (each colour 1/PARTY_SLOT_SELECTED_LIGHTEN of the way to
-    white; 13-15 stay the theme's)."""
-    _, _, _, colors = read_indexed_png(Path(path or ART / "party_slot.png"))
-    colors = list(colors) + [(0, 0, 0)] * 32
-    if any(c[:3] != (0, 0, 0) for c in colors[17:32]):
-        return [to_555(c) for c in colors[16:32]]
-    return [to_555(tuple(v + (255 - v) // PARTY_SLOT_SELECTED_LIGHTEN for v in c[:3])) for c in colors[:16]]
-
-
-def pack_party_slot(path=None):
-    """party_slot.png packed with its selected look as a second palette (CGearParty's selection)."""
-    piece = next(p for p in PIECES if p[0] == "party_slot.png")
-    tiles, cells, palette, palettes = analyse(piece, path)
-    return pack_analysed(piece, (tiles, cells, palette + party_slot_selected(path), palettes + 1))[0]
-
-
 def member():
-    pieces = [pack_party_slot() if piece[0] == "party_slot.png" else pack_piece(piece)[0] for piece in PIECES]
+    pieces = [pack_piece(piece)[0] for piece in PIECES]
     # Home's rings and vignette merged, with the C-Gear on and off (cgear_pages_rings.py), after the art's pieces
     for off in (False, True):
         piece, pixels, colors = cgear_pages_rings.merged(off)
@@ -728,6 +771,8 @@ def member():
         raise ArtError(str(error)) from None
     # The Party page's menu, after the routes
     pieces += [pack_piece(piece)[0] for piece in FINAL_PIECES]
+    # The Party slot's selected looks, after the menu
+    pieces.append(party_slot_looks_blob())
     offset = 8 + 4 * len(pieces)
     offsets = []
     for data in pieces:

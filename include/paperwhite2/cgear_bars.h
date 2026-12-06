@@ -149,10 +149,26 @@ enum {
     CGEAR_ART_MAP_BG,
     // The Map page's routes: each route's cells on its art (CGearMapRoutes, paperwhite2/cgear_pages.h)
     CGEAR_ART_MAP_ROUTES,
-    // The Party page's menu (party_menu.png): its button, the button pressed and the panel round the buttons
+    // The Party page's menu (party_menu.png): its button and the button pressed
     CGEAR_ART_PARTY_MENU,
+    // The Party slot's selected looks (CGearPartySlotLooks)
+    CGEAR_ART_PARTY_SLOT_LOOKS,
     CGEAR_ART_COUNT,
 };
+
+// The Party slot's selected looks (party_slot.png's frames after the slot: the bright flash and the two pulse states),
+// each the slot recoloured: for each index of the slot's palette, the index whose colour the look shows there (the
+// theme's slots among them, so every look follows the bezel)
+enum {
+    CGEAR_PARTY_LOOK_FLASH,
+    CGEAR_PARTY_LOOK_PULSE,
+    CGEAR_PARTY_LOOK_PULSE_OTHER,
+    CGEAR_PARTY_LOOK_COUNT,
+};
+
+typedef struct {
+    u8 index[CGEAR_PARTY_LOOK_COUNT][16];
+} CGearPartySlotLooks;
 
 // A piece: its size in tiles, its tile count with the blank tile 0, its palettes (16 colours each), then its map, a
 // cell's tile with the screen's flip bits and its palette (0 where the piece is clear); its tiles follow, from the
