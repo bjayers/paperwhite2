@@ -18,6 +18,11 @@ struct EventSaveWork {
     // The subscreen to go back to
     u32 screenId;
     ReportWork *report;
+#ifdef PAPERWHITE2
+    // Paper White 2: the subscreen the report was opened from, which No goes back to: the field menu, or the C-Gear
+    // for its Home page's save button (always the field menu in the original)
+    u32 openedFrom;
+#endif
 };
 
 GameEvent *EventSave_Create(GameSystem *gsys, Field *field, u16 heapId, FieldMsgBG *msgBgSys, u32 screenId,

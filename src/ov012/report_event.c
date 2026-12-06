@@ -89,6 +89,9 @@ u32 EventSave_Update(EventSaveWork *work, u32 *state) {
 
     switch (*state) {
     case 0:
+#ifdef PAPERWHITE2
+        work->openedFrom = FieldSubscreen_GetScreenID(Field_GetSubscreen(work->field));
+#endif
         FieldSubscreen_ReqChange(Field_GetSubscreen(work->field), 7);
         *state = 1;
         break;
@@ -237,7 +240,13 @@ u32 EventSave_Update(EventSaveWork *work, u32 *state) {
         break;
     case 17:
         Report_Exit(work);
+#ifdef PAPERWHITE2
+        // Paper White 2: No goes back to the screen the report came from, the C-Gear for Home's save button: going to
+        // the field menu showed it for a moment before the C-Gear came back (paperwhite2_cgear_event.c)
+        FieldSubscreen_ReqChange(Field_GetSubscreen(work->field), work->openedFrom);
+#else
         FieldSubscreen_ReqChange(Field_GetSubscreen(work->field), 1);
+#endif
         *state = 18;
         break;
     case 18:

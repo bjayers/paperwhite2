@@ -4,7 +4,6 @@
 #include "field/app_call.h"
 #include "field/field.h"
 #include "field/field_actor.h"
-#include "field/field_menu.h"
 #include "field/field_script_event.h"
 #include "field/hidden_event.h"
 #include "field/itemuse_event.h"
@@ -101,13 +100,11 @@ static GameEventReturnCode PaperWhite2_CGearEvent_Main(GameEvent *event, u32 *st
             break;
         default:
             EnableAllActorsMovement(Field_GetActorSystem(work->field));
-            // Saving's No changes the touch screen to the field menu, which it came from in the original, and the menu
-            // dims the field again; back to the C-Gear, then the field as a cancelled menu leaves it
-            // (FieldMenu_RestoreSubscreenOnCancel)
+            // Saving's No changes the touch screen back to the C-Gear, the screen the report came from (report_event.c;
+            // the field menu in the original, which showed for a moment); the field as a cancelled menu leaves it
+            // (FieldMenu_RestoreSubscreenOnCancel), undoing the dimming done above
             if (input->appId == FIELD_APP_SAVE && input->eventType == 0) {
-                GameEvent_ChainNext(event, EventFieldMenuReturn_Create(work->gsys, work->field, 0));
-                *state = 5;
-                return GAMEEVENT_CONTINUE;
+                FieldSubscreen_ResumeField(Field_GetSubscreen(work->field), work->code);
             }
             return GAMEEVENT_DONE;
         }
@@ -135,10 +132,6 @@ static GameEventReturnCode PaperWhite2_CGearEvent_Main(GameEvent *event, u32 *st
                 event, EventScriptCall_Create(work->gsys, CGEAR_APP_RESULT_SCRIPT, NULL, Field_GetHeapID(work->field)));
         }
         break;
-    case 5:
-        // Back on the C-Gear after saving's No
-        FieldSubscreen_ResumeField(Field_GetSubscreen(work->field), work->code);
-        return GAMEEVENT_DONE;
     }
     return GAMEEVENT_CONTINUE;
 }
