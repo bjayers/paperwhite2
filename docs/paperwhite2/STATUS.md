@@ -2,6 +2,35 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-05 (night): C-Gear Party menu, Home's Medal Box marker, the map without the Clay Tunnel pixel (ROM session helper)
+
+**Party's menu** (plugins.md, C-Gear, "Party's menu"; design/cgear.md, "Party's menu"; README): touching a Pokémon
+selects it (its frame in `party_slot.png`'s second palette: the user's to choose, the build brightens the first for
+now) and opens a panel centred on the screen of `party_menu.png`'s small hexagon buttons: SUMMARY, SWITCH, ITEM (MAIL),
+the field moves by name (the party screen's FIELD MOVES with the HM rule), POKéDEX, CANCEL; ITEM's GIVE, TAKE, CANCEL
+(mail's READ, CANCEL). One column for up to 4, two above, at most 12 (6 rows of 2, all the party screen can offer, no
+second page). GIVE is the bag's Give mode and the party screen's own giving, ending back on Party; TAKE, SWITCH and
+Milk Drink/Soft-Boiled happen on the page with the party screen's rules and messages (global scripts 10148-10149);
+Fly opens the Town Map in fly mode with that Pokémon; other moves `CheckAllowHMEvent`/`CreateHMEvent`. Held items show
+the party list's mark on each icon. **No small button exists** in the party screen's graphics (its menu is the common
+104×24 task-menu hexagon): `templates/party_menu_button_large.png` (also in `c-gear-templates/`) is that one at its
+size for the user to draw from; the placeholder is it shrunk to 64×16. **Party moved to overlay 85** (alone, 0x3640)
+and **Map to 82** beside the DexNav (0x3e80): Party with the menu is 6.8 KB. Overlay 12 +0x80: **arena 0x3a80 →
+0x3a00**. Heap: Party at rest 21,336 free, the menu open 15,288 at least, page changes to/from Party ≥ 9,572 (the
+least of all still 9,432, DexNav to Map). py-desmume proof of every action (screenshots `party_menu_*.png`). Not done:
+mail's TAKE, the item's MOVE, the Giratina demo on TAKE, a recall/send-out of the follower on SWITCH (the new lead
+comes out on the next step).
+
+**Home's green marker is the Medal Box** (`ACTION_MEDAL_BOX`, `FIELD_APP_MEDALBOX`; usable once the Medal Box is had),
+its label the user's `Medals-label.png` in all ten skins (no colour approximated). `cgear_sprites.py label` and the
+editor's **Home marker labels** import a marker's label (`cgear_import.py` `label_*`). py-desmume: the marker opens the
+Medal Box (`home_medals.png`, `home_medals_open.png`).
+
+**The map art** (`C-Gear-Map.png` of 18:48): the stray index-12 pixel at (76, 94) is gone, so the Driftveil–Clay Tunnel
+connector is gone (four connectors left); the file came with the land layer flattened into its clear pixels, which
+were cleared (263 tiles as before). `map_routes_check.png` regenerated. Build clean, no warnings, `verify_dsi_rom` ok,
+plain build's `modules.ok` passes; editor tests 304, typecheck, vite build.
+
 ## 2026-12-04 (night): C-Gear page changes' heap: the low point from Home to Map fixed (ROM session helper)
 
 The last helper saw `HEAPID_FIELD_MENU` at 2,768 bytes free from Home to Map. Measured again in py-desmume (booted

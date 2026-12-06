@@ -564,7 +564,8 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     mission's touch screen shows only while a mission runs, and none can start (plugins.md has the proof). 81 (the
     PWT), 86 and 87 are used; 83 is the base of 84 and 85, which are placed after it. 85 starts where 84 does, so Map
     has 84's room (0x3dc0 of it was used), less Pocket. Each overlay's copy of the host and bars has its own names
-    (`CGEAR_PAGES_MAP`), the linker trap of the copies.
+    (`CGEAR_PAGES_MAP`), the linker trap of the copies. Since 2026-12-05 overlay 85 is Party's (`CGEAR_PAGES_PARTY`)
+    and Map is in 82 with the DexNav ("Party's menu", below).
   - **Connectors:** the five pieces of line the routes' fill left unclaimed are lit when both their ends are visited;
     the ends come from the circles each touches. A place with no arrival flag (Reversal Mountain, Clay Tunnel) needed
     a record: the roamers' save's `visitedPlaces`, every flagless place, so the bits don't depend on the art. Cells
@@ -752,6 +753,58 @@ can end inside the heap's code with its lists half changed: an earlier "2,768 by
   (`GetFieldmapZoneHeapSize` less 0xf000 is `HEAPID_FIELDMAP`), so 8 KB more there is 8 KB less for the field on
   every map (here 241,768 bytes of `HEAPID_FIELDMAP` free and 110,696 of `HEAPID_USER`, but the tightest maps weren't
   measured); the arena isn't involved.
+
+### Party's menu (2026-12-05)
+
+The user's design: the Party page replaces the party screen. A touched Pokémon is selected (its frame in
+`party_slot.png`'s second palette) and a panel of small hexagon buttons opens in the middle of the screen with what the
+party screen's field menu offers for it, the field moves listed by name in it, plus POKéDEX (plugins.md, C-Gear,
+"Party's menu", has the behaviour and the proof).
+
+- **What it reuses rather than redoes:** GIVE goes through the bag's Give mode and the party screen's own giving (its
+  messages, its "switch the items?" question, mail and the form changes) by starting the app chain at the bag with the
+  slot, and the party screen ends after its message (`cgearGive`); READ is the mail app; Fly is the Town Map's fly mode
+  with the Pokémon's slot; every other field move is `CheckAllowHMEvent` and `CreateHMEvent`, as the party screen's
+  result is turned into an event by the field. What is done on the page: SWITCH (`PokeParty_SwapPkms`), TAKE and
+  sharing HP (Milk Drink, Soft-Boiled), each with the party screen's rules, their messages in the field's window
+  (global scripts 10148 and 10149, the party screen's words).
+- **Drawing:** the menu is on the bezel's BG, so it covers the slots solid without dimming anything: the panel and the
+  buttons are `party_menu.png`'s own tiles (24 at most, loaded when it opens), and each label a canvas only of the
+  cells its letters cover (about 10 characters a label), from the page's free characters to the change's clock and
+  then the loading screen's (82, which nothing uses while the page shows). At the art's budgets Party ends at 571,
+  so 173 characters are free: the piece's 24 and 12 labels fit. Its colours are BG row 2 (the DexNav marks', unused on
+  Party). Closing it clears its cells and puts the slots' HP bars and levels (also on the bezel's BG) back.
+- **How many buttons:** the party screen's field menu has at most 5 (SUMMARY, SWITCH, ITEM, POKéDEX, CANCEL) and its
+  FIELD MOVES at most 7, so 12; two columns of 6 rows (16 pixels a row, the panel 14 cells high, y 40-151) hold them
+  all, and no second page is needed. One column for up to 4.
+- **The button art:** the party screen has no small button. Its menu buttons (`AppTaskMenu`, `app_taskmenu.c`) are 9
+  frame tiles of `app_menu_common`'s `032.png` stretched to 13 by 3 tiles (104 by 24); every app's task menu is the
+  same, and `plist`'s own graphics have only the plates and bars. The large one is exported for the user
+  (`templates/party_menu_button_large.png`).
+- **The overlay:** Party with the menu is 6.8 KB. Overlay 82 had 1.6 KB free beside the DexNav, 85 6.3 KB beside Map
+  (it came out 0x320 over the slot's top, which would have cost the arena as much). Map (2.6 KB) fits in 82 beside the
+  DexNav, so Map moved to 82 and Party took 85 alone; the host builds Map's branches into 82's copy and Party's into
+  85's. The DexNav keeps a 40-actor unit (Map's 73 only when Map shows), so its heap is unchanged.
+- **The heap** (`HEAPID_FIELD_MENU`, the e16 method; e20/menuheap.py and measure.py): Party at rest 21,336 bytes free
+  (22,184 before), the 10-button menu open 15,288 at its least; the item menu and a switch's choosing less. The page
+  changes from the table above, with Party:
+
+| Change | Free; largest (2026-12-04) | Free; largest (with the menu) |
+| --- | --- | --- |
+| Home → Party | 20,512; 20,512 | 19,664; 19,664 |
+| DexNav → Party | 15,576; 14,220 | 15,576; 14,220 |
+| Pocket → Party | 20,512; 19,204 | 19,664; 19,204 |
+| Map → Party | 20,512; 18,016 | 19,664; 18,024 |
+| Party → Home | 18,384; 17,552 (picture: 17,568; 17,460) | 17,536; 16,704 (picture the same) |
+| Party → DexNav | 9,572; 9,464 | 9,572; 9,464 |
+| Party → Pocket | 14,668; 14,668 | 14,668; 14,668 |
+| Party → Map | 11,856; 11,024 | 11,008; 10,176 |
+
+  The other changes are as before (Map's moving to 82 changed none: DexNav → Map 9,432 and 8,076, Home → Map 16,628).
+  Each change frame by frame (both configurations): the bezel 0 pixels, the status bar only the clock's minute digit.
+- **Not done (yet):** mail's TAKE (the party screen asks whether to send it to the PC) and the item's MOVE; the
+  Giratina demo when TAKE takes its Griseous Orb (the form changes without it); the follower's recall and send-out
+  when SWITCH changes the lead (it comes out on the next step).
 
 ## To decide
 

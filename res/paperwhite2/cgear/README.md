@@ -323,9 +323,10 @@ its visited fill), a route by the save's visited routes, and a place with no arr
 Mountain, Clay Tunnel, Anville Town...) by the save's visited places, which records every such place entered (30, in the
 World Trade block after the routes; existing saves start with none). On your 2026-12-03 map: the **Pokémon League and
 Victory Road** (8 pixels), **Lentimas Town and Reversal Mountain** (18), **Reversal Mountain and Undella Town** (14),
-**Driftveil City and Clay Tunnel** (the 1 pixel at (76, 94)) and **Nimbasa City and Join Avenue** (4, above Join
-Avenue); nothing is left unclaimed. A connector lights its cells as a route does, so a cell it shares with a route
-lights with either (the Clay Tunnel pixel's cell holds the end of Route 6's line, Join Avenue's the Desert Resort's).
+and **Nimbasa City and Join Avenue** (4, above Join Avenue); nothing is left unclaimed (your map of 2026-12-05 18:48
+dropped the stray pixel at (76, 94) under Clay Tunnel, and with it the Driftveil City and Clay Tunnel connector; Clay
+Tunnel's visit is still recorded, for its marker). A connector lights its cells as a route does, so a cell it shares
+with a route lights with either (Join Avenue's holds the end of the Desert Resort's line).
 The check image shows each connector in a pale colour of its own, its cells outlined in it and both ends' names under
 it (POKEL+VICTR...); unclaimed pixels (red) are only a piece with fewer than two ends found. `map_routes.json`'s
 **`connectors`** give one by hand, its cells and its two ends by zone, replacing a found one that has any of those

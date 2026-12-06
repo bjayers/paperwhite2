@@ -1863,7 +1863,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   power-on event) is always Home. Before the C-Gear is had the touch screen stays NoGear's. Design and limits:
   design/cgear.md, "The pages"; art: `res/paperwhite2/cgear/README.md`.
   - **How:** the C-Gear's mode (`FLD_SUBSCREEN_ID_DEFAULT`, `src/ov036/field_subscreen.c`) shows the saved page:
-    Home is the C-Gear (overlay 79); DexNav and Party are `CGearPages` in overlay 82 (Pocket in overlay 84, Map in 85), the Union Room's touch screen's
+    Home is the C-Gear (overlay 79); DexNav and Map are `CGearPages` in overlay 82 (Pocket in overlay 84, Party in 85
+    since 2026-12-05, below), the Union Room's touch screen's
     (a shell now, `src/ov082/union_subdisp.c`; the Union Room can't be reached), which loads at the C-Gear's address,
     so the pages cost the DS arena nothing up to that slot's size. `FieldSubscreen_GetCGear` is NULL on the other
     pages. A new overlay isn't possible (Memory, above).
@@ -1993,13 +1994,85 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     colours, both frames, animated, its art centred), nickname, level, HP bar and HP after the mockup in the small font;
     the nickname and the line (level, HP) printed into the art, the HP bar and a prestige level on the bezel's BG in
     the game's colours; a slot whose Pokémon changed hides its icon and loads the new one in the next update; touching
-    one opens its summary (`FIELD_APP_POKESTATUS` with `CGEAR_SUMMARY_SLOT_PARAM` plus the slot,
-    `FieldAppCall_CreatePStatusParam`). The slots check the party every 30 frames (poison while walking). The real party
+    one opened its summary until 2026-12-05 (`FIELD_APP_POKESTATUS` with `CGEAR_SUMMARY_SLOT_PARAM` plus the slot,
+    `FieldAppCall_CreatePStatusParam`); now it selects the Pokémon and opens its menu ("Party's menu", below). The slots check the party every 30 frames (poison while walking). The real party
     screen's and the bag's Medicine buttons are left out: the party screen is the blue marker on Home already (the bag
     can now open on a pocket or an item, Pocket below, if the button is wanted). The level is the party list's (`PaperWhite2_GetShownLevel`): a
     prestige level in the plates' gold and black (`game_colours.png`'s 5 and 6, `CGEAR_GAME_PRESTIGE_LETTER` and
     `_SHADOW`, archive 75's palette 0's 13 and 7; printed since 2026-12-02 in a copy of them in the status badges' row,
     below). A status condition shows the party list's badge in the level's place (2026-12-02, below).
+  - **Party's menu (2026-12-05, the user's design; `src/paperwhite2/ov085/paperwhite2_cgear_party.c`):** touching a
+    Pokémon **selects** it (its frame's cells in `party_slot.png`'s second palette, the next BG row after the frame's,
+    `CGearParty_SetSlotSelected`) and opens a **panel centred on the screen** of `party_menu.png`'s buttons (README),
+    edge to edge, one column for up to 4 and two for more, at most 12 (6 rows of 2): the party screen's own field
+    menu (`plist_sys.c`'s `PokeList_OpenMenu`, mode 0) with its field moves in it: **SUMMARY, SWITCH, ITEM** (MAIL when
+    it holds mail), **the field moves** by name, **POKéDEX** (when the species is in the Pokédex), **CANCEL**; an egg's
+    SUMMARY, SWITCH, CANCEL. The field moves are the party screen's FIELD MOVES: the known moves usable outside battle
+    (`sFieldMoves`, `plist_sys.c`'s `sHMMoves`, by their kind), then the HMs' moves the Pokémon can use by learning them
+    with the HM in the bag (`PaperWhite2_FieldMoves_CanUseHM`), in the room left (7 at most), those usable here first
+    when they don't fit (as `PaperWhite2_PokeList_AddLearnableHMs`). Each label is the party screen's word
+    (`TEXT_BANK_BTL_MAIN_11`) or the move's name, in the small font centred on the button, on a canvas of the cells its
+    letters cover (`CGearParty_DrawButton`); the panel and the buttons' other cells are the piece's tiles, all on the
+    bezel's BG (palette row 2, the DexNav marks'), so it covers the slots solid. The labels' characters come after the
+    page's, up to the change's clock, then the loading screen's (free while the page shows; 12 buttons fit at the
+    art's budgets). A pressed button shows its pressed art for 8 frames, then acts. A touch outside the panel or B
+    closes it; the tabs and L/R wait while it is open (`CGearParty_IsBusy`); an event closes it.
+    - **SUMMARY** and **POKéDEX**: the summary on the slot and the species' Pokédex page (`FIELD_APP_POKEDEX_INFO`),
+      as before.
+    - **SWITCH**: the selected slot flashes (8 frames each way) until the second Pokémon is touched: they swap places
+      (`PokeParty_SwapPkms`, `SEQ_SE_SYS_03`, as the party screen's switch), held items with them, and the slots show
+      it in the next update; the same Pokémon, a touch elsewhere or B ends it. The follower follows the new lead in
+      its next check (every 30 frames): the old one goes at once and the new one comes out on the player's next step
+      (py-desmume: Pignite to Klink).
+    - **ITEM** (`MENU_ITEM`): GIVE, TAKE, CANCEL (back to the Pokémon's menu); for mail READ, CANCEL. **GIVE** opens
+      the bag in the party's Give mode (`FIELD_APP_BAG` with `PAPERWHITE2_BAG_GIVE_PARAM` plus the slot:
+      `FieldAppCall_CreateBagParam` makes bag mode 2 with the slot and sets `pocketItemUse`); the item chosen goes to
+      the party screen as from its own Give (mode 10: "was given the ... to hold", the question when it holds one, the
+      Griseous Orb's and plates' forms), which ends after its message (`PokeListParam`'s new `cgearGive`:
+      `PokeList_MessageDoneSelect` and the question's No end the screen) and the chain goes back to the field; B in the
+      bag goes back too (`FieldAppCall_GetBagResult`). **TAKE** happens in the field: the item into the bag
+      ("Received the ... from ...", or "isn't holding anything", or "The Bag is full." for 999 or no room); Arceus,
+      Genesect and Giratina go back to their first form (the party screen's plate, drive and Griseous Orb rules; the
+      Giratina demo isn't shown). **READ** opens the mail's view as the party screen's (`FIELD_APP_MAIL` with
+      `PAPERWHITE2_MAIL_READ_PARAM`: `MailTool_CreatePokemonViewParam`, back to the field). Mail's TAKE and the item's
+      MOVE aren't offered (the party screen has them).
+    - **A field move** runs as from the party screen (`CGearParty_CreateEvent`, in the field's event check):
+      `CheckAllowHMEvent` with the field's action possibilities, then `CreateHMEvent` (Cut, Surf, Strength,
+      Waterfall, Dive, Flash, Teleport, Dig, Sweet Scent, Chatter) or, for **Fly**, the Town Map in its fly mode with
+      this Pokémon (`PAPERWHITE2_TOWNMAP_FLY_PARAM`: `FieldAppCall_FlyFromTownMap` takes its slot instead of the first
+      that can fly); a failure shows the party screen's message (can't use here, a new Badge, with someone, already
+      surfing). **Milk Drink and Soft-Boiled** check the zone and that the user has more than a fifth of its HP, then
+      the slot flashes until the Pokémon to share with is touched: a fifth of the user's most HP, no more than the
+      target lacks, not on itself, a fainted Pokémon or one at full HP ("This can't be used on that Pokémon."), with
+      `SEQ_SE_RECOVERY` and "...'s HP was restored by N point(s).".
+    - **Messages:** in the field's window, global scripts 10148 (`SCRID_CGEAR_PARTY_MESSAGE`: one of
+      `Global10130_Text_CGearParty*`, the party screen's words, with a slot's nickname, an item and a number) and 10149
+      (`SCRID_CGEAR_PARTY_WITH_SOMEONE`, with the move).
+    - **Held items:** each slot shows the party list's held item mark (`app_menu_common`'s item icon: a capsule, an
+      envelope for mail; OBJ row 6), 8 pixels right of and below the icon's sprite as the plates put it, in front of
+      the icon, hidden with it while it reloads.
+    - **The button art:** the party screen has no small button: its menu's are the menus' common 104 by 24 hexagon
+      (`app_menu_common`'s `032.png`, 3 by 3 tiles stretched across, `031.pal`'s row 1, chosen row 0).
+      `templates/party_menu_button_large.png` (also in `c-gear-templates/`) is it at its size, normal over chosen, for
+      the user to draw a small one; `party_menu.png`'s placeholder is it shrunk to 64 by 16.
+    - **Where it lives:** Party with its menu is 6.8 KB of code and didn't fit in overlay 82 beside the DexNav (1.6 KB
+      left) or in 85 beside Map (0x320 over the slot's top), so **Party is overlay 85** (its own copies of the host and
+      bars, `paperwhite2_cgear_party_pages.c` and `_bars.c`, the names `CGEAR_PAGES_PARTY` gives them) and **Map moved
+      to overlay 82** with the DexNav (`src/paperwhite2/ov082/paperwhite2_cgear_map.c`; the host's actor unit is 73 only
+      on Map, 40 on the others). `sCGearPagesCode` is by page from DexNav: 82, 85, 84, 82. Overlays 82 0x3e80 (DexNav and
+      Map), 84 0x3420, 85 0x3640 (Party), under overlay 79's 0x4400 (the slot's top); overlay 12 +0x80 (the bag's,
+      mail's and Town Map's params), so the arena 0x3a80 → 0x3a00; overlay 165 +0x20 (`cgearGive`), outside the chain.
+    - **Heap (py-desmume, the e16 method):** Party at rest 21,336 bytes free (22,184 before: the item marks' resources
+      and the bigger work), with the 10-button menu open 15,288 at its least (the piece, the two text banks and the
+      labels); in the 16 page changes to and from Party the least is 9,572 (Party to DexNav, DexNav's own load), to Party
+      at least 15,576; every frame of those changes keeps the bezel (0 pixels) and the status bar (only the clock's
+      minute). design/cgear.md, "The page changes' heap".
+    - **Proof (py-desmume, booted fresh, a copy of the save):** Pignite's menu (Strength learnable), Klink with Fly,
+      Flash, Sweet Scent and Soft-Boiled set in RAM (9 buttons), Pignite with Cut, Dig, Teleport and Surf (10 buttons);
+      Summary, Pokédex, Switch (Klink the lead, the follower Klink after a step), GIVE (the bag, "Oinkums was given the
+      Poké Ball to hold.", back on Party with the mark), TAKE (both messages, the mark gone), READ (a Grass Mail's
+      view), GIVE cancelled in the bag, Flash ("You can't use that here."), Sweet Scent, Soft-Boiled (11 HP to Pignite),
+      Fly (the Town Map's "Fly to where?"). Screenshots `c-gear-templates/screenshots/party_menu_*.png`.
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the
@@ -2180,7 +2253,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       Home and back frame by frame: 0 status bar and 0 bezel pixels changed.
     - **Its own overlay, connectors and one icon a roamer (2026-12-04, design/cgear.md, "The Map's own overlay,
       connectors and roamer icons"):**
-      - **Overlay 85**, the Funfest mission view's (`FLD_SUBSCREEN_ID_FUNFEST`), a shell now (wireless-shells.md):
+      - **Overlay 85**, the Funfest mission view's (`FLD_SUBSCREEN_ID_FUNFEST`), a shell now (wireless-shells.md)
+        (since 2026-12-05 Party's, and the Map page in overlay 82 with the DexNav: "Party's menu", below):
         `fmission_view.c`'s five entry points do nothing and its other two files build nothing under `PAPERWHITE2`. Map
         has its own copies of the pages' host and bars there (`src/paperwhite2/ov085/paperwhite2_cgear_map_pages.c`,
         `_bars.c`, the names `CGEAR_PAGES_MAP` gives them; the host's Map and Pocket branches are per copy now), and
@@ -2199,7 +2273,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
         visited. Ends: the circles it comes within 2 pixels of (indices 5 and 6, each the place whose anchor is nearest
         its middle) or a route line it touches. Found: the Pokémon League and Victory Road (8 pixels), Lentimas Town
         and Reversal Mountain (18), Undella Town and Reversal Mountain (14), Driftveil City and Clay Tunnel (1, (76,
-        94)), Nimbasa City and Join Avenue (4); nothing unclaimed. `map_routes.json`'s `connectors` (cells, ends) give
+        94); gone with that pixel from the user's map of 2026-12-05 18:48), Nimbasa City and Join Avenue (4); nothing
+        unclaimed. `map_routes.json`'s `connectors` (cells, ends) give
         one by hand. The member's routes are now lines (`CGearMapLines`, member version 13): two ends each
         (`CGEAR_MAP_END_*`: a route's visited bit, a flagless place's, or a place of the places blob, its arrival flag as
         its fill reads it); a route's ends are itself. The page lights each line once (`shownLines`, 64 at most),
@@ -2486,11 +2561,13 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   (`FieldSubscreenDisable`, used by the Royal Unova, the Battle Subway's wireless multi and the Pokémon Center's
   wireless rooms). The Royal Unova (`castelia_city_11.s`) no longer asks to turn it off. With the C-Gear on, closing
   the lid sleeps (`GSYS_SleepCheckCallback`).
-- **Five markers that open apps:** red the Pokédex, yellow the bag, blue the party, green the DexNav and purple the
-  Town Map (`sMarkerActions`). Each opens one of the field's apps as a Y shortcut does, through
+- **Five markers that open apps:** red the Pokédex, yellow the bag, blue the party, green the Medal Box (the DexNav
+  until 2026-12-05, which has its page; the user's `Medals-label.png` its label) and purple the Town Map
+  (`sMarkerActions`, `ACTION_MEDAL_BOX` opens `FIELD_APP_MEDALBOX` as the Y button's shortcut does, usable once the
+  Medal Box is in the bag). Each opens one of the field's apps as a Y shortcut does, through
   `PaperWhite2_CGearEvent_Create` (`src/paperwhite2/ov012/paperwhite2_cgear_event.c`), which then does what the app
   chose, as the field menu does (a field move from the party, an item's event from the bag). A marker whose app isn't
-  had yet (`PaperWhite2_CGearEvent_CanOpen`: the Pokédex, a Pokémon, the Poké Radar, the Town Map; no bag in the Black
+  had yet (`PaperWhite2_CGearEvent_CanOpen`: the Pokédex, a Pokémon, the Medal Box, the Town Map; no bag in the Black
   Tower and White Treehollow) plays the refused sound. `MARKER_COUNT` and `LAMP_COUNT` are 5: the green and purple
   markers are palette rows 7 and 8 of `14.pal`/`15.pal` (`sMarkerPalettes`; color 13 is the lamp), with cells 63-68
   and animations 32-37 of `17.ncer`/`18.nanr` (`sMarkerBaseAnims`, `sMarkerEditAnims`, `sMarkerTouchAnims`), and
@@ -2565,7 +2642,11 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   36, 44 and 52, with `29.ncer`'s cells 1-5 and `30.nanr`'s animations 0-4 to match. The touch screen's sprites have
   16 KB (`FIELDMAP_VRAM_CONFIG`) and the C-Gear uses about 14 KB, so only the red label is 48 wide. The tool exports
   the labels once (`labels/red.png` and so on) and imports them into every skin; a label's own colors are 10-12
-  (1-3 are the base ring's, which follow the ring's color, and the import says so).
+  (1-3 are the base ring's, which follow the ring's color, and the import says so). Since 2026-12-05 `cgear_sprites.py
+  label NAME --png PNG [--preview DIR] [--write]` puts one label into every skin, its colours matched to the label's
+  row as a button's icon is, and the editor's C-Gear tab imports them (**Home marker labels**: `cgear_import.py`'s
+  `label_red` ... `label_purple`; Restore takes only that label from the last commit's `19.png`). The green label is
+  the user's `Medals-label.png` (tiles 44-51; every colour the row's 9-11, none approximated).
 
 ### Join Avenue
 
