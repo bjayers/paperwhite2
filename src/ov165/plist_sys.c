@@ -2752,6 +2752,13 @@ void PokeList_DrawWordSetStringSmall(PokeListWork *wk, BmpWin *window, WordSet *
 
 // Called once a message is read: back to picking a Pokémon
 void PokeList_MessageDoneSelect(PokeListWork *wk) {
+#ifdef PAPERWHITE2
+    // Paper White 2: an item given from the C-Gear's Party page: the screen ends after its message
+    if (wk->param->cgearGive) {
+        wk->state = 19;
+        return;
+    }
+#endif
     PokeListMessage_Close(wk, wk->message);
     wk->state = 2;
     PokeList_ShowModeMessage(wk);
@@ -2909,7 +2916,12 @@ static void PokeList_AnswerSwapItem(PokeListWork *wk, u32 item) {
             }
             PokeListMessage_FreeWordSet(wk, wk->message);
         }
+#ifdef PAPERWHITE2
+        // Paper White 2: kept from the C-Gear's Party page's Give: the screen ends
+    } else if (wk->param->mode == 10 && !wk->param->cgearGive) {
+#else
     } else if (wk->param->mode == 10) {
+#endif
         wk->param->mode = 0;
         PokeListMessage_Close(wk, wk->message);
         wk->state = 2;

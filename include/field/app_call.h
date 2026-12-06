@@ -76,6 +76,12 @@ enum {
 // on an item (FIELD_APP_BAG's appParam this plus the item): the Free Space with the cursor on it, or its own pocket
 #define PAPERWHITE2_POKELIST_USE_ITEM_PARAM 0x10000
 #define PAPERWHITE2_BAG_ITEM_PARAM 0x10000
+// Paper White 2: what the C-Gear's Party page's menu opens (paperwhite2/cgear_pages.h), each this plus the party slot:
+// the bag in the party's Give mode for the Pokémon (FIELD_APP_BAG; the party screen gives the item and the chain goes
+// back to the field), its mail to read (FIELD_APP_MAIL) and the Town Map to fly with it (FIELD_APP_TOWNMAP)
+#define PAPERWHITE2_BAG_GIVE_PARAM 0x20000
+#define PAPERWHITE2_MAIL_READ_PARAM 0x20000
+#define PAPERWHITE2_TOWNMAP_FLY_PARAM 0x20000
 #endif
 
 // The results of an app: 4 opens nextApp, the others are event types for EventFieldAppCall_ConvAppResultToEventType

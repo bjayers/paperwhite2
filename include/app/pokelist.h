@@ -81,6 +81,9 @@ typedef struct {
     // Paper White 2: whether the field mode's menu has POKéDEX, the field app call's party screen only
     // (paperwhite2/pokedex_shortcut.h); PokeListParam_Setup clears it
     BOOL showPokedex;
+    // Paper White 2: whether the screen gives an item chosen in the bag from the C-Gear's Party page's Give
+    // (paperwhite2/cgear_pages.h): it ends once the item is given, or not, instead of going back to the list
+    BOOL cgearGive;
 #endif
 } PokeListParam;
 

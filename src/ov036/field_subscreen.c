@@ -161,9 +161,9 @@ static const BGSetup sFieldMenuBGSetup = {
 };
 
 #ifdef PAPERWHITE2
-// Paper White 2: the C-Gear's pages but Home: each one's overlay and that overlay's copy of the pages' host
-// (paperwhite2/cgear_pages.h): DexNav and Party in overlay 82 (the first), Pocket in 84 and Map in 85, which load in
-// the C-Gear's place and never together
+// Paper White 2: the C-Gear's pages but Home, from DexNav: each one's overlay and that overlay's copy of the pages'
+// host (paperwhite2/cgear_pages.h): DexNav and Map in overlay 82, Party in 85 and Pocket in 84, which load in the
+// C-Gear's place and never together
 typedef struct CGearPagesCode {
     u32 overlay;
     CGearPages *(*create)(FieldSubscreen *subscreen, GameSystem *gsys, u32 page);
@@ -172,11 +172,13 @@ typedef struct CGearPagesCode {
     GameEvent *(*checkEvent)(CGearPages *pages, BOOL enabled);
 } CGearPagesCode;
 
-static const CGearPagesCode sCGearPagesCode[CGEAR_PAGE_COUNT - CGEAR_PAGE_PARTY] = {
+static const CGearPagesCode sCGearPagesCode[CGEAR_PAGE_COUNT - CGEAR_PAGE_DEXNAV] = {
     { OVERLAY_CGEAR_PAGES, CGearPages_Create, CGearPages_Free, CGearPages_Update, CGearPages_CheckEvent },
+    { OVERLAY_CGEAR_PARTY, CGearPartyPages_Create, CGearPartyPages_Free, CGearPartyPages_Update,
+      CGearPartyPages_CheckEvent },
     { OVERLAY_CGEAR_POCKET, CGearPocketPages_Create, CGearPocketPages_Free, CGearPocketPages_Update,
       CGearPocketPages_CheckEvent },
-    { OVERLAY_CGEAR_MAP, CGearMapPages_Create, CGearMapPages_Free, CGearMapPages_Update, CGearMapPages_CheckEvent },
+    { OVERLAY_CGEAR_PAGES, CGearPages_Create, CGearPages_Free, CGearPages_Update, CGearPages_CheckEvent },
 };
 #endif
 
@@ -421,8 +423,7 @@ static void FieldSubscreen_CGear_Init(FieldSubscreen *subscreen, u32 previousScr
     // Paper White 2: the page the settings keep; one but Home is the pages' overlay's, with no startup
     subscreen->cgearPage = CGearSettings_GetPage(settings);
     if (subscreen->cgearPage != CGEAR_PAGE_HOME) {
-        const CGearPagesCode *code =
-            &sCGearPagesCode[subscreen->cgearPage <= CGEAR_PAGE_PARTY ? 0 : subscreen->cgearPage - CGEAR_PAGE_PARTY];
+        const CGearPagesCode *code = &sCGearPagesCode[subscreen->cgearPage - CGEAR_PAGE_DEXNAV];
 
         subscreen->cgearPagesCode = code;
         GFL_OvlLoad(code->overlay);

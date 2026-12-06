@@ -19,6 +19,8 @@
     ScriptEntry Script_16
     ScriptEntry Script_17
     ScriptEntry Script_18
+    ScriptEntry Script_19
+    ScriptEntry Script_20
     ScriptEntriesEnd
     WorkSetConst 0x8020, 0
 
@@ -233,6 +235,33 @@ Script_18:
     ActorsPauseAll
     // "The effects of the last Repel\nare still lingering."
     SystemMsg Global10130_Text_RepelStillLingers, 2
+    LastKeyWait
+    SystemMsgClose
+    FinishAllEvents
+    ActorsUnpauseAll
+    VMHalt
+
+// Paper White 2: a message of the C-Gear's Party page's menu, as the party screen shows it (SCRID_CGEAR_PARTY_MESSAGE,
+// paperwhite2/cgear_event.h): the message in 0x8000 (one of Global10130_Text_CGearParty*), the party slot of the
+// Pokemon it names in 0x8001, the item in 0x8002 and a number (HP) in 0x8003
+Script_19:
+    ActorsPauseAll
+    WordSetPartyPokeName 0, 0x8001
+    WordSetItemName 1, 0x8002
+    WordSetNumber 3, 0x8003, 3
+    SystemMsg 0x8000, 2
+    LastKeyWait
+    SystemMsgClose
+    FinishAllEvents
+    ActorsUnpauseAll
+    VMHalt
+
+// Paper White 2: a field move of the C-Gear's Party page that can't be used while someone is with the player
+// (SCRID_CGEAR_PARTY_WITH_SOMEONE), the move in 0x8000
+Script_20:
+    ActorsPauseAll
+    WordSetMoveName 2, 0x8000
+    SystemMsg Global10130_Text_CGearPartyWithSomeone, 2
     LastKeyWait
     SystemMsgClose
     FinishAllEvents

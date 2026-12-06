@@ -21,5 +21,9 @@ GameEvent *PaperWhite2_CGearEvent_CreateWithParam(GameSystem *gsys, Field *field
 // effect still lasting
 #define SCRID_CGEAR_REPEL_USED 10146
 #define SCRID_CGEAR_REPEL_LINGERS 10147
+// The C-Gear's Party page's messages (the same file): one of Global10130_Text_CGearParty* with a party slot, an item
+// and a number (ScriptWork_SetParams' four), and a field move that can't be used with someone, with the move
+#define SCRID_CGEAR_PARTY_MESSAGE 10148
+#define SCRID_CGEAR_PARTY_WITH_SOMEONE 10149
 
 #endif // PAPERWHITE2_CGEAR_EVENT_H

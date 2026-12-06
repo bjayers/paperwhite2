@@ -1,5 +1,3 @@
-#define CGEAR_PAGES_MAP
-
 #include "types.h"
 #include "app/townmap/townmap_data.h"
 #include "constants/arc.h"
@@ -32,8 +30,8 @@
 #include "system/palanm.h"
 #include "system/poke_icon.h"
 
-// Paper White 2: the C-Gear's Map page, in overlay 85 (the Funfest mission view's, a shell) with its own copies of the
-// pages' and bars' code under the names CGEAR_PAGES_MAP gives them (overlays 82 and 84 have no room for it). See
+// Paper White 2: the C-Gear's Map page, in overlay 82 with the DexNav (since 2026-12-05; overlay 85 before, which
+// Party's menu needed), the pages' and bars' code there its own. See
 // include/paperwhite2/cgear_pages.h and
 // docs/paperwhite2/plugins.md, C-Gear, "Map". Its sprites are OBJs of the Pokémon icons' 32 by 32 cell, each picture at
 // its frame's top left (cgear_pages.py's SPRITES), so a sprite's top left is where it is placed

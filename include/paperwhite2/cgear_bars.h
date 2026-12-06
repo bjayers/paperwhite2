@@ -11,10 +11,10 @@
 // the status bar's clock, date and icons and the tabs, and the loading screen that shows while the pages change. The
 // code is src/paperwhite2/ov082/paperwhite2_cgear_bars.c, compiled into the pages' overlay (82), for Home into the
 // C-Gear's own (79) by src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c, for Pocket into the beacon view's (84) by
-// src/paperwhite2/ov084/paperwhite2_cgear_pocket_bars.c and for Map into the Funfest mission view's (85) by
-// src/paperwhite2/ov085/paperwhite2_cgear_map_bars.c: the overlays share one place in memory and never load together,
-// so each has its copy, Home's under the names CGEAR_BARS_HOME gives it, Pocket's under those CGEAR_PAGES_POCKET gives
-// it and Map's under those CGEAR_PAGES_MAP gives it, so that the link has each name once
+// src/paperwhite2/ov084/paperwhite2_cgear_pocket_bars.c and for Party into the Funfest mission view's (85) by
+// src/paperwhite2/ov085/paperwhite2_cgear_party_bars.c: the overlays share one place in memory and never load
+// together, so each has its copy, Home's under the names CGEAR_BARS_HOME gives it, Pocket's under those
+// CGEAR_PAGES_POCKET gives it and Party's under those CGEAR_PAGES_PARTY gives it, so that the link has each name once
 
 #ifdef CGEAR_BARS_HOME
 #define CGearArt_Read CGearHomeArt_Read
@@ -76,36 +76,36 @@
 #define CGearSwap_Create CGearPocketSwap_Create
 #define CGearSwap_IsShown CGearPocketSwap_IsShown
 #define CGearSwap_Free CGearPocketSwap_Free
-#elif defined(CGEAR_PAGES_MAP)
-#define CGearArt_Read CGearMapArt_Read
-#define CGearArt_GetMap CGearMapArt_GetMap
-#define CGearArt_LoadTiles CGearMapArt_LoadTiles
-#define CGearArt_GetColours CGearMapArt_GetColours
-#define CGearArt_Put CGearMapArt_Put
-#define CGearArt_BufferBezel CGearMapArt_BufferBezel
-#define CGearTheme_Read CGearMapTheme_Read
-#define CGearTheme_Apply CGearMapTheme_Apply
-#define CGearCanvas_Init CGearMapCanvas_Init
-#define CGearCanvas_Free CGearMapCanvas_Free
-#define CGearCanvas_SetArt CGearMapCanvas_SetArt
-#define CGearCanvas_Clear CGearMapCanvas_Clear
-#define CGearCanvas_Print CGearMapCanvas_Print
-#define CGearCanvas_DrawImage CGearMapCanvas_DrawImage
-#define CGearCanvas_Fill CGearMapCanvas_Fill
-#define CGearCanvas_DrawPiece CGearMapCanvas_DrawPiece
-#define CGearCanvas_Flush CGearMapCanvas_Flush
-#define CGearBars_Create CGearMapBars_Create
-#define CGearBars_Free CGearMapBars_Free
-#define CGearBars_Update CGearMapBars_Update
-#define CGearBars_GetTouchedPage CGearMapBars_GetTouchedPage
-#define CGearBars_GetKeyedPage CGearMapBars_GetKeyedPage
-#define CGearBars_GetConditions CGearMapBars_GetConditions
-#define CGearBars_GetFont CGearMapBars_GetFont
-#define CGearScreens_Queue CGearMapScreens_Queue
-#define CGearScreens_Hold CGearMapScreens_Hold
-#define CGearSwap_Create CGearMapSwap_Create
-#define CGearSwap_IsShown CGearMapSwap_IsShown
-#define CGearSwap_Free CGearMapSwap_Free
+#elif defined(CGEAR_PAGES_PARTY)
+#define CGearArt_Read CGearPartyArt_Read
+#define CGearArt_GetMap CGearPartyArt_GetMap
+#define CGearArt_LoadTiles CGearPartyArt_LoadTiles
+#define CGearArt_GetColours CGearPartyArt_GetColours
+#define CGearArt_Put CGearPartyArt_Put
+#define CGearArt_BufferBezel CGearPartyArt_BufferBezel
+#define CGearTheme_Read CGearPartyTheme_Read
+#define CGearTheme_Apply CGearPartyTheme_Apply
+#define CGearCanvas_Init CGearPartyCanvas_Init
+#define CGearCanvas_Free CGearPartyCanvas_Free
+#define CGearCanvas_SetArt CGearPartyCanvas_SetArt
+#define CGearCanvas_Clear CGearPartyCanvas_Clear
+#define CGearCanvas_Print CGearPartyCanvas_Print
+#define CGearCanvas_DrawImage CGearPartyCanvas_DrawImage
+#define CGearCanvas_Fill CGearPartyCanvas_Fill
+#define CGearCanvas_DrawPiece CGearPartyCanvas_DrawPiece
+#define CGearCanvas_Flush CGearPartyCanvas_Flush
+#define CGearBars_Create CGearPartyBars_Create
+#define CGearBars_Free CGearPartyBars_Free
+#define CGearBars_Update CGearPartyBars_Update
+#define CGearBars_GetTouchedPage CGearPartyBars_GetTouchedPage
+#define CGearBars_GetKeyedPage CGearPartyBars_GetKeyedPage
+#define CGearBars_GetConditions CGearPartyBars_GetConditions
+#define CGearBars_GetFont CGearPartyBars_GetFont
+#define CGearScreens_Queue CGearPartyScreens_Queue
+#define CGearScreens_Hold CGearPartyScreens_Hold
+#define CGearSwap_Create CGearPartySwap_Create
+#define CGearSwap_IsShown CGearPartySwap_IsShown
+#define CGearSwap_Free CGearPartySwap_Free
 #endif
 
 // The C-Gear's archive's member with the pages' art, before the background pictures
@@ -149,6 +149,8 @@ enum {
     CGEAR_ART_MAP_BG,
     // The Map page's routes: each route's cells on its art (CGearMapRoutes, paperwhite2/cgear_pages.h)
     CGEAR_ART_MAP_ROUTES,
+    // The Party page's menu (party_menu.png): its button, the button pressed and the panel round the buttons
+    CGEAR_ART_PARTY_MENU,
     CGEAR_ART_COUNT,
 };
 

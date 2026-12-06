@@ -26,9 +26,10 @@ Pocket page's art, the Map page's, Pocket's marks, the Map page's vignette), the
 (SPRITES: map_marks.png with the round buttons of map_buttons.png, map_roamers.png) and its places (places_blob():
 map_anchors.json with res/town_map/'s kinds, flags and fly), then the Map page's bottom layer (map_bottom():
 map_land.png mixed over map_bg.png) and its routes' cells (cgear_routes.py's routes_blob(): the lines drawn in index 12
-of map_art.png, which light up once visited).
+of map_art.png, which light up once visited), and last the Party page's menu (FINAL_PIECES: party_menu.png).
+party_slot.png packs with a second palette, its selected look (party_slot_selected()).
 
-The member: "CGPG", the version (12: the Map page's routes after its bottom layer; 11: the Map page's vignette in the land's place, its bottom layer the land mixed over
+The member: "CGPG", the version (15: the Party page's menu last, party_slot.png's selected palette; 12:the Map page's routes after its bottom layer; 11: the Map page's vignette in the land's place, its bottom layer the land mixed over
 the background, the round buttons' frames and palettes in the marks; 10: the Map page's background after its places;
 9: the Map page's land, sprites and
 places; 8: Pocket's marks with their hexagons'
@@ -55,7 +56,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 14
+VERSION = 15
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -89,10 +90,11 @@ PIECES = [
      "Only its palette counts: the game's own colors, drawn over the art in a palette row of their own: 1-4 the "
      "Party HP bar's green, yellow, red and empty part, 5 and 6 a prestige level's gold letters and black shadow "
      "(Pocket's Repel steps in 2 and 3, 6 their shadow)."),
-    ("party_slot.png", 104, 40, 65, 4, "Party slot",
+    ("party_slot.png", 104, 40, 65, 1, "Party slot",
      "A Party slot's frame (the slot is 104 by 40), put at each slot that has a Pokemon, under party_art.png and "
      "blended over the grid as the summary screen's panels are (the grid adds to them); the text, icons and HP bars "
-     "over it stay solid."),
+     "over it stay solid. Drawn in the first palette (indices 0-15); the PNG's second palette (16-31) is the slot "
+     "selected for the menu (the same pixels in those colours; without one the build brightens the first)."),
 ]
 # The pieces after the merged rings, in the member's order (CGEAR_ART_POCKET on): the later pages' pictures in the
 # pages' order (CGearArt_GetPagePiece), then Pocket's marks
@@ -122,7 +124,17 @@ LATE_PIECES = [
 MAP_BOTTOM = "map_bottom"
 MAP_BOTTOM_PIECE = (MAP_BOTTOM, 256, 192, 144, 1, "Map bottom layer",
                     "The land over the background, mixed by the build")
-FINAL_PIECES = []
+# The pieces after the Map's routes (CGEAR_ART_PARTY_MENU): the Party page's menu (paperwhite2_cgear_party.c)
+PARTY_MENU = "party_menu.png"
+FINAL_PIECES = [
+    (PARTY_MENU, 88, 32, 24, 1, "Party menu",
+     "The Party page's menu, which a touched Pokemon opens: its button (64 by 16 at 0, 0; pressed at 0, 16), the "
+     "small font's text centred on it in colours 1 and 2, the buttons edge to edge in one or two columns (draw the "
+     "spacing inside the button), and the panel around them, 8 by 8 corners, edges and middle (24 by 24 at 64, 0, "
+     "cut in thirds: each edge and the middle repeat). x 64-87 of y 24-31 is unused."),
+]
+# party_slot.png's selected look when its PNG has no second palette: each colour this much of the way to white
+PARTY_SLOT_SELECTED_LIGHTEN = 3
 # The Map page's land and background as the user draws them: not packed themselves, but mixed into its bottom layer
 # (map_bottom()); their tile limits are the Map's shared budget's, which the bottom layer counts against
 MAP_SOURCE_PIECES = [
@@ -677,8 +689,26 @@ def pack_analysed(piece, analysed):
     return data, len(tiles) - 1, palettes
 
 
+def party_slot_selected(path=None):
+    """The colours of party_slot.png selected (the Party page's menu open on it): the PNG's second palette, where it has
+    one with a colour in it, else its first one brightened (each colour 1/PARTY_SLOT_SELECTED_LIGHTEN of the way to
+    white; 13-15 stay the theme's)."""
+    _, _, _, colors = read_indexed_png(Path(path or ART / "party_slot.png"))
+    colors = list(colors) + [(0, 0, 0)] * 32
+    if any(c[:3] != (0, 0, 0) for c in colors[17:32]):
+        return [to_555(c) for c in colors[16:32]]
+    return [to_555(tuple(v + (255 - v) // PARTY_SLOT_SELECTED_LIGHTEN for v in c[:3])) for c in colors[:16]]
+
+
+def pack_party_slot(path=None):
+    """party_slot.png packed with its selected look as a second palette (CGearParty's selection)."""
+    piece = next(p for p in PIECES if p[0] == "party_slot.png")
+    tiles, cells, palette, palettes = analyse(piece, path)
+    return pack_analysed(piece, (tiles, cells, palette + party_slot_selected(path), palettes + 1))[0]
+
+
 def member():
-    pieces = [pack_piece(piece)[0] for piece in PIECES]
+    pieces = [pack_party_slot() if piece[0] == "party_slot.png" else pack_piece(piece)[0] for piece in PIECES]
     # Home's rings and vignette merged, with the C-Gear on and off (cgear_pages_rings.py), after the art's pieces
     for off in (False, True):
         piece, pixels, colors = cgear_pages_rings.merged(off)
@@ -696,6 +726,8 @@ def member():
         pieces.append(cgear_routes.routes_blob())
     except cgear_routes.RoutesError as error:
         raise ArtError(str(error)) from None
+    # The Party page's menu, after the routes
+    pieces += [pack_piece(piece)[0] for piece in FINAL_PIECES]
     offset = 8 + 4 * len(pieces)
     offsets = []
     for data in pieces:
@@ -717,7 +749,7 @@ def sheets():
                      "with map_art.png and map_vignette.png")
             limit = 1
         elif name.endswith("_art.png") or name in ("loading.png", "grid.png", "dexnav_marks.png", "party_slot.png",
-                                                   "pocket_marks.png", "map_vignette.png"):
+                                                   "pocket_marks.png", "map_vignette.png", PARTY_MENU):
             rules += "; colors 13-15 of each palette are the theme's, filled from the bezel's colors"
         if name.endswith("_art.png"):
             rules += "; colors 1 and 2 are the text's letters and shadow"

@@ -15,4 +15,14 @@ Global10130_Text_ParticipatingOngoingMissionEntralink = Participating in an ongo
 Global10130_Text_ConnectionHasBeenLost = The connection has been lost.
 Global10130_Text_CantWarpEntralinkIf = You can't warp to the Entralink\nif you have someone with you.
 Global10130_Text_RepelStillLingers = The effects of the last Repel\nare still lingering.
+Global10130_Text_CGearPartyCantUseHere = You can't use that here.
+Global10130_Text_CGearPartyNewBadge = This can't be used until a new\nBadge is obtained.
+Global10130_Text_CGearPartyWithSomeone = {0107:2} cannot be used\nwhen you are with someone.
+Global10130_Text_CGearPartyAlreadySurfing = You're already surfing.
+Global10130_Text_CGearPartyNotHolding = {0102:0} isn't holding\nanything.
+Global10130_Text_CGearPartyReceivedFrom = Received the {0109:1}\nfrom {0102:0}.
+Global10130_Text_CGearPartyBagFull = The Bag is full.
+Global10130_Text_CGearPartyNotEnoughHp = Not enough HP...
+Global10130_Text_CGearPartyCantUseOnPokemon = This can't be used on\nthat Pokémon.
+Global10130_Text_CGearPartyHpRestored = {0102:0}'s HP was restored\nby {0202:3} point(s).
 \pad{d2}

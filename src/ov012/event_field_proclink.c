@@ -404,6 +404,8 @@ void *FieldAppCall_CreatePokeListParam(FieldAppCallWork *work, s32 appParam, s32
         param->index = PaperWhite2_PokedexShortcut_GetPartySlot(prevParam);
     }
     param->showPokedex = TRUE;
+    // Paper White 2: an item chosen to give from the C-Gear's Party page (FieldAppCall_CreateBagParam)
+    param->cgearGive = work->pocketItemUse && prevAppId == FIELD_APP_BAG;
 #endif
     return param;
 }
@@ -664,6 +666,16 @@ void *FieldAppCall_CreateBagParam(FieldAppCallWork *work, s32 appParam, s32 prev
 
     switch (prevAppId) {
     case FIELD_APP_BAG:
+#ifdef PAPERWHITE2
+        // Paper White 2: the bag in the party's Give mode, from the C-Gear's Party page: the item chosen goes to the
+        // party screen as from its own Give, and then the chain goes back to the field (pocketItemUse)
+        if (appParam >= PAPERWHITE2_BAG_GIVE_PARAM) {
+            param = BagParam_Create(gameData, &work->perms, 2, HEAPID_GAMEEVENT);
+            work->input->partySlot = appParam - PAPERWHITE2_BAG_GIVE_PARAM;
+            work->pocketItemUse = TRUE;
+            break;
+        }
+#endif
         param =
             BagParam_Create(gameData, &work->perms, FieldAppCall_GetBagMode(work->input->gameSystem), HEAPID_GAMEEVENT);
 #ifdef PAPERWHITE2
@@ -710,7 +722,12 @@ u32 FieldAppCall_GetBagResult(FieldAppCallWork *work, void *data) {
     case 0:
         return 1;
     case 1:
+#ifdef PAPERWHITE2
+        // Paper White 2: the C-Gear's Give cancelled goes back to the field
+        if (param->mode == 2 && !work->pocketItemUse) {
+#else
         if (param->mode == 2) {
+#endif
             work->nextAppId = FIELD_APP_POKELIST;
             return FIELD_APP_RESULT_NEXT;
         }
@@ -844,9 +861,14 @@ void *FieldAppCall_CreateTownMapParam(FieldAppCallWork *work, s32 appParam, s32 
 }
 
 #ifdef PAPERWHITE2
-// Paper White 2: a place picked to fly to from the Town Map flies there, as from the party's Fly
+// Paper White 2: a place picked to fly to from the Town Map flies there, as from the party's Fly: with the Pokémon
+// whose Fly the C-Gear's Party page used, else the first that can use it
 static u32 FieldAppCall_FlyFromTownMap(FieldAppCallWork *work, TownMapParam *param) {
-    work->input->partySlot = PaperWhite2_FieldMoves_FindFlyUser(work->input->gameSystem, &work->action);
+    if (work->input->appParam >= PAPERWHITE2_TOWNMAP_FLY_PARAM) {
+        work->input->partySlot = work->input->appParam - PAPERWHITE2_TOWNMAP_FLY_PARAM;
+    } else {
+        work->input->partySlot = PaperWhite2_FieldMoves_FindFlyUser(work->input->gameSystem, &work->action);
+    }
     work->input->eventId = 4;
     work->input->eventValue = param->zoneId;
     work->input->unk38 = param->warpX;
@@ -972,6 +994,15 @@ void *FieldAppCall_CreateMailParam(FieldAppCallWork *work, s32 appParam, s32 pre
     u32 item;
 
     GFL_OvlLoad(OVERLAY_ID(215));
+#ifdef PAPERWHITE2
+    // Paper White 2: a party Pokémon's mail, read from the C-Gear's Party page, as the party screen's READ shows it
+    if (prevAppId == FIELD_APP_MAIL) {
+        work->subMode = 1;
+        return MailTool_CreatePokemonViewParam(
+            gameData, PokeParty_GetPkm(GameData_GetParty(gameData), appParam - PAPERWHITE2_MAIL_READ_PARAM),
+            HEAPID_GAMEEVENT);
+    }
+#endif
     if (prevAppId == FIELD_APP_POKELIST) {
         partyParam = prevParam;
         party = GameData_GetParty(gameData);
@@ -1027,6 +1058,13 @@ u32 FieldAppCall_GetMailResult(FieldAppCallWork *work, void *param) {
         GFL_OvlUnload(OVERLAY_ID(215));
         return FIELD_APP_RESULT_NEXT;
     }
+#ifdef PAPERWHITE2
+    // Paper White 2: from the C-Gear's Party page, back to the field
+    if (work->input->appId == FIELD_APP_MAIL) {
+        GFL_OvlUnload(OVERLAY_ID(215));
+        return 0;
+    }
+#endif
     work->nextAppId = FIELD_APP_BAG;
     GFL_OvlUnload(OVERLAY_ID(215));
     return FIELD_APP_RESULT_NEXT;

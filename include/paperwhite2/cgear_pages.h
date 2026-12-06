@@ -9,8 +9,8 @@
 #include "struct_decls.h"
 #include "system/printsys.h"
 
-// Paper White 2: the C-Gear's pages other than Home (docs/paperwhite2/plugins.md, C-Gear): DexNav and Party, in
-// overlay 82, the Union Room's touch screen's, which the hack never shows (docs/paperwhite2/design/wireless-shells.md);
+// Paper White 2: the C-Gear's pages other than Home (docs/paperwhite2/plugins.md, C-Gear): DexNav and Map in overlay
+// 82, the Union Room's touch screen's, which the hack never shows (docs/paperwhite2/design/wireless-shells.md);
 // it loads in the C-Gear's place, so a page costs the DS arena nothing up to that place's size. The field's touch
 // screen (src/ov036/field_subscreen.c) shows the C-Gear's mode, FLD_SUBSCREEN_ID_DEFAULT, as the page the C-Gear's
 // settings keep: Home is the C-Gear itself (overlay 79), the others these. Tapping a tab saves the page, shows the
@@ -23,11 +23,11 @@
 // (src/paperwhite2/ov084/), under the names CGEAR_PAGES_POCKET gives them, since overlay 82 has no room for a third
 // page
 #define OVERLAY_CGEAR_POCKET OVERLAY_ID(84)
-// The Map page: the Funfest mission view's overlay (85), which the hack never shows either (a shell now,
+// The Party page: the Funfest mission view's overlay (85), which the hack never shows either (a shell now,
 // src/ov085/fmission_view.c; docs/paperwhite2/design/wireless-shells.md), at the same address as overlay 84; its own
-// copies of the pages' host and the bars (src/paperwhite2/ov085/) under the names CGEAR_PAGES_MAP gives them, since
-// overlay 84 had no room for both Pocket and Map
-#define OVERLAY_CGEAR_MAP OVERLAY_ID(85)
+// copies of the pages' host and the bars (src/paperwhite2/ov085/) under the names CGEAR_PAGES_PARTY gives them. Party's
+// menu (2026-12-05) didn't fit in overlay 82 with the DexNav, so Party moved here and the Map page, here before, to 82
+#define OVERLAY_CGEAR_PARTY OVERLAY_ID(85)
 
 #ifdef CGEAR_PAGES_POCKET
 #define CGearPages_Create CGearPocketPages_Create
@@ -37,14 +37,14 @@
 #define CGearPage_AllocChars CGearPocketPage_AllocChars
 #define CGearPage_Format CGearPocketPage_Format
 #define CGearPage_CentreIcon CGearPocketPage_CentreIcon
-#elif defined(CGEAR_PAGES_MAP)
-#define CGearPages_Create CGearMapPages_Create
-#define CGearPages_Free CGearMapPages_Free
-#define CGearPages_Update CGearMapPages_Update
-#define CGearPages_CheckEvent CGearMapPages_CheckEvent
-#define CGearPage_AllocChars CGearMapPage_AllocChars
-#define CGearPage_Format CGearMapPage_Format
-#define CGearPage_CentreIcon CGearMapPage_CentreIcon
+#elif defined(CGEAR_PAGES_PARTY)
+#define CGearPages_Create CGearPartyPages_Create
+#define CGearPages_Free CGearPartyPages_Free
+#define CGearPages_Update CGearPartyPages_Update
+#define CGearPages_CheckEvent CGearPartyPages_CheckEvent
+#define CGearPage_AllocChars CGearPartyPage_AllocChars
+#define CGearPage_Format CGearPartyPage_Format
+#define CGearPage_CentreIcon CGearPartyPage_CentreIcon
 #endif
 
 // The page the settings keep, Home for a value out of range
@@ -64,10 +64,11 @@ CGearPages *CGearPocketPages_Create(FieldSubscreen *subscreen, GameSystem *gsys,
 void CGearPocketPages_Free(CGearPages *pages);
 void CGearPocketPages_Update(CGearPages *pages, BOOL active);
 GameEvent *CGearPocketPages_CheckEvent(CGearPages *pages, BOOL enabled);
-CGearPages *CGearMapPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 page);
-void CGearMapPages_Free(CGearPages *pages);
-void CGearMapPages_Update(CGearPages *pages, BOOL active);
-GameEvent *CGearMapPages_CheckEvent(CGearPages *pages, BOOL enabled);
+// overlay 85's for Party
+CGearPages *CGearPartyPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 page);
+void CGearPartyPages_Free(CGearPages *pages);
+void CGearPartyPages_Update(CGearPages *pages, BOOL active);
+GameEvent *CGearPartyPages_CheckEvent(CGearPages *pages, BOOL enabled);
 
 // What the pages' own parts share: the BGs, palette rows and characters, and the text's tools. The BGs are
 // paperwhite2/cgear_bars.h's: the bezel's (with the icons and the game's colours over the art), the art's (with the
@@ -82,9 +83,12 @@ enum {
     CGEAR_PAGE_ROW_POCKET_GAME = CGEAR_PAGE_ROW_BALLS,
     // Party's status condition badges (the party list's), in the same row
     CGEAR_PAGE_ROW_PARTY_CONDITIONS = CGEAR_PAGE_ROW_BALLS,
+    // Party's menu (party_menu.png), in the DexNav's marks' row
+    CGEAR_PAGE_ROW_PARTY_MENU = CGEAR_PAGE_ROW_MARKS,
     CGEAR_PAGE_ROW_ICONS = CGEAR_ROW_STATUS_ICONS,
-    // Party's slot frame (party_slot.png, up to CGEAR_PANELS_PALETTES_MAX), in the rows of the status icons, which
-    // are OBJs there: sent when Party shows, since the loading screen's status icons are in them until then
+    // Party's slot frame (party_slot.png, up to CGEAR_PANELS_PALETTES_MAX: its colours, then its selected colours, in
+    // the next row), in the rows of the status icons, which are OBJs there: sent when Party shows, since the loading
+    // screen's status icons are in them until then
     CGEAR_PAGE_ROW_PANELS = CGEAR_PAGE_ROW_ICONS,
     // The game's own colours on Party (the HP bars, a prestige level), the Pokémon icons past the OBJs' on DexNav
     CGEAR_PAGE_ROW_GAME = CGEAR_PAGE_ROW_ICONS + CGEAR_STATUS_ICON_ROWS,
@@ -150,14 +154,24 @@ typedef struct {
     s32 appParam;
 } CGearPageRequest;
 
-// The Party page (paperwhite2_cgear_party.c)
+// The Party page (paperwhite2_cgear_party.c, overlay 85): a touched Pokémon is selected and its menu opens, the party
+// screen's in the field (SUMMARY, SWITCH, ITEM or MAIL, its field moves, POKéDEX, CANCEL; an item's GIVE and TAKE, or
+// a mail's READ): docs/paperwhite2/plugins.md, C-Gear, "Party's menu"
 typedef struct CGearParty CGearParty;
 CGearParty *CGearParty_Create(CGearPageContext *context);
 void CGearParty_Free(CGearParty *party);
-// Returns TRUE with a request when a touch opens an app. Its first updates draw the slots, one each
+// Returns TRUE with a request when a touch opens an app or needs the field (CGEAR_REQUEST_PARTY). Its first updates
+// draw the slots, one each
 BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request);
 // Whether every slot is drawn
 BOOL CGearParty_IsReady(CGearParty *party);
+// Whether a menu is open or a second Pokémon is being chosen: the tabs wait
+BOOL CGearParty_IsBusy(CGearParty *party);
+// What a CGEAR_REQUEST_PARTY's appParam does in the field, as the party screen does it: GIVE opens the bag in the
+// party's Give mode, READ the mail, a field move its event (Fly the Town Map to fly with the Pokémon), TAKE and sharing
+// HP happen at once; each failure and result is the party screen's message, in the field's window
+GameEvent *CGearParty_CreateEvent(GameSystem *gsys, Field *field, u32 param);
+#define CGEAR_REQUEST_PARTY (-4)
 // Puts the slot's frame (party_slot.png, its tiles from firstChar) on CGEAR_BG_LAYER at each slot that has a Pokémon,
 // in row; the caller sends the screen
 void CGearParty_PutFrames(CGearPageContext *context, const CGearArtPiece *frame, u32 firstChar, u32 row);

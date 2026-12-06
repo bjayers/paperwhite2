@@ -84,6 +84,10 @@ TARGETS = [
     ("pocket_marks", "Pocket marks", "piece", [(120, 32), (160, 32)], ["pocket_marks.png"],
      ["pocket_marks", "pocket-marks"],
      "Pocket's two hexagons and arrows; a sheet 160 wide is cut to its left 120 (the game's)."),
+    ("party_menu", "Party menu", "piece", [(88, 32)], ["party_menu.png"],
+     ["party_menu", "party-menu", "c-gear-party-menu"],
+     "Party's menu: the button (64 by 16 at 0, 0), the button pressed (0, 16) and the panel round the buttons (24 by "
+     "24 at 64, 0: its corners, edges and middle); the labels in colours 1 and 2."),
     ("grid", "Pages' grid", "piece", [(256, 256)], ["grid.png"], ["grid"],
      "The scrolling background of DexNav, Party, Pocket and Map; it must repeat with a period that divides 256."),
     ("map_marks", "Map marks", "piece", [(128, 48), (128, 24)], ["map_marks.png"], ["map_marks", "map-marks"],

@@ -185,6 +185,7 @@ for i, (sx, sy) in enumerate((x, y) for y in SLOT_Y for x in SLOT_X):
         (18 if first else 0, GAME, sx + 16, row + 32, 40, 16, "a prestige level (Lv.107) in gold, over the line's left "
          "(game_colours.png)"),
         (0, OBJ, sx + 16, sy + 28, 32, 8, "a status condition's badge (the party list's), in place of the level"),
+        (0, OBJ, sx + 23, sy + 21, 6, 8, "the held item's mark (the party list's), in front of the icon"),
     ]
 
 # The Map page (src/paperwhite2/ov085/paperwhite2_cgear_map.c): the map's area between the bars, the round Fly button
@@ -320,6 +321,79 @@ MAP_ROAMER_COLOURS = [(0, 0, 0), (33, 33, 33), (255, 228, 75), (255, 71, 39), (3
                       (119, 74, 197), (222, 109, 45)]
 
 
+# The party screen's menu buttons (src/system/app_taskmenu.c, the party list's menu): app_menu_common's 032.png holds
+# the frame's 8 by 8 corners, edges and middle (tiles 0-8), drawn 13 tiles across and 3 down (104 by 24); 031.pal's row
+# 1 is a button's colours, row 0 the chosen (flashing) button's, the text in 14 (letters) and 15 (shadow)
+APP_MENU_COMMON = ROOT / "res" / "graphics" / "app_menu_common"
+TASK_MENU_WIDTH = 13
+# The Party page's menu (party_menu.png, cgear_pages.py's FINAL_PIECES): the button (64 by 16) and the button pressed
+# under it, the panel's 3 by 3 cells (24 by 24 at 64, 0); the placeholder's palette: 1 and 2 the text's (the party
+# screen's white and grey), 3 the panel, 4-7 the button's colours and 8-11 the pressed one's, 13-15 the theme's
+PARTY_MENU_WIDTH, PARTY_MENU_HEIGHT = 88, 32
+PARTY_MENU_REGIONS = [
+    (1, OBJ, 0, 0, 64, 16, "a button, 64 by 16 (the text centred on it in colours 1 and 2, 2 pixels lower than its "
+     "box for the small font); the buttons are laid edge to edge: draw the spacing inside it"),
+    (2, OBJ, 0, 16, 64, 16, "the button pressed (shown for 8 frames when it is touched)"),
+    (3, FRAME, 64, 0, 24, 24, "the panel round the buttons: its 8 by 8 corners, edges and middle (each edge and the "
+     "middle repeat), one cell all round the buttons"),
+]
+# The task menu's indices (031.pal's) in the placeholder's palette: the button's (row 1's colours) and pressed (row 0's)
+TASK_MENU_NORMAL = {2: 7, 3: 6, 5: 4, 6: 5}
+TASK_MENU_PRESSED = {2: 11, 3: 10, 5: 8, 6: 9}
+
+
+def read_pal(path):
+    values = path.read_text().split()
+    return [tuple(int(v) for v in values[3 + i * 3:6 + i * 3]) for i in range(int(values[2]))]
+
+
+def task_menu_button(across=TASK_MENU_WIDTH):
+    """The party screen's menu button as app_taskmenu.c draws it, across tiles by 3: its pixels (032.png's indices)."""
+    width, _, sheet, _ = read_indexed_png(APP_MENU_COMMON / "032.png")
+    pixels = bytearray(across * 8 * 24)
+    for ty in range(3):
+        for tx in range(across):
+            column = 0 if tx == 0 else 2 if tx == across - 1 else 1
+            tile = ty * 3 + column
+            sx, sy = tile % (width // 8) * 8, tile // (width // 8) * 8
+            for y in range(8):
+                for x in range(8):
+                    pixels[(ty * 8 + y) * across * 8 + tx * 8 + x] = sheet[(sy + y) * width + sx + x] & 15
+    return pixels
+
+
+def party_menu_button_large():
+    """The party screen's menu button at its own size (104 by 24) as a basis for drawing the C-Gear's: the button
+    (031.pal's row 1, indices 0-15) above the chosen one (row 0, the same pixels in indices 16-31)."""
+    button = task_menu_button()
+    colours = read_pal(APP_MENU_COMMON / "031.pal")
+    pixels = bytes(button) + bytes(v + 16 if v else 0 for v in button)
+    return pixels, colours[16:32] + colours[:16]
+
+
+def party_menu():
+    """The Party page's menu's placeholder: the party screen's button shrunk to 64 by 16 (nearest pixels, from its 104
+    by 24), the same in the pressed colours, and a dark panel with a 1 pixel border in the theme's colour."""
+    button = task_menu_button()
+    pixels = bytearray(PARTY_MENU_WIDTH * PARTY_MENU_HEIGHT)
+    for y in range(16):
+        for x in range(64):
+            value = button[(y * 24 // 16) * 104 + x * 104 // 64]
+            pixels[y * PARTY_MENU_WIDTH + x] = TASK_MENU_NORMAL.get(value, 0)
+            pixels[(16 + y) * PARTY_MENU_WIDTH + x] = TASK_MENU_PRESSED.get(value, 0)
+    for y in range(24):
+        for x in range(24):
+            edge = x in (0, 23) or y in (0, 23)
+            corner = x in (0, 23) and y in (0, 23)
+            if not corner:
+                pixels[y * PARTY_MENU_WIDTH + 64 + x] = 13 if edge else 3
+    task = read_pal(APP_MENU_COMMON / "031.pal")
+    normal, pressed = task[16:32], task[:16]
+    colors = [(0, 0, 0), task[14], task[15], (24, 28, 36), normal[5], normal[6], normal[3], normal[2], pressed[5],
+              pressed[6], pressed[3], pressed[2], (0, 0, 0)] + THEME
+    return pixels, colors
+
+
 def townmap_player():
     """The town map's player marker, 16 by 24, in the map art's indices (TOWNMAP_PLAYER_COLOURS)."""
     width, _, pixels, _ = read_indexed_png(TOWNMAP_GRA / "08.png")
@@ -409,6 +483,9 @@ def placeholders():
         save("map_vignette.png", WIDTH, HEIGHT, *map_vignette())
     if not (ART / "map_buttons.png").exists():
         save("map_buttons.png", 16, 16, *map_buttons())
+    # The Party page's menu, unless it is there
+    if not (ART / "party_menu.png").exists():
+        save("party_menu.png", PARTY_MENU_WIDTH, PARTY_MENU_HEIGHT, *party_menu())
     # The marks: the cursor (32 by 32), the arrows (8 by 16), the star off, on and disabled (16 by 16)
     marks = bytearray(64 * 32)
 
@@ -758,6 +835,10 @@ def templates():
     sheet_template("map_roamers_layout", 16 * len(MAP_ROAMER_NAMES), 16, map_roamers_regions(16))
     sheet_template("map_roamers_layout_8", 8 * len(MAP_ROAMER_NAMES), 8, map_roamers_regions(8))
     sheet_template("map_buttons_layout", 16, 16, MAP_BUTTONS_REGIONS)
+    sheet_template("party_menu_layout", PARTY_MENU_WIDTH, PARTY_MENU_HEIGHT, PARTY_MENU_REGIONS)
+    # The party screen's own menu button at its size, to draw the menu's from
+    pixels, colors = party_menu_button_large()
+    (out / "party_menu_button_large.png").write_bytes(write_indexed_png(104, 48, pixels, colors))
     # The Map's routes as the build finds them, to check against the art
     found = cgear_routes.find_routes()
     data, width, height = cgear_routes.check_image(found)
