@@ -2001,29 +2001,48 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     prestige level in the plates' gold and black (`game_colours.png`'s 5 and 6, `CGEAR_GAME_PRESTIGE_LETTER` and
     `_SHADOW`, archive 75's palette 0's 13 and 7; printed since 2026-12-02 in a copy of them in the status badges' row,
     below). A status condition shows the party list's badge in the level's place (2026-12-02, below).
-  - **Party's menu (2026-12-05, the user's design; `src/paperwhite2/ov085/paperwhite2_cgear_party.c`):** touching a
-    Pokémon **selects** it (its frame's cells in `party_slot.png`'s second palette, the next BG row after the frame's,
-    `CGearParty_SetSlotSelected`) and opens a **panel centred on the screen** of `party_menu.png`'s buttons (README),
-    edge to edge, one column for up to 4 and two for more, at most 12 (6 rows of 2): the party screen's own field
-    menu (`plist_sys.c`'s `PokeList_OpenMenu`, mode 0) with its field moves in it: **SUMMARY, SWITCH, ITEM** (MAIL when
-    it holds mail), **the field moves** by name, **POKéDEX** (when the species is in the Pokédex), **CANCEL**; an egg's
-    SUMMARY, SWITCH, CANCEL. The field moves are the party screen's FIELD MOVES: the known moves usable outside battle
-    (`sFieldMoves`, `plist_sys.c`'s `sHMMoves`, by their kind), then the HMs' moves the Pokémon can use by learning them
-    with the HM in the bag (`PaperWhite2_FieldMoves_CanUseHM`), in the room left (7 at most), those usable here first
-    when they don't fit (as `PaperWhite2_PokeList_AddLearnableHMs`). Each label is the party screen's word
-    (`TEXT_BANK_BTL_MAIN_11`) or the move's name, in the small font centred on the button, on a canvas of the cells its
-    letters cover (`CGearParty_DrawButton`); the panel and the buttons' other cells are the piece's tiles, all on the
-    bezel's BG (palette row 2, the DexNav marks'), so it covers the slots solid. The labels' characters come after the
-    page's, up to the change's clock, then the loading screen's (free while the page shows; 12 buttons fit at the
-    art's budgets). A pressed button shows its pressed art for 8 frames, then acts. A touch outside the panel or B
-    closes it; the tabs and L/R wait while it is open (`CGearParty_IsBusy`); an event closes it.
+  - **Party's menu (2026-12-05, the user's design, reworked the same night; `src/paperwhite2/ov085/paperwhite2_cgear_party.c`):**
+    touching a Pokémon **selects** it (its frame's cells in `party_slot.png`'s second palette, the next BG row after
+    the frame's, `CGearParty_SetSlotSelected`; its icon 2 right and 3 down and **bouncing** 6 up every 10 VBlanks, as
+    `plist_plate.c`'s selected plate, not with a status condition or fainted: the party list counts its 10 frames at 60
+    a second, the field's touch screen updates at 30, so the bounce counts VBlanks) and **fades every other slot**
+    (below). `party_menu.png`'s buttons (README) go in **one column over the other column's slots**, edge to edge with no
+    panel: x 144-207 for a Pokémon on the left, 48-111 for one on the right (the cells are 8 wide, so 4 pixels nearer
+    the middle than the slots' centres), centred down on the slots (`MENU_MIDDLE_ROW` 12 less a cell a button; the
+    tallest, 8, y 32-159). In the party screen's order (`plist_menu.c` with the hack's FIELD MOVES): **SUMMARY,
+    POKéDEX** (when the species is in the Pokédex), **FIELD MOVES** (when it has one: `CGearParty_HasFieldMoves`, as
+    `PaperWhite2_PokeList_HasFieldMoves`), **SWITCH, ITEM** (MAIL when it holds mail); an egg's SUMMARY and SWITCH.
+    FIELD MOVES swaps the column for the field moves and **CANCEL** (`MENU_BACK`, back to the Pokémon's menu, as the
+    party screen's own FIELD MOVES menu ends): the known moves usable outside battle (`sFieldMoves`, `plist_sys.c`'s
+    `sHMMoves`, by their kind), then the HMs' moves the Pokémon can use by learning them with the HM in the bag
+    (`PaperWhite2_FieldMoves_CanUseHM`), 7 at most, those usable here first when they don't fit (as
+    `PaperWhite2_PokeList_AddLearnableHMs`). ITEM swaps it for GIVE, TAKE, CANCEL (mail: READ, CANCEL). There is no
+    CANCEL in the Pokémon's own menu: touching the selected Pokémon again, or anything that isn't a button or a
+    Pokémon, ends the selection; touching another Pokémon beside the buttons selects it (the column moves to the other
+    side when it is in the other column); B goes back from a submenu, else ends it. Each label is the party screen's
+    word (`TEXT_BANK_BTL_MAIN_11`) or the move's name, in the small font centred on the button, on a canvas of the cells
+    its letters cover (`CGearParty_DrawButton`); a pressed button's label is a canvas of its own characters (sent at
+    once, its cells with the screen, so the button changes in one VBlank) in the pressed button's row. The buttons are
+    on the bezel's BG, BG rows 10 (the button) and 11 (pressed, `party_menu.png`'s second palette), after the frame's
+    two. The labels' characters come after the page's, up to the change's clock, then the loading screen's. A pressed
+    button shows its pressed art for 8 updates, then acts. The tabs and L/R wait while a Pokémon is selected
+    (`CGearParty_IsBusy`); an event ends the selection.
+    - **The fade:** the other slots' text and level (the art's BG), HP bars and badges or prestige levels (the bezel's)
+      and frames (BG1) go to faded copies of their rows (`CGEAR_PAGE_ROW_PARTY_FADED_*`: the frames' in row 2, the
+      DexNav marks', the text's in 13, the HP bars' and the badges' in 14 and 15, the loading screen's, which the
+      next change sends again before it shows), each colour half its red, green and blue (`FADE_SIXTEENTHS`), made
+      from palette RAM in the first VBlank after the page shows; their icons' OBJ rows are written over with faded
+      colours and back in the VBlank (`CGearParty_VBlank`, from the host's VBlank task, `CGearPages_Show`) that sends
+      the cells' screens, and their item marks take OBJ row 7, a faded copy of 6. No colour-effect register is used
+      (the frames' blend stays). py-desmume, frame by frame (`flick.py`): in every selection, change of selection,
+      close and SWITCH, each slot's icon, name and frame change in the same frame.
+    - **SWITCH**: the buttons go, every slot shows unfaded, and the selected slot flashes (8 updates each way) until the
+      second Pokémon is touched: they swap places (`PokeParty_SwapPkms`, `SEQ_SE_SYS_03`, as the party screen's
+      switch), held items with them, and the slots show it in the next update, with no selection; the same Pokémon, a
+      touch elsewhere or B ends it. The follower follows the new lead in its next check (every 30 frames): the old one
+      goes at once and the new one comes out on the player's next step (py-desmume: Pignite to Klink).
     - **SUMMARY** and **POKéDEX**: the summary on the slot and the species' Pokédex page (`FIELD_APP_POKEDEX_INFO`),
       as before.
-    - **SWITCH**: the selected slot flashes (8 frames each way) until the second Pokémon is touched: they swap places
-      (`PokeParty_SwapPkms`, `SEQ_SE_SYS_03`, as the party screen's switch), held items with them, and the slots show
-      it in the next update; the same Pokémon, a touch elsewhere or B ends it. The follower follows the new lead in
-      its next check (every 30 frames): the old one goes at once and the new one comes out on the player's next step
-      (py-desmume: Pignite to Klink).
     - **ITEM** (`MENU_ITEM`): GIVE, TAKE, CANCEL (back to the Pokémon's menu); for mail READ, CANCEL. **GIVE** opens
       the bag in the party's Give mode (`FIELD_APP_BAG` with `PAPERWHITE2_BAG_GIVE_PARAM` plus the slot:
       `FieldAppCall_CreateBagParam` makes bag mode 2 with the slot and sets `pocketItemUse`); the item chosen goes to
@@ -2053,26 +2072,29 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       the icon, hidden with it while it reloads.
     - **The button art:** the party screen has no small button: its menu's are the menus' common 104 by 24 hexagon
       (`app_menu_common`'s `032.png`, 3 by 3 tiles stretched across, `031.pal`'s row 1, chosen row 0).
-      `templates/party_menu_button_large.png` (also in `c-gear-templates/`) is it at its size, normal over chosen, for
-      the user to draw a small one; `party_menu.png`'s placeholder is it shrunk to 64 by 16.
-    - **Where it lives:** Party with its menu is 6.8 KB of code and didn't fit in overlay 82 beside the DexNav (1.6 KB
-      left) or in 85 beside Map (0x320 over the slot's top), so **Party is overlay 85** (its own copies of the host and
-      bars, `paperwhite2_cgear_party_pages.c` and `_bars.c`, the names `CGEAR_PAGES_PARTY` gives them) and **Map moved
-      to overlay 82** with the DexNav (`src/paperwhite2/ov082/paperwhite2_cgear_map.c`; the host's actor unit is 73 only
-      on Map, 40 on the others). `sCGearPagesCode` is by page from DexNav: 82, 85, 84, 82. Overlays 82 0x3e80 (DexNav and
-      Map), 84 0x3420, 85 0x3640 (Party), under overlay 79's 0x4400 (the slot's top); overlay 12 +0x80 (the bag's,
+      `templates/party_menu_button_large.png` (also in `c-gear-templates/`) is it at its size, normal over chosen; the
+      user drew the small one from it (2026-12-05, `party_menu_layout.png` in `c-gear-templates/`, 64 by 32 with the
+      pressed button in the second palette, 4 tiles). The widest label, Sweet Scent, is 52 pixels; the button's fill
+      is 54 at its narrowest rows.
+    - **Where it lives:** Party with its menu didn't fit in overlay 82 beside the DexNav or in 85 beside Map, so
+      **Party is overlay 85** (its own copies of the host and bars, `paperwhite2_cgear_party_pages.c` and `_bars.c`,
+      the names `CGEAR_PAGES_PARTY` gives them) and **Map moved to overlay 82** with the DexNav
+      (`src/paperwhite2/ov082/paperwhite2_cgear_map.c`; the host's actor unit is 73 only on Map, 40 on the others).
+      `sCGearPagesCode` is by page from DexNav: 82, 85, 84, 82. Overlays 82 0x3e80 (DexNav and Map), 84 0x3420, 85
+      0x39c0 (Party, 0x3640 before the rework), under overlay 79's 0x4400 (the slot's top); overlay 12 +0x80 (the bag's,
       mail's and Town Map's params), so the arena 0x3a80 → 0x3a00; overlay 165 +0x20 (`cgearGive`), outside the chain.
-    - **Heap (py-desmume, the e16 method):** Party at rest 21,336 bytes free (22,184 before: the item marks' resources
-      and the bigger work), with the 10-button menu open 15,288 at its least (the piece, the two text banks and the
-      labels); in the 16 page changes to and from Party the least is 9,572 (Party to DexNav, DexNav's own load), to Party
-      at least 15,576; every frame of those changes keeps the bezel (0 pixels) and the status bar (only the clock's
-      minute). design/cgear.md, "The page changes' heap".
-    - **Proof (py-desmume, booted fresh, a copy of the save):** Pignite's menu (Strength learnable), Klink with Fly,
-      Flash, Sweet Scent and Soft-Boiled set in RAM (9 buttons), Pignite with Cut, Dig, Teleport and Surf (10 buttons);
-      Summary, Pokédex, Switch (Klink the lead, the follower Klink after a step), GIVE (the bag, "Oinkums was given the
-      Poké Ball to hold.", back on Party with the mark), TAKE (both messages, the mark gone), READ (a Grass Mail's
-      view), GIVE cancelled in the bag, Flash ("You can't use that here."), Sweet Scent, Soft-Boiled (11 HP to Pignite),
-      Fly (the Town Map's "Fly to where?"). Screenshots `c-gear-templates/screenshots/party_menu_*.png`.
+    - **Heap (py-desmume, the e16 method; e21/menuheap.py and measure.py):** Party at rest 21,388 bytes free, with a
+      menu open 16,124 at its least (the field moves' 8 buttons and back; the item menu, a switch's choosing and a
+      change of selection more); in the 16 page changes to and from Party the least is 9,572 (Party to DexNav,
+      DexNav's own load), to Party at least 15,576. The page change after the menu faded the slots shows the same
+      loading screen as one without, frame by frame (`swapcheck.py`). design/cgear.md, "Party's menu".
+    - **Proof (py-desmume, booted fresh, a copy of the save):** a left (Oinkums, Keldeo) and a right (Klink, Swinub,
+      Flaaffy) Pokémon selected, the column on the other side and the rest faded; Keldeo's bounce (OAM: y 77 and 71,
+      10 VBlanks each); another on the same side and on the other; the selected again and a touch elsewhere and B end
+      it; FIELD MOVES (Keldeo: Cut, Strength) back with CANCEL and with B; the tallest list (Flash, Teleport, Dig,
+      Sweet Scent, Surf, Strength, Waterfall, CANCEL); ITEM; SWITCH (Oinkums and Klink swapped); Teleport used;
+      SUMMARY, POKéDEX, GIVE cancelled in the bag, TAKE. Screenshots `c-gear-templates/screenshots/party_menu2_*.png`
+      (and the first version's `party_menu_*.png`).
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the

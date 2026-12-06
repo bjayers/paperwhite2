@@ -757,9 +757,11 @@ can end inside the heap's code with its lists half changed: an earlier "2,768 by
 ### Party's menu (2026-12-05)
 
 The user's design: the Party page replaces the party screen. A touched Pokémon is selected (its frame in
-`party_slot.png`'s second palette) and a panel of small hexagon buttons opens in the middle of the screen with what the
-party screen's field menu offers for it, the field moves listed by name in it, plus POKéDEX (plugins.md, C-Gear,
-"Party's menu", has the behaviour and the proof).
+`party_slot.png`'s second palette, its icon bouncing as the party screen's selected plate's), every other slot fades,
+and a column of small hexagon buttons opens over the other column's slots with the party screen's field menu in its
+order (SUMMARY, POKéDEX, FIELD MOVES, SWITCH, ITEM), FIELD MOVES and ITEM each a second column with CANCEL back
+(plugins.md, C-Gear, "Party's menu", has the behaviour and the proof). The first version (the same day) had a panel
+in the middle with every field move in it and CANCEL; the user reworked it the same night.
 
 - **What it reuses rather than redoes:** GIVE goes through the bag's Give mode and the party screen's own giving (its
   messages, its "switch the items?" question, mail and the form changes) by starting the app chain at the bag with the
@@ -768,15 +770,27 @@ party screen's field menu offers for it, the field moves listed by name in it, p
   result is turned into an event by the field. What is done on the page: SWITCH (`PokeParty_SwapPkms`), TAKE and
   sharing HP (Milk Drink, Soft-Boiled), each with the party screen's rules, their messages in the field's window
   (global scripts 10148 and 10149, the party screen's words).
-- **Drawing:** the menu is on the bezel's BG, so it covers the slots solid without dimming anything: the panel and the
-  buttons are `party_menu.png`'s own tiles (24 at most, loaded when it opens), and each label a canvas only of the
-  cells its letters cover (about 10 characters a label), from the page's free characters to the change's clock and
-  then the loading screen's (82, which nothing uses while the page shows). At the art's budgets Party ends at 571,
-  so 173 characters are free: the piece's 24 and 12 labels fit. Its colours are BG row 2 (the DexNav marks', unused on
-  Party). Closing it clears its cells and puts the slots' HP bars and levels (also on the bezel's BG) back.
-- **How many buttons:** the party screen's field menu has at most 5 (SUMMARY, SWITCH, ITEM, POKéDEX, CANCEL) and its
-  FIELD MOVES at most 7, so 12; two columns of 6 rows (16 pixels a row, the panel 14 cells high, y 40-151) hold them
-  all, and no second page is needed. One column for up to 4.
+- **Drawing:** the buttons are on the bezel's BG, so they cover the other column's slots solid where they are
+  opaque: `party_menu.png`'s own tiles (32 at most, the user's 4, loaded when the menu opens), and each label a canvas
+  only of the cells its letters cover (about 10 characters a label), from the page's free characters to the change's
+  clock and then the loading screen's (82, which nothing uses while the page shows). At the art's budgets Party ends at
+  571, so 173 characters are free: the piece and 8 labels and a pressed one's fit. Their colours are BG rows 10 and 11
+  (the pressed button in the piece's second palette), after the frame's two. Clearing the column puts the slots' HP
+  bars and levels (also on the bezel's BG) back.
+- **The column:** one column of 8 by 2 cells a button, over the other column's slots so that the selected one shows
+  whole: the slots' columns are 104 wide from x 24 and 128 and the cells 8, so it can't be centred on them; x 144-207
+  and 48-111 are 4 pixels nearer the middle. Down, it is centred on the slots' block (y 37-156, its middle 97) on the
+  cells' grid: from row 12 less a cell a button. The most buttons is 8 (the party screen's FIELD MOVES menu holds 7
+  moves and CANCEL), y 32-159, inside the bars (y 26-168); the Pokémon's own menu has 5 at most.
+- **The fade, and the palette rows it takes:** the other slots' cells go to faded copies of their rows and their icons'
+  colours are written over faded (the colour-effect registers would dim the frames' blend too: they do one effect at a
+  time). Party's BG rows: 0 the bezel, 1 the grid, 2 the faded frames (the DexNav marks'), 3 the badges and a prestige
+  level, 4-7 the art (Party's uses 1), 8-9 the frame and selected frame, 10-11 the menu, 12 the game's colours, 13 the
+  faded text (the art's first row), 14-15 the faded HP bars and badges (the loading screen's: the next change's VBlank
+  sends its colours again before it shows anything, and `swapcheck.py` found every frame of the changes the same).
+  The copies are made from palette RAM once the page has shown. OBJ rows: 0-5 the icons (written over, faded, in the
+  VBlank that sends the cells), 6 the item marks, 7 their faded copy, 8-11 the status icons. So it fits with no row to
+  spare beyond the art's 5-7 (which a page art of more palettes would use).
 - **The button art:** the party screen has no small button. Its menu buttons (`AppTaskMenu`, `app_taskmenu.c`) are 9
   frame tiles of `app_menu_common`'s `032.png` stretched to 13 by 3 tiles (104 by 24); every app's task menu is the
   same, and `plist`'s own graphics have only the plates and bars. The large one is exported for the user
@@ -784,10 +798,12 @@ party screen's field menu offers for it, the field moves listed by name in it, p
 - **The overlay:** Party with the menu is 6.8 KB. Overlay 82 had 1.6 KB free beside the DexNav, 85 6.3 KB beside Map
   (it came out 0x320 over the slot's top, which would have cost the arena as much). Map (2.6 KB) fits in 82 beside the
   DexNav, so Map moved to 82 and Party took 85 alone; the host builds Map's branches into 82's copy and Party's into
-  85's. The DexNav keeps a 40-actor unit (Map's 73 only when Map shows), so its heap is unchanged.
-- **The heap** (`HEAPID_FIELD_MENU`, the e16 method; e20/menuheap.py and measure.py): Party at rest 21,336 bytes free
-  (22,184 before), the 10-button menu open 15,288 at its least; the item menu and a switch's choosing less. The page
-  changes from the table above, with Party:
+  85's. The DexNav keeps a 40-actor unit (Map's 73 only when Map shows), so its heap is unchanged. The rework (one column, the fade, the bounce) took it to 0x39c0, still under
+  overlay 79's top.
+- **The heap** (`HEAPID_FIELD_MENU`, the e16 method; e20/menuheap.py and measure.py, after the rework e21/): Party at
+  rest 21,336 bytes free (22,184 before), the 10-button menu open 15,288 at its least; after the rework 21,388 at rest
+  and 16,124 at the least with a menu open (the field moves' 8 buttons, or CANCEL back from them). The page changes,
+  with Party (the rework's the same within 50 bytes: Party → Map 11,060 and 10,228):
 
 | Change | Free; largest (2026-12-04) | Free; largest (with the menu) |
 | --- | --- | --- |

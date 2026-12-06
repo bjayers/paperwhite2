@@ -2,6 +2,31 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-05 (late night): C-Gear Party menu reworked to the user's design (ROM session helper)
+
+**Party's menu, round 2** (plugins.md, C-Gear, "Party's menu"; design/cgear.md, "Party's menu"; README): the user's
+button sheet (`party_menu_layout.png`: the button and the pressed button, the pressed one in a second palette, no
+panel) is `party_menu.png`, now 64×32 with two palettes (the import cuts an old 88-wide sheet); the user's adjusted
+hexagon (`C-Gear-Party.png`) is `party_slot.png`, the same extent as before (x 25-126, y 33-70 of the slot's rect),
+its selected look still the build's brightened copy (the PNG has 16 colours). The menu is now **one column over the
+other column's slots** (x 144-207 for a left Pokémon, 48-111 for a right one: 4 px nearer the middle than the slots'
+centres, the cells being 8 wide; centred down on the slots, 8 buttons at most, y 32-159) in the party screen's
+order: SUMMARY, POKéDEX, FIELD MOVES (only with a field move; it swaps the column for the moves and CANCEL, as the
+hack's party screen), SWITCH, ITEM (GIVE/TAKE/CANCEL; mail READ/CANCEL). No CANCEL in the Pokémon's menu: the
+selected again or anything else ends the selection; another Pokémon beside the buttons is selected instead (the
+column moves sides as needed); B goes back from a submenu. **The other slots fade** (half brightness: their cells to
+faded copies of their BG rows, their icons' OBJ rows rewritten in the VBlank that sends the cells, item marks to a
+faded OBJ row; the blend untouched); proved frame by frame that icon, name and frame change in the same frame in every
+transition. **The selected icon bounces** as the party screen's (2 right, 3 down, 6 up every 10 VBlanks; not with a
+status condition). SWITCH hides the buttons and unfades everything while the first flashes. Overlay 85 0x3640 →
+0x39c0 (under 79's 0x4400); arena unchanged (0x3a00). Heap: at rest 21,388, a menu open ≥ 16,124, page changes to
+and from Party ≥ 9,464 (largest block, Party → DexNav), the change after a menu the same frame by frame. py-desmume
+proof (fresh boot, a save copy): both sides, faded, bouncing, FIELD MOVES and back (CANCEL, B), the tallest list (8),
+ITEM, same-side and other-side reselection, deselecting, SWITCH, Teleport, SUMMARY, POKéDEX, GIVE, TAKE; screenshots
+`c-gear-templates/screenshots/party_menu2_*.png`. `cgear_templates.py templates` now leaves a template in the
+user's folder alone when the user drew in it (it kept their `party_menu_layout.png`). The labels fit the user's
+button: the widest, Sweet Scent, 52 px of 54. Build clean, no warnings, `verify_dsi_rom` ok; editor C-Gear tests pass.
+
 ## 2026-12-05 (night): C-Gear Party menu, Home's Medal Box marker, the map without the Clay Tunnel pixel (ROM session helper)
 
 **Party's menu** (plugins.md, C-Gear, "Party's menu"; design/cgear.md, "Party's menu"; README): touching a Pokémon
