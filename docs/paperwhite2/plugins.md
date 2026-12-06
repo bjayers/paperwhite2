@@ -2002,13 +2002,15 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     `_SHADOW`, archive 75's palette 0's 13 and 7; printed since 2026-12-02 in a copy of them in the status badges' row,
     below). A status condition shows the party list's badge in the level's place (2026-12-02, below).
   - **Party's menu (2026-12-05, the user's design, reworked the same night; `src/paperwhite2/ov085/paperwhite2_cgear_party.c`):**
-    touching a Pokémon **selects** it (its frame's cells in `party_slot.png`'s second palette, the next BG row after
-    the frame's, `CGearParty_SetSlotSelected`; its icon 2 right and 3 down and **bouncing** 6 up every 10 VBlanks, as
+    touching a Pokémon **selects** it (its frame's cells in the next BG row after the frame's,
+    `CGearParty_SetSlotSelected`, which **flashes to the bright look and pulses** between two, the user's
+    `party_slot.png` looks: "The selected frame", below; its icon 2 right and 3 down and **bouncing** 6 up every 10
+    VBlanks, as
     `plist_plate.c`'s selected plate, not with a status condition or fainted: the party list counts its 10 frames at 60
     a second, the field's touch screen updates at 30, so the bounce counts VBlanks) and **fades every other slot**
     (below). `party_menu.png`'s buttons (README) go in **one column over the other column's slots**, edge to edge with no
-    panel: x 144-207 for a Pokémon on the left, 48-111 for one on the right (the cells are 8 wide, so 4 pixels nearer
-    the middle than the slots' centres), centred down on the slots (`MENU_MIDDLE_ROW` 12 less a cell a button; the
+    panel: x 136-199 for a Pokémon on the left, 56-119 for one on the right (since 2026-12-06 a cell nearer the
+    selected Pokémon's side; 144-207 and 48-111 before), centred down on the slots (`MENU_MIDDLE_ROW` 12 less a cell a button; the
     tallest, 8, y 32-159). In the party screen's order (`plist_menu.c` with the hack's FIELD MOVES): **SUMMARY,
     POKéDEX** (when the species is in the Pokédex), **FIELD MOVES** (when it has one: `CGearParty_HasFieldMoves`, as
     `PaperWhite2_PokeList_HasFieldMoves`), **SWITCH, ITEM** (MAIL when it holds mail); an egg's SUMMARY and SWITCH.
@@ -2021,7 +2023,10 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     Pokémon, ends the selection; touching another Pokémon beside the buttons selects it (the column moves to the other
     side when it is in the other column); B goes back from a submenu, else ends it. Each label is the party screen's
     word (`TEXT_BANK_BTL_MAIN_11`) or the move's name, in the small font centred on the button, on a canvas of the cells
-    its letters cover (`CGearParty_DrawButton`); a pressed button's label is a canvas of its own characters (sent at
+    its letters cover (`CGearParty_DrawButton`), **white** with the page text's shadow (since 2026-12-06: printed in the
+    button palette's 1 and 3, `MENU_LABEL_LETTER` and `_SHADOW`, which the page fills with the art's text colours; they
+    printed in 1 and 2 before, which the user's sheet has as a dark grey and the button's grey edge, so the labels
+    showed grey; the build refuses a `party_menu.png` drawn with 1 or 3); a pressed button's label is a canvas of its own characters (sent at
     once, its cells with the screen, so the button changes in one VBlank) in the pressed button's row. The buttons are
     on the bezel's BG, BG rows 10 (the button) and 11 (pressed, `party_menu.png`'s second palette), after the frame's
     two. The labels' characters come after the page's, up to the change's clock, then the loading screen's. A pressed
@@ -2036,6 +2041,23 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       the cells' screens, and their item marks take OBJ row 7, a faded copy of 6. No colour-effect register is used
       (the frames' blend stays). py-desmume, frame by frame (`flick.py`): in every selection, change of selection,
       close and SWITCH, each slot's icon, name and frame change in the same frame.
+    - **The selected frame (2026-12-06, the user's four hexagons):** as the party screen's selected plate
+      (`plist_sys.c`'s `PokeList_UpdateGlow`): on each selection a flash to the bright look, 6 VBlanks up and 6 back
+      (the plate's `flashTimer` 12, its levels 1-6-0), over a pulse between the two pulse states for as long as it is
+      selected, a sine of 64 VBlanks a cycle from the first (the plate's glow: 0x400 an angle a frame, held at 0xc000),
+      each colour mixed channel by channel (in-between colours between the looks). `party_slot.png` is four frames, the
+      slot and its looks (bright flash, first and second pulse state), each the slot's shape recoloured, so the tiles
+      are the slot's and a look is the index each of the slot's 16 colours takes (`CGearPartySlotLooks`, the member's
+      last piece, `CGEAR_ART_PARTY_SLOT_LOOKS`; `cgear_pages.py`'s `party_slot_looks()` checks the shape and the one
+      colour an index). `CGearParty_VBlank` writes the selected row (BG row 9) from the slot's row in palette RAM every
+      VBlank while one is selected (`CGearParty_ShowSelectedLook`), so the theme's slots follow the bezel in every look.
+      The import cuts the four from the user's `C-Gear-Party.png` (the slot at x 24-127, y 32-71, the flash below it,
+      the pulses right of the two, wherever between the bars) and clears them from the art.
+    - **The stagger (2026-12-06):** the right column's slots are 8 pixels lower than the left's, whole (frame, icon,
+      text, HP bar, badge, item mark, touch area), as the party screen's plates (`plist_plate.c`'s `sPlatePos`: a tile
+      lower), the block centred between the bars as before (`SLOT_TOP` 33, `SLOT_STAGGER` 8: the hexagons y 34-159, 8
+      rows clear above and 9 below). A whole cell keeps both columns the same pixel under the grid, so the frames' one
+      BG scroll (1 pixel) serves both and the slot's tiles need no shifted copies; the user's art is unchanged.
     - **SWITCH**: the buttons go, every slot shows unfaded, and the selected slot flashes (8 updates each way) until the
       second Pokémon is touched: they swap places (`PokeParty_SwapPkms`, `SEQ_SE_SYS_03`, as the party screen's
       switch), held items with them, and the slots show it in the next update, with no selection; the same Pokémon, a
@@ -2094,7 +2116,13 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       it; FIELD MOVES (Keldeo: Cut, Strength) back with CANCEL and with B; the tallest list (Flash, Teleport, Dig,
       Sweet Scent, Surf, Strength, Waterfall, CANCEL); ITEM; SWITCH (Oinkums and Klink swapped); Teleport used;
       SUMMARY, POKéDEX, GIVE cancelled in the bag, TAKE. Screenshots `c-gear-templates/screenshots/party_menu2_*.png`
-      (and the first version's `party_menu_*.png`).
+      (and the first version's `party_menu_*.png`). The looks, labels, stagger and column (2026-12-06, e22/t1.py, t2.py,
+      flick.py, menuheap.py): the selected row frame by frame (the flash's peak 6 VBlanks after the selection, gone at
+      12, the pulse's cycle 64), the cells and the row in the same frame; the labels' 1 and 3 white and (16, 16, 16) in
+      both rows, normal and pressed; every slot's icon, name and frame changing in the same frame in each selection,
+      close and switch; heap at rest 21,340, a menu open at least 16,076; overlay 85 0x3b40 (under 0x4400), the arena
+      0x3a00. Screenshots `party_menu3_*.png` (rest, left and right selected, pressed, field moves, and
+      `party_menu3_flash_pulse_frames.png`, the selected slot's first 72 frames).
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the

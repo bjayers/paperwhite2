@@ -612,7 +612,7 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
   - **The texts for nothing here** (the DexNav's "No Pokémon Found", Pocket's empty Free Space) have canvases of their
     own, their characters from those pages' art budgets (272 and 206: the user's art is 84 and 119), not shared with
     the counts' or icons' characters, so nothing writes a character another part shows.
-  - **Party at any pixel:** the frames are BG cells, so their layer scrolls by the slots' 5 pixels; the text is drawn
+  - **Party at any pixel:** the frames are BG cells, so their layer scrolls by the slots' 5 pixels (1 since the stagger of 2026-12-06); the text is drawn
     in RAM on canvases whose cells are wherever the text falls, the HP bar and a prestige level the same on the bezel's
     BG, the icons are OBJs: everything moves by exactly 5, nothing rounded. The canvases cover only the rows the text
     reaches, so the slots take 53 characters each, not 61.
@@ -756,8 +756,9 @@ can end inside the heap's code with its lists half changed: an earlier "2,768 by
 
 ### Party's menu (2026-12-05)
 
-The user's design: the Party page replaces the party screen. A touched Pokémon is selected (its frame in
-`party_slot.png`'s second palette, its icon bouncing as the party screen's selected plate's), every other slot fades,
+The user's design: the Party page replaces the party screen. A touched Pokémon is selected (its frame flashing to the
+bright look and pulsing between two, `party_slot.png`'s looks since 2026-12-06, its icon bouncing as the party screen's
+selected plate's), every other slot fades,
 and a column of small hexagon buttons opens over the other column's slots with the party screen's field menu in its
 order (SUMMARY, POKéDEX, FIELD MOVES, SWITCH, ITEM), FIELD MOVES and ITEM each a second column with CANCEL back
 (plugins.md, C-Gear, "Party's menu", has the behaviour and the proof). The first version (the same day) had a panel
@@ -777,20 +778,56 @@ in the middle with every field move in it and CANCEL; the user reworked it the s
   571, so 173 characters are free: the piece and 8 labels and a pressed one's fit. Their colours are BG rows 10 and 11
   (the pressed button in the piece's second palette), after the frame's two. Clearing the column puts the slots' HP
   bars and levels (also on the bezel's BG) back.
+- **The labels' colours (2026-12-06):** they printed in 1 (letters) and 2 (shadow) of the button's palette, the page
+  arts' text slots. The user's sheet was drawn from the party screen's button (`031.pal` row 1, the large template's
+  palette), where 1 is a dark grey (41, 41, 41) the button doesn't use and 2 the button's grey edge (156, 156, 172), so
+  the labels came out dark letters with a grey shadow, grey as a whole (the party screen itself prints its labels in 14
+  and 15, white and grey, which are the theme's here). Now the labels print in 1 and 3 (`MENU_LABEL_LETTER`, `_SHADOW`),
+  two slots the art leaves out (the build refuses a sheet that draws with them), which the page fills in both palettes
+  with the art's own text colours (row 4's 1 and 2, white and near-black) when the menu loads: the labels look like the
+  page's other text whatever the sheet's palette, normal and pressed. `party_menu.png`'s 1 and 3 hold the same colours
+  for the previews.
 - **The column:** one column of 8 by 2 cells a button, over the other column's slots so that the selected one shows
-  whole: the slots' columns are 104 wide from x 24 and 128 and the cells 8, so it can't be centred on them; x 144-207
-  and 48-111 are 4 pixels nearer the middle. Down, it is centred on the slots' block (y 37-156, its middle 97) on the
-  cells' grid: from row 12 less a cell a button. The most buttons is 8 (the party screen's FIELD MOVES menu holds 7
+  whole: the slots' columns are 104 wide from x 24 and 128 and the cells 8, so it can't be centred on them; since
+  2026-12-06 (the user's choice) x 136-199 and 56-119, a cell nearer the selected Pokémon's side (x 144-207 and 48-111
+  before, 4 pixels nearer the middle). Down, it is centred on the slots' block (y 33-160 with the stagger, its middle
+  97, as before) on the cells' grid: from row 12 less a cell a button. The most buttons is 8 (the party screen's FIELD MOVES menu holds 7
   moves and CANCEL), y 32-159, inside the bars (y 26-168); the Pokémon's own menu has 5 at most.
 - **The fade, and the palette rows it takes:** the other slots' cells go to faded copies of their rows and their icons'
   colours are written over faded (the colour-effect registers would dim the frames' blend too: they do one effect at a
   time). Party's BG rows: 0 the bezel, 1 the grid, 2 the faded frames (the DexNav marks'), 3 the badges and a prestige
-  level, 4-7 the art (Party's uses 1), 8-9 the frame and selected frame, 10-11 the menu, 12 the game's colours, 13 the
+  level, 4-7 the art (Party's uses 1), 8 the frame, 9 the selected frame (its looks, written every VBlank: below), 10-11
+  the menu, 12 the game's colours, 13 the
   faded text (the art's first row), 14-15 the faded HP bars and badges (the loading screen's: the next change's VBlank
   sends its colours again before it shows anything, and `swapcheck.py` found every frame of the changes the same).
   The copies are made from palette RAM once the page has shown. OBJ rows: 0-5 the icons (written over, faded, in the
   VBlank that sends the cells), 6 the item marks, 7 their faded copy, 8-11 the status icons. So it fits with no row to
   spare beyond the art's 5-7 (which a page art of more palettes would use).
+- **The selected frame's looks (2026-12-06):** the party screen's selected plate (`plist_sys.c`'s
+  `PokeList_UpdateGlow`, every frame at 60 a second) is in its own palette row, flashed toward white on each
+  selection (`flashTimer` 12: its level 1 up to 6 and back to 0, each step 2 of 31 added to every channel but 2-4) and,
+  for as long, its colours 2-4 pulsing between a glow and a base colour by a sine (`glowAngle` 0x400 a frame, 64 frames
+  a cycle, held at 0xc000, the glow, when paused). The user drew the looks instead: a bright flash and two pulse
+  states (`C-Gear-Party.png` 2026-12-06 14:15), the slot's shape recoloured (every index of the slot is one index in
+  each look; checked by the build, `party_slot_looks()`). So the slot's tiles are shared and a look is 16 indices
+  (`CGearPartySlotLooks`, the member's last piece, 48 bytes): the look's colour for each of the slot's indices, taken
+  from the slot's themed row in palette RAM, so the theme's slots follow the bezel in every look. Row 9 is written in
+  every VBlank while a Pokémon is selected (`CGearParty_ShowSelectedLook`, from `CGearParty_VBlank`): the pulse, a sine
+  from the first state (angle 0xc000, the plate's held glow) at 0x400 a VBlank, mixed channel by channel between the
+  two, then the flash mixed over it by the plate's levels (1-6 and back over 12 VBlanks after the selection). Only one
+  slot is selected at a time, so one row serves (four rows of looks would have needed three more than Party has; four
+  sets of tiles, 54 more than the slot's 18, past the slot's budget of 65, and no in-between steps). Cheaper than either and exact: the
+  user's four hexagons have the same shape and one colour each for each of the slot's indices. py-desmume (e22/t1.py):
+  row 9 a frame from the selection, the flash peaks 6 VBlanks after it and ends at 12, the pulse's cycle 64; the
+  cells change to row 9 in the frame row 9 is first written (`sel0_sheet.png`, the screenshots' `flash_pulse_frames`).
+- **The stagger (2026-12-06):** the party screen's plates are a tile lower in the right column (`plist_plate.c`'s
+  `sPlatePos`: rows 1, 7, 13 and 2, 8, 14), the whole plate. Party does the same with the whole slot (frame, icon,
+  text, bars, marks, touch area): the right column `SLOT_STAGGER` (8) lower, the block moved up 4 (`SLOT_TOP` 37 to
+  33) so that it stays centred between the bars (the hexagons y 34-159, 8 rows clear above, 9 below, as 12 and 13
+  were). A stagger of a whole cell keeps both columns the same pixel under the 8 pixel grid (1), so the frames' one BG
+  scroll serves both, and no shifted copies of the slot's tiles are needed (a column offset that isn't a multiple of 8,
+  such as 3 each way, would need a copy of the slot's tiles shifted by it, as Pocket's 4-pixel copies, about 20 more
+  tiles, or a per-scanline scroll). The user's art needs no change.
 - **The button art:** the party screen has no small button. Its menu buttons (`AppTaskMenu`, `app_taskmenu.c`) are 9
   frame tiles of `app_menu_common`'s `032.png` stretched to 13 by 3 tiles (104 by 24); every app's task menu is the
   same, and `plist`'s own graphics have only the plates and bars. The large one is exported for the user
@@ -799,10 +836,12 @@ in the middle with every field move in it and CANCEL; the user reworked it the s
   (it came out 0x320 over the slot's top, which would have cost the arena as much). Map (2.6 KB) fits in 82 beside the
   DexNav, so Map moved to 82 and Party took 85 alone; the host builds Map's branches into 82's copy and Party's into
   85's. The DexNav keeps a 40-actor unit (Map's 73 only when Map shows), so its heap is unchanged. The rework (one column, the fade, the bounce) took it to 0x39c0, still under
-  overlay 79's top.
+  overlay 79's top; the looks, the labels' colours and the stagger to 0x3b40 (2026-12-06), still under it (0x4400), the
+  arena unchanged (0x3a00).
 - **The heap** (`HEAPID_FIELD_MENU`, the e16 method; e20/menuheap.py and measure.py, after the rework e21/): Party at
   rest 21,336 bytes free (22,184 before), the 10-button menu open 15,288 at its least; after the rework 21,388 at rest
-  and 16,124 at the least with a menu open (the field moves' 8 buttons, or CANCEL back from them). The page changes,
+  and 16,124 at the least with a menu open (the field moves' 8 buttons, or CANCEL back from them); with the looks
+  (2026-12-06, e22/menuheap.py) 21,340 at rest and 16,076 at the least (48 bytes, the looks). The page changes,
   with Party (the rework's the same within 50 bytes: Party → Map 11,060 and 10,228):
 
 | Change | Free; largest (2026-12-04) | Free; largest (with the menu) |

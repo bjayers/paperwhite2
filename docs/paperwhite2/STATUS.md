@@ -2,6 +2,27 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-06: C-Gear Party's white labels, the selected slot's flash and pulse, the stagger (ROM session helper)
+
+**White labels:** the menu's labels printed in the button palette's 1 and 2, the page arts' text slots; the user's
+`party_menu.png` (drawn from the party screen's button palette) has 1 a dark grey it doesn't use and 2 the button's
+grey edge, so the letters were dark with a grey shadow. Now they print in 1 and 3 (`MENU_LABEL_LETTER`, `_SHADOW`),
+filled with the art's own text colours (white, near-black) in both button palettes when the menu loads; the build
+refuses a sheet drawn with 1 or 3 (`party_menu.png`'s 1 and 3 set to the same for previews). **The selected slot's
+looks:** the user's `C-Gear-Party.png` (14:15) has four hexagons: the slot, the bright flash under it, the two pulse
+states right of them, the same shape recoloured, so `party_slot.png` is now 104×160 (four frames, one palette, the
+import cuts and clears them) and packs the slot's 18 tiles plus each look as 16 indices (`CGearPartySlotLooks`, the
+member's last piece, version 17). The selected row is written every VBlank like the party screen's plate
+(`PokeList_UpdateGlow`): a flash to the bright look over 12 VBlanks (levels 1-6-0), over a 64-VBlank sine pulse between
+the pulse states, mixed channel by channel; theme slots follow the bezel. **Stagger:** the user wanted the whole slots
+staggered; the party screen's right plates are a tile (8 px) lower, so Party's right column is 8 lower and the block
+4 higher (`SLOT_TOP` 33), still centred (8 clear above, 9 below). A whole cell needs one BG scroll and no shifted
+tiles; the user's art needs no change. **Column:** x 136-199 / 56-119 (8 px nearer the selected side). Overlay 85
+0x39c0 → 0x3b40 (under 0x4400), arena 0x3a00; heap at rest 21,340, a menu open ≥ 16,076. py-desmume from a fresh boot
+(a save copy, e22/): labels white in both rows, the row frame by frame (peak at 6, flash ends 12, pulse 64), cells and
+colours in the same frame (flick.py), left and right selections. Screenshots `party_menu3_*.png`. Editor C-Gear tests
+pass (a new one for the four-hexagon import and the shape check). Build clean, no warnings, `verify_dsi_rom` ok.
+
 ## 2026-12-05 (late night): C-Gear Party menu reworked to the user's design (ROM session helper)
 
 **Party's menu, round 2** (plugins.md, C-Gear, "Party's menu"; design/cgear.md, "Party's menu"; README): the user's
