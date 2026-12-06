@@ -284,3 +284,29 @@ test("the Map's Fly button's icon: matched to the buttons' palette, written into
   fixture(wrong, 32, 32, "0");
   assert.ok(!check("map_button_fly", wrong, join(dir, "out2")).ok);
 });
+
+test("a Home marker's label: its name chooses it, its colors are matched to the label's row, all ten skins written", () => {
+  const list = targets();
+  const guess = (file: string) => guessTarget(file, list)?.name ?? null;
+  assert.equal(guess("Medals-label.png"), "label_green");
+  assert.equal(guess("map-label.png"), "label_purple");
+  assert.equal(guess("C-Gear-Map.png"), "map");
+  const green = list.find((t) => t.name === "label_green")!;
+  assert.equal(green.group, "label");
+  assert.deepEqual(green.sizes, [[32, 16]]);
+  assert.deepEqual(list.find((t) => t.name === "label_red")!.sizes, [[48, 16]]);
+  assert.equal(green.files.length, 10);
+
+  const dir = scratch();
+  const label = join(dir, "label.png");
+  // A box in colours unlike the label's own: they are matched to the nearest of its row
+  fixture(label, 32, 16, "0 if y < 4 or y > 12 else 1 if x in (0, 31) or y in (4, 12) else 2",
+          "[(0, 0, 0), (20, 20, 20), (90, 230, 80)]");
+  const report = check("label_green", label, join(dir, "out"), "--preview", join(dir, "preview"));
+  assert.ok(report.ok, report.errors.join("; "));
+  assert.equal(report.files.length, 10);
+  assert.deepEqual(report.previews.map((p) => p.caption), ["Boy (first skin)", "Girl (first skin)", "The label"]);
+  const wrong = join(dir, "wrong.png");
+  fixture(wrong, 48, 16, "0");
+  assert.ok(!check("label_green", wrong, join(dir, "out2")).ok);
+});

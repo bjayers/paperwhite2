@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Imports the user's C-Gear art as it comes from the image editor: a page's working file, a marks sheet, a Home side
-button's 16 by 16 icon or a Map round button's, into the files of res/ the build packs (the editor's Graphics &
+button's 16 by 16 icon, a Map round button's or a Home marker's label, into the files of res/ the build packs (the editor's Graphics &
 Palettes → C-Gear page).
 
 Each target (TARGETS) takes one PNG and does the mechanical steps the files need: Party's working file holds the slot's
@@ -117,6 +117,11 @@ MAP_BUTTON_TARGETS = [
 ]
 MAP_BUTTONS_PATH = f"{ART_PATH}/{cgear_pages.MAP_BUTTONS}"
 BUTTON_TARGETS = [(f"button_{name}", title, place) for name, title, place, _, _ in cgear_sprites.BUTTONS]
+# Home's markers' labels (cgear_sprites.py's LABELS), the same in every skin's sheet (19-28.png)
+LABEL_TARGETS = [(f"label_{name}", title, opens) for name, title, opens in cgear_sprites.LABELS]
+SKIN_SHEET_PATHS = [f"res/graphics/c_gear/{19 + i}.png" for i in range(2 * cgear_sprites.SKIN_COUNT)]
+LABEL_HINTS = {"red": ["pokedex-label"], "yellow": ["bag-label"], "blue": ["party-label"],
+               "green": ["medals-label", "medal-label", "medal-box-label"], "purple": ["map-label", "town-map-label"]}
 BUTTON_HINTS = {"edit": ["edit"], "wallpaper": ["wallpaper", "help", "picture"], "save": ["save", "power"],
                 "trainer_card": ["trainerid", "trainer_card", "trainer-card", "trainercard"],
                 "follower": ["follower"], "options": ["settings", "options"]}
@@ -137,6 +142,14 @@ def targets():
                     "files": [SHEET_PATH], "hints": BUTTON_HINTS[button],
                     "description": f"Home's {title} button, {place}: a 16 by 16 icon centred on the buttons' circle, "
                                    "in the buttons' palette row; pressed, the same icon in the pressed row."})
+    for name, title, opens in LABEL_TARGETS:
+        label = name[len("label_"):]
+        size = [48, 16] if label == "red" else [32, 16]
+        out.append({"name": name, "title": f"{title}'s label", "group": "label", "sizes": [size],
+                    "files": SKIN_SHEET_PATHS, "hints": [f"{label}-label", f"{label}_label"] + LABEL_HINTS[label],
+                    "description": f"The label under Home's {title.lower()}, which opens {opens}: {size[0]} by 16, "
+                                   "the same in all ten skins, in the label's palette row (its own colours 9-15; "
+                                   "1-3 follow the ring's colour)."})
     for name, title, _, hints, about in MAP_BUTTON_TARGETS:
         out.append({"name": name, "title": title, "group": "button", "sizes": [[16, 16]], "files": [MAP_BUTTONS_PATH],
                     "hints": hints, "description": f"The icon of {about}: 16 by 16 on Home's buttons' circle, in the "
@@ -471,6 +484,40 @@ def check_button(target, png, out, preview, sheet=None):
     return finish(report)
 
 
+def check_label(target, png, out, preview, sheets=None):
+    """A marker's label (LABEL_TARGETS): matched to the label's palette row, written into every skin's sheet (from
+    sheets, a folder with 19.png: that sheet's label, such as the last commit's)."""
+    name = target[len("label_"):]
+    report = {"target": target, "steps": [], "checks": [], "notes": [], "errors": [], "previews": [], "files": [],
+              "unchanged": []}
+    try:
+        result, new_sheets = cgear_sprites.label_report(name, png, preview, sheets)
+    except cgear_sprites.SpriteError as error:
+        report["errors"].append(str(error))
+        return finish(report)
+    report["title"] = f"{result['title']}'s label"
+    report["notes"] += result["notes"]
+    if png is not None:
+        report["steps"].append("Matched the label's colors to its palette row (14.pal/15.pal): "
+                               + (", ".join(result["mapping"]) or "no colors"))
+    report["checks"].append(result["message"])
+    if preview is not None:
+        width = result["size"][0]
+        for file, caption, size in (("boy.png", "Boy (first skin)", 64), ("girl.png", "Girl (first skin)", 64),
+                                    ("label.png", "The label", width)):
+            report["previews"].append({"file": str(preview / file), "caption": caption, "width": size,
+                                       "height": 64 if size == 64 else 16})
+    if (png is not None or sheets is not None) and not result["changed"]:
+        report["unchanged"] += [Path(path).name for path in SKIN_SHEET_PATHS]
+    if out is not None and result["changed"]:
+        out.mkdir(parents=True, exist_ok=True)
+        for path, sheet in zip(SKIN_SHEET_PATHS, new_sheets):
+            if bytes(sheet.pixels) != sheet.original:
+                sheet.save(out / Path(path).name)
+                report["files"].append({"path": path, "file": str(out / Path(path).name)})
+    return finish(report)
+
+
 def check_map_button(target, png, out, preview, sheet=None):
     """A Map round button's icon (MAP_BUTTON_TARGETS): matched to the buttons' palette row as Home's are, written into
     map_buttons.png at its place (from sheet: that file's icon, such as the last commit's)."""
@@ -565,7 +612,7 @@ def main():
     command.add_argument("--out", type=Path)
     command.add_argument("--preview", type=Path)
     command.add_argument("--sheet", type=Path, help="a button's icon from this sheet instead of res/'s (16.png, or "
-                         "map_buttons.png for a Map button)")
+                         "map_buttons.png for a Map button; for a marker's label, a folder with 19.png)")
     args = parser.parse_args()
     if args.command == "targets":
         print(json.dumps(targets()))
@@ -576,6 +623,8 @@ def main():
         sys.exit(2)
     if args.target.startswith("button_"):
         report = check_button(args.target, args.png, args.out, args.preview, args.sheet)
+    elif args.target.startswith("label_"):
+        report = check_label(args.target, args.png, args.out, args.preview, args.sheet)
     elif args.target.startswith("map_button_"):
         report = check_map_button(args.target, args.png, args.out, args.preview, args.sheet)
     else:

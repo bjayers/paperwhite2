@@ -10,7 +10,10 @@ colors, and an object's PNG must keep its size.
 
 The skins' markers are a 32 by 32 shape, different in each skin (`shape.png` in each skin's folder), under a label,
 the same in all ten (`labels/red.png`, 48 by 16, and `yellow.png`, `blue.png`, `green.png` and `purple.png`, 32 by
-16), imported into every skin. The red label is two objects, which the tool joins and splits.
+16), imported into every skin. The red label is two objects, which the tool joins and splits. `label NAME --png PNG`
+puts one label's art into all ten skins, its colors matched to the label's palette row as a button's are (the editor's
+"Home marker labels"); it prints a JSON report and, with --preview DIR, writes the first skin's marker for each gender
+and the label as mapped; --write saves the sheets.
 
 Home's six side buttons (BUTTONS) are each a 16 by 16 icon over the buttons' shared circle, in palette row 0 of
 14.pal/15.pal, and the same tiles in row 1 when pressed. `button NAME --png PNG` puts a 16 by 16 indexed PNG into a
@@ -24,6 +27,7 @@ Without --png it previews the button as it is. The editor's Graphics & Palettes 
     tools/paperwhite2/cgear_sprites.py import DIR
     tools/paperwhite2/cgear_sprites.py buttons
     tools/paperwhite2/cgear_sprites.py button NAME [--png PNG | --sheet SHEET] [--preview DIR] [--write]
+    tools/paperwhite2/cgear_sprites.py label NAME [--png PNG | --sheets DIR] [--preview DIR] [--write]
 """
 
 import argparse
@@ -345,6 +349,88 @@ def button_report(name, png=None, preview=None, source_sheet=None):
     return report, sheet
 
 
+# The markers' labels (each marker's objects 16 high in 29.ncer's cell), the same in all ten skins: name, title, what
+# Home's marker opens (src/ov079/c_gear_sw.c's sMarkerActions)
+LABELS = [
+    ("red", "Red marker", "the Pokédex"),
+    ("yellow", "Yellow marker", "the bag"),
+    ("blue", "Blue marker", "the party"),
+    ("green", "Green marker", "the Medal Box"),
+    ("purple", "Purple marker", "the Town Map"),
+]
+
+
+def label_report(name, png=None, preview=None, source_dir=None):
+    """A marker's label with new art from png (or, from source_dir, the label its 19.png has, such as the last
+    commit's), or as it is: a report (title, the colors' mapping onto the label's palette row, notes, whether it
+    changes, a message) and the ten skins' sheets with the label in them. The label is the same in every skin; its
+    colors 1-3 follow the ring's color, its own are 9-15. With preview, writes the marker of the first skin of each
+    gender, 64 by 64 around its middle, and the label as mapped."""
+    entry = next((label for label in LABELS if label[0] == name), None)
+    if entry is None:
+        raise SpriteError(f"no label {name} (one of {', '.join(label[0] for label in LABELS)})")
+    _, title, opens = entry
+    cell = next(c for c, n in SKIN_CELLS.items() if n == name)
+    cells = read_cells(GRAPHICS / "29.ncer")
+    objects = [o for o in cells[cell] if o[3] == 16]
+    left = min(o[0] for o in objects)
+    width = max(o[0] + o[2] for o in objects) - left
+    palette = objects[0][5]
+    boy = read_palette(GRAPHICS / "14.pal")
+    girl = read_palette(GRAPHICS / "15.pal")
+    row = boy[palette * 16:palette * 16 + 16]
+    sheets = [Sheet(sheet_path) for _, sheet_path, _, _ in list(resources())[1:]]
+    report = {"label": name, "title": title, "mapping": [], "notes": [], "size": [width, 16]}
+
+    def read_label(sheet):
+        pixels = bytearray(width * 16)
+        for x0, _, w, h, tile, _, _, _ in objects:
+            for y in range(h):
+                for x in range(w):
+                    pixels[y * width + x0 - left + x] = sheet.get(*object_tile(tile, w, x, y))
+        return bytes(pixels)
+
+    label = None
+    if png is not None:
+        try:
+            w, h, pixels, colors = read_indexed_png(png)
+        except (OSError, ValueError):
+            raise SpriteError("the label must be an indexed PNG (Aseprite: Sprite → Color Mode → Indexed), index 0 "
+                              "transparent") from None
+        if (w, h) != (width, 16):
+            raise SpriteError(f"the label must be {width} by 16, not {w} by {h}")
+        label, report["mapping"], report["notes"] = map_icon(pixels, colors, row)
+        if any(v in (1, 2, 3) for v in label):
+            report["notes"].append("it uses colors 1-3, which follow the ring's color; the label's own are 9-15")
+    elif source_dir is not None:
+        source = Path(source_dir) / sheets[0].path.name
+        if not source.exists():
+            raise SpriteError(f"{source} is missing")
+        label = read_label(Sheet(source))
+    if label is not None:
+        for sheet in sheets:
+            for x0, _, w, h, tile, _, _, _ in objects:
+                for y in range(h):
+                    for x in range(w):
+                        sheet.set(*object_tile(tile, w, x, y), label[y * width + x0 - left + x])
+    current = read_label(sheets[0])
+    if preview is not None:
+        preview.mkdir(parents=True, exist_ok=True)
+        for sex, sheet, colors in (("boy", sheets[0], boy), ("girl", sheets[SKIN_COUNT], girl)):
+            (preview / f"{sex}.png").write_bytes(write_indexed_png(64, 64, cell_pixels(sheet, cells[cell], 64), colors))
+        (preview / "label.png").write_bytes(write_indexed_png(width, 16, current, row))
+    report["changed"] = any(bytes(sheet.pixels) != sheet.original for sheet in sheets)
+    tiles = ", ".join(f"{o[4]}-{o[4] + o[2] // 8 * 2 - 1}" for o in objects)
+    if label is None:
+        report["message"] = f"{title}'s label ({opens}): as it is (tiles {tiles} of 19-28.png)"
+    elif not report["changed"]:
+        report["message"] = f"{title}'s label: the same as the game's; nothing to write"
+    else:
+        report["message"] = (f"{title}'s label ({opens}): fits; it goes in tiles {tiles} of every skin's sheet "
+                             f"(res/graphics/c_gear/19-28.png), in palette row {palette}")
+    return report, sheets
+
+
 def button(name, png=None, preview=None, write=False, source_sheet=None):
     """button_report() printed as JSON, the sheet saved with write."""
     try:
@@ -367,6 +453,12 @@ def main():
     command.add_argument("--preview", type=Path)
     command.add_argument("--write", action="store_true")
     command.add_argument("--sheet", type=Path, help="the button's icon from this sheet (such as the last commit's)")
+    command = commands.add_parser("label")
+    command.add_argument("name")
+    command.add_argument("--png", type=Path)
+    command.add_argument("--preview", type=Path)
+    command.add_argument("--write", action="store_true")
+    command.add_argument("--sheets", type=Path, help="the label from this folder's 19.png (such as the last commit's)")
     args = parser.parse_args()
     if args.action == "export":
         export(args.dir)
@@ -374,6 +466,13 @@ def main():
         import_(args.dir)
     elif args.action == "buttons":
         print(json.dumps([{"name": n, "title": t, "place": p} for n, t, p, _, _ in BUTTONS]))
+    elif args.action == "label":
+        try:
+            report, sheets = label_report(args.name, args.png, args.preview, args.sheets)
+        except SpriteError as error:
+            sys.exit(f"cgear_sprites.py: {error}")
+        report["written"] = bool(args.write and report["changed"] and any([sheet.save() for sheet in sheets]))
+        print(json.dumps(report))
     else:
         button(args.name, args.png, args.preview, args.write, args.sheet)
 

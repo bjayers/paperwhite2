@@ -285,7 +285,7 @@ export interface ArtReport {
 export interface CGearArtTarget {
   name: string;
   title: string;
-  group: "page" | "piece" | "button";
+  group: "page" | "piece" | "button" | "label";
   sizes: [number, number][];
   files: string[];
   hints: string[];

@@ -280,7 +280,8 @@ const routes: Record<string, Handler> = {
     }
   },
   // A target's files put back ({ target, files?: { path: base64 } }): Undo's contents (only the target's files), or
-  // without them the last commit's (a Home button: its icon from the last commit's 16.png, the other buttons kept)
+  // without them the last commit's (a Home button: its icon from the last commit's 16.png, the other buttons kept; a
+  // marker's label: its tiles from the last commit's 19.png into every skin's sheet, the rest kept)
   "POST /api/cgear-art/restore": async (req, res) => {
     const body = (await readJson(req)) as { target: string; files?: Record<string, string> };
     const target = (await cgearArtTargets()).find((t) => t.name === body.target);
@@ -293,6 +294,12 @@ const routes: Record<string, Handler> = {
           if (!target.files.includes(path)) return error(res, 400, `${path} isn't one of ${target.title}'s files`);
           contents[path] = Buffer.from(data, "base64");
         }
+      } else if (target.group === "label") {
+        // Only the label: from the last commit's first skin sheet, into every skin's as they are now
+        writeFileSync(join(dir, "19.png"), await git.show("HEAD", target.files[0]));
+        const report = await cgearArtRun(["check", target.name, "--sheet", dir, "--out", join(dir, "out")]);
+        if (!report?.ok) return error(res, 400, report?.errors.join("; ") || "cgear_import.py failed");
+        for (const file of report.files) contents[file.path] = readFileSync(file.file);
       } else if (target.group === "button") {
         writeFileSync(join(dir, "head.png"), await git.show("HEAD", target.files[0]));
         const report = await cgearArtRun(["check", target.name, "--sheet", join(dir, "head.png"), "--out", join(dir, "out")]);

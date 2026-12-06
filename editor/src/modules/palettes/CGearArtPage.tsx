@@ -1,6 +1,7 @@
 // The C-Gear page: the user's C-Gear art imported as it comes from Aseprite. Each target (tools/paperwhite2/
 // cgear_import.py targets) is a page's working file (C-Gear-Home.png ... C-Gear-Loading.png, Party's with its slot's
-// hexagon), a marks sheet, the grid, or a side button's 16 by 16 icon (Home's six, the Map's two). A dropped or chosen
+// hexagon), a marks sheet, the grid, a side button's 16 by 16 icon (Home's six, the Map's one) or a Home marker's label
+// (32 or 48 by 16, the same in every skin). A dropped or chosen
 // PNG picks its target by its file name (shared/cgearArt.ts), the tool does the mechanical steps (Party's slot cut out, the marks
 // cropped, an icon's colors matched to the buttons' palette) and the build's checks, and shows the result as the touch
 // screen will; Apply writes the files, Undo writes back what they were, and Restore puts back the last commit's. The
@@ -29,6 +30,7 @@ const GROUPS: { group: CGearArtTarget["group"]; title: string }[] = [
   { group: "page", title: "Pages" },
   { group: "piece", title: "Pieces" },
   { group: "button", title: "Side buttons (Home's and the Map's)" },
+  { group: "label", title: "Home marker labels" },
 ];
 
 async function toBase64(file: File): Promise<string> {
@@ -154,7 +156,7 @@ export function CGearArtPage() {
   const restore = async (undo?: Applied) => {
     const forTarget = undo ? targets?.find((t) => t.name === undo.target) : target;
     if (!forTarget) return;
-    if (!undo && !confirm(`Put ${forTarget.title}'s ${forTarget.group === "button" ? "icon" : "files"} back as the last commit has them?`)) return;
+    if (!undo && !confirm(`Put ${forTarget.title}'s ${forTarget.group === "button" ? "icon" : forTarget.group === "label" ? "label" : "files"} back as the last commit has them?`)) return;
     setBusy(true);
     try {
       const out = await api.cgearArtRestore(forTarget.name, undo?.files);
@@ -321,7 +323,9 @@ export function CGearArtPage() {
                         title="Writes back the files as they were before the last Apply or Restore">
                   {last ? `Undo: ${last.what} (${last.title})` : "Undo"}</button>
                 <button disabled={busy} onClick={() => restore()}
-                        title={target.group === "button" ? "Only this button's icon; the other buttons stay" : "This target's files as the last commit has them"}>
+                        title={target.group === "button" ? "Only this button's icon; the other buttons stay"
+                          : target.group === "label" ? "Only this label, in every skin; the other labels and the shapes stay"
+                          : "This target's files as the last commit has them"}>
                   Restore {target.title} from the last commit</button>
               </div>
               {history.length > 0

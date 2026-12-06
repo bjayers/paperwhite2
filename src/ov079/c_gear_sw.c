@@ -111,7 +111,7 @@ enum {
     ACTION_POKEDEX,
     ACTION_BAG,
     ACTION_PARTY,
-    ACTION_DEXNAV,
+    ACTION_MEDAL_BOX,
     ACTION_MAP,
     // Paper White 2: the power button saves
     ACTION_SAVE,
@@ -651,8 +651,9 @@ static const TouchRect sColorButtonRects[] = {
 
 // What touching each marker starts
 #ifdef PAPERWHITE2
-// Paper White 2: red, yellow, blue, green and purple
-static const u8 sMarkerActions[MARKER_COUNT] = { ACTION_POKEDEX, ACTION_BAG, ACTION_PARTY, ACTION_DEXNAV, ACTION_MAP };
+// Paper White 2: red, yellow, blue, green and purple (green the Medal Box since 2026-12-05, the DexNav before)
+static const u8 sMarkerActions[MARKER_COUNT] = { ACTION_POKEDEX, ACTION_BAG, ACTION_PARTY, ACTION_MEDAL_BOX,
+                                                 ACTION_MAP };
 
 // The app each action opens
 static s32 CGearSw_GetActionApp(u32 action) {
@@ -663,8 +664,8 @@ static s32 CGearSw_GetActionApp(u32 action) {
         return FIELD_APP_BAG;
     case ACTION_PARTY:
         return FIELD_APP_POKELIST;
-    case ACTION_DEXNAV:
-        return FIELD_APP_DEXNAV;
+    case ACTION_MEDAL_BOX:
+        return FIELD_APP_MEDALBOX;
     case ACTION_SAVE:
         return FIELD_APP_SAVE;
     case ACTION_TRAINER_CARD:
@@ -3201,7 +3202,7 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
     case ACTION_POKEDEX:
     case ACTION_BAG:
     case ACTION_PARTY:
-    case ACTION_DEXNAV:
+    case ACTION_MEDAL_BOX:
     case ACTION_MAP:
         if (PaperWhite2_CGearEvent_CanOpen(work->gsys, CGearSw_GetActionApp(work->touchAction))) {
             GFL_SndSEPlay(SEQ_SE_DECIDE3);
@@ -3441,7 +3442,7 @@ static GameEvent *CGearSw_CreateEvent(CGearSw *work, u32 action) {
     case ACTION_POKEDEX:
     case ACTION_BAG:
     case ACTION_PARTY:
-    case ACTION_DEXNAV:
+    case ACTION_MEDAL_BOX:
     case ACTION_MAP:
 #endif
         work->effect = EFFECT_TOUCH;
@@ -3542,7 +3543,7 @@ static GameEventReturnCode CGearSw_EventMain(GameEvent *event, u32 *state, void 
     case ACTION_POKEDEX:
     case ACTION_BAG:
     case ACTION_PARTY:
-    case ACTION_DEXNAV:
+    case ACTION_MEDAL_BOX:
     case ACTION_MAP:
     case ACTION_SAVE:
     case ACTION_TRAINER_CARD:

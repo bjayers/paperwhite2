@@ -49,8 +49,9 @@ BOOL PaperWhite2_CGearEvent_CanOpen(GameSystem *gsys, s32 appId) {
         return EventWork_FlagGet(eventWork, EVENT_FLAG_0x0962);
     case FIELD_APP_BAG:
         return !IsZoneBlackTowerOrWhiteTreehollow(PlayerState_GetZoneID(GSYS_GetPlayerState(gsys)));
-    case FIELD_APP_DEXNAV:
-        return BagSave_GetItemCountByID(bag, ITEM_POKE_RADAR, HEAPID_GAMEEVENT) != 0;
+    // The Medal Box, from Home's green marker (the DexNav's until 2026-12-05: the DexNav is a page of its own)
+    case FIELD_APP_MEDALBOX:
+        return BagSave_GetItemCountByID(bag, ITEM_MEDAL_BOX, HEAPID_GAMEEVENT) != 0;
     case FIELD_APP_TOWNMAP:
         return BagSave_GetItemCountByID(bag, ITEM_TOWN_MAP, HEAPID_GAMEEVENT) != 0;
     // The trainer card and the options, from Home's left buttons, as the field menu always has them
