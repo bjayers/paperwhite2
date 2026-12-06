@@ -1981,8 +1981,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     every page's Pokémon icons 5 pixels right. The status icons (x 79, 112, 145) are sprites on Home, Party and Map
     (OBJ rows 10-13 and 8-11), BG tiles on the bezel's BG on DexNav (whose OBJ rows its icons take).
   - **Home** (`src/ov079/c_gear_sw.c`): the picture and rings as before, with Home's art (above); the status icons as
-    sprites in OBJ rows 10-13; no clock, date, battery or title strip (their actors are kept off the screen, their
-    touch areas skipped, the clock's two the status bar's time and date in the edit mode since 2026-12-02); the
+    sprites in OBJ rows 10-13; no clock, date, battery or title strip (their actors are kept off the screen and no longer
+    updated, `CGearSw_UpdateClock` empty in hack builds since 2026-12-06; their touch areas skipped, the clock's two the status bar's time and date in the edit mode since 2026-12-02); the
     help and edit buttons up the right side of the circle (240, 96), (236, 70), the options under them (236, 121),
     and up the left the trainer card (19, 70), the follower (15, 96) and the save button (19, 121) (the save and
     options swapped places on 2026-12-02, below; the left ones since the review of 2026-12-01). Marker places under the bars or at those
@@ -2487,6 +2487,28 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       (the time of day icon shows it), 0:xx as 12:xx and 13:xx as 1:xx, the hour unpadded; **left-aligned from x 40
       as the 24 hours are** (the small font's digits aren't one width, so right-aligning would move the colon too, and
       24 hours keeps exactly its pixels).
+    - **The battery (2026-12-06):** three dots under the date on every page's status bar, 2 by 2 pixels at x 195,
+      199 and 203, y 20-21 (the letters end at y 18, the bar's art at y 22), drawn into the date's canvas
+      (`CGearBars_DrawBattery`, `paperwhite2_cgear_bars.c`), so the page changes' copy of the date (`CGearSwap_Create`
+      prints it with the page left's bars) carries them: nothing changes during a change. Lit from the left in the
+      art's **colour 1** (white), the others in its **2** (the text's shadow), the warning one dot in the theme's
+      highlight **13** and two in 2; the date's letters setting doesn't change them (13 is the warning's). The bars
+      print again when the dots change (`shownBattery`), the update reading the level each frame (a table look-up).
+      **The level** is what the original C-Gear read, `GCTX_HIDGetBatteryLevel` (`src/gfl/ui.c`, read by the system
+      every 600 VBlanks, 10 s; 5 until the first read): in **DSi mode** (`OS_IsRunOnTwl`) `PM_GetBatteryLevel`'s 0-5,
+      which the C-Gear showed as its DSi battery icon's four frames (`sBatteryFrames` { 0, 0, 1, 1, 2, 3 }): 5 is 3
+      dots, 4 is 2, 3 and 2 are 1, 1 and 0 the warning; in **DS mode** `PM_GetBattery`'s high or low only, stored as 5
+      or 1 (the C-Gear's DS icon had two frames, OK and low): 3 dots or the warning. One table (`sBatteryDots`) serves
+      both. A 3DS runs DS and DSi games in its own DS/DSi firmware, which emulates the power chip; what it reports
+      isn't documented in the SDKs, so expect the same two (DS mode) or six (DSi mode) values. The game's own low
+      battery callback runs at 2 or less (`GetIsShouldUICallback`); in the hack it leaves the C-Gear on. Cost: the
+      bars' copies grew about 0x60 each (now overlays 82 0x3f00, 84 0x3480, 85 0x3ba0 from 0x3b40), and Home's empty
+      `CGearSw_UpdateClock` took overlay 79 from 0x4400 to 0x4300, so the arena grew (with the info bar's change,
+      below) from 0x3a00 to 0x3de0. **Proof** (py-desmume, which runs DS mode only: its level was 5; the level forced
+      in RAM, `SystemUI`'s `batteryLevel`, every frame): levels 5 to 0 on Home (`prep_battery_levels_home.png`), Party
+      with 3 (`prep_battery_party_3dots.png`), DexNav with 1, Pocket with the warning; a change shows within 3 frames;
+      seven page changes frame by frame with every state (Home to Party, DexNav, Map, Pocket, Home, Map, Home): 0
+      status bar pixels outside the time's canvas and 0 bezel corner pixels changed.
     - **Save and options swapped:** the save button (power, `ACTOR_POWER`, its own icon) is at the left side's bottom
       (19, 121) and the options (`ACTOR_OPTIONS`, the plain circle) at the right side's (236, 121); their touch areas
       (`sCGearSwButtonRects`) and actors (`sActorData`) moved, nothing else (the trainer card and follower on the left,
@@ -2611,8 +2633,15 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   (`FieldSubscreenDisable`, used by the Royal Unova, the Battle Subway's wireless multi and the Pokémon Center's
   wireless rooms). The Royal Unova (`castelia_city_11.s`) no longer asks to turn it off. With the C-Gear on, closing
   the lid sleeps (`GSYS_SleepCheckCallback`).
+- **The info bar without wireless (2026-12-06):** the bar along the top of the field menu's touch screen (the vanilla X
+  menu; X opens it with or without the C-Gear) had the clock, three wireless lamps (IR,
+  ONLINE for Wi-Fi, WIRELESS for DS wireless and the C-Gear's beacons) and the battery. It is `InfoWin`
+  (`src/system/infowin.c`), which the battle's touch screen, dowsing and the Pokéwood briefing show too: in hack builds
+  `InfoWin_Init` draws only the clock and the battery and `InfoWin_Update` reads no network state, so the lamps' places
+  keep the bar's blank tiles everywhere it shows. Main 0x2e0 smaller (the arena 0x3a00 to 0x3ce0). py-desmume: the X
+  menu with the clock and the battery only (`prep_xmenu_no_indicators.png`).
 - **Five markers that open apps:** red the Pokédex, yellow the bag, blue the party, green the Medal Box (the DexNav
-  until 2026-12-05, which has its page; the user's `Medals-label.png` its label) and purple the Town Map
+  until 2026-12-05, which has its page; the user's `Medals-label.png` its label, updated 2026-12-06 with `cgear_sprites.py label green` in all ten skins) and purple the Town Map
   (`sMarkerActions`, `ACTION_MEDAL_BOX` opens `FIELD_APP_MEDALBOX` as the Y button's shortcut does, usable once the
   Medal Box is in the bag). Each opens one of the field's apps as a Y shortcut does, through
   `PaperWhite2_CGearEvent_Create` (`src/paperwhite2/ov012/paperwhite2_cgear_event.c`), which then does what the app
@@ -2634,9 +2663,14 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   field menu's Save does, through the same event (`ACTION_SAVE`, `FIELD_APP_SAVE`), and shows in its pressed palette
   where the menu has no Save (the Union Room, the Royal Unova, a forced season sync). The field menu is what dims the
   field and shows the arrow to the touch screen (`FieldSubscreen_LoadBackdrop`, from `FieldMenu_Update`), so the event
-  does it before saving. Saving's No changes the touch screen to the field menu, which it came from in the original and
-  which dims the field again, so the event changes it back to the C-Gear and then undoes the dimming as a cancelled
-  menu does (`FieldSubscreen_ResumeField`); before, the field stayed dim after a No until another menu closed. Help cycles the
+  does it before saving. Saving's No changed the touch screen to the field menu, which it came from in the original and
+  which dims the field again, so the event changed it back to the C-Gear; that showed the field menu for 7 frames
+  between two fades. Since 2026-12-06 the report goes back to the screen it was opened from (`EventSaveWork`'s
+  `openedFrom`, `src/ov012/report_event.c`: the field menu from the field menu, the C-Gear from Home), and the event
+  only undoes the dimming as a cancelled menu does (`FieldSubscreen_ResumeField`); before 2026-11, the field stayed dim
+  after a No until another menu closed. py-desmume, every distinct frame of No and of Yes through the saved message:
+  report, black, the C-Gear, no field menu (its red close button looked for in each; `prep_save_home_no.png`,
+  `prep_save_home_yes.png`). Help cycles the
   background pictures (below). The survey and the log are gone, and editing moves the markers and changes the
   colors. The title strip, which cycled the skins (the markers' shapes, `TOUCH_SKIN`, its rect y 10-26, x 102-154),
   was under the status bar; since 2026-12-01 the status bar is its place, only in the edit mode
@@ -2671,6 +2705,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   `res/graphics/c_gear/17.ncer`, used by nothing else) keep only the icon: their second object, the circle, is cut
   (count 1, bounds -8..7 by 5..12). The right-hand circle stays as a new actor, `ACTOR_RIGHT_CIRCLE`, showing the clock's
   colonless frame, which is the bare circle; the DS's wireless icon still shows there (`GFL_NetMoveIcon(200, 10)`).
+  Since the pages (2026-11-30) the clock, the date and the battery actors are off the screen, and since 2026-12-06
+  `CGearSw_UpdateClock` does nothing in hack builds (no battery read for them); the battery is the status bar's dots
+  (Pages, "The battery").
 - **The left buttons' icons (2026-12-02):** the user's `TrainerID.png`, `Follower.png` and `Settings.png` (16 by
   16) on the trainer card (19, 70), follower (15, 96) and options (236, 121) buttons, built as the right ones are: the
   icon's tiles at the end of `res/graphics/c_gear/16.png` (384-387, 388-391, 392-395), a cell of the icon over the

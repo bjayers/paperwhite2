@@ -136,6 +136,10 @@ font, lines 10 pixels apart; each text place is its canvas (the cells the game r
 3. The date ("Nov 30"), a canvas x 184-231, y 8-23: letters from x 190, y 9-18. The time's and the date's letters
    are your colour 1 (white), or the theme's highlight, **13**, when the player chooses it (Home's edit mode, 21
    below); the shadow stays 2 either way, so keep 13 readable on the bar under the text too.
+   Under the date the game draws the **battery**: three dots of 2×2 pixels at x 195, 199 and 203, y 20-21, lit from
+   the left in your **colour 1**, the others in **2**, and at its lowest a single dot in the theme's highlight **13**
+   (two in 2 beside it). Keep y 20-21 there plain enough for them; to restyle them, change those colours of your
+   palette or ask for other indices.
 4. The tab bar's place, y 168-191: draw this page's tab lit and the others not.
 5-9. The tabs' touch areas, y 168-191, from the left: Map x 24-58, DexNav x 59-90, Home x 91-164 (from y 167, the
    raised tab), Party x 165-196 and Pocket x 197-231. They follow your tab bar's separators (x 59, 90, 165 and

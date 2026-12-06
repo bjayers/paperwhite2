@@ -46,6 +46,11 @@ now; the battle party list without partners is local and converted. Other wirele
 IR menu, the Union Room, the wireless Xtransceiver, Mystery Gift's receiving, Game Sync Settings) are outside this
 pass: wireless-removal-approach's final pass.
 
+**The info bar's lamps** (2026-12-06): the bar along the top of the field menu's touch screen, the battle's, dowsing's
+and the Pokéwood briefing's (`InfoWin`, `src/system/infowin.c`) no longer draws its IR, ONLINE and WIRELESS lamps
+or reads the network's state: only the clock and the battery (plugins.md, C-Gear, "The info bar without
+wireless").
+
 **Tested** (py-desmume, a copy of the save): the ROM boots, the title menu lists Continue, New Game, Mystery Gift,
 Game Sync Settings, Nintendo WFC Settings and Mic Test, the game continues to the field, the save report, the party,
 the C-Gear and a Center's PC box open and close as before. The shells themselves can't be reached, which is the point.

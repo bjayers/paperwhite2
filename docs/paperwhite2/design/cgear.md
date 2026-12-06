@@ -861,12 +861,36 @@ in the middle with every field move in it and CANCEL; the user reworked it the s
   Giratina demo when TAKE takes its Griseous Orb (the form changes without it); the follower's recall and send-out
   when SWITCH changes the lead (it comes out on the next step).
 
+### Preparing the X focus (2026-12-06)
+
+- **The battery on the status bar.** The original C-Gear showed the battery as a sprite in its right-hand circle:
+  in DSi mode its own animation (4) with four frames by `sBatteryFrames[level]` (levels 0-1 frame 0, 2-3 frame 1, 4
+  frame 2, 5 frame 3), in DS mode the default animation's two frames, OK (level 5) or low. The level is the system's
+  (`GCTX_HIDGetBatteryLevel`, `src/gfl/ui.c`): every 600 VBlanks, `PM_GetBatteryLevel` (0-5) in DSi mode,
+  `PM_GetBattery` (high or low, stored as 5 or 1) in DS mode; 5 until the first read. The pages hid the circles, so
+  the battery is now **three dots under the date**, drawn into the date's canvas: no characters, palette rows or OBJs
+  of their own, and the page changes' copy of the date carries them (the change prints the date with the page left's
+  bars). Options weighed: an OBJ (Home's unit has no spare actor and the pages' OAM rows are taken), BG tiles of their
+  own (characters from a page's budget and a cell row that would clash with the date's descenders, y 16-18), and
+  pixels in the date's canvas (chosen: the cells exist, a redraw is the date's 12 characters). The colours are the
+  art's text slots and a theme slot, which every page's palette has: lit 1, empty 2, the warning 13. A red warning
+  would need a colour the arts don't share (their 3-12 are the user's, 12 the Map's route lines), so it is the theme's
+  highlight; the user can choose others (the three `BATTERY_*` colours in `paperwhite2_cgear_bars.c`). A blinking
+  warning was left out: the change's still copy would make the dot jump when the next page starts.
+- **Save from Home.** The report's No changed the touch screen to the field menu (its origin in the original) and the
+  C-Gear's event changed it back, so the field menu showed for 7 frames between two black fades (py-desmume). The
+  report now goes back to the screen it came from (`openedFrom`), so from Home it is the report, black, Home.
+- **Home's clock actors.** Home kept updating its off-screen clock, date and battery actors every frame
+  (`CGearSw_UpdateClock`, the hack's date digits included); in hack builds the function is empty, which paid for the
+  dots: overlay 79 0x4400 to 0x4300.
+
 ## To decide
 
 - **The buttons:** what each one starts (our apps, scripts, menus), and how many markers there should be.
 - **The look:**
   - the bottom-left buttons' look;
-  - whether the clock's circle is redrawn to hold the battery;
+  - whether the clock's circle is redrawn to hold the battery (the battery is the status bar's dots since
+    2026-12-06);
   - whether the right circle gets a skin icon.
 - **The skins:** the original five, our own, or both. The downloaded skin's save slot (the extra save block 4, 0x2800
   bytes) could hold one of ours.

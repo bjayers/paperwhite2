@@ -2,6 +2,26 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-06: preparing the C-Gear's X focus: battery dots, Save from Home, the info bar, the Medals label (ROM session helper)
+
+**Medals label:** the user's updated `Medals-label.png` on the green marker in all ten skins (`cgear_sprites.py label
+green`, its colours 9-11). **The info bar** (the vanilla X menu's top, `InfoWin`, also on the battle's touch screen,
+dowsing and the Pokéwood briefing): no IR, ONLINE or WIRELESS lamps, only the clock and the battery; it reads no network
+state (main 0x2e0 smaller). **Save from Home:** No went to the field menu (the report's origin in the original) and
+back, showing it for 7 frames between two fades; the report now returns to the screen it was opened from
+(`EventSaveWork`'s `openedFrom`), so No and Yes both go report, black, Home (py-desmume, every distinct frame of each,
+the field menu's red close button looked for: none; top screen undimmed). **Battery:** three dots under the date on
+every page (x 195, 199, 203, y 20-21), drawn into the date's canvas so the page changes' copy carries them; lit in the
+art's 1, empty in 2, the warning one dot in the theme's 13 (README, item 3; plugins.md, Pages, "The battery"). The
+level is the original C-Gear's (`GCTX_HIDGetBatteryLevel`, every 10 s): DSi mode 0-5 → 3, 2, 1, 1, warning, warning
+(its icon's four frames); DS mode only 5 or 1 → 3 dots or the warning; a 3DS's DS/DSi firmware isn't documented.
+Home's off-screen clock, date and battery actors are no longer updated (`CGearSw_UpdateClock` empty in hack builds).
+Overlay 79 0x4400 → 0x4300, 85 0x3b40 → 0x3ba0, 82 0x3f00, 84 0x3480; the arena 0x3a00 → 0x3de0. py-desmume from a
+fresh boot (a save copy, e23/), the level forced in RAM: each level on Home, Party, DexNav, Pocket; seven page changes
+frame by frame with every state: 0 status bar pixels (outside the time) and 0 bezel corner pixels changed. Screenshots
+`prep_*.png`. Build clean, no warnings, `verify_dsi_rom` ok, the plain build's `modules.ok` ok (its archives differ
+from the clean ROM's, as before: `res/` has the hack's data).
+
 ## 2026-12-06: C-Gear Party's white labels, the selected slot's flash and pulse, the stagger (ROM session helper)
 
 **White labels:** the menu's labels printed in the button palette's 1 and 2, the page arts' text slots; the user's
