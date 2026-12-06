@@ -155,25 +155,43 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define ITEM_MARK_MAPPING 0
 #define ITEM_MARK_SEQUENCE_MAIL 1
 
-// The menu's buttons (party_menu.png): a button is 8 by 2 cells, from the piece's cell (0, 0), pressed from (0, 2);
-// the panel round them its 3 by 3 cells from (8, 0), one cell all round. The buttons go in one column for up to
-// MENU_ONE_COLUMN_MAX, else two, edge to edge, the panel centred on the screen. Up to MENU_BUTTON_MAX buttons (the
-// party screen's field menu has at most 5 and the field moves 7): each button's label is a canvas of the cells its
-// letters cover, the rest of the button the piece's own cells
+// The menu's buttons (party_menu.png): a button is 8 by 2 cells, from the piece's cell (0, 0), pressed from (0, 2)
+// (in the piece's second palette where the user drew it there: the next BG row). The buttons go in one column, edge to
+// edge with no panel, over the other column's slots: a Pokémon on the left has its menu over the right column and one
+// on the right over the left. The column is MENU_COLUMN_X_LEFT's or _RIGHT's cells across (x 48-111 or 144-207: each
+// column's slots are 104 wide and the cells 8, so the buttons sit 4 pixels nearer the middle than the slots' centres)
+// and centred down on the slots' block (y SLOT_TOP to SLOT_TOP + 120, its middle 97: a pixel higher on the cells'
+// grid), MENU_MIDDLE_ROW less a cell a button. Up to MENU_BUTTON_MAX buttons, the field moves' 7 and CANCEL (y
+// 32-159); each button's label is a canvas of the cells its letters cover, the rest of the button the piece's own cells
 #define MENU_BUTTON_WIDTH 8
 #define MENU_BUTTON_HEIGHT 2
-#define MENU_PANEL_SRC_X 8
-#define MENU_ROWS_MAX 6
-#define MENU_BUTTON_MAX (MENU_ROWS_MAX * 2)
-#define MENU_ONE_COLUMN_MAX 4
-#define SCREEN_WIDTH_TILES 32
-#define SCREEN_HEIGHT_TILES 24
+#define MENU_BUTTON_MAX 8
+#define MENU_PALETTES 2
+#define MENU_FIELD_MOVES_MAX (MENU_BUTTON_MAX - 1)
+#define MENU_COLUMN_X_LEFT 6
+#define MENU_COLUMN_X_RIGHT 18
+#define MENU_MIDDLE_ROW 12
 // The label's box in a button, the small font CGEAR_FONT_DROP lower (its letters TEXT_HEIGHT rows from there)
 #define MENU_TEXT_Y ((MENU_BUTTON_HEIGHT * 8 - TEXT_HEIGHT) / 2 + CGEAR_FONT_DROP)
 // How long a pressed button shows before its action, and the selected slot's flashing while the Pokémon to switch
 // with or to share HP with is chosen
 #define MENU_PRESS_FRAMES 8
 #define CHOOSE_FLASH_FRAMES 8
+
+// While a Pokémon's menu is open the other slots are faded: their icons' colours (written over their OBJ rows in the
+// VBlank, CGearParty_VBlank, and back), their item marks' (the next OBJ row, a faded copy), and their text, HP bars,
+// badges and frames, whose cells go to faded copies of their BG rows (paperwhite2/cgear_pages.h's
+// CGEAR_PAGE_ROW_PARTY_FADED_*), made in the first VBlank that shows the page. Each faded colour is FADE_SIXTEENTHS of
+// the colour's red, green and blue
+#define FADE_SIXTEENTHS 8
+#define ITEM_MARK_FADED_PALETTE 1
+// The selected Pokémon's icon, as the party list's selected plate's (plist_plate.c: at 26, 19 for 24, 16, and every
+// BOUNCE_FRAMES BOUNCE_HEIGHT higher for as long), unless it has a status condition or has fainted. The party list
+// counts its frames at 60 a second and the field's touch screen updates at 30, so the bounce counts VBlanks
+#define SELECTED_ICON_X 2
+#define SELECTED_ICON_Y 3
+#define BOUNCE_FRAMES 10
+#define BOUNCE_HEIGHT 6
 
 // The moves usable outside battle (plist_sys.c's sHMMoves), each at its kind: CheckAllowHMEvent's and CreateHMEvent's,
 // the party screen's result less FIELD_MOVE_RESULT_FIRST; Milk Drink and Soft-Boiled share HP in the party
@@ -192,16 +210,18 @@ static const u16 sFieldMoves[FIELD_MOVE_KINDS] = {
     MOVE_DIG, MOVE_SWEET_SCENT, MOVE_CHATTER,   MOVE_DIVE,     MOVE_MILK_DRINK, MOVE_SOFTBOILED,
 };
 
-// What the buttons do: the Pokémon's menu (the party screen's in the field: SUMMARY, SWITCH, ITEM or MAIL, the field
-// moves, POKéDEX, CANCEL) and the item's (GIVE, TAKE, or for mail READ; CANCEL)
+// What the buttons do: the Pokémon's menu, in the party screen's order (plist_menu.c, with the hack's FIELD MOVES:
+// SUMMARY, POKéDEX, FIELD MOVES, SWITCH, ITEM or MAIL), its field moves' (each move, then CANCEL back to the Pokémon's
+// menu) and its item's (GIVE and TAKE, or for mail READ, then CANCEL back)
 enum {
     MENU_SUMMARY,
+    MENU_POKEDEX,
+    MENU_FIELD_MOVES,
     MENU_SWITCH,
     MENU_ITEM,
     MENU_MAIL,
     MENU_MOVE,
-    MENU_POKEDEX,
-    MENU_CANCEL,
+    MENU_BACK,
     MENU_GIVE,
     MENU_TAKE,
     MENU_READ,
@@ -209,15 +229,25 @@ enum {
 };
 // Each one's label in the party screen's text (TEXT_BANK_BTL_MAIN_11); a move's is its name
 static const u16 sMenuLabels[MENU_ACTION_COUNT] = {
-    BtlMain11_Text_Summary, BtlMain11_Text_Switch, BtlMain11_Text_Item, BtlMain11_Text_Mail,   0,
-    BtlMain11_Text_Pokedex, BtlMain11_Text_Cancel, BtlMain11_Text_Give, BtlMain11_Text_Take_2, BtlMain11_Text_Read,
+    BtlMain11_Text_Summary,
+    BtlMain11_Text_Pokedex,
+    BtlMain11_Text_FieldMoves,
+    BtlMain11_Text_Switch,
+    BtlMain11_Text_Item,
+    BtlMain11_Text_Mail,
+    0,
+    BtlMain11_Text_Cancel,
+    BtlMain11_Text_Give,
+    BtlMain11_Text_Take_2,
+    BtlMain11_Text_Read,
 };
 
-// What the page is doing: showing the slots, a Pokémon's menu or its item's open, or choosing the Pokémon to switch
-// with or to share HP with
+// What the page is doing: showing the slots, a Pokémon's menu, its field moves' or its item's open, or choosing the
+// Pokémon to switch with or to share HP with
 enum {
     PARTY_STATE_SLOTS,
     PARTY_STATE_MENU,
+    PARTY_STATE_MOVES_MENU,
     PARTY_STATE_ITEM_MENU,
     PARTY_STATE_SWITCH,
     PARTY_STATE_SHARE,
@@ -259,25 +289,27 @@ typedef struct {
 } CGearPartyButton;
 
 typedef struct {
-    // party_menu.png, its colours and its tiles' first character (on the bezel's BG), while the menu is open
+    // party_menu.png, its colours (the button's and the pressed button's) and its tiles' first character (on the
+    // bezel's BG), while the menu is open
     CGearArtPiece *piece;
     MsgData *labels;
     MsgData *moveNames;
     StrBuf *label;
-    u16 colours[CGEAR_PALETTE_SIZE / sizeof(u16)];
+    u16 colours[MENU_PALETTES * CGEAR_PALETTE_SIZE / sizeof(u16)];
     u16 firstChar;
     // The labels' canvases' next character: after the page's, to the change's clock (CGEAR_SWAP_CLOCK_FIRST_CHAR),
     // then the loading screen's, which nothing else uses while the page shows
     u16 nextChar;
     u8 count;
-    u8 columns;
+    // The column's place in cells, and its height (0 while no button shows)
     u8 x;
     u8 y;
-    u8 width;
     u8 height;
     CGearPartyButton buttons[MENU_BUTTON_MAX];
-    CGearCanvas labelCanvases[MENU_BUTTON_MAX];
-    u8 hasLabel[MENU_BUTTON_MAX];
+    // Each button's label's canvas, and last the pressed button's (characters of its own, so that the button's cells
+    // change to it in one VBlank: the canvases' characters are sent at once, their cells with the screen)
+    CGearCanvas labelCanvases[MENU_BUTTON_MAX + 1];
+    u8 hasLabel[MENU_BUTTON_MAX + 1];
 } CGearPartyMenu;
 
 struct CGearParty {
@@ -314,14 +346,135 @@ struct CGearParty {
     // characters or palette row of an icon on the screen
     u8 reloads;
     // PARTY_STATE_*, the selected Pokémon's slot, the button pressed (MENU_BUTTON_MAX for none) and the frames until
-    // its action, and the frames until the selected slot's frame flashes again
+    // its action, the frames until the selected slot's frame flashes again, and the VBlank its icon's bounce began
     u8 state;
     u8 selected;
     u8 pressed;
     u8 pressWait;
     u8 flashWait;
     u8 flashOn;
+    u32 bounceStart;
+    // The faded slots (a bit each), the slots whose icons' OBJ rows the next VBlank writes (faded or as they are), and
+    // whether the faded BG rows are made (CGearParty_VBlank)
+    u8 faded;
+    u8 iconRows;
+    u8 fadedRowsMade;
 };
+
+// ------------------------------------------------------------------------------------------------ Fading
+
+// A colour faded: FADE_SIXTEENTHS of its red, green and blue
+static u16 CGearParty_Fade(u16 colour) {
+    u32 red = (colour & GX_RGB_R_MASK) >> GX_RGB_R_SHIFT;
+    u32 green = (colour & GX_RGB_G_MASK) >> GX_RGB_G_SHIFT;
+    u32 blue = (colour & GX_RGB_B_MASK) >> GX_RGB_B_SHIFT;
+
+    return GX_RGB(red * FADE_SIXTEENTHS / 16, green * FADE_SIXTEENTHS / 16, blue * FADE_SIXTEENTHS / 16);
+}
+
+// A palette row's faded copy into another row, in palette RAM
+static void CGearParty_FadeRow(u16 *palettes, u32 from, u32 to) {
+    u32 i;
+
+    for (i = 0; i < 16; i++) {
+        palettes[to * 16 + i] = CGearParty_Fade(palettes[from * 16 + i]);
+    }
+}
+
+void CGearParty_VBlank(CGearParty *party) {
+    u16 *objRows = (u16 *)HW_DB_OBJ_PLTT;
+    u32 rows = party->iconRows;
+    u32 slot, i;
+
+    // The faded rows, once the page's colours are all in (sent in the VBlank that showed it, before this one)
+    if (!party->fadedRowsMade) {
+        u16 *bgRows = (u16 *)HW_DB_BG_PLTT;
+
+        CGearParty_FadeRow(bgRows, CGEAR_PAGE_ROW_PANELS, CGEAR_PAGE_ROW_PARTY_FADED_PANELS);
+        CGearParty_FadeRow(bgRows, CGEAR_ROW_ART, CGEAR_PAGE_ROW_PARTY_FADED_ART);
+        CGearParty_FadeRow(bgRows, CGEAR_PAGE_ROW_GAME, CGEAR_PAGE_ROW_PARTY_FADED_GAME);
+        CGearParty_FadeRow(bgRows, CGEAR_PAGE_ROW_PARTY_CONDITIONS, CGEAR_PAGE_ROW_PARTY_FADED_CONDITIONS);
+        CGearParty_FadeRow(objRows, ITEM_MARK_OBJ_ROW, ITEM_MARK_OBJ_ROW + ITEM_MARK_FADED_PALETTE);
+        party->fadedRowsMade = TRUE;
+    }
+    // The icons' rows that changed, faded or as they are, in the VBlank that sends the cells' rows and the OAM
+    party->iconRows = 0;
+    for (slot = 0; slot < party->count; slot++) {
+        if ((rows >> slot) & 1) {
+            for (i = 0; i < ICON_BATTLE_COLOURS; i++) {
+                u16 colour = party->iconColours[slot][i];
+
+                objRows[slot * 16 + i] = (party->faded >> slot) & 1 ? CGearParty_Fade(colour) : colour;
+            }
+        }
+    }
+}
+
+// A canvas's cells' palette row
+static void CGearParty_SetCanvasRow(CGearCanvas *canvas, u32 row) {
+    GFL_BGSysSetScrPaletteNo(canvas->bg, canvas->x, canvas->y, canvas->width, canvas->height, row);
+}
+
+// A slot's frame's palette row: its colours, selected (party_slot.png's second palette, CGEAR_PAGE_ROW_PANELS' next
+// row) or faded
+static void CGearParty_SetFrameRow(u32 slot, u32 row) {
+    GFL_BGSysSetScrPaletteNo(CGEAR_BG_LAYER, sSlotX[slot] / 8, sSlotY[slot] / 8, SLOT_WIDTH_TILES, SLOT_HEIGHT_TILES,
+                             row);
+    CGearScreens_Queue(CGEAR_BG_LAYER);
+}
+
+static void CGearParty_SetSlotSelected(u32 slot, BOOL selected) {
+    CGearParty_SetFrameRow(slot, CGEAR_PAGE_ROW_PANELS + (selected ? 1 : 0));
+}
+
+// A slot's text, HP bar and badge in their rows or the faded ones; the caller sends the screens
+static void CGearParty_FadeSlotCells(CGearParty *party, u32 slot, BOOL faded) {
+    CGearParty_SetCanvasRow(&party->names[slot], faded ? CGEAR_PAGE_ROW_PARTY_FADED_ART : CGEAR_ROW_ART);
+    CGearParty_SetCanvasRow(&party->lines[slot], faded ? CGEAR_PAGE_ROW_PARTY_FADED_ART : CGEAR_ROW_ART);
+    CGearParty_SetCanvasRow(&party->hpBars[slot], faded ? CGEAR_PAGE_ROW_PARTY_FADED_GAME : CGEAR_PAGE_ROW_GAME);
+    CGearParty_SetCanvasRow(&party->prestige[slot],
+                            faded ? CGEAR_PAGE_ROW_PARTY_FADED_CONDITIONS : CGEAR_PAGE_ROW_PARTY_CONDITIONS);
+}
+
+// Fades the slots of mask (a bit each) and brings the others back: their cells and frames in the next VBlank's
+// screens, their icons' colours in the same VBlank (CGearParty_VBlank), their item marks' with the OAM
+static void CGearParty_SetFaded(CGearParty *party, u32 mask) {
+    u32 changed = party->faded ^ mask;
+    u32 i;
+
+    for (i = 0; i < party->count; i++) {
+        BOOL faded = (mask >> i) & 1;
+
+        CGearParty_FadeSlotCells(party, i, faded);
+        if ((changed >> i) & 1) {
+            CGearParty_SetFrameRow(i, faded ? CGEAR_PAGE_ROW_PARTY_FADED_PANELS : CGEAR_PAGE_ROW_PANELS);
+        }
+        ClActor_SetPalette(party->itemMarks[i], faded ? ITEM_MARK_FADED_PALETTE : 0, FALSE);
+    }
+    party->faded = mask;
+    party->iconRows |= changed;
+    CGearScreens_Queue(CGEAR_BG_ART);
+    CGearScreens_Queue(CGEAR_BG_BEZEL);
+}
+
+// A slot's icon in its place, or selected: SELECTED_ICON_X and _Y off it, and bouncing
+static void CGearParty_PlaceIcon(CGearParty *party, u32 slot, BOOL selected) {
+    ClActorPos pos;
+
+    pos.x = sSlotX[slot] + ICON_CENTER_X - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_LEFT;
+    pos.y = sSlotY[slot] + ICON_CENTER_Y - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_TOP;
+    if (selected) {
+        CGearPartyShown *shown = &party->shown[slot];
+
+        pos.x += SELECTED_ICON_X;
+        pos.y += SELECTED_ICON_Y;
+        if ((OS_GetVBlankCount() - party->bounceStart) / BOUNCE_FRAMES % 2 != 0 &&
+            shown->condition == APP_STATUS_ICON_NONE && shown->hp != 0) {
+            pos.y -= BOUNCE_HEIGHT;
+        }
+    }
+    ClActor_SetSurfacePos(party->icons[slot], &pos, CLACT_SURFACE_SUB);
+}
 
 // The slot's icon, while its OBJ is hidden: its two frames, centred by their art, into its place of the icons'
 // characters, its colours (normal or shiny) into the OBJ row of its slot
@@ -339,6 +492,8 @@ static void CGearParty_LoadIcon(CGearParty *party, u32 slot, PartyPkm *pkm) {
     PaperWhite2_ReadIconColoursOfPkm(party->iconColours[slot], boxPkm);
     DC_FlushRange(party->iconColours[slot], sizeof(party->iconColours[slot]));
     GXS_LoadOBJPltt(party->iconColours[slot], slot * CGEAR_PALETTE_SIZE, CGEAR_PALETTE_SIZE);
+    // A faded slot's faded in the VBlank that shows it
+    party->iconRows |= party->faded & 1 << slot;
     ClActor_GetPlttProxy(party->icons[slot], &proxy);
     proxy.vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DSUB] = slot * CGEAR_PALETTE_SIZE;
     ClActor_SetPlttProxy(party->icons[slot], &proxy);
@@ -404,6 +559,9 @@ static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
     CGearCanvas_Flush(line);
     CGearCanvas_Flush(hpBar);
     CGearCanvas_Flush(prestige);
+    if ((party->faded >> slot) & 1) {
+        CGearParty_FadeSlotCells(party, slot, TRUE);
+    }
     // The held item's mark, mail's for mail, shown with the icon
     ClActor_SetSequence(party->itemMarks[slot], PML_ItemIsMail(shown->item) ? ITEM_MARK_SEQUENCE_MAIL : 0);
     ClActor_SetVisible(party->itemMarks[slot], shown->item != 0 && slot < party->nextIcon);
@@ -441,13 +599,6 @@ void CGearParty_PutFrames(CGearPageContext *context, const CGearArtPiece *frame,
         CGearArt_Put(frame, CGEAR_BG_LAYER, firstChar, row, sSlotX[i] / 8, sSlotY[i] / 8, 0, 0, SLOT_WIDTH_TILES,
                      SLOT_HEIGHT_TILES);
     }
-}
-
-// A slot's frame in its colours or selected (party_slot.png's second palette, CGEAR_PAGE_ROW_PANELS' next row)
-static void CGearParty_SetSlotSelected(u32 slot, BOOL selected) {
-    GFL_BGSysSetScrPaletteNo(CGEAR_BG_LAYER, sSlotX[slot] / 8, sSlotY[slot] / 8, SLOT_WIDTH_TILES, SLOT_HEIGHT_TILES,
-                             CGEAR_PAGE_ROW_PANELS + (selected ? 1 : 0));
-    CGearScreens_Queue(CGEAR_BG_LAYER);
 }
 
 CGearParty *CGearParty_Create(CGearPageContext *context) {
@@ -537,7 +688,7 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
 static void CGearParty_FreeLabels(CGearPartyMenu *menu) {
     u32 i;
 
-    for (i = 0; i < MENU_BUTTON_MAX; i++) {
+    for (i = 0; i <= MENU_BUTTON_MAX; i++) {
         if (menu->hasLabel[i]) {
             CGearCanvas_Free(&menu->labelCanvases[i]);
             menu->hasLabel[i] = FALSE;
@@ -611,6 +762,33 @@ static BOOL CGearParty_Knows(PartyPkm *pkm, u32 move) {
     return FALSE;
 }
 
+// Whether the Pokémon can use the HM's move by learning it (paperwhite2/field_moves.h) and doesn't know it
+static BOOL CGearParty_CanLearnHM(PartyPkm *pkm, BagSave *bag, u32 hm) {
+    u32 move = PML_ItemGetTMMoveID(ITEM_HM01 + hm);
+
+    return CGearParty_GetMoveKind(move) < FIELD_MOVE_KINDS && PaperWhite2_FieldMoves_CanUseHM(pkm, bag, move) &&
+           !CGearParty_Knows(pkm, move);
+}
+
+// Whether the Pokémon has a move for FIELD MOVES, as the party screen decides (PaperWhite2_PokeList_HasFieldMoves): a
+// known move usable outside battle, or an HM's that it can learn
+static BOOL CGearParty_HasFieldMoves(CGearParty *party, PartyPkm *pkm) {
+    BagSave *bag = GameData_GetBag(party->context->gameData);
+    u32 i;
+
+    for (i = 0; i < 4; i++) {
+        if (CGearParty_GetMoveKind(PokeParty_GetParam(pkm, PKM_PARAM_MOVE1 + i, NULL)) < FIELD_MOVE_KINDS) {
+            return TRUE;
+        }
+    }
+    for (i = 0; i < HM_COUNT; i++) {
+        if (CGearParty_CanLearnHM(pkm, bag, i)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 static void CGearParty_AddButton(CGearPartyMenu *menu, u32 action, u32 move) {
     menu->buttons[menu->count].action = action;
     menu->buttons[menu->count].move = move;
@@ -618,8 +796,8 @@ static void CGearParty_AddButton(CGearPartyMenu *menu, u32 action, u32 move) {
 }
 
 // The Pokémon's field moves, as the party screen's FIELD MOVES lists them: the moves it knows that can be used outside
-// battle, then the HMs' moves it can use by learning them (paperwhite2/field_moves.h), in room buttons; when the HMs
-// don't all fit, those usable where the player stands first (PaperWhite2_PokeList_AddLearnableHMs)
+// battle, then the HMs' moves it can use by learning them, in room buttons; when the HMs don't all fit, those usable
+// where the player stands first (PaperWhite2_PokeList_AddLearnableHMs)
 static void CGearParty_AddFieldMoves(CGearParty *party, PartyPkm *pkm, u32 room) {
     CGearPartyMenu *menu = &party->menu;
     BagSave *bag = GameData_GetBag(party->context->gameData);
@@ -639,12 +817,7 @@ static void CGearParty_AddFieldMoves(CGearParty *party, PartyPkm *pkm, u32 room)
         }
     }
     for (hm = 0; hm < HM_COUNT; hm++) {
-        u32 move = PML_ItemGetTMMoveID(ITEM_HM01 + hm);
-
-        learnable[hm] = CGearParty_GetMoveKind(move) < FIELD_MOVE_KINDS &&
-                                PaperWhite2_FieldMoves_CanUseHM(pkm, bag, move) && !CGearParty_Knows(pkm, move)
-                            ? HM_LEARNABLE
-                            : HM_NOT_LISTED;
+        learnable[hm] = CGearParty_CanLearnHM(pkm, bag, hm) ? HM_LEARNABLE : HM_NOT_LISTED;
         count += learnable[hm] == HM_LEARNABLE;
     }
     if (count > room) {
@@ -670,41 +843,49 @@ static void CGearParty_AddFieldMoves(CGearParty *party, PartyPkm *pkm, u32 room)
     }
 }
 
-// The menu's buttons for the selected Pokémon: its menu, as the party screen's in the field (an egg's SUMMARY, SWITCH
-// and CANCEL), or its item's
+// The buttons for party->state: the Pokémon's menu as the party screen's in the field (SUMMARY, POKéDEX when the
+// species is in the Pokédex, FIELD MOVES when it has any, SWITCH, ITEM or MAIL; an egg's SUMMARY and SWITCH), its field
+// moves' or its item's, each of those two with CANCEL last
 static void CGearParty_ListButtons(CGearParty *party) {
     CGearPartyMenu *menu = &party->menu;
     PartyPkm *pkm = PokeParty_GetPkm(party->party, party->selected);
     CGearPartyShown *shown = &party->shown[party->selected];
     BOOL mail = PML_ItemIsMail(PokeParty_GetParam(pkm, PKM_PARAM_ITEM, NULL));
-    BOOL pokedex = !PaperWhite2_IsNotInPokedex(shown->species);
 
     menu->count = 0;
-    if (party->state == PARTY_STATE_ITEM_MENU) {
+    switch (party->state) {
+    case PARTY_STATE_MOVES_MENU:
+        CGearParty_AddFieldMoves(party, pkm, MENU_FIELD_MOVES_MAX);
+        CGearParty_AddButton(menu, MENU_BACK, 0);
+        break;
+    case PARTY_STATE_ITEM_MENU:
         if (mail) {
             CGearParty_AddButton(menu, MENU_READ, 0);
         } else {
             CGearParty_AddButton(menu, MENU_GIVE, 0);
             CGearParty_AddButton(menu, MENU_TAKE, 0);
         }
-    } else {
+        CGearParty_AddButton(menu, MENU_BACK, 0);
+        break;
+    default:
         CGearParty_AddButton(menu, MENU_SUMMARY, 0);
+        if (!shown->egg && !PaperWhite2_IsNotInPokedex(shown->species)) {
+            CGearParty_AddButton(menu, MENU_POKEDEX, 0);
+        }
+        if (!shown->egg && CGearParty_HasFieldMoves(party, pkm)) {
+            CGearParty_AddButton(menu, MENU_FIELD_MOVES, 0);
+        }
         CGearParty_AddButton(menu, MENU_SWITCH, 0);
         if (!shown->egg) {
             CGearParty_AddButton(menu, mail ? MENU_MAIL : MENU_ITEM, 0);
-            CGearParty_AddFieldMoves(party, pkm, MENU_BUTTON_MAX - menu->count - 1 - pokedex);
-            if (pokedex) {
-                CGearParty_AddButton(menu, MENU_POKEDEX, 0);
-            }
         }
+        break;
     }
-    CGearParty_AddButton(menu, MENU_CANCEL, 0);
 }
 
-// The cells of a button's place
-static void CGearParty_GetButtonPlace(CGearPartyMenu *menu, u32 button, u32 *x, u32 *y) {
-    *x = menu->x + 1 + button % menu->columns * MENU_BUTTON_WIDTH;
-    *y = menu->y + 1 + button / menu->columns * MENU_BUTTON_HEIGHT;
+// The BG row of the menu's piece's cell: CGEAR_PAGE_ROW_PARTY_MENU, or the next for its second palette
+static u32 CGearParty_GetMenuRow(const CGearArtPiece *piece, u32 x, u32 y) {
+    return CGEAR_PAGE_ROW_PARTY_MENU + (CGearArt_GetMap(piece)[y * piece->width + x] >> CGEAR_ART_CELL_PALETTE_SHIFT);
 }
 
 // A button, normal or pressed: the piece's cells, its label on a canvas of the cells under its letters
@@ -712,12 +893,13 @@ static void CGearParty_DrawButton(CGearParty *party, u32 button, BOOL pressed) {
     CGearPageContext *context = party->context;
     CGearPartyMenu *menu = &party->menu;
     CGearPartyButton *entry = &menu->buttons[button];
-    CGearCanvas *canvas = &menu->labelCanvases[button];
+    u32 label = pressed ? MENU_BUTTON_MAX : button;
+    CGearCanvas *canvas = &menu->labelCanvases[label];
     u32 srcY = pressed ? MENU_BUTTON_HEIGHT : 0;
-    u32 x, y, width, textX, first, cells;
+    u32 y = menu->y + button * MENU_BUTTON_HEIGHT;
+    u32 width, textX, first, cells;
 
-    CGearParty_GetButtonPlace(menu, button, &x, &y);
-    CGearArt_Put(menu->piece, CGEAR_BG_BEZEL, menu->firstChar, CGEAR_PAGE_ROW_PARTY_MENU, x, y, 0, srcY,
+    CGearArt_Put(menu->piece, CGEAR_BG_BEZEL, menu->firstChar, CGEAR_PAGE_ROW_PARTY_MENU, menu->x, y, 0, srcY,
                  MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT);
     if (entry->action == MENU_MOVE) {
         GFL_MsgDataLoadStrbuf(menu->moveNames, entry->move, menu->label);
@@ -731,7 +913,7 @@ static void CGearParty_DrawButton(CGearParty *party, u32 button, BOOL pressed) {
     textX = (MENU_BUTTON_WIDTH * 8 - width) / 2;
     first = textX / 8;
     cells = (textX + width + 7) / 8 - first;
-    if (!menu->hasLabel[button]) {
+    if (!menu->hasLabel[label]) {
         // The labels' characters: up to the change's clock, then the loading screen's; a label with no room left
         // shows the button alone
         if (menu->nextChar < CGEAR_SWAP_CLOCK_FIRST_CHAR &&
@@ -741,42 +923,47 @@ static void CGearParty_DrawButton(CGearParty *party, u32 button, BOOL pressed) {
         if (menu->nextChar + cells * MENU_BUTTON_HEIGHT > CGEAR_CHARS_MAX) {
             return;
         }
-        CGearCanvas_Init(canvas, CGEAR_BG_BEZEL, x + first, y, cells, MENU_BUTTON_HEIGHT, menu->nextChar,
+        CGearCanvas_Init(canvas, CGEAR_BG_BEZEL, menu->x + first, y, cells, MENU_BUTTON_HEIGHT, menu->nextChar,
                          CGEAR_PAGE_ROW_PARTY_MENU, context->heapId);
         menu->nextChar += cells * MENU_BUTTON_HEIGHT;
-        menu->hasLabel[button] = TRUE;
+        menu->hasLabel[label] = TRUE;
     }
+    // The label's cells in the button's row: the pressed button's may be the piece's second palette's, the next row
     CGearCanvas_Clear(canvas);
-    CGearCanvas_DrawPiece(canvas, menu->piece, first, srcY, cells, MENU_BUTTON_HEIGHT, 0, 0, CGEAR_PAGE_ROW_PARTY_MENU,
-                          context->heapId);
+    CGearCanvas_DrawPiece(canvas, menu->piece, first, srcY, cells, MENU_BUTTON_HEIGHT, 0, 0,
+                          CGearParty_GetMenuRow(menu->piece, first, srcY), context->heapId);
     CGearCanvas_Print(canvas, context->font, menu->label, textX - first * 8, MENU_TEXT_Y, CGEAR_TEXT_COLOR, FALSE);
     CGearCanvas_Flush(canvas);
 }
 
-// Frees the menu's labels and clears its cells; the slots' cells on the bezel's BG (HP bars, levels) come back
+// Frees the menu's labels and clears its buttons' cells; the slots' cells on the bezel's BG (HP bars, levels) come
+// back, faded where their slots are
 static void CGearParty_ClearMenu(CGearParty *party) {
     CGearPartyMenu *menu = &party->menu;
     u32 i;
 
     CGearParty_FreeLabels(menu);
-    if (menu->width == 0) {
+    if (menu->height == 0) {
         return;
     }
-    GFL_BGSysFillScrArea(CGEAR_BG_BEZEL, 0, menu->x, menu->y, menu->width, menu->height, 0);
+    GFL_BGSysFillScrArea(CGEAR_BG_BEZEL, 0, menu->x, menu->y, MENU_BUTTON_WIDTH, menu->height, 0);
     for (i = 0; i < party->count; i++) {
         CGearCanvas_Flush(&party->hpBars[i]);
         CGearCanvas_Flush(&party->prestige[i]);
+        if ((party->faded >> i) & 1) {
+            CGearParty_FadeSlotCells(party, i, TRUE);
+        }
     }
-    menu->width = 0;
+    menu->height = 0;
     CGearScreens_Queue(CGEAR_BG_BEZEL);
 }
 
-// Shows the menu of party->state for the selected Pokémon: the panel, sized for its buttons and centred, and the
-// buttons
+// Shows the buttons of party->state for the selected Pokémon in one column over the other column's slots, centred
+// down on the slots, and fades the other slots
 static void CGearParty_ShowMenu(CGearParty *party) {
     CGearPageContext *context = party->context;
     CGearPartyMenu *menu = &party->menu;
-    u32 i, j;
+    u32 i;
 
     CGearParty_ClearMenu(party);
     if (menu->piece == NULL) {
@@ -785,7 +972,7 @@ static void CGearParty_ShowMenu(CGearParty *party) {
         CGearArt_LoadTiles(menu->piece, CGEAR_BG_BEZEL, menu->firstChar);
         CGearArt_GetColours(menu->piece, menu->colours, context->theme);
         DC_FlushRange(menu->colours, sizeof(menu->colours));
-        GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, menu->colours, CGEAR_PALETTE_SIZE,
+        GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, menu->colours, menu->piece->paletteCount * CGEAR_PALETTE_SIZE,
                                   CGEAR_PAGE_ROW_PARTY_MENU * CGEAR_PALETTE_SIZE);
         menu->labels = GFL_MsgSysLoadData(FALSE, ARCID_SYSTEM_MESSAGE, TEXT_BANK_BTL_MAIN_11, context->heapId);
         menu->moveNames = GFL_MsgSysLoadData(FALSE, ARCID_SYSTEM_MESSAGE, TEXT_BANK_MOVE_NAMES, context->heapId);
@@ -793,38 +980,44 @@ static void CGearParty_ShowMenu(CGearParty *party) {
     }
     menu->nextChar = menu->firstChar + menu->piece->tileCount - 1;
     CGearParty_ListButtons(party);
-    menu->columns = menu->count > MENU_ONE_COLUMN_MAX ? 2 : 1;
-    menu->width = menu->columns * MENU_BUTTON_WIDTH + 2;
-    menu->height = (menu->count + menu->columns - 1) / menu->columns * MENU_BUTTON_HEIGHT + 2;
-    menu->x = (SCREEN_WIDTH_TILES - menu->width) / 2;
-    menu->y = (SCREEN_HEIGHT_TILES - menu->height) / 2;
-    for (j = 0; j < menu->height; j++) {
-        u32 srcY = j == 0 ? 0 : j == menu->height - 1u ? 2 : 1;
-
-        for (i = 0; i < menu->width; i++) {
-            u32 srcX = MENU_PANEL_SRC_X + (i == 0 ? 0 : i == menu->width - 1u ? 2 : 1);
-
-            CGearArt_Put(menu->piece, CGEAR_BG_BEZEL, menu->firstChar, CGEAR_PAGE_ROW_PARTY_MENU, menu->x + i,
-                         menu->y + j, srcX, srcY, 1, 1);
-        }
-    }
+    menu->x = sSlotX[party->selected] < sSlotX[1] ? MENU_COLUMN_X_RIGHT : MENU_COLUMN_X_LEFT;
+    menu->y = MENU_MIDDLE_ROW - menu->count * MENU_BUTTON_HEIGHT / 2;
+    menu->height = menu->count * MENU_BUTTON_HEIGHT;
+    CGearParty_SetFaded(party, ((1 << party->count) - 1) & ~(1 << party->selected));
     for (i = 0; i < menu->count; i++) {
         CGearParty_DrawButton(party, i, FALSE);
     }
     CGearScreens_Queue(CGEAR_BG_BEZEL);
 }
 
-// Closes the menu and ends the selection
+// Selects a Pokémon (the one selected before, if any, goes back) and opens its menu
+static void CGearParty_Select(CGearParty *party, u32 slot) {
+    if (party->state != PARTY_STATE_SLOTS) {
+        CGearParty_PlaceIcon(party, party->selected, FALSE);
+    }
+    party->selected = slot;
+    party->state = PARTY_STATE_MENU;
+    party->pressed = MENU_BUTTON_MAX;
+    party->bounceStart = OS_GetVBlankCount();
+    party->flashWait = CHOOSE_FLASH_FRAMES;
+    party->flashOn = TRUE;
+    CGearParty_ShowMenu(party);
+    CGearParty_SetSlotSelected(slot, TRUE);
+}
+
+// Closes the menu and ends the selection: every slot as it is
 static void CGearParty_CloseMenu(CGearParty *party) {
     CGearPartyMenu *menu = &party->menu;
 
     if (party->state != PARTY_STATE_SLOTS) {
         CGearParty_SetSlotSelected(party->selected, FALSE);
+        CGearParty_PlaceIcon(party, party->selected, FALSE);
     }
     party->state = PARTY_STATE_SLOTS;
     party->pressed = MENU_BUTTON_MAX;
     CGearParty_ClearMenu(party);
     CGearParty_FreeMenu(menu);
+    CGearParty_SetFaded(party, 0);
 }
 
 // The slot touched, TOUCH_RECT_NONE for none
@@ -842,28 +1035,19 @@ static int CGearParty_GetTouchedSlot(CGearParty *party) {
     return GFL_HIDGetTouchPressedRect(rects);
 }
 
-// The button touched, MENU_BUTTON_MAX for a touch outside the panel and the panel's count for one in it between
-// buttons; -1 with no touch
+// The button touched, MENU_BUTTON_MAX for a touch beside the buttons; -1 with no touch
 static int CGearParty_GetTouchedButton(CGearPartyMenu *menu) {
-    u32 x, y, column, row;
+    u32 x, y;
 
     if (!GFL_HIDGetTouchPressedPoint(&x, &y)) {
         return -1;
     }
     x /= 8;
     y /= 8;
-    if (x < menu->x || y < menu->y || x >= (u32)menu->x + menu->width || y >= (u32)menu->y + menu->height) {
+    if (x < menu->x || x >= (u32)menu->x + MENU_BUTTON_WIDTH || y < menu->y || y >= (u32)menu->y + menu->height) {
         return MENU_BUTTON_MAX;
     }
-    if (x == menu->x || y == menu->y || x == menu->x + menu->width - 1u || y == menu->y + menu->height - 1u) {
-        return menu->count;
-    }
-    column = (x - menu->x - 1) / MENU_BUTTON_WIDTH;
-    row = (y - menu->y - 1) / MENU_BUTTON_HEIGHT;
-    if (row * menu->columns + column >= menu->count) {
-        return menu->count;
-    }
-    return row * menu->columns + column;
+    return (y - menu->y) / MENU_BUTTON_HEIGHT;
 }
 
 // The party screen's checks of a field move that the page can make (the rest need the field's action possibilities,
@@ -886,6 +1070,15 @@ static BOOL CGearParty_CheckShare(CGearParty *party, CGearPageRequest *request) 
     return FALSE;
 }
 
+// Choosing the second Pokémon (SWITCH, or sharing HP): the buttons go, every slot as it is, and the selected one
+// flashes
+static void CGearParty_StartChoosing(CGearParty *party, u32 state) {
+    CGearParty_ClearMenu(party);
+    CGearParty_SetFaded(party, 0);
+    CGearParty_PlaceIcon(party, party->selected, FALSE);
+    party->state = state;
+}
+
 // Does what the pressed button does; TRUE with a request for the field
 static BOOL CGearParty_DoButton(CGearParty *party, CGearPartyButton *entry, CGearPageRequest *request) {
     u32 slot = party->selected;
@@ -900,22 +1093,20 @@ static BOOL CGearParty_DoButton(CGearParty *party, CGearPartyButton *entry, CGea
         request->appParam = party->shown[slot].species;
         break;
     case MENU_SWITCH:
-        // Which Pokémon to switch with: the selected one flashes
-        CGearParty_ClearMenu(party);
-        party->state = PARTY_STATE_SWITCH;
+        CGearParty_StartChoosing(party, PARTY_STATE_SWITCH);
+        return FALSE;
+    case MENU_FIELD_MOVES:
+        party->state = PARTY_STATE_MOVES_MENU;
+        CGearParty_ShowMenu(party);
         return FALSE;
     case MENU_ITEM:
     case MENU_MAIL:
         party->state = PARTY_STATE_ITEM_MENU;
         CGearParty_ShowMenu(party);
         return FALSE;
-    case MENU_CANCEL:
-        if (party->state == PARTY_STATE_ITEM_MENU) {
-            party->state = PARTY_STATE_MENU;
-            CGearParty_ShowMenu(party);
-        } else {
-            CGearParty_CloseMenu(party);
-        }
+    case MENU_BACK:
+        party->state = PARTY_STATE_MENU;
+        CGearParty_ShowMenu(party);
         return FALSE;
     case MENU_GIVE:
         request->appId = CGEAR_REQUEST_PARTY;
@@ -935,8 +1126,7 @@ static BOOL CGearParty_DoButton(CGearParty *party, CGearPartyButton *entry, CGea
         if (kind == FIELD_MOVE_KIND_MILK_DRINK || kind == FIELD_MOVE_KIND_SOFTBOILED) {
             // As the party screen: the Pokémon to share HP with is chosen next
             if (CGearParty_CheckShare(party, request)) {
-                CGearParty_ClearMenu(party);
-                party->state = PARTY_STATE_SHARE;
+                CGearParty_StartChoosing(party, PARTY_STATE_SHARE);
                 return FALSE;
             }
             break;
@@ -978,6 +1168,10 @@ static BOOL CGearParty_UpdateMenu(CGearParty *party, CGearPageRequest *request) 
     CGearPartyMenu *menu = &party->menu;
     int touched;
 
+    if (party->state != PARTY_STATE_SWITCH && party->state != PARTY_STATE_SHARE) {
+        // The selected icon bounces, as on the party screen
+        CGearParty_PlaceIcon(party, party->selected, TRUE);
+    }
     if (party->pressed != MENU_BUTTON_MAX) {
         if (--party->pressWait != 0) {
             return FALSE;
@@ -998,12 +1192,29 @@ static BOOL CGearParty_UpdateMenu(CGearParty *party, CGearPageRequest *request) 
         }
         return FALSE;
     }
-    touched = CGearParty_GetTouchedButton(menu);
-    if (touched == MENU_BUTTON_MAX || (GCTX_HIDGetPressedKeys() & PAD_BUTTON_B)) {
-        // A touch outside the panel or B: closed
+    if (GCTX_HIDGetPressedKeys() & PAD_BUTTON_B) {
+        // B: back to the Pokémon's menu from its field moves' or item's, else the selection ends
         GFL_SndSEPlay(SEQ_SE_CANCEL1);
-        CGearParty_CloseMenu(party);
-    } else if (touched >= 0 && touched < menu->count) {
+        if (party->state != PARTY_STATE_MENU) {
+            party->state = PARTY_STATE_MENU;
+            CGearParty_ShowMenu(party);
+        } else {
+            CGearParty_CloseMenu(party);
+        }
+        return FALSE;
+    }
+    touched = CGearParty_GetTouchedButton(menu);
+    if (touched == MENU_BUTTON_MAX) {
+        // Beside the buttons: another Pokémon is selected, or the selected one or anything else ends the selection
+        touched = CGearParty_GetTouchedSlot(party);
+        if (touched == TOUCH_RECT_NONE || touched == party->selected) {
+            GFL_SndSEPlay(SEQ_SE_CANCEL1);
+            CGearParty_CloseMenu(party);
+        } else {
+            GFL_SndSEPlay(SEQ_SE_SELECT1);
+            CGearParty_Select(party, touched);
+        }
+    } else if (touched >= 0) {
         GFL_SndSEPlay(SEQ_SE_DECIDE1);
         CGearParty_DrawButton(party, touched, TRUE);
         CGearScreens_Queue(CGEAR_BG_BEZEL);
@@ -1060,8 +1271,8 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
             }
         }
         if (changed) {
-            // The menu's panel stays over the slots' cells on the bezel's BG
-            if (party->menu.width != 0) {
+            // The buttons stay over the slots' cells on the bezel's BG
+            if (party->menu.height != 0) {
                 CGearParty_ShowMenu(party);
             }
             CGearScreens_Queue(CGEAR_BG_ART);
@@ -1084,12 +1295,7 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
     }
     // A Pokémon touched: selected, and its menu
     GFL_SndSEPlay(SEQ_SE_SELECT1);
-    party->selected = touched;
-    party->state = PARTY_STATE_MENU;
-    party->flashWait = CHOOSE_FLASH_FRAMES;
-    party->flashOn = TRUE;
-    CGearParty_SetSlotSelected(touched, TRUE);
-    CGearParty_ShowMenu(party);
+    CGearParty_Select(party, touched);
     return FALSE;
 }
 

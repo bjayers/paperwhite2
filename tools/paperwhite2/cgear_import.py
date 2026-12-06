@@ -42,6 +42,8 @@ PARTY_SLOT = (24, 32, 104, 40)
 # Where the game puts the slots' frames on the screen (x 24 and 128, y 37, 77 and 117)
 PARTY_SLOTS = [(x, 37 + row * 40) for row in range(3) for x in (24, 128)]
 POCKET_MARKS_WIDTH = 120
+# party_menu.png's width: an old sheet 88 wide (its panel's place at x 64-87) is cut to it
+PARTY_MENU_WIDTH = 64
 # Places the README asks to keep transparent: (x, y, width, height, what)
 CLEAR_PLACES = {
     "loading": [(0, 0, 256, 24, "the status bar (y 0-23), where the next page's bar, time, date and icons show")],
@@ -84,10 +86,10 @@ TARGETS = [
     ("pocket_marks", "Pocket marks", "piece", [(120, 32), (160, 32)], ["pocket_marks.png"],
      ["pocket_marks", "pocket-marks"],
      "Pocket's two hexagons and arrows; a sheet 160 wide is cut to its left 120 (the game's)."),
-    ("party_menu", "Party menu", "piece", [(88, 32)], ["party_menu.png"],
-     ["party_menu", "party-menu", "c-gear-party-menu"],
-     "Party's menu: the button (64 by 16 at 0, 0), the button pressed (0, 16) and the panel round the buttons (24 by "
-     "24 at 64, 0: its corners, edges and middle); the labels in colours 1 and 2."),
+    ("party_menu", "Party menu", "piece", [(64, 32), (88, 32)], ["party_menu.png"],
+     ["party_menu", "party-menu", "c-gear-party-menu", "party_menu_layout"],
+     "Party's menu: the button (64 by 16 at 0, 0) and the button pressed (0, 16, in the first or the second palette); "
+     "the labels in colours 1 and 2. A sheet 88 wide (the old one, with the panel's place) is cut to its left 64."),
     ("grid", "Pages' grid", "piece", [(256, 256)], ["grid.png"], ["grid"],
      "The scrolling background of DexNav, Party, Pocket and Map; it must repeat with a period that divides 256."),
     ("map_marks", "Map marks", "piece", [(128, 48), (128, 24)], ["map_marks.png"], ["map_marks", "map-marks"],
@@ -385,6 +387,15 @@ def check_page(target, png, out, preview):
             made["pocket_marks.png"] = (POCKET_MARKS_WIDTH, height, cut, colors)
             report["steps"].append(f"Cut to its left {POCKET_MARKS_WIDTH} by {height} (the game's sheet)"
                                    + (f"; x {POCKET_MARKS_WIDTH}-{width - 1} had {dropped} opaque pixels, left out"
+                                      if dropped else ""))
+        elif target == "party_menu" and width != PARTY_MENU_WIDTH:
+            dropped = sum(1 for y in range(height) for x in range(PARTY_MENU_WIDTH, width)
+                          if pixels[y * width + x] % 16)
+            cut = [pixels[y * width + x] for y in range(height) for x in range(PARTY_MENU_WIDTH)]
+            made["party_menu.png"] = (PARTY_MENU_WIDTH, height, cut, colors)
+            report["steps"].append(f"Cut to its left {PARTY_MENU_WIDTH} by {height} (the button and the button "
+                                   "pressed; the menu has no panel)"
+                                   + (f"; x {PARTY_MENU_WIDTH}-{width - 1} had {dropped} opaque pixels, left out"
                                       if dropped else ""))
         elif target == "map_roamers" and cgear_pages.roamer_trio(width, height, pixels):
             top, size, count = cgear_pages.ROAMER_TRIO_ROW

@@ -349,6 +349,12 @@ static void CGearPages_CheckReady(CGearPages *pages) {
 static void CGearPages_Show(TCB *tcb, void *data) {
     CGearPages *pages = data;
 
+#ifdef CGEAR_PAGES_PARTY
+    // Paper White 2: Party's fading, in the VBlanks after the one that shows it
+    if (pages->visible) {
+        CGearParty_VBlank(pages->page);
+    }
+#endif
     if (pages->visible || !pages->ready) {
         return;
     }

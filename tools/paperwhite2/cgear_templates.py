@@ -37,7 +37,8 @@ rows with the cells the art shares with it outlined.
 (cgear_routes.py: each route's line in its own colour, its cells outlined, its name at its anchor, unclaimed pixels
 red), and copies the templates and the README into a `c-gear-templates` folder in the folder that
 paperwhite2.local names (where the hack's build copies paperwhite2.nds), when that file is in this checkout or, from
-a worktree, in the main one, and removes the per-piece templates it copied there before (OLD_COPIES).
+a worktree, in the main one, and removes the per-piece templates it copied there before (OLD_COPIES). A template there
+that isn't the one the tool last wrote (one the user drew in) is left as it is.
 """
 
 import argparse
@@ -327,15 +328,14 @@ MAP_ROAMER_COLOURS = [(0, 0, 0), (33, 33, 33), (255, 228, 75), (255, 71, 39), (3
 APP_MENU_COMMON = ROOT / "res" / "graphics" / "app_menu_common"
 TASK_MENU_WIDTH = 13
 # The Party page's menu (party_menu.png, cgear_pages.py's FINAL_PIECES): the button (64 by 16) and the button pressed
-# under it, the panel's 3 by 3 cells (24 by 24 at 64, 0); the placeholder's palette: 1 and 2 the text's (the party
-# screen's white and grey), 3 the panel, 4-7 the button's colours and 8-11 the pressed one's, 13-15 the theme's
-PARTY_MENU_WIDTH, PARTY_MENU_HEIGHT = 88, 32
+# under it (no panel round the buttons since 2026-12-05); the placeholder's palette: 1 and 2 the text's (the party
+# screen's white and grey), 4-7 the button's colours and 8-11 the pressed one's, 13-15 the theme's
+PARTY_MENU_WIDTH, PARTY_MENU_HEIGHT = 64, 32
 PARTY_MENU_REGIONS = [
     (1, OBJ, 0, 0, 64, 16, "a button, 64 by 16 (the text centred on it in colours 1 and 2, 2 pixels lower than its "
      "box for the small font); the buttons are laid edge to edge: draw the spacing inside it"),
-    (2, OBJ, 0, 16, 64, 16, "the button pressed (shown for 8 frames when it is touched)"),
-    (3, FRAME, 64, 0, 24, 24, "the panel round the buttons: its 8 by 8 corners, edges and middle (each edge and the "
-     "middle repeat), one cell all round the buttons"),
+    (2, OBJ, 0, 16, 64, 16, "the button pressed (shown for 8 frames when it is touched), in the first palette or "
+     "the second (indices 16-31, its text in 17 and 18)"),
 ]
 # The task menu's indices (031.pal's) in the placeholder's palette: the button's (row 1's colours) and pressed (row 0's)
 TASK_MENU_NORMAL = {2: 7, 3: 6, 5: 4, 6: 5}
@@ -373,7 +373,7 @@ def party_menu_button_large():
 
 def party_menu():
     """The Party page's menu's placeholder: the party screen's button shrunk to 64 by 16 (nearest pixels, from its 104
-    by 24), the same in the pressed colours, and a dark panel with a 1 pixel border in the theme's colour."""
+    by 24) and the same in the pressed colours."""
     button = task_menu_button()
     pixels = bytearray(PARTY_MENU_WIDTH * PARTY_MENU_HEIGHT)
     for y in range(16):
@@ -381,12 +381,6 @@ def party_menu():
             value = button[(y * 24 // 16) * 104 + x * 104 // 64]
             pixels[y * PARTY_MENU_WIDTH + x] = TASK_MENU_NORMAL.get(value, 0)
             pixels[(16 + y) * PARTY_MENU_WIDTH + x] = TASK_MENU_PRESSED.get(value, 0)
-    for y in range(24):
-        for x in range(24):
-            edge = x in (0, 23) or y in (0, 23)
-            corner = x in (0, 23) and y in (0, 23)
-            if not corner:
-                pixels[y * PARTY_MENU_WIDTH + 64 + x] = 13 if edge else 3
     task = read_pal(APP_MENU_COMMON / "031.pal")
     normal, pressed = task[16:32], task[:16]
     colors = [(0, 0, 0), task[14], task[15], (24, 28, 36), normal[5], normal[6], normal[3], normal[2], pressed[5],
@@ -825,6 +819,9 @@ OLD_COPIES = ["status_bar.png", "tab_bar.png", "dexnav_bar.png", "dexnav_methods
 
 def templates():
     out = ART / "templates"
+    # The templates as this tool last wrote them: a copy in the user's folder that differs from its last version is
+    # one the user drew in (as party_menu_layout.png became party_menu.png), which the copying below leaves alone
+    before = {png.name: png.read_bytes() for png in out.glob("*.png")}
     template("home", COMMON + HOME)
     template("dexnav", COMMON + DEXNAV)
     template("party", COMMON + PARTY)
@@ -854,7 +851,12 @@ def templates():
             if (copy / old).exists():
                 (copy / old).unlink()
         for png in sorted(out.glob("*.png")):
-            shutil.copyfile(png, copy / png.name)
+            target = copy / png.name
+            if target.exists() and target.read_bytes() not in (before.get(png.name), png.read_bytes()):
+                print(f"left {target.name} in {copy} as it is: it isn't the template this tool wrote there (drawn "
+                      "in?); the new template is in res/paperwhite2/cgear/templates/")
+                continue
+            shutil.copyfile(png, target)
         shutil.copyfile(ART / "README.md", copy / "README.md")
         print(f"copied the templates and the README to {copy}")
 

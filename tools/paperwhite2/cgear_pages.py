@@ -29,7 +29,7 @@ map_land.png mixed over map_bg.png) and its routes' cells (cgear_routes.py's rou
 of map_art.png, which light up once visited), and last the Party page's menu (FINAL_PIECES: party_menu.png).
 party_slot.png packs with a second palette, its selected look (party_slot_selected()).
 
-The member: "CGPG", the version (15: the Party page's menu last, party_slot.png's selected palette; 12:the Map page's routes after its bottom layer; 11: the Map page's vignette in the land's place, its bottom layer the land mixed over
+The member: "CGPG", the version (16: the Party page's menu 64 by 32 with no panel, its pressed button's palette second; 15: the Party page's menu last, party_slot.png's selected palette; 12:the Map page's routes after its bottom layer; 11: the Map page's vignette in the land's place, its bottom layer the land mixed over
 the background, the round buttons' frames and palettes in the marks; 10: the Map page's background after its places;
 9: the Map page's land, sprites and
 places; 8: Pocket's marks with their hexagons'
@@ -56,7 +56,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 15
+VERSION = 16
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -127,11 +127,11 @@ MAP_BOTTOM_PIECE = (MAP_BOTTOM, 256, 192, 144, 1, "Map bottom layer",
 # The pieces after the Map's routes (CGEAR_ART_PARTY_MENU): the Party page's menu (paperwhite2_cgear_party.c)
 PARTY_MENU = "party_menu.png"
 FINAL_PIECES = [
-    (PARTY_MENU, 88, 32, 24, 1, "Party menu",
-     "The Party page's menu, which a touched Pokemon opens: its button (64 by 16 at 0, 0; pressed at 0, 16), the "
-     "small font's text centred on it in colours 1 and 2, the buttons edge to edge in one or two columns (draw the "
-     "spacing inside the button), and the panel around them, 8 by 8 corners, edges and middle (24 by 24 at 64, 0, "
-     "cut in thirds: each edge and the middle repeat). x 64-87 of y 24-31 is unused."),
+    (PARTY_MENU, 64, 32, 32, 2, "Party menu",
+     "The Party page's menu, which a touched Pokemon opens: its button (64 by 16 at 0, 0; pressed at 0, 16, which may "
+     "use the second palette, indices 16-31), the small font's text centred on it in colours 1 and 2 (17 and 18 on a "
+     "pressed button in the second palette), the buttons edge to edge in one column over the other column's slots "
+     "(draw the spacing inside the button), with no panel round them: clear pixels show the page."),
 ]
 # party_slot.png's selected look when its PNG has no second palette: each colour this much of the way to white
 PARTY_SLOT_SELECTED_LIGHTEN = 3

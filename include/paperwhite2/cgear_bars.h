@@ -287,7 +287,10 @@ void CGearScreens_Hold(BOOL held);
 
 // Reads a piece of the art into the heap, from the C-Gear's archive
 CGearArtPiece *CGearArt_Read(ArcTool *arc, u32 piece, HeapID heapId);
+// A piece's map: a u16 a cell, as a screen's (its tile, 0 for none, the flips, and its palette from the piece's first
+// in the bits from CGEAR_ART_CELL_PALETTE_SHIFT)
 const u16 *CGearArt_GetMap(const CGearArtPiece *piece);
+#define CGEAR_ART_CELL_PALETTE_SHIFT 12
 // Sends a piece's tiles to a BG from firstChar (its tile 1 at firstChar)
 void CGearArt_LoadTiles(const CGearArtPiece *piece, u8 bg, u32 firstChar);
 // Copies a piece's palettes to colours, with the theme's colours in its slots (theme NULL: as drawn)

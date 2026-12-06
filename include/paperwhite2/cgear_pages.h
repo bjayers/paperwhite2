@@ -83,17 +83,25 @@ enum {
     CGEAR_PAGE_ROW_POCKET_GAME = CGEAR_PAGE_ROW_BALLS,
     // Party's status condition badges (the party list's), in the same row
     CGEAR_PAGE_ROW_PARTY_CONDITIONS = CGEAR_PAGE_ROW_BALLS,
-    // Party's menu (party_menu.png), in the DexNav's marks' row
-    CGEAR_PAGE_ROW_PARTY_MENU = CGEAR_PAGE_ROW_MARKS,
     CGEAR_PAGE_ROW_ICONS = CGEAR_ROW_STATUS_ICONS,
     // Party's slot frame (party_slot.png, up to CGEAR_PANELS_PALETTES_MAX: its colours, then its selected colours, in
     // the next row), in the rows of the status icons, which are OBJs there: sent when Party shows, since the loading
     // screen's status icons are in them until then
     CGEAR_PAGE_ROW_PANELS = CGEAR_PAGE_ROW_ICONS,
+    // Party's menu (party_menu.png: its button's colours, then its pressed button's in the next row), after the slot
+    // frame's two rows
+    CGEAR_PAGE_ROW_PARTY_MENU = CGEAR_PAGE_ROW_PANELS + 2,
     // The game's own colours on Party (the HP bars, a prestige level), the Pokémon icons past the OBJs' on DexNav
     CGEAR_PAGE_ROW_GAME = CGEAR_PAGE_ROW_ICONS + CGEAR_STATUS_ICON_ROWS,
     CGEAR_PAGE_ROW_POKEMON = CGEAR_PAGE_ROW_GAME,
     CGEAR_PAGE_ROW_POKEMON_END = CGEAR_ROW_LOADING,
+    // Party's faded slots' copies of their rows while a Pokémon's menu is open (paperwhite2_cgear_party.c): the frames'
+    // in the DexNav's marks' row, the text's (the art's first) in the one after the game's, the HP bars' (the game's)
+    // and the badges' in the loading screen's, which the next change sends again before the loading screen shows
+    CGEAR_PAGE_ROW_PARTY_FADED_PANELS = CGEAR_PAGE_ROW_MARKS,
+    CGEAR_PAGE_ROW_PARTY_FADED_ART = CGEAR_PAGE_ROW_GAME + 1,
+    CGEAR_PAGE_ROW_PARTY_FADED_GAME = CGEAR_ROW_LOADING,
+    CGEAR_PAGE_ROW_PARTY_FADED_CONDITIONS = CGEAR_ROW_LOADING + 1,
 };
 
 #define CGEAR_PANELS_PALETTES_MAX CGEAR_STATUS_ICON_ROWS
@@ -154,9 +162,10 @@ typedef struct {
     s32 appParam;
 } CGearPageRequest;
 
-// The Party page (paperwhite2_cgear_party.c, overlay 85): a touched Pokémon is selected and its menu opens, the party
-// screen's in the field (SUMMARY, SWITCH, ITEM or MAIL, its field moves, POKéDEX, CANCEL; an item's GIVE and TAKE, or
-// a mail's READ): docs/paperwhite2/plugins.md, C-Gear, "Party's menu"
+// The Party page (paperwhite2_cgear_party.c, overlay 85): a touched Pokémon is selected and its menu opens over the
+// other column, the others faded, the party screen's in the field (SUMMARY, POKéDEX, FIELD MOVES, SWITCH, ITEM or MAIL;
+// the field moves', and an item's GIVE and TAKE or a mail's READ, each with CANCEL): docs/paperwhite2/plugins.md,
+// C-Gear, "Party's menu"
 typedef struct CGearParty CGearParty;
 CGearParty *CGearParty_Create(CGearPageContext *context);
 void CGearParty_Free(CGearParty *party);
@@ -165,6 +174,8 @@ void CGearParty_Free(CGearParty *party);
 BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request);
 // Whether every slot is drawn
 BOOL CGearParty_IsReady(CGearParty *party);
+// In each VBlank while the page shows: the faded rows' colours once, and the icons' colours that the fading changed
+void CGearParty_VBlank(CGearParty *party);
 // Whether a menu is open or a second Pokémon is being chosen: the tabs wait
 BOOL CGearParty_IsBusy(CGearParty *party);
 // What a CGEAR_REQUEST_PARTY's appParam does in the field, as the party screen does it: GIVE opens the bag in the
