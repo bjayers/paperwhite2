@@ -24,6 +24,7 @@
 #include "gfl/key.h"
 #include "gfl/sound.h"
 #include "gfl/touchpanel.h"
+#include "nitro/fx.h"
 #include "nitro/mi.h"
 #include "nitro/os.h"
 #include "nnsys/g2d.h"
@@ -37,7 +38,6 @@
 #include "system/game_data.h"
 #include "system/game_event.h"
 #include "system/game_system.h"
-#include "system/palanm.h"
 #include "system/poke_icon.h"
 #include "system/printsys.h"
 #include "system/shortcut_util.h"
@@ -84,7 +84,9 @@
 // pocket_marks.png as packed (tiles): the wide hexagon 8 by 4 at 0, 0, the short one 5 by 4 at 8, 0, the arrows 1 by 2
 // at 13, 0 and 14, 0; then the tool's: the hexagons 4 pixels right, the wide one 9 by 4 at 15, 0 and the short one 6 by
 // 4 at 24, 0, and the columns where two of those meet in a row (the first's last 4 pixels beside the second's first 4),
-// 1 by 4 from 30, 0: wide then wide, wide then short, short then wide, short then short
+// 1 by 4 from 30, 0: wide then wide, wide then short, short then wide, short then short; those four again with the
+// first's half in the looks' spare indices (MARK_JOIN_SECOND_LIT, for the second hexagon lit), and again with the
+// second's half in them (MARK_JOIN_FIRST_LIT)
 #define MARK_WIDE_X 0
 #define MARK_SHORT_X 8
 #define MARK_ARROW_LEFT_X 13
@@ -94,6 +96,12 @@
 #define MARK_JOIN_X 30
 #define MARK_JOIN_SHORT_FIRST 2
 #define MARK_JOIN_SHORT_SECOND 1
+#define MARK_JOIN_TYPES 4
+enum {
+    MARK_JOIN_DRAWN,
+    MARK_JOIN_SECOND_LIT,
+    MARK_JOIN_FIRST_LIT,
+};
 
 // The pockets' buttons in the art's bar, from the left in the bag's order (BAG_POCKET_ITEMS to BAG_POCKET_FREE_SPACE):
 // Items, Medicine, TMs & HMs, Berries, Key Items, Free Space. Their edges (pixels) are halfway between the art's icons
@@ -109,14 +117,19 @@ static const u8 sPocketButtonEdges[POCKET_BUTTON_COUNT + 1] = { 24, 67, 96, 127,
 // (POCKET_ICON_EDGE_LIT), the
 // bar's own light grey kept, in the icon's cells (sPocketIconCells: the columns of the bar's three rows that hold the
 // icon, from pocket_art.png; tools/paperwhite2/cgear_pages.py checks that only those cells hold the icons' colours
-// there). A highlighted item's hexagon takes the row after that, its colours pulsing towards the theme's highlight
-// (HEX_PULSE_FRAMES updates a cycle, from HEX_PULSE_MIN sixteenths to HEX_PULSE_MAX)
+// there).
+// The lit item's hexagon (one at most: the one pressed, else the highlighted one) takes the row after that
+// (CGearPocket_VBlank), in pocket_marks.png's looks (CGearPocketMarkLooks): pressed by a touch, the tap look from the
+// first frame until it is released, when the item is used; A on the highlighted item, the tap look for
+// ITEM_PRESS_UPDATES before it is used; highlighted, fading from the normal look to the hover look and back as the
+// Party slot's pulse does, a sine of HEX_PULSE_ANGLE_STEP an angle a VBlank (64 VBlanks a cycle) from the normal look
+// (HEX_PULSE_START_ANGLE, where the sine is lowest)
 #define FOCUS_BAR SLOT_MAX
 #define FOCUS_NONE 0xff
-#define HEX_PULSE_FRAMES 32
-#define HEX_PULSE_MIN 8
-#define HEX_PULSE_MAX 14
+#define HEX_PULSE_START_ANGLE 0xc000
+#define HEX_PULSE_ANGLE_STEP 0x400
 #define POCKET_FLASH_UPDATES 6
+#define ITEM_PRESS_UPDATES POCKET_FLASH_UPDATES
 #define POCKET_ICON 5
 #define POCKET_ICON_DETAIL 6
 #define POCKET_ICON_EDGE 9
@@ -250,19 +263,24 @@ struct CGearPocket {
     u8 iconPixels[ICON_FRAME_SIZE];
     u16 iconColours[16];
     TouchRect rects[TOUCH_COUNT + 1];
-    // The X focus: whether the page was focused in its last update, the highlight (FOCUS_BAR, FOCUS_NONE) and the
-    // update it came; a pocket's button flashing before its bag opens (its pocket plus 1) and the updates left; the
-    // highlights' rows (the art's row of the bar's cells, and the bar's highlight's, the hexagons' after it) and
-    // colours
+    // The X focus: whether the page was focused in its last update and the highlight (FOCUS_BAR, FOCUS_NONE); a
+    // pocket's button flashing before its bag opens (its pocket plus 1) and the updates left; the highlights' rows
+    // (the art's row of the bar's cells, and the bar's highlight's, the lit hexagon's after it) and the bar's colours
     u8 focused;
     u8 highlight;
-    u8 highlightFrame;
     u8 flashPocket;
     u8 flashWait;
     u8 barRow;
     u8 highlightRow;
     u16 barColours[16];
-    u16 hexColours[16];
+    // The item pressed by a touch (FOCUS_NONE for none) and the updates left of an A press's tap look; the lit
+    // hexagon's slot (FOCUS_NONE for none), its look and the VBlank it began, and the looks
+    u8 pressed;
+    u8 pressWait;
+    u8 lit;
+    u8 litLook;
+    u32 litStart;
+    CGearPocketMarkLooks looks;
 };
 
 static const u16 sItemNameOrder[ITEM_LAST + 1] = BAG_ITEM_NAME_ORDER_INIT;
@@ -513,6 +531,18 @@ static void CGearPocket_Clear(CGearPocket *pocket) {
     pocket->countsUsed = 0;
     pocket->stepsUsed = 0;
     pocket->slotCount = 0;
+    pocket->lit = FOCUS_NONE;
+    pocket->pressed = FOCUS_NONE;
+}
+
+// Puts the column where two slots' hexagons meet in a row 4 pixels off the grid (at the second's first column), as
+// drawn or for one of them lit (MARK_JOIN_*), in a palette row
+static void CGearPocket_PutJoin(CGearPocket *pocket, const CGearPocketSlot *first, const CGearPocketSlot *second,
+                                u32 version, u32 row) {
+    CGearArt_Put(pocket->marks, CGEAR_BG_LAYER, pocket->marksChar, row, second->x / 8, (second->y - LAYER_SHIFT) / 8,
+                 MARK_JOIN_X + version * MARK_JOIN_TYPES + (first->wide ? 0 : MARK_JOIN_SHORT_FIRST) +
+                     (second->wide ? 0 : MARK_JOIN_SHORT_SECOND),
+                 0, 1, HEX_ROWS);
 }
 
 // Puts a slot's hexagon on the layer: the piece itself in a row on the 8 pixel grid; in a row 4 pixels off it, its copy
@@ -530,53 +560,130 @@ static void CGearPocket_PutHexagon(CGearPocket *pocket, const CGearPocketSlot *s
     CGearArt_Put(pocket->marks, CGEAR_BG_LAYER, pocket->marksChar, CGEAR_PAGE_ROW_MARKS, x, y,
                  slot->wide ? MARK_WIDE_SHIFTED_X : MARK_SHORT_SHIFTED_X, 0, width + 1, HEX_ROWS);
     if (before != NULL && before->y == slot->y) {
-        CGearArt_Put(pocket->marks, CGEAR_BG_LAYER, pocket->marksChar, CGEAR_PAGE_ROW_MARKS, x, y,
-                     MARK_JOIN_X + (before->wide ? 0 : MARK_JOIN_SHORT_FIRST) +
-                         (slot->wide ? 0 : MARK_JOIN_SHORT_SECOND),
-                     0, 1, HEX_ROWS);
+        CGearPocket_PutJoin(pocket, before, slot, MARK_JOIN_DRAWN, CGEAR_PAGE_ROW_MARKS);
     }
+}
+
+// ------------------------------------------------------------------------------------------------ The looks
+
+// A colour part of the way from one to another, each channel to the nearest step below: part of whole (the Party
+// slot's CGearParty_Mix)
+static u16 CGearPocket_Mix(u16 from, u16 to, s32 part, s32 whole) {
+    s32 red = (from & GX_RGB_R_MASK) >> GX_RGB_R_SHIFT;
+    s32 green = (from & GX_RGB_G_MASK) >> GX_RGB_G_SHIFT;
+    s32 blue = (from & GX_RGB_B_MASK) >> GX_RGB_B_SHIFT;
+
+    red += (((to & GX_RGB_R_MASK) >> GX_RGB_R_SHIFT) - red) * part / whole;
+    green += (((to & GX_RGB_G_MASK) >> GX_RGB_G_SHIFT) - green) * part / whole;
+    blue += (((to & GX_RGB_B_MASK) >> GX_RGB_B_SHIFT) - blue) * part / whole;
+    return GX_RGB(red, green, blue);
+}
+
+void CGearPocket_VBlank(CGearPocket *pocket) {
+    const u16 *marks = &((u16 *)HW_DB_BG_PLTT)[CGEAR_PAGE_ROW_MARKS * 16];
+    u16 *lit = &((u16 *)HW_DB_BG_PLTT)[(pocket->highlightRow + 1) * 16];
+    const CGearPocketMarkLooks *looks = &pocket->looks;
+    u32 i;
+
+    if (pocket->lit == FOCUS_NONE) {
+        return;
+    }
+    if (pocket->litLook == CGEAR_POCKET_LOOK_TAP) {
+        for (i = 0; i < 16; i++) {
+            lit[i] = marks[looks->index[CGEAR_POCKET_LOOK_TAP][i]];
+        }
+    } else {
+        s32 pulse =
+            (FX_SinIdx((u16)(HEX_PULSE_START_ANGLE + (OS_GetVBlankCount() - pocket->litStart) * HEX_PULSE_ANGLE_STEP)) +
+             FX32_ONE) /
+            2;
+
+        for (i = 0; i < 16; i++) {
+            lit[i] = CGearPocket_Mix(marks[i], marks[looks->index[CGEAR_POCKET_LOOK_HOVER][i]], pulse, FX32_ONE);
+        }
+    }
+    // The neighbours' halves of the meeting cells as they are
+    for (i = 0; i < 16; i++) {
+        if (looks->spare[i] != 0) {
+            lit[looks->spare[i]] = marks[i];
+        }
+    }
+}
+
+// A slot's hexagon lit (in the lit row) or not: its own cells, and the columns it shares with the slots beside it in
+// a row 4 pixels off the grid in their versions with its half lit
+static void CGearPocket_PutLit(CGearPocket *pocket, u32 index, BOOL lit) {
+    const CGearPocketSlot *slot = &pocket->slots[index];
+    u32 row = lit ? pocket->highlightRow + 1 : CGEAR_PAGE_ROW_MARKS;
+    u32 x = slot->x / 8;
+    u32 width = (slot->wide ? WIDE_WIDTH : SHORT_WIDTH) / 8;
+
+    if (slot->x % 8 != 0) {
+        width++;
+        if (index > 0 && slot[-1].y == slot->y) {
+            CGearPocket_PutJoin(pocket, &slot[-1], slot, lit ? MARK_JOIN_SECOND_LIT : MARK_JOIN_DRAWN, row);
+            x++;
+            width--;
+        }
+        if (index + 1 < pocket->slotCount && slot[1].y == slot->y) {
+            CGearPocket_PutJoin(pocket, slot, &slot[1], lit ? MARK_JOIN_FIRST_LIT : MARK_JOIN_DRAWN, row);
+            width--;
+        }
+    }
+    GFL_BGSysSetScrPaletteNo(CGEAR_BG_LAYER, x, (slot->y - LAYER_SHIFT) / 8, width, HEX_ROWS, row);
+}
+
+// Lights the hexagon that should be: the pressed item's in the tap look, else the highlighted item's, in the tap look
+// while A's press shows, else fading to the hover look and back from now
+static void CGearPocket_ShowLit(CGearPocket *pocket) {
+    u32 slot = FOCUS_NONE;
+    u32 look = CGEAR_POCKET_LOOK_TAP;
+
+    if (pocket->pressed != FOCUS_NONE) {
+        slot = pocket->pressed;
+    } else if (pocket->highlight < FOCUS_BAR) {
+        slot = pocket->highlight;
+        if (pocket->pressWait == 0) {
+            look = CGEAR_POCKET_LOOK_HOVER;
+        }
+    }
+    if (slot == pocket->lit && look == pocket->litLook) {
+        return;
+    }
+    if (slot != pocket->lit) {
+        if (pocket->lit != FOCUS_NONE) {
+            CGearPocket_PutLit(pocket, pocket->lit, FALSE);
+        }
+        if (slot != FOCUS_NONE) {
+            CGearPocket_PutLit(pocket, slot, TRUE);
+        }
+        CGearScreens_Queue(CGEAR_BG_LAYER);
+    }
+    pocket->lit = slot;
+    pocket->litLook = look;
+    pocket->litStart = OS_GetVBlankCount();
 }
 
 // ------------------------------------------------------------------------------------------------ The X focus
 
-// The highlight's cells in row (the highlight's) or their own: a slot's hexagon without the columns it shares with the
-// slots beside it, or a pocket's icon's cells in the bar
-static void CGearPocket_PutHighlight(CGearPocket *pocket, u32 highlighted) {
-    u32 index = pocket->highlight;
-    u32 x, width;
+// A highlighted pocket's icon's cells in the bar in the highlight's row, or their own
+static void CGearPocket_PutBarHighlight(CGearPocket *pocket, BOOL highlighted) {
+    u32 index = pocket->highlight - FOCUS_BAR;
 
-    if (index >= FOCUS_BAR) {
-        if (index != FOCUS_NONE) {
-            index -= FOCUS_BAR;
-            GFL_BGSysSetScrPaletteNo(CGEAR_BG_ART, sPocketIconCells[index][0], POCKET_BAR_Y, sPocketIconCells[index][1],
-                                     POCKET_BAR_HEIGHT, highlighted ? pocket->highlightRow : pocket->barRow);
-            CGearScreens_Queue(CGEAR_BG_ART);
-        }
+    if (pocket->highlight < FOCUS_BAR || pocket->highlight == FOCUS_NONE) {
         return;
     }
-    x = pocket->slots[index].x / 8;
-    width = (pocket->slots[index].wide ? WIDE_WIDTH : SHORT_WIDTH) / 8;
-    if (pocket->slots[index].x % 8 != 0) {
-        if (index > 0 && pocket->slots[index - 1].y == pocket->slots[index].y) {
-            x++;
-        } else {
-            width++;
-        }
-        if (index + 1 < pocket->slotCount && pocket->slots[index + 1].y == pocket->slots[index].y) {
-            width--;
-        }
-    }
-    GFL_BGSysSetScrPaletteNo(CGEAR_BG_LAYER, x, (pocket->slots[index].y - LAYER_SHIFT) / 8, width, HEX_ROWS,
-                             highlighted ? pocket->highlightRow + 1 : CGEAR_PAGE_ROW_MARKS);
-    CGearScreens_Queue(CGEAR_BG_LAYER);
+    GFL_BGSysSetScrPaletteNo(CGEAR_BG_ART, sPocketIconCells[index][0], POCKET_BAR_Y, sPocketIconCells[index][1],
+                             POCKET_BAR_HEIGHT, highlighted ? pocket->highlightRow : pocket->barRow);
+    CGearScreens_Queue(CGEAR_BG_ART);
 }
 
 // Moves the highlight (FOCUS_NONE for none); an item's is kept in the save for the next focus
 static void CGearPocket_SetHighlight(CGearPocket *pocket, u32 highlight) {
-    CGearPocket_PutHighlight(pocket, FALSE);
+    CGearPocket_PutBarHighlight(pocket, FALSE);
     pocket->highlight = highlight;
-    pocket->highlightFrame = 0;
-    CGearPocket_PutHighlight(pocket, TRUE);
+    CGearPocket_PutBarHighlight(pocket, TRUE);
+    CGearPocket_ShowLit(pocket);
     if (highlight < FOCUS_BAR) {
         u32 item = pocket->entries[pocket->slots[highlight].entry].item;
 
@@ -801,7 +908,7 @@ static u32 CGearPocket_FindPage(CGearPocket *pocket, u32 entry) {
 
 // The keys while focused: the D-pad moves the highlight through a row's items, across the rows and down to the
 // pockets' bar (the nearest that way, paperwhite2/cgear_focus.h), past a row's ends to the page before or after (the
-// same row's far end there); A uses the item or opens the pocket as a touch does
+// same row's far end there); A uses the item (after its press shows) or opens the pocket as a touch does
 static BOOL CGearPocket_Keys(CGearPocket *pocket, CGearPageRequest *request) {
     CGearFocusPoint points[SLOT_MAX + POCKET_BUTTON_COUNT];
     u32 highlight = pocket->highlight;
@@ -816,9 +923,10 @@ static BOOL CGearPocket_Keys(CGearPocket *pocket, CGearPageRequest *request) {
             CGearPocket_FlashPocket(pocket, highlight - FOCUS_BAR);
             return FALSE;
         }
-        request->appId = CGEAR_REQUEST_ITEM;
-        request->appParam = pocket->entries[pocket->slots[highlight].entry].item;
-        return TRUE;
+        // The item's hexagon in the tap look, then the item used (CGearPocket_Update)
+        pocket->pressWait = ITEM_PRESS_UPDATES;
+        CGearPocket_ShowLit(pocket);
+        return FALSE;
     }
     if (dir < 0) {
         return FALSE;
@@ -868,10 +976,10 @@ static BOOL CGearPocket_Keys(CGearPocket *pocket, CGearPageRequest *request) {
 }
 
 // Follows the focus: its start highlights the item the save keeps where it is in the Free Space (its page shown), else
-// the first item, or with none the first pocket; its end takes the highlight off; a highlighted item's hexagon pulses
+// the first item, or with none the first pocket; its end takes the highlight off
 static void CGearPocket_UpdateFocus(CGearPocket *pocket) {
     u32 item = pocket->settings->pocketItem[0] | pocket->settings->pocketItem[1] << 8;
-    u32 i, fraction;
+    u32 i;
 
     if (pocket->context->focused != pocket->focused) {
         pocket->focused = pocket->context->focused;
@@ -895,21 +1003,26 @@ static void CGearPocket_UpdateFocus(CGearPocket *pocket) {
             CGearPocket_SetHighlight(pocket, i - pocket->slots[0].entry);
         }
     }
-    if (pocket->highlight < FOCUS_BAR) {
-        i = pocket->highlightFrame++ % HEX_PULSE_FRAMES;
-        if (i > HEX_PULSE_FRAMES / 2) {
-            i = HEX_PULSE_FRAMES - i;
-        }
-        fraction = HEX_PULSE_MIN + i * (HEX_PULSE_MAX - HEX_PULSE_MIN) / (HEX_PULSE_FRAMES / 2);
-        BlendColors(pocket->marks->colours, pocket->hexColours, 16, fraction, pocket->context->theme[0]);
-        DC_FlushRange(pocket->hexColours, sizeof(pocket->hexColours));
-        GXS_LoadBGPltt(pocket->hexColours, (pocket->highlightRow + 1) * CGEAR_PALETTE_SIZE, CGEAR_PALETTE_SIZE);
-    }
 }
 
+// A touch: an arrow pages, a pocket's button flashes and opens its bag; an item's hexagon shows the tap look while it
+// is pressed (highlighted too while focused) and the item is used when it is released
 static BOOL CGearPocket_Touch(CGearPocket *pocket, CGearPageRequest *request) {
-    int touched = CGearPocket_GetTouched(pocket);
+    int touched;
 
+    if (pocket->pressed != FOCUS_NONE) {
+        u32 slot = pocket->pressed;
+
+        if (GFL_HIDIsTouchHeld()) {
+            return FALSE;
+        }
+        pocket->pressed = FOCUS_NONE;
+        CGearPocket_ShowLit(pocket);
+        request->appId = CGEAR_REQUEST_ITEM;
+        request->appParam = pocket->entries[pocket->slots[slot].entry].item;
+        return TRUE;
+    }
+    touched = CGearPocket_GetTouched(pocket);
     if (touched == TOUCH_RECT_NONE) {
         return FALSE;
     }
@@ -925,9 +1038,13 @@ static BOOL CGearPocket_Touch(CGearPocket *pocket, CGearPageRequest *request) {
         CGearPocket_FlashPocket(pocket, touched - TOUCH_POCKET);
         return FALSE;
     }
-    request->appId = CGEAR_REQUEST_ITEM;
-    request->appParam = pocket->entries[pocket->slots[touched - TOUCH_SLOT].entry].item;
-    return TRUE;
+    pocket->pressed = touched - TOUCH_SLOT;
+    if (pocket->focused) {
+        CGearPocket_SetHighlight(pocket, pocket->pressed);
+    } else {
+        CGearPocket_ShowLit(pocket);
+    }
+    return FALSE;
 }
 
 // ------------------------------------------------------------------------------------------------ Using an item
@@ -1057,12 +1174,15 @@ CGearPocket *CGearPocket_Create(CGearPageContext *context, CGearSettings *settin
         GFL_HeapAllocate(context->heapId, sizeof(CGearPocket), TRUE, "paperwhite2_cgear_pocket.c", __LINE__);
     ArcTool *arc = GFL_ArcSysCreateFileHandle(ARCID_POKEICON, context->heapId);
     CGearArtPiece *gameColours;
+    CGearPocketMarkLooks *looks;
     ClActorSetup setup;
     u32 i;
 
     pocket->context = context;
     pocket->settings = settings;
     pocket->highlight = FOCUS_NONE;
+    pocket->lit = FOCUS_NONE;
+    pocket->pressed = FOCUS_NONE;
     pocket->bag = GameData_GetBag(context->gameData);
     pocket->encount = SaveControl_GetEncountSave(GameData_GetSaveControl(context->gameData));
 
@@ -1072,8 +1192,18 @@ CGearPocket *CGearPocket_Create(CGearPageContext *context, CGearSettings *settin
     CGearArt_LoadTiles(pocket->marks, CGEAR_BG_LAYER, pocket->marksChar);
     GFL_BGSysMoveBGReq(CGEAR_BG_LAYER, BG_MOVE_SET_X, 0);
     GFL_BGSysMoveBGReq(CGEAR_BG_LAYER, BG_MOVE_SET_Y, -LAYER_SHIFT);
-    // Its colours from the piece, in main RAM: a DMA can't read the stack (DTCM)
+    // Its colours from the piece, in main RAM: a DMA can't read the stack (DTCM); the indices the tool split off the
+    // hexagons' (CGearPocketMarkLooks' alias) as theirs, with the theme's
+    looks =
+        (CGearPocketMarkLooks *)CGearArt_Read(context->arc, CGEAR_ART_POCKET_MARK_LOOKS, HEAPID_TAIL(context->heapId));
+    pocket->looks = *looks;
+    GFL_HeapFree(looks);
     CGearTheme_Apply(pocket->marks->colours, pocket->marks->paletteCount, context->theme);
+    for (i = 0; i < 16; i++) {
+        if (pocket->looks.alias[i] != 0) {
+            pocket->marks->colours[i] = pocket->marks->colours[pocket->looks.alias[i]];
+        }
+    }
     GFL_BGSysUploadStdPalette(CGEAR_BG_LAYER, pocket->marks->colours, CGEAR_PALETTE_SIZE,
                               CGEAR_PAGE_ROW_MARKS * CGEAR_PALETTE_SIZE);
     gameColours = CGearArt_Read(context->arc, CGEAR_ART_GAME_COLOURS, HEAPID_TAIL(context->heapId));
@@ -1081,7 +1211,7 @@ CGearPocket *CGearPocket_Create(CGearPageContext *context, CGearSettings *settin
                               CGEAR_PAGE_ROW_POCKET_GAME * CGEAR_PALETTE_SIZE);
     GFL_HeapFree(gameColours);
     // The focus's rows after the art's: the bar's cells' palette with its icons in white and light grey (the bar's grey
-    // kept), then the hexagons' pulse (CGearPocket_UpdateFocus)
+    // kept), then the lit hexagon's (CGearPocket_VBlank)
     pocket->barRow = CGEAR_ROW_ART + (CGearArt_GetMap(context->art)[POCKET_BAR_Y * 32 + sPocketIconCells[0][0]] >>
                                       CGEAR_ART_CELL_PALETTE_SHIFT);
     MI_CpuCopy16(&context->art->colours[(pocket->barRow - CGEAR_ROW_ART) * 16], pocket->barColours, CGEAR_PALETTE_SIZE);
@@ -1182,6 +1312,16 @@ BOOL CGearPocket_Update(CGearPocket *pocket, BOOL active, CGearPageRequest *requ
         request->appParam = BAG_POCKET_ITEMS + pocket->flashPocket - 1;
         return TRUE;
     }
+    // A's press on the highlighted item, then the item
+    if (pocket->pressWait != 0) {
+        if (--pocket->pressWait != 0) {
+            return FALSE;
+        }
+        CGearPocket_ShowLit(pocket);
+        request->appId = CGEAR_REQUEST_ITEM;
+        request->appParam = pocket->entries[pocket->slots[pocket->highlight].entry].item;
+        return TRUE;
+    }
 
     if (pocket->textPending) {
         CGearPocket_DrawTexts(pocket, TRUE);
@@ -1213,9 +1353,14 @@ BOOL CGearPocket_Update(CGearPocket *pocket, BOOL active, CGearPageRequest *requ
     }
     CGearPocket_UpdateFocus(pocket);
     if (!active) {
+        // A press the page can't follow is dropped
+        if (pocket->pressed != FOCUS_NONE) {
+            pocket->pressed = FOCUS_NONE;
+            CGearPocket_ShowLit(pocket);
+        }
         return FALSE;
     }
-    if (pocket->focused && CGearPocket_Keys(pocket, request)) {
+    if (pocket->focused && pocket->pressed == FOCUS_NONE && CGearPocket_Keys(pocket, request)) {
         return TRUE;
     }
     return CGearPocket_Touch(pocket, request);

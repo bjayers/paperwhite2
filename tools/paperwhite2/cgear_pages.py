@@ -29,9 +29,11 @@ map_land.png mixed over map_bg.png) and its routes' cells (cgear_routes.py's rou
 of map_art.png, which light up once visited), then the Party page's menu (FINAL_PIECES: party_menu.png) and last
 the Party slot's selected looks (party_slot_looks_blob(): party_slot.png is four frames, the slot and its three
 selected looks, the same shape recoloured; the slot's frame packs, and each look as the index each of its colours
-takes, so that the theme's slots follow the bezel in every look).
+takes, so that the theme's slots follow the bezel in every look), and Pocket's hexagons' looks the same way
+(pocket_mark_looks_blob(): pocket_marks.png's rows after the first are the X focus's hover look and the tap look).
 
-The member: "CGPG", the version (17: the Party slot's looks last, party_slot.png's selected palette gone;
+The member: "CGPG", the version (18: Pocket's hexagons' looks last, pocket_marks.png 96 high, the meeting cells in
+three versions; 17: the Party slot's looks last, party_slot.png's selected palette gone;
 16: the Party page's menu 64 by 32 with no panel, its pressed button's palette second; 15: the Party page's menu last, party_slot.png's selected palette; 12:the Map page's routes after its bottom layer; 11: the Map page's vignette in the land's place, its bottom layer the land mixed over
 the background, the round buttons' frames and palettes in the marks; 10: the Map page's background after its places;
 9: the Map page's land, sprites and
@@ -59,7 +61,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 17
+VERSION = 18
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -116,11 +118,14 @@ LATE_PIECES = [
      "background (map_bg.png) show where it is transparent. The routes' lines in index 12 of the first palette and "
      "nothing else there (the same colour as the circles' 6 if they should look alike): a visited route's line shows "
      "in the theme's highlight (cgear_routes.py). At most 3 palettes: the highlight's copy takes the row after them."),
-    ("pocket_marks.png", 120, 32, 88, 1, "Pocket marks",
+    ("pocket_marks.png", 120, 96, 88, 1, "Pocket marks",
      "The Pocket page's pieces: the wide hexagon of an item with a count (64 by 32 at 0, 0) and the short one of a key "
      "item, TM or HM (40 by 32 at 64, 0), placed edge to edge (draw the spacing inside them) and blended over the "
-     "grid; the arrows (8 by 16 at 104, 0 and 112, 0), solid. The tool adds the hexagons' copies 4 pixels right "
-     "(for rows centred between the 8 pixel grid's columns), which count in the tiles."),
+     "grid; the arrows (8 by 16 at 104, 0 and 112, 0), solid. Below them the two hexagons' looks, each the same shape "
+     "recoloured (every index of the hexagons one index in each look): the X focus's hover look (y 32-63), which the "
+     "highlighted item's hexagon fades to and back, and the tap look (y 64-95), shown while an item is pressed; x "
+     "104-119 of those rows clear. The tool adds the hexagons' copies 4 pixels right (for rows centred between the 8 "
+     "pixel grid's columns), which count in the tiles."),
     ("map_vignette.png", 256, 192, 140, 4, "Map vignette",
      "The Map page's vignette (Home's rings and dark corners, cgear_templates.py map-vignette), under map_art.png and "
      "blended over the bottom layer (the land over the background) at 8/16 each, so it darkens the corners and shows "
@@ -313,10 +318,22 @@ FLY_ZONES = {"ZONE_JOIN_AVENUE": "ZONE_ROUTE_4"}
 # such copies meet in a row, the first one's last 4 columns beside the second one's first 4: wide then wide, wide then
 # short, short then wide, short then short. The page (src/paperwhite2/ov084/paperwhite2_cgear_pocket.c, MARK_*_X) puts
 # a row's copies in order and the meeting cells over the shared columns
+#
+# Each meeting cell is packed three times (POCKET_JOIN_VERSIONS): as drawn, with the first hexagon's half in spare
+# indices (for the second one lit), and with the second's half in them (for the first one lit). A lit hexagon's cells
+# take a palette row of their own with its look's colours, and its spare indices the normal colours of the indices
+# they stand for (CGearPocketMarkLooks' spare), so a meeting cell shows the lit hexagon's half lit and its neighbour's
+# half as it is. A pixel whose index a look colours differently from that index's other pixels gets an index of its
+# own (an alias, whose normal colour the game copies from the index drawn)
 POCKET_MARKS = "pocket_marks.png"
 POCKET_HEXAGONS = ((0, 64), (64, 40))
 POCKET_SHIFT = 4
-POCKET_MARKS_WIDTH = 120 + (64 + 8) + (40 + 8) + 4 * 8
+POCKET_JOIN_VERSIONS = 3
+POCKET_MARKS_WIDTH = 120 + (64 + 8) + (40 + 8) + 4 * 8 * POCKET_JOIN_VERSIONS
+# pocket_marks.png's rows: the pieces, then the hexagons' looks (CGEAR_POCKET_LOOK_* in include/paperwhite2/cgear_bars.h)
+POCKET_MARKS_HEIGHT = 32
+POCKET_HEXAGONS_WIDTH = 104
+POCKET_MARK_LOOK_NAMES = ("the hover look", "the tap look")
 
 
 # Pocket's bar of the pockets (pocket_art.png): its cell rows, each icon's cell columns (sPocketIconCells in
@@ -342,27 +359,120 @@ def pocket_bar_check(pixels, name, width=256):
                                "5-7, 9-10, 13-14, 17-18, 21-22 and 24-25 of the bar's rows 18-20)")
 
 
-def pocket_marks_packed(pixels, width=120, height=32):
-    """Pocket's marks' pixels with the shifted hexagons and their meeting cells added at the right (POCKET_MARKS)."""
+def pocket_marks_packed(pixels, colors, width=120, name=POCKET_MARKS):
+    """Pocket's marks' pixels and colours as packed: the pieces' row (its hexagons' indices split where a look gives
+    one two colours, pocket_mark_looks()) with the shifted hexagons and their meeting cells (each in its
+    POCKET_JOIN_VERSIONS) added at the right (POCKET_MARKS); an ArtError where the looks' rows break a rule."""
+    looks = pocket_mark_looks(pixels, width, name)
+    spare = looks["spare"]
+    colors = list(colors) + [(0, 0, 0)] * 16
+    for index, alias in enumerate(looks["alias"]):
+        if alias:
+            colors[index] = colors[alias]
     rows = []
-    for y in range(height):
-        row = list(pixels[y * width:(y + 1) * width])
+    for y in range(POCKET_MARKS_HEIGHT):
+        row = list(looks["normal"][y * width:(y + 1) * width])
         for left, size in POCKET_HEXAGONS:
             row += [0] * POCKET_SHIFT + row[left:left + size] + [0] * (8 - POCKET_SHIFT)
+        joins = []
         for first_left, first_size in POCKET_HEXAGONS:
             for second_left, _ in POCKET_HEXAGONS:
-                row += (row[first_left + first_size - (8 - POCKET_SHIFT):first_left + first_size] +
-                        row[second_left:second_left + POCKET_SHIFT])
+                joins.append((row[first_left + first_size - (8 - POCKET_SHIFT):first_left + first_size],
+                              row[second_left:second_left + POCKET_SHIFT]))
+        for first, second in joins:
+            row += first + second
+        for first, second in joins:
+            row += [spare[v] for v in first] + second
+        for first, second in joins:
+            row += first + [spare[v] for v in second]
         rows += row
-    return rows
+    return rows, colors
+
+
+def pocket_mark_looks(pixels, width=120, name=POCKET_MARKS):
+    """pocket_marks.png's looks (its rows after the first, CGearPocketMarkLooks), or an ArtError where a look isn't the
+    hexagons' shape, draws beside them or the spare indices run out. A dict: "looks", for each look the index of its
+    colour at each of the hexagons' indices (16 a look); "alias", the indices the tool gives the hexagons' pixels whose
+    index a look shows in another colour than at its other pixels (each the index whose normal colour it shows, 0 for
+    none); "spare", the index that stands for each of the hexagons' indices in a meeting cell's other half (0 for
+    none); "normal", the first row's pixels with those indices. Spare and split indices are ones the sheet doesn't use,
+    no theme slot."""
+    size = width * POCKET_MARKS_HEIGHT
+    normal = list(pixels[:size])
+    frames = []
+    for look, title in enumerate(POCKET_MARK_LOOK_NAMES, 1):
+        frame = pixels[look * size:(look + 1) * size]
+        top = look * POCKET_MARKS_HEIGHT
+        for i, (a, b) in enumerate(zip(normal, frame)):
+            x, y = i % width, top + i // width
+            if b >= 16:
+                raise ArtError(f"{name}: {title} (y {top}-{top + POCKET_MARKS_HEIGHT - 1}) uses index {b} at ({x}, "
+                               f"{y}); the marks have one palette (indices 0-15)")
+            if x >= POCKET_HEXAGONS_WIDTH:
+                if b != 0:
+                    raise ArtError(f"{name}: {title} draws at ({x}, {y}); x {POCKET_HEXAGONS_WIDTH}-{width - 1} of "
+                                   "the looks' rows must be clear (the arrows have no looks)")
+            elif (a == 0) != (b == 0):
+                raise ArtError(f"{name}: {title} (y {top}-{top + POCKET_MARKS_HEIGHT - 1}) isn't the hexagons' shape: "
+                               f"({x}, {y}) is {'clear' if b == 0 else 'drawn'} there and "
+                               f"{'clear' if a == 0 else 'drawn'} in the first row (y {i // width}); each look must "
+                               "be the hexagons recoloured")
+        frames.append(frame)
+    free = [v for v in range(1, 16) if v not in set(pixels) and v not in THEME_SLOTS]
+
+    def take(why):
+        if not free:
+            raise ArtError(f"{name}: no unused index left for {why}; the game needs one (of 1-12, unused in the "
+                           "sheet) for each of the hexagons' colours in the cells where two hexagons meet, and for "
+                           "each pixel whose index a look shows in another colour than elsewhere: use fewer colours")
+        return free.pop(0)
+
+    # Each of the hexagons' indices as its pixels most often look; the others' pixels get an index of their own
+    kinds = {}
+    for i, a in enumerate(normal):
+        if a and i % width < POCKET_HEXAGONS_WIDTH:
+            kind = (a,) + tuple(frame[i] for frame in frames)
+            kinds.setdefault(a, {}).setdefault(kind, []).append(i)
+    looks = [list(range(16)) for _ in frames]
+    alias = [0] * 16
+    for a, found in sorted(kinds.items()):
+        ordered = sorted(found.items(), key=lambda item: -len(item[1]))
+        for n, (kind, places) in enumerate(ordered):
+            index = a
+            if n:
+                x, y = places[0] % width, places[0] // width
+                index = take(f"index {a} at ({x}, {y}), which a look colours differently from its other pixels")
+                alias[index] = a
+                for i in places:
+                    normal[i] = index
+            for look, value in enumerate(kind[1:]):
+                looks[look][index] = value
+    # The indices in the meeting cells' halves: each hexagon's first and last POCKET_SHIFT columns
+    columns = {left + x for left, size in POCKET_HEXAGONS for x in [*range(POCKET_SHIFT),
+                                                                     *range(size - POCKET_SHIFT, size)]}
+    spare = [0] * 16
+    for v in sorted({normal[y * width + x] for y in range(POCKET_MARKS_HEIGHT) for x in columns} - {0}):
+        spare[v] = take(f"the meeting cells' index {v}")
+    return {"looks": looks, "alias": alias, "spare": spare, "normal": normal}
+
+
+def pocket_mark_looks_blob(path=None):
+    """Pocket's hexagons' looks (CGearPocketMarkLooks): 16 indices a look, then the 16 spare indices and the 16
+    aliases, after the Party slot's looks."""
+    path = Path(path or ART / POCKET_MARKS)
+    width, _, pixels, _ = read_indexed_png(path)
+    looks = pocket_mark_looks(pixels, width, path.name)
+    return bytes(v for look in looks["looks"] for v in look) + bytes(looks["spare"]) + bytes(looks["alias"])
 
 
 def packed(piece):
-    """The piece as packed: Pocket's marks wider (pocket_marks_packed()), Party's slot its first frame, the others as
-    drawn."""
+    """The piece as packed: Pocket's marks wider and their first row (pocket_marks_packed()), Party's slot its first
+    frame, the others as drawn."""
     if piece[0] == PARTY_SLOT:
         return (piece[0], piece[1], PARTY_SLOT_HEIGHT) + piece[3:]
-    return (piece[0], POCKET_MARKS_WIDTH) + piece[2:] if piece[0] == POCKET_MARKS else piece
+    if piece[0] == POCKET_MARKS:
+        return (piece[0], POCKET_MARKS_WIDTH, POCKET_MARKS_HEIGHT) + piece[3:]
+    return piece
 
 
 def party_slot_looks(pixels, width=104, name=PARTY_SLOT):
@@ -440,7 +550,7 @@ def analyse(piece, path=None, art_path=None):
     if (png_width, png_height) != (width, height):
         raise ArtError(f"{path.name}: must be {width} by {height}, not {png_width} by {png_height}")
     if name == POCKET_MARKS:
-        pixels = pocket_marks_packed(pixels, width, height)
+        pixels, colors = pocket_marks_packed(pixels, colors, width, path.name)
     if name == POCKET_ART:
         pocket_bar_check(pixels, path.name, width)
     if name == MAP_VIGNETTE:
@@ -801,8 +911,9 @@ def member():
         raise ArtError(str(error)) from None
     # The Party page's menu, after the routes
     pieces += [pack_piece(piece)[0] for piece in FINAL_PIECES]
-    # The Party slot's selected looks, after the menu
+    # The Party slot's selected looks, after the menu, then Pocket's hexagons' looks
     pieces.append(party_slot_looks_blob())
+    pieces.append(pocket_mark_looks_blob())
     offset = 8 + 4 * len(pieces)
     offsets = []
     for data in pieces:

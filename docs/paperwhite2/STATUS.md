@@ -2,6 +2,21 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-07: C-Gear Pocket's hover and tap looks (ROM session helper)
+
+- **The user's `pocket_marks.png`** (two more rows: the hexagons' hover look and tap look) installed, cut to 120 by 96;
+  the arrows unchanged. Packed like Party's slot looks: the normal tiles plus an index map a look, the lit hexagon's
+  row written each VBlank (plugins.md, C-Gear, "Pocket's looks").
+- **Tap:** a touched item's hexagon is white from the first frame and while held; the item is used on release.
+  **Focus:** the highlighted item's hexagon fades normal → hover → normal, 64 frames a cycle (Party's pulse); A
+  shows the tap look for 6 updates, then uses the item. Off-grid rows' meeting cells light with the hexagon, its
+  neighbours untouched.
+- **The art:** the wide hexagon's top-right pixel (55, 1) is 13 where the other corners are 2; both looks colour it as
+  the 2s, so the build gives it its own index (exact, no refusal). Drawing it as 2 would free that index.
+- **Room:** overlay 84 0x3b80 → 0x3e60 (under 85's end); the arena unchanged at 0x2e60.
+- Proof (py-desmume, booted fresh, a copy of the save): `pocket7_*.png`. **To test in RetroArch:** tap and hold an item
+  on the C-Gear's Pocket page (white while held, used on release); X and move over the items (the fade, the off-grid
+  rows' tips); A on an item. Readability: a white item icon or the white count text on the white tap look.
 ## 2026-12-07: Party, round 6: rapid lead swaps, the level and HP 2 px left (ROM session helper)
 
 - **Follower on rapid lead swaps** (following-pokemon.md, "Rapid lead swaps"): a swap during the follower's recall or

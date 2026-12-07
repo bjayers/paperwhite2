@@ -2016,8 +2016,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     - **Pocket:** focusing highlights the item last highlighted, kept in the save (`CGearSettings`' `pocketItem`) and
       shown on its page, else the first, or with none the Items pocket; the D-pad through a row (past its ends to the
       page before or after), across rows to the nearest, down from the last row to the nearest pocket, along the bar,
-      up back; A uses the item or opens the pocket. An item's hexagon pulses towards the theme's highlight (its own BG
-      row after the bar's highlight); a pocket's icon shows in a copy of the bar's palette with its dark grey and its
+      up back; A uses the item or opens the pocket. An item's hexagon fades to `pocket_marks.png`'s hover look and
+      back (its own BG row after the bar's highlight; since 2026-12-07, "Pocket's looks" below, before it pulsed
+      towards the theme's highlight); a pocket's icon shows in a copy of the bar's palette with its dark grey and its
       bands the art's white (1), the medium grey round it (and the Free Space icon's lines) the art's light grey (7),
       and the bar's grey kept (pass 2b; white since 2026-12-07), in its own cells (`sPocketIconCells`; `cgear_pages.py`
       checks the art: pocket_art.png at most 2 palettes, each icon only in its cells, which hold only icon and bar
@@ -2035,6 +2036,42 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       through a save and a reload; START from DexNav to Home; DexNav's paging (no area of the save has more than 18
       Pokémon in a method, so the shown list was made 25 long in RAM): right past the row's end to the next page's
       first, left back to the last page's row end, and on. Screenshots `focus2_*.png`.
+  - **Pocket's looks (2026-12-07; design/cgear.md, "Pocket's looks"; the user's `pocket_marks.png` of the day):**
+    the sheet is 120 by 96: the pieces (normal look), then the two hexagons' **hover look** (y 32-63, dark blue fill in
+    the theme's colours) and **tap look** (y 64-95, white), each the same shape recoloured. The build packs only the
+    normal tiles and each look as an index map (`CGearPocketMarkLooks`, `CGEAR_ART_POCKET_MARK_LOOKS`, the member's
+    last piece, version 18), as Party's slot looks; the lit hexagon (one at most: pressed, else highlighted) takes the
+    row after the bar's highlight, whose colours `CGearPocket_VBlank` writes each VBlank from the marks' row (so the
+    theme's slots follow the bezel): the tap look, or the normal look mixed towards the hover look by Party's sine
+    (`HEX_PULSE_ANGLE_STEP` 0x400, 64 VBlanks a cycle, from the normal look). **A touch** on an item lights it in the
+    tap look from the first frame the game sees the touch and holds it while pressed (focused, the highlight moves to
+    it); **on release** the item is used, as the touch did before on its press; a press the page stops following (not
+    active) is dropped. **A** on a highlighted item shows the tap look for 6 updates (`ITEM_PRESS_UPDATES`, as the
+    pockets' flash), then uses it. **The meeting cells** of a row 4 pixels off the grid hold two hexagons' halves: the
+    build packs them three times (as drawn, the first's half in spare indices, the second's half in them;
+    `MARK_JOIN_SECOND_LIT`, `MARK_JOIN_FIRST_LIT`), the lit hexagon's own meeting cells take the version with the
+    neighbour's half in the spare indices, and the lit row gives those the normal colours (`spare`), so the lit
+    hexagon changes whole, tips too (before, its shared columns stayed unlit) and its neighbours not at all. A pixel
+    whose index a look colours differently from that index's other pixels gets an index of its own (`alias`, its
+    normal colour copied from the index drawn at runtime): the user's wide hexagon's top-right pixel (55, 1) is 13
+    where its other corners are 2 and both looks colour it as the 2s, so it is index 7; 2, 13 and 15 have the spare
+    indices 8-10. The sheet's extra columns (x 120-159, the old bag button) were cut by the import; the arrows are
+    unchanged, and the normal row's only change is the short hexagon's right edge (3 stray pixel pairs at y 17, 19,
+    21 fixed in the user's art). Tiles 13 of 88 (14 before). `cgear_import.py` takes 120 or 160 by 96;
+    `cgear_templates.py` writes `pocket_marks_layout.png` (and a placeholder with looks).
+    - **Cost:** overlay 84 0x3b80 → 0x3e60 (ends 0x02226740, under overlay 85's 0x02226d60 and 79's 0x02226a40); the
+      arena 0x2e60 unchanged; the page's heap 64 bytes more (the looks) and the marks' piece about 1 KB more while
+      the page shows.
+    - **Proof (py-desmume, booted fresh, a copy of the save, 25 items put in the Free Space in RAM: three pages, rows
+      on and 4 pixels off the grid, every kind of meeting):** the BG1 cells in the lit row and the lit row's colours
+      read every frame: a touch on a wide item between a wide and a short one in an off-grid row and on a short one,
+      the tap look in the first frame after the touch, only that item's cells (32 and 20, the meeting cells included),
+      held until release, off when the item is used; focused, the highlight's hexagon normal → hover → normal every
+      64 frames, the hover look exact at its peak; 16 D-pad moves and 9 more through the pages (wide and short, on and
+      off the grid, the bar, the page before and after): in every frame the lit cells were exactly one item's or none,
+      never the tap look, and the spare indices always the normal colours; A on an item, the tap look for 10 frames
+      (6 updates) then its use; a touch while focused moves the highlight to the touched item (the Bicycle: rides,
+      the page back normal as the event ends the focus). Screenshots `pocket7_*.png`.
   - **The X focus, pass 2b (2026-12-06; design/cgear.md, "The X focus, pass 2b"):** three fixes. **Pocket:** a
     highlighted or tapped pocket's icon changes only the icon's colours (then 5 → the theme's darkest 15, 9 → its
     brightest 13, 6 → its middle 14; since 2026-12-07 5 and 6 → the art's white 1, 9 → its light grey 7, the user's

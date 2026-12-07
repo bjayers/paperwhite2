@@ -76,7 +76,7 @@ test("every target is listed with its files, and the names the user's files have
   assert.equal(guess("untitled.png", [256, 256]), "grid");
   assert.equal(guess("untitled.png", [256, 192]), null);
   assert.equal(nameKey("C:/x/Pocket Marks.PNG"), "pocket-marks");
-  assert.ok(sizeFits(list.find((t) => t.name === "pocket_marks")!, [160, 32]));
+  assert.ok(sizeFits(list.find((t) => t.name === "pocket_marks")!, [160, 96]));
 });
 
 test("Party's working file: the slot's hexagon is cut out into party_slot.png and cleared from the art", () => {
@@ -129,12 +129,12 @@ test("Party's working file with the selected looks: the four hexagons become par
 test("a 160-wide pocket_marks.png is cut to the game's 120, saying what it left out", () => {
   const dir = scratch();
   const png = join(dir, "pocket_marks.png");
-  fixture(png, 160, 32, "3 if x >= 150 or (x < 8 and y < 8) else 0");
+  fixture(png, 160, 96, "3 if x >= 150 or (x < 8 and y % 32 < 8) else 0");
   const report = check("pocket_marks", png, join(dir, "out"));
   assert.ok(report.ok, report.errors.join("; "));
-  assert.match(report.steps[0], /left 120 by 32 .*; x 120-159 had 320 opaque pixels, left out/);
+  assert.match(report.steps[0], /left 120 by 96 .*; x 120-159 had 960 opaque pixels, left out/);
   const out = inspect(report.files[0].file);
-  assert.deepEqual([out.w, out.h, out.outside], [120, 32, [0, 3]]);
+  assert.deepEqual([out.w, out.h, out.outside], [120, 96, [0, 3]]);
 });
 
 test("the build's checks: a tile mixing palettes, a budget passed, a wrong size, opaque pixels over the status bar", () => {

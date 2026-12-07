@@ -153,6 +153,8 @@ enum {
     CGEAR_ART_PARTY_MENU,
     // The Party slot's selected looks (CGearPartySlotLooks)
     CGEAR_ART_PARTY_SLOT_LOOKS,
+    // Pocket's hexagons' looks (CGearPocketMarkLooks)
+    CGEAR_ART_POCKET_MARK_LOOKS,
     CGEAR_ART_COUNT,
 };
 
@@ -169,6 +171,24 @@ enum {
 typedef struct {
     u8 index[CGEAR_PARTY_LOOK_COUNT][16];
 } CGearPartySlotLooks;
+
+// Pocket's hexagons' looks (pocket_marks.png's rows after the pieces: the X focus's hover look and the tap look), each
+// the hexagons recoloured as the Party slot's are: for each index of the marks' palette, the index whose colour the
+// look shows there. A lit hexagon's cells take a palette row of their own; the cells where it meets its neighbour show
+// the neighbour's half in spare indices (spare: the one for each index, 0 for none), which that row gives the normal
+// colours. The tool gives a pixel of an index that a look colours differently elsewhere an index of its own (alias:
+// the index whose normal colour it shows, 0 for none)
+enum {
+    CGEAR_POCKET_LOOK_HOVER,
+    CGEAR_POCKET_LOOK_TAP,
+    CGEAR_POCKET_LOOK_COUNT,
+};
+
+typedef struct {
+    u8 index[CGEAR_POCKET_LOOK_COUNT][16];
+    u8 spare[16];
+    u8 alias[16];
+} CGearPocketMarkLooks;
 
 // A piece: its size in tiles, its tile count with the blank tile 0, its palettes (16 colours each), then its map, a
 // cell's tile with the screen's flip bits and its palette (0 where the piece is clear); its tiles follow, from the

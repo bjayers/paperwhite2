@@ -276,12 +276,31 @@ def band(mask, top, height, color_of):
 
 # The default skin's theme colors (the bezel's 1, 2 and 8: 04.pal's row 0), which the placeholders' slots 13-15 show
 THEME = [(32, 115, 180), (16, 98, 164), (8, 74, 148)]
+# pocket_marks.png's layout (templates/pocket_marks_layout.png): the pieces in the first 32 rows, the hexagons' two
+# looks under them (cgear_pages.py's POCKET_MARK_LOOK_NAMES)
+POCKET_MARKS_WIDTH, POCKET_MARKS_HEIGHT = 120, 96
+POCKET_MARKS_REGIONS = [
+    (1, OBJ, 0, 0, 64, 32, "the wide hexagon (an item with a count), blended over the grid"),
+    (2, OBJ, 64, 0, 40, 32, "the short hexagon (a key item, TM or HM)"),
+    (3, OBJ, 104, 0, 8, 16, "the left arrow, solid"),
+    (4, OBJ, 112, 0, 8, 16, "the right arrow"),
+    (5, OBJ, 0, 32, 64, 32, "the wide hexagon's hover look (the X focus's highlight fades to it and back): the same "
+     "shape recoloured, each index of the first row one index here"),
+    (6, OBJ, 64, 32, 40, 32, "the short hexagon's hover look"),
+    (7, OBJ, 0, 64, 64, 32, "the wide hexagon's tap look (while an item is pressed, and A's press), the same shape "
+     "recoloured"),
+    (8, OBJ, 64, 64, 40, 32, "the short hexagon's tap look"),
+]
+# The placeholder's looks: each of its indices (outline 3, fill 4) as the hover and the tap look show it
+POCKET_MARK_LOOKS = ({3: 13, 4: 15}, {3: 1, 4: 6})
+
+
 def pocket_marks():
     """Pocket's pieces after the mockup: the wide (64 by 32) and short (40 by 32) hexagons, dark with a teal outline,
     2 pixels clear at their sides and 1 at the top and bottom (the spacing between them, which the page doesn't add),
-    and the arrows (8 by 16)."""
-    width = 120
-    pixels = bytearray(width * 32)
+    and the arrows (8 by 16); under them the hexagons' hover look (theme-coloured) and tap look (white)."""
+    width = POCKET_MARKS_WIDTH
+    pixels = bytearray(width * POCKET_MARKS_HEIGHT)
 
     def put(x, y, index):
         pixels[y * width + x] = index
@@ -298,7 +317,12 @@ def pocket_marks():
         for x in range(across):
             put(104 + 6 - x, y, 1)
             put(112 + 1 + x, y, 1)
-    colors = [(0, 0, 0), (248, 248, 248), (16, 16, 24), (80, 168, 184), (28, 32, 40)] + [(0, 0, 0)] * 8 + THEME
+    for look, recolour in enumerate(POCKET_MARK_LOOKS, 1):
+        for y in range(32):
+            for x in range(104):
+                pixels[(look * 32 + y) * width + x] = recolour.get(pixels[y * width + x], 0)
+    colors = ([(0, 0, 0), (248, 248, 248), (16, 16, 24), (80, 168, 184), (28, 32, 40), (0, 0, 0), (206, 206, 206)] +
+              [(0, 0, 0)] * 6 + THEME)
     return pixels, colors
 
 
@@ -466,7 +490,7 @@ def placeholders():
     """The placeholder art: the grid and the game's colors, and the marks where they are missing. The pages' art,
     Party's slot, the loading screen and the marks are the user's (2026-12-01) and stay."""
     if not (ART / "pocket_marks.png").exists():
-        save("pocket_marks.png", 120, 32, *pocket_marks())
+        save("pocket_marks.png", POCKET_MARKS_WIDTH, POCKET_MARKS_HEIGHT, *pocket_marks())
     if not (ART / "map_marks.png").exists():
         save("map_marks.png", MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT, *map_marks())
     if not (ART / "map_roamers.png").exists():
@@ -843,6 +867,7 @@ def templates():
     sheet_template("map_roamers_layout_8", 8 * len(MAP_ROAMER_NAMES), 8, map_roamers_regions(8))
     sheet_template("map_buttons_layout", 16, 16, MAP_BUTTONS_REGIONS)
     sheet_template("party_menu_layout", PARTY_MENU_WIDTH, PARTY_MENU_HEIGHT, PARTY_MENU_REGIONS)
+    sheet_template("pocket_marks_layout", POCKET_MARKS_WIDTH, POCKET_MARKS_HEIGHT, POCKET_MARKS_REGIONS)
     # The party screen's own menu button at its size, to draw the menu's from
     pixels, colors = party_menu_button_large()
     (out / "party_menu_button_large.png").write_bytes(write_indexed_png(104, 48, pixels, colors))

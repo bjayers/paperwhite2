@@ -23,7 +23,7 @@ with a message naming the problem (and where) when one breaks them.
 | `grid.png` | 256×256 | the scrolling background of DexNav, Party and Pocket (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
 | `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show. At most 2 palettes: the X focus's highlights take the two rows after them; the pockets' icons each in their own cells (Pocket, below) | 206 | 2 |
-| `pocket_marks.png` | 120×32 | Pocket's pieces: the two hexagons (**blended over the grid**) and the arrows (below); the build adds the hexagons' copies 4 pixels right, which count here | 88 | 1 |
+| `pocket_marks.png` | 120×96 | Pocket's pieces: the two hexagons (**blended over the grid**) and the arrows, then the hexagons' **hover look** and **tap look** under them (the same shapes recoloured, below); the build adds the hexagons' copies 4 pixels right, which count here | 88 | 1 |
 | `map_art.png` | 256×192 | Map, its tab lit: the bars, the routes (their lines **in index 12**, which light up once visited) and the places' circles; transparent where the vignette over the land shows | 296* | 3 |
 | `map_vignette.png` | 256×192 | Map's vignette (yours: the dark sides and corners), under `map_art.png`, **blended at 8/8 over the bottom layer** (cells the art covers are left out) | 140* | 4 |
 | `map_land.png` | 256×192 | Map's land and sea, **mixed by the build over `map_bg.png`** (14/16 + 4/16) into the page's still bottom layer (below) | 144* (the bottom layer) | 4, mixed into 1 of 12 colours |
@@ -265,10 +265,11 @@ three, two or one rows, always 5 pixels under the 8×8 grid, so the layer is mov
 is a sum of 64s and 40s, so its left edge is on the grid or 4 pixels right of it (with an odd number of short
 hexagons); for those rows the build makes copies of your hexagons 4 pixels right, and where two of them meet it makes
 the tile that holds both halves, from your pixels. So whatever you draw inside the pieces (the spacing, the edges)
-shows the same in every row, and the copies cost a few of the marks' tiles (yours 9, with the copies 14, of 88).
+shows the same in every row, and the copies cost a few of the marks' tiles (yours, with the copies and the meeting cells' lit versions, 13 of 88).
 
-**The X focus's highlights on Pocket** (no art of their own: they recolour yours). A highlighted item's hexagon
-pulses towards the theme's highlight (13): all its colours, between 8 and 14 sixteenths of the way. A highlighted
+**The X focus's highlights on Pocket.** A highlighted item's hexagon fades between `pocket_marks.png`'s normal
+look and its **hover look**, 64 frames a cycle; a pressed item's (and one chosen with A) shows its **tap look**
+(2026-12-07, below, "`pocket_marks.png`"). A highlighted
 pocket's icon in the bar (and a touched one, for a moment before its bag opens) shows its cells in a copy of the bar's
 palette with only the icon's colours changed (2026-12-07, your choice): the icon's dark grey **5** and **6** (the
 Free Space icon's top and bottom bands) in the art's white, **1**; the medium grey **9** round it (and in the Free
@@ -577,6 +578,20 @@ counts and the arrows stay solid.
   placeholders kept 2 and 1).
 - **arrows** 8×16: left at (104, 0), right at (112, 0).
 - x 104-119 of y 16-31 is unused: leave it transparent.
+- **The looks** (2026-12-07), the two hexagons again at the same x, each **the same shape recoloured** (as
+  `party_slot.png`'s looks: every pixel drawn where the first row's is, and each index of the first row one index
+  here; only the palette changes in the game, so the looks cost no tiles):
+  - **hover** (y 32-63): the X focus's highlighted item; its hexagon fades from the normal look to this one and back,
+    64 frames a cycle (as Party's selected slot pulses);
+  - **tap** (y 64-95): an item pressed by a touch, from the first frame until it is released (then it is used), and
+    an item chosen with A, for 6 updates before it is used.
+  - x 104-119 of these rows is unused: leave it transparent (the arrows have no looks). The theme's 13-15 follow the
+    bezel in every look.
+  - If an index takes two colours in a look (a pixel that should differ from the rest of its colour), the build gives
+    that pixel an index of its own; it needs one unused index (of 1-12) for each, and one for each colour in the
+    hexagons' first and last 4 columns (where two hexagons meet in a cell, the game keeps the unlit one's half as it
+    is). Yours: the wide hexagon's top right pixel (55, 1) is 13 where its other corners are 2, and both looks
+    colour it as the 2s, so it takes one (7); 2, 13 and 15 take 8-10.
 
 ## Templates
 
@@ -589,6 +604,8 @@ counts and the arrows stay solid.
 - `map_routes_check.png`: the Map's routes and connectors as the build finds them on `map_art.png` (above, "The
   routes' lines").
 - `party_menu_layout.png`: `party_menu.png` at 1:1, its button and the button pressed numbered;
+- `pocket_marks_layout.png`: `pocket_marks.png` at 1:1, its hexagons, arrows and the hexagons' hover and tap looks
+  numbered;
   `party_menu_button_large.png`: the party screen's own menu button (104×24), normal above chosen, to draw from.
 - `home.png`, `dexnav.png`, `party.png`, `pocket.png`, `map.png`: each page at 1:1 on the 8×8 grid, the bezel's opaque area in dark grey, and
   every place boxed with its number: **red** the bars and frames the art is expected to have, **blue** the text the game
@@ -630,7 +647,8 @@ Home's markers' labels `Medals-label.png`, `map-label.png`, `pokedex-label.png`,
 or `red-label.png` and the like; `party_menu.png` or `party_menu_layout.png`), which you can change. It does the steps by hand
 before: **Party**'s working file has the slot's hexagon at x 24-127, y 32-71 and its three selected looks (the bright
 flash below it, the pulse states right of the two), which become `party_slot.png`'s four frames and are cleared from
-`party_art.png`; a **`pocket_marks.png` 160 wide** is cut to its left 120 (it says what it left out); a
+`party_art.png`; a **`pocket_marks.png` 160 wide** (96 high: the pieces and the two looks) is cut to its left 120
+(it says what it left out); a
 **button's icon** has its colours matched to the buttons' row. Then it runs the build's checks (above: the palettes'
 blocks, the tiles' budgets; and warns of opaque pixels where the README asks for clear ones) and shows the page as the
 touch screen will (over the grid or the rings, Party's slots blended, the Map's vignette blended over its land mixed

@@ -208,6 +208,8 @@ typedef struct CGearPocket CGearPocket;
 CGearPocket *CGearPocket_Create(CGearPageContext *context, CGearSettings *settings);
 void CGearPocket_Free(CGearPocket *pocket);
 BOOL CGearPocket_Update(CGearPocket *pocket, BOOL active, CGearPageRequest *request);
+// In each VBlank while the page shows: the lit hexagon's colours (pressed, or highlighted and fading)
+void CGearPocket_VBlank(CGearPocket *pocket);
 // A touch of an item, by its kind (docs/paperwhite2/plugins.md, C-Gear, "Pocket"): a key item the Y button can
 // register does what its shortcut does (the Y button's own event); a Repel, an Escape Rope or Honey is used as the bag
 // uses it, the item taken; an item used on a Pokémon (medicine, berries, TMs and HMs, evolution stones) opens the party

@@ -1014,7 +1014,8 @@ in the same VBlank, no frame shows another control's look).
   (`highlightRow`: the bar's highlight, then the hexagons'), so `pocket_art.png` is limited to 2 palettes. The
   hexagon's: the marks' palette blended towards the theme's highlight, 8 to 14 sixteenths over 32 updates, written each
   update; its cells are the slot's without the columns it shares with its neighbours (in a row 4 pixels off the grid
-  the meeting cells hold both hexagons' edges). The bar's: the bar's palette with the icon's colours changed (pass 2b:
+  the meeting cells hold both hexagons' edges). Since 2026-12-07 the hexagon's looks are the user's ("Pocket's looks",
+  below), with its meeting cells lit too. The bar's: the bar's palette with the icon's colours changed (pass 2b:
   5 → 15, 9 → 13, 6 → 14, the bar's 8 kept; before, 6 and 9 → 14 and 8 → 13), the cells `sPocketIconCells`
   (checked by the build, `pocket_bar_check`). **The cells check:** the icons' cells hold only the icon's 5, 6, 9 and
   the bar's 2 (its edge line), 7 (its top line) and 8 (its grey); no cell mixes two icons or the bar's slanted ends
@@ -1119,6 +1120,22 @@ bar frames changed).
   switch (following-pokemon.md, "Rapid lead swaps"); the page itself is unchanged and never holds a swap back.
 - **The level and HP** are 2 pixels left, which centres them in the slot by the user's measure; the level's canvas
   starts a cell earlier for it and is a cell wider for a prestige level, 12 characters and 384 bytes of heap in all.
+
+### Pocket's looks (2026-12-07: hover and tap, the user's `pocket_marks.png`)
+
+- **Like Party's slot:** the looks are the hexagons recoloured, so only an index map a look is packed and the lit
+  hexagon's palette row is written each VBlank from the marks' row (the bezel's theme in every look). The fade is
+  Party's pulse (a sine, 64 VBlanks a cycle) between the normal look and the hover look; the tap look is shown
+  whole, with no fade, from the first frame of a touch (as Party's press shows the flash's peak), and the item is used
+  on release rather than on the press.
+- **The meeting cells:** a cell holds two hexagons' halves and one palette row, so the lit hexagon's meeting cells
+  switch to a copy whose other half is in spare indices that the lit row gives the normal colours (three versions of
+  each meeting cell; tiles are cheap: 13 of 88). The other ways cost more: two lit rows (no free BG row with a
+  2-palette art) or copies of the looks' tiles.
+- **Split indices:** a look that colours one pixel of an index differently from the rest (the user's wide hexagon's
+  top-right corner) costs that pixel its own index instead of a refusal; the build says when the 12 free indices run
+  out.
+- **A on an item** shows the tap look for 6 updates before using it, as a pocket's button flashes.
 
 ## To decide
 
