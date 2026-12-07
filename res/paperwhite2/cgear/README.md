@@ -220,18 +220,23 @@ markers can't be dragged under the bars' rows.
     both columns, and the text and bars are placed to the pixel): its frame is `party_slot.png`'s first (blended over
     the grid; anything solid in `party_art.png`), the same piece at every slot, put only where the party has a
     Pokémon; the whole slot is its touch area (it selects the Pokémon).
-14. The Pokémon's icon, a sprite 32×32, its art centred at the slot's (20, 13) (22 before 2026-12-07).
+14. The Pokémon's icon, a sprite 32×32, its art centred at the slot's (19, 13) (since round 5 of 2026-12-07; 20
+    and 22 before).
 15. The nickname, letters from the slot's (41, 7) (its canvas the cells under them: x 64-127, y 40-55, 80-95 and
     120-135 on the left; x 168-231, y 48-63, 88-103 and 128-143 on the right).
-16. The line: "Lv.22" from the slot's (16, 27), the HP ("53/77") right-aligned to its x 96 (the HP bar's end) (canvas x 40-119, y 56-71,
+16. The line: "Lv.22" from the slot's (16, 27) in the party screen's bold level font and the game's white (since
+    2026-12-07, on the bezel's BG), the HP ("53/77") right-aligned to its x 94 (the HP bar's end) (canvas x 40-119, y 56-71,
     96-111 and 136-151 on the left; x 144-223, y 64-79, 104-119 and 144-159 on the right).
-17. The HP bar, the party screen's (2026-12-07): the "HP" label from the slot's (31, 15), then a 50×4 outline round a 48×2 fill from (47, 18), 65×7 in all, in the game's colours. Its right end is at x 96: leave the slot's inside clear there.
+17. The HP bar, the party screen's (2026-12-07): the "HP" label from the slot's (29, 16), then a 50×4 outline round
+    a 48×2 fill from (45, 19), 65×7 in all, in the game's colours. Its right end is at x 93, 4 pixels inside the
+    hexagon's inner edge: leave the slot's inside clear there.
 18. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 16-55); the line leaves that
     place empty then.
 18b. A status condition (poison, burn, paralysis, sleep, freeze, or fainted at 0 HP) shows the party list's badge,
     32×8 at the slot's (16, 28), in place of the level (prestige or not), as the party screen does; the HP stays.
-18c. The held item's mark (the party list's: a capsule for an item, an envelope for mail), a sprite 8 right of and 8
-    below the icon's sprite as the party list puts it (its picture, 6×8, at about the slot's (23, 21)), in front of the icon.
+18c. The held item's mark (the party list's: a capsule for an item, an envelope for mail), a sprite 10 right of and
+    6 below the icon's sprite (2 right and 2 up of where the party list puts it, since 2026-12-07, off the "Lv"), in
+    front of the icon.
 19. **The menu** (2026-12-05), when a Pokémon is touched: `party_menu.png`'s buttons edge to edge in **one column
     over the other column's slots** (a Pokémon on the left has its buttons at x 136-199, one on the right at x
     56-119: a cell nearer the selected Pokémon than the other column's slots' centres, since 2026-12-06), centred down

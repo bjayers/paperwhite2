@@ -538,6 +538,15 @@ the hack's is in the IRDO range.
   large follower's ball lock the switch as before, and a switch pending when another event starts waits for its end as
   before. If the focus ends mid-switch (X during the recall), the new follower is built on the free field as a normal
   switch's. py-desmume: design/cgear.md, "The X focus, pass 2b".
+- **A new lead from the C-Gear (2026-12-07).** The C-Gear's Party page swapping a Pokémon with the first slot (a drag
+  or SWITCH, focused or not) asks for a switch to the new lead (`PaperWhite2_FollowingRequestLead`,
+  `sCycleRequest` `CYCLE_REQUEST_LEAD`), which `CycleFollower` takes as the follower button's: the same checks,
+  effects and focus allowance, choosing as a lead's change does (`SelectFollower`'s direction 0). It switches nothing
+  when that is the follower already (a pick of the follower button's stays), and the new one follows as the lead
+  (`sFollower.slot` -1), so the next change of lead switches it again. The 30-frame check that swapped the follower at
+  once (the old one gone, the new one out on the next step) skips the frame the request waits in, and takes any
+  request `CycleFollower` can't. No lock changed; the real party screen's switch is as before (the follower comes
+  out on the return to the field). py-desmume: plugins.md, C-Gear, "Party, round 5".
 - A 64-pixel follower indoors or under a bridge waits as its resting ball, which hops, and leaves with the ball's
   sound.
 - A in front of the follower: it moves, shows a bubble, cries and talks in a balloon over it, closed with A or B; at

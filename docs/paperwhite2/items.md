@@ -58,7 +58,9 @@ call it too) heals it at once, with the recovery sound and no message; with noth
   Berry, the Antidote; Oran and Sitrus Berries only, an Oran; fainted with Revive, Max Revive and 5 Potions, the Revive
   and 2 Potions; only Energy Powder, or Potions only in the Free Space, refused, nothing used; at full HP no button
   (`party4_restore_*.png`).
-- **For the party screen later:** call `PaperWhite2_PartyRestore_IsNeeded` to offer the button and
+- **The party screen** (2026-12-07; plugins.md, "The party screen: RESTORE and drag to switch") offers it too, after
+  POKéDEX, its HP going up as an item's, the refusal in its own message window. As it calls it: call
+  `PaperWhite2_PartyRestore_IsNeeded` to offer the button and
   `PaperWhite2_PartyRestore_Use` with the bag and the screen's heap (it allocates about 1 KB and an item archive handle
   while it runs), then redraw the plate (`PokeListPlate_Redraw`) and play `SEQ_SE_RECOVERY`.
 

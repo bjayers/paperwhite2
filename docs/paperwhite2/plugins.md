@@ -2142,8 +2142,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     - **SWITCH**: the buttons go, every slot shows unfaded, and the selected slot flashes (8 updates each way) until the
       second Pokémon is touched: they swap places (`PokeParty_SwapPkms`, `SEQ_SE_SYS_03`, as the party screen's
       switch), held items with them, and the slots show it in the next update, with no selection; the same Pokémon, a
-      touch elsewhere or B ends it. The follower follows the new lead in its next check (every 30 frames): the old one
-      goes at once and the new one comes out on the player's next step (py-desmume: Pignite to Klink).
+      touch elsewhere or B ends it. A new lead switches the follower with its recall and send-out (since 2026-12-07,
+      "Party, round 5"; before, the old one went at once and the new one came out on the player's next step).
     - **SUMMARY** and **POKéDEX**: the summary on the slot and the species' Pokédex page (`FIELD_APP_POKEDEX_INFO`),
       as before.
     - **ITEM** (`MENU_ITEM`): GIVE, TAKE, CANCEL (back to the Pokémon's menu); for mail READ, CANCEL. **GIVE** opens
@@ -2242,6 +2242,43 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       field-side actions (TAKE, field moves, sharing HP) stay in overlay 85: moved to overlay 12 they would cost the
       same arena. Heap (`e26/heap.py`: X, R to Party, A, Down, Down, A on RESTORE, B): Party at rest 20,836 bytes free,
       with the menu 15,412, the least 14,044 while RESTORE ran.
+  - **Party, round 5 (2026-12-07, the user's; design/cgear.md, "Party, round 5"):**
+    - **The press's look:** a press on a Pokémon (unfocused) shows its slot in the bright flash look from its first
+      frame (`CGearParty_VBlank` writes the flash's peak into the selected row while `dragFrom` holds a slot), before a
+      tap or a drag is known; a drag keeps it, and a tap's selection goes on from that peak into the pulse
+      (`bounceStart` set `FLASH_PEAK` back). A press ended by an event or the X focus unselects its slot.
+    - **The dragged slot is empty:** while a Pokémon is dragged its name, level or badge, HP bar and HP are hidden
+      (`CGearParty_ShowSlotText`: the four canvases' cells blank, character 0; back by `CGearCanvas_Flush`), leaving
+      the white hexagon, its icon and item mark under the stylus; back on the drop or the cancel, in the same frame as
+      the frame and icon. A refresh while dragging keeps them hidden.
+    - **The follower on a new lead:** a swap with the first slot (a drag or SWITCH, focused or not) asks the follower
+      to switch (`PaperWhite2_FollowingRequestLead`; following-pokemon.md, "A new lead from the C-Gear"): the old one
+      is recalled into its ball and the new lead sent out with the flash, as the follower button's switch, under the
+      darkened field when focused; before, the old one vanished and the new one came out on the next step.
+    - **The held item's mark** 2 right and 2 up (`ITEM_MARK_X` 10, `ITEM_MARK_Y` 6 from the icon's sprite), off the
+      "Lv".
+    - **The HP bar's fit:** 2 left and 1 down: the label from the slot's (29, 16), the fill from (45, 19); the outline
+      ends at x 93, 4 pixels inside the hexagon's inner edge on its rows (`party_slot.png`: the inner light colour to
+      97 on rows 18-21, the dark lining at 98); still one cell row (`HP_LABEL_HEIGHT` 7). The HP is right-aligned to
+      the bar's new end (94); the icon a pixel left (its centre at 19) to stay clear of the label.
+    - **The level is the party screen's:** its "Lv" glyph and bold digits, `ARCID_FONT`'s font 3 (the party list's
+      small font, whose "L" is the "Lv" glyph: `LEVEL_FONT_FILE`), with `Dexnav_Text_CGearPartyLevel` now
+      `L{0202:0}` as `btl_main_11`'s, printed on the prestige level's canvas on the bezel's BG in `game_colours.png`'s
+      white 1 and black 4 (the game's row), a prestige level in its gold and black at the same indices of the badges'
+      row (`LEVEL_COLOR`); the canvas's faded row follows its own (the game's or the badges'). Three digits and a
+      prestige level ("Lv.107") fit in the canvas's 40 pixels; the badge still replaces it.
+    - **Proof** (py-desmume after a fresh boot, `e27/t27c.py`, `t27f.py`, `t27l.py`): every bar's end clear of the
+      border, the capsule and envelope off the "Lv" (`party5_hpbar_fit*.png`); a press frame by frame: the selected
+      row goes from its rest colour straight to the flash's peak (0x6b05) in the press's first frame, holds it, and
+      fades into the pulse after the release (`party5_press_tap_frames.png`); Keldeo dragged: its slot white and
+      empty, back on the cancel (`party5_drag_empty*.png`); Oinkums dragged onto Klink: Oinkums recalled and Klink sent
+      out (`party5_follow_unfocused_frames.png`); focused, SWITCH from Klink to Oinkums: the same under the darkened
+      field, Oinkums following after the focus (`party5_follow_focused_frames.png`); the bold level beside the real
+      screen's, Zekrom's prestige 107 in gold, faded with a menu open, hidden in a drag (`party5_level_*.png`).
+    - **Room:** overlay 85 0x4360 → 0x4480 (the press's look, the empty slot, the lead's request and the level's
+      font), 0x300 past overlay 79's end; with overlay 36's +0x40 (the follower's lead switch) the arena 0x3040 →
+      0x2ee0 (352 bytes). Heap (`e27/heap.py`: X, R to Party, A, Down, Down, A, B, B): Party at rest 19,664 bytes free
+      (the level's font about 1.2 KB), with the menu 14,912, the least 12,872.
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the
@@ -3545,6 +3582,41 @@ and the button's cells use two rows (normal, and pushed for its flash), so the a
 PC box (2026-11-08, the user's save, a box's summary): `HEAPID_USER` had 792,680 bytes free with the box open, 989,288
 with the summary open, 661,608 (one block) with the detail screen open, and the detail heap 103,616; each went back to
 the same as the summary and the box reopened. Under 0.2 KB of ARM9 main (the list) and 0.2 KB of ov255.
+
+### The party screen: RESTORE and drag to switch
+
+The C-Gear's Party page's two additions of round 4 on the real party screen (overlay 165, `src/ov165/plist_sys.c`,
+`plist_menu.c` and `plist_plate.c` under `PAPERWHITE2`; the user's, 2026-12-07).
+
+- **RESTORE** (items.md, "RESTORE"): in the field app call's screen (`showPokedex`), after POKéDEX in a Pokémon's
+  menu (`POKELIST_MENU_RESTORE` 34, in `paperwhite2/party_restore.h`; `BtlMain11_Text_Restore`, the menu's own
+  button) when `PaperWhite2_PartyRestore_IsNeeded` holds. It calls `PaperWhite2_PartyRestore_Use` with the param's
+  bag and the screen's heap: overlay 12 stays loaded under the screen (overlay 165 is from 0x021a5dc0, past overlay
+  12's 0x02189980; proven by the emulator). Then the plate's HP goes up as an item's does (state 10 with
+  `SEQ_SE_RECOVERY`; a fainted plate glows red until its HP is back, as a Revive's), and `PokeList_RestoreDone` draws
+  the plate again (a cured badge back to the level) and goes back to choosing, as QUIT does. With nothing that helps,
+  the refused sound (`SEQ_SE_SYS_100`) and "There is no suitable medicine in the Bag."
+  (`BtlMain11_Text_NoSuitableMedicine`) in the screen's own message window. The Pokémon's menu is now at most 7
+  items, with its end the 8 the menu holds.
+- **Drag to switch**, in the field's mode only (mode 0 while choosing, state 2): a touch on a plate selects and
+  flashes it at once, as before, then waits (`PokeList_StartPress`, after `PokeList_HandleTouch`; `PokeListWork`'s
+  `drag*` fields). Released before it moves 4 pixels (`PLIST_DRAG_DISTANCE`) it is the original's touch: the menu.
+  Moved, the Pokémon is picked up (`PaperWhite2_PokeListPlate_PickUp`: the text window's cells cleared as the slide
+  clears them, the HP bar's and status's actors hidden, the icon and item over every BG following the stylus,
+  `PaperWhite2_PokeListPlate_MoveIcon`; the plate's hop skips a picked up plate), and the plate under the stylus
+  shows the switch target's glowing look (palette 8). Released over another Pokémon the two switch with the screen's
+  own slide, sounds and swap (`PokeList_StartSwap`, as SWITCH's second choice); elsewhere the plate goes back with
+  the cancel sound. Keys wait while a press is held. Other modes (battles, an item or TM used from the bag, giving,
+  the day care and the rest) keep the original's touch.
+- **Proof** (py-desmume after a fresh boot, `e27/t27r.py`, `t27d.py`, `t27m.py`; the screen from Home's party
+  marker): RESTORE with Potions and Hyper Potions on 10 missing HP (a Potion, 67 to 77 counting up), on poison
+  (the Antidote, the badge gone), on a fainted Pokémon (the Revive and 2 Potions, 0 to 77, the plate's colours
+  back), refused with only Energy Powder (the message, nothing used), none at full HP
+  (`party5_plist_restore_*.png`); drag: the press's first frame selected, Oinkums dragged onto Klink (its plate
+  empty, its icon over Klink's glowing plate, the slide and switch), Keldeo dropped on the bottom bar (back as it
+  was), a tap (the menu), back in the field Klink following, and a TM's screen (mode 6) teaching on the touch as
+  before (`party5_plist_drag_*.png`, `party5_plist_field_after.png`, `party5_plist_tm_touch.png`).
+- **Room:** overlay 165 +0xa0 (RESTORE) and +0x380 (the drag), outside the arena's chain.
 
 ### Pokédex list: no opening, no Unova mode, Unova natives
 

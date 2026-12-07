@@ -2,6 +2,21 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-07: Party, round 5, and the party screen's RESTORE and drag (ROM session helper)
+
+- **C-Gear Party:** a press shows the slot's white flash look from its first frame (a tap's selection continues from
+  it); a dragged Pokémon's slot is empty (text, level, HP bar hidden; back on the drop); a swap that changes the lead
+  recalls the follower and sends out the new lead (focused or not); the item mark 2 right and 2 up; the HP bar 2 left
+  and 1 down, ending 4 pixels inside the hexagon; the level in the party screen's bold "Lv" font (gold for prestige).
+- **The party screen:** RESTORE after POKéDEX (the HP counts up as with an item; the refusal in its own message
+  window), and drag to switch in the field's mode (the plate picked up, the target glowing, the screen's own slide;
+  a tap still opens the menu; other modes unchanged).
+- **Room:** overlay 85 0x4480 and overlay 36 +0x40: the arena 0x3040 → 0x2ee0 (352 bytes); overlay 165 +0x420
+  (outside the chain). Heap on Party at least 12,872 bytes free.
+- Proof (py-desmume, booted fresh, a copy of the save): `party5_*.png` in the screenshots folder. **To test in
+  RetroArch:** drag on the C-Gear and on the party screen, a lead swap with the follower out (recall, send-out), the
+  level font beside the party screen, RESTORE from the party screen with your own bag.
+
 ## 2026-12-07: Party, round 4: Pocket's corner, the party screen's HP bar, drag to switch, RESTORE (ROM session helper)
 
 - **Pocket:** the user's `C-Gear-Pocket.png` (the tab's corner pixel at (196, 167) redrawn in the dark grey 3, so it no

@@ -1088,6 +1088,22 @@ bar frames changed).
   arena (0x3600 → 0x3040). Moving Party's field-side code to overlay 12 would not help: overlay 12 is in the arena's
   chain too.
 
+### Party, round 5 (2026-12-07: the press's look, the empty dragged slot, the follower on a new lead, the item mark, the HP bar's fit, the bold level; the party screen's RESTORE and drag)
+
+- **The press:** the slot shows the flash's peak from the press's first frame, so a touch answers at once though the
+  page can't tell a tap from a drag until it moves; the tap's selection continues from that peak.
+- **Picked up:** a dragged Pokémon's slot keeps only its white hexagon: the four canvases' cells point at the clear
+  character 0 (no characters change), and `CGearCanvas_Flush` puts them back.
+- **The follower:** the lead's change is asked of the follower's own switch (its recall and send-out) rather than
+  left to its 30-frame check; the X focus's allowance is the follower button's, not a new one.
+- **The HP bar** fits inside the hexagon with 4 pixels to spare (2 left, 1 down); the label's 7 rows stay in one
+  cell row, so the move costs nothing.
+- **The level** is drawn with the party screen's own font (font 3), on the bezel's BG in the game's colours, so the
+  user's art palette never holds it; gold takes the same two indices in the badges' row. Its font costs about 1.2 KB
+  of the page's heap.
+- **The party screen** reuses RESTORE from overlay 12 and the screen's own switch, slide and glow rows; only the
+  pick-up (hiding the plate's text window and actors, the icon over everything) is new.
+
 ## To decide
 
 - **The buttons:** what each one starts (our apps, scripts, menus), and how many markers there should be.
