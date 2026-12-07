@@ -547,6 +547,28 @@ the hack's is in the IRDO range.
   once (the old one gone, the new one out on the next step) skips the frame the request waits in, and takes any
   request `CycleFollower` can't. No lock changed; the real party screen's switch is as before (the follower comes
   out on the return to the field). py-desmume: plugins.md, C-Gear, "Party, round 5".
+- **Rapid lead swaps (2026-12-07, the user's report).** A second swap before the switch's recall and send-out ended
+  left the old follower out (wrong) or none until the player stepped. Proven in py-desmume with the follower's
+  statics read every frame (`sCycleRequest`, `sCyclePending`, the effects' mode, the actor and its state): the request
+  lives one update, and `CycleFollower` dropped it while its own recall ran (`!IsOwned()`) or its send-out played
+  (`FollowingEffects_IsBusy()`); meanwhile the 30-frame check, which runs every update while the actor is absent,
+  saw the new lead, and its `Cleanup()` cleared `sCyclePending`, so the new actor was built the ordinary way, hidden
+  and waiting on the player's tile until a step; a swap during the send-out was replaced up to 30 frames later the same
+  way, and under the X focus (where that check doesn't run) the wrong follower stayed until the focus ended.
+  Now only one switch runs at a time: `PaperWhite2_FollowingRequestLead` sets `sLeadWanted`, which waits while
+  `IsCycleRunning()` (`sCyclePending`, then `sCycleOut` until the new follower's send-out ends); the 30-frame check
+  doesn't run during a switch's sequence nor while a lead's change waits with the follower out; when the sequence ends,
+  `UpdateBefore` turns the wish into one `CYCLE_REQUEST_LEAD`, and `CycleFollower` compares the follower with the
+  party's lead by the choice's rules (the follower button's pick stays) and runs exactly one more recall and send-out,
+  or none. Any number of swaps is coalesced; the player's swapping is never blocked; a request `CycleFollower` can't
+  take for any other reason is dropped as before; a removal for an event or a field change forgets the wish (the
+  follower is chosen by the lead when it comes back). Results (25 cases, lead swaps injected at the follower's update
+  as `CGearParty_Swap` makes them, every 2, 5, 10 and 20 frames, 1 to 6 swaps, focused and not): before, 22 ended
+  with the wrong follower or none shown; after, all 25 end with the lead out and following after a step and after the
+  focus. Real drags (5, 17 frames apart) end with one more switch; the follower button's cycle (taps during a switch
+  still dropped) and its pick through lead swaps are as before. The recall's wait is also shorter in py-desmume (16
+  frames instead of 38): the field updated about once in 4 frames while the old check ran every update during it.
+  `party6_follow_*.png`.
 - A 64-pixel follower indoors or under a bridge waits as its resting ball, which hops, and leaves with the ball's
   sound.
 - A in front of the follower: it moves, shows a bubble, cries and talks in a balloon over it, closed with A or B; at
