@@ -155,6 +155,10 @@ static const u8 sSlotY[SLOT_COUNT] = {
 // The icon's center, from the slot's corner: its art centred there (CGearPage_CentreIcon)
 #define ICON_CENTER_X 20
 #define ICON_CENTER_Y 13
+// The icons' and item marks' BG priority: under the bezel's BG (the HP bars, a prestige level, the menu's buttons);
+// a dragged one is over every BG
+#define ICON_BG_PRIORITY 1
+#define DRAGGED_ICON_BG_PRIORITY 0
 
 // An icon's two frames, 32 by 32 each; the shown frame changes every ICON_FRAME_TIME frames, as the party list's
 #define ICON_FRAME_SIZE CGEAR_ICON_FRAME_SIZE
@@ -223,6 +227,11 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define FLASH_PEAK 6
 #define PULSE_START_ANGLE 0xc000
 #define PULSE_ANGLE_STEP 0x400
+// Dragging a Pokémon to another's place (CGearParty_UpdateDrag): a press that moves DRAG_DISTANCE pixels (across and
+// down added) before it is released is a drag, else a tap. While it is dragged its slot shows the bright flash look,
+// steady, and the slot under the stylus the pulse in the menu's first row, which no button uses while no menu is open
+#define DRAG_DISTANCE 4
+#define DRAG_TARGET_ROW CGEAR_PAGE_ROW_PARTY_MENU
 
 // The moves usable outside battle (plist_sys.c's sHMMoves), each at its kind: CheckAllowHMEvent's and CreateHMEvent's,
 // the party screen's result less FIELD_MOVE_RESULT_FIRST; Milk Drink and Soft-Boiled share HP in the party
@@ -411,6 +420,13 @@ struct CGearParty {
     u8 faded;
     u8 iconRows;
     u8 fadedRowsMade;
+    // A press on a Pokémon (CGearParty_UpdateDrag): its slot (SLOT_COUNT for none), where it began, whether it has
+    // become a drag and the slot under the stylus (SLOT_COUNT for none)
+    u8 dragFrom;
+    u8 dragX;
+    u8 dragY;
+    u8 dragging;
+    u8 dragOver;
 };
 
 // ------------------------------------------------------------------------------------------------ Fading
@@ -445,10 +461,11 @@ static u16 CGearParty_Mix(u16 from, u16 to, s32 part, s32 whole) {
     return GX_RGB(red, green, blue);
 }
 
-// The selected slot's frame's row, elapsed VBlanks after its selection: the pulse's colours with the flash's over them
-static void CGearParty_ShowSelectedLook(CGearParty *party, u16 *bgRows, u32 elapsed) {
+// A selected look's BG row (the selected slot's frame's, or a drag's), elapsed VBlanks after its selection: the
+// pulse's colours with the flash's over them
+static void CGearParty_ShowSelectedLook(CGearParty *party, u16 *bgRows, u32 elapsed, u32 row) {
     const u16 *slot = &bgRows[CGEAR_PAGE_ROW_PANELS * 16];
-    u16 *selected = &bgRows[(CGEAR_PAGE_ROW_PANELS + 1) * 16];
+    u16 *selected = &bgRows[row * 16];
     const CGearPartySlotLooks *looks = &party->looks;
     s32 pulse = (FX_SinIdx((u16)(PULSE_START_ANGLE + elapsed * PULSE_ANGLE_STEP)) + FX32_ONE) / 2;
     s32 flash = 0;
@@ -483,8 +500,14 @@ void CGearParty_VBlank(CGearParty *party) {
         CGearParty_FadeRow(objRows, ITEM_MARK_OBJ_ROW, ITEM_MARK_OBJ_ROW + ITEM_MARK_FADED_PALETTE);
         party->fadedRowsMade = TRUE;
     }
-    if (party->state != PARTY_STATE_SLOTS || party->hovered < SLOT_COUNT) {
-        CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT, OS_GetVBlankCount() - party->bounceStart);
+    if (party->dragging) {
+        // A drag: the dragged slot in the bright flash look (its peak), the slot under the stylus pulsing
+        CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT, FLASH_PEAK, CGEAR_PAGE_ROW_PANELS + 1);
+        CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT,
+                                    OS_GetVBlankCount() - party->bounceStart + FLASH_PEAK * 2, DRAG_TARGET_ROW);
+    } else if (party->state != PARTY_STATE_SLOTS || party->hovered < SLOT_COUNT) {
+        CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT, OS_GetVBlankCount() - party->bounceStart,
+                                    CGEAR_PAGE_ROW_PANELS + 1);
     }
     // The icons' rows that changed, faded or as they are, in the VBlank that sends the cells' rows and the OAM
     party->iconRows = 0;
@@ -711,6 +734,8 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
     party->pressed = MENU_BUTTON_MAX;
     party->hovered = SLOT_COUNT;
     party->highlight = MENU_BUTTON_MAX;
+    party->dragFrom = SLOT_COUNT;
+    party->dragOver = SLOT_COUNT;
     party->iconCells =
         ClActSys_LoadCellAnims(arc, PokeIcon_GetCellFile_Sub(), getOBJTileMapping_SubEng(), context->heapId);
     GFL_ArcToolFree(arc);
@@ -748,7 +773,7 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
     party->looks = *looks;
     GFL_HeapFree(looks);
     MI_CpuFill8(&setup, 0, sizeof(ClActorSetup));
-    setup.bgPriority = 1;
+    setup.bgPriority = ICON_BG_PRIORITY;
     for (i = 0; i < party->count; i++) {
         PartyPkm *pkm = PokeParty_GetPkm(party->party, i);
         u32 x = sSlotX[i] / 8;
@@ -838,7 +863,7 @@ BOOL CGearParty_IsReady(CGearParty *party) {
 }
 
 BOOL CGearParty_IsBusy(CGearParty *party) {
-    return party->state != PARTY_STATE_SLOTS;
+    return party->state != PARTY_STATE_SLOTS || party->dragFrom < SLOT_COUNT;
 }
 
 // ------------------------------------------------------------------------------------------------ The menu
@@ -1202,8 +1227,8 @@ static void CGearParty_CloseMenu(CGearParty *party) {
     }
 }
 
-// The slot touched, TOUCH_RECT_NONE for none
-static int CGearParty_GetTouchedSlot(CGearParty *party) {
+// The slot at a point, TOUCH_RECT_NONE for none
+static int CGearParty_GetSlotAt(CGearParty *party, u32 x, u32 y) {
     TouchRect rects[SLOT_COUNT + 1];
     u32 i;
 
@@ -1214,7 +1239,17 @@ static int CGearParty_GetTouchedSlot(CGearParty *party) {
         rects[i].right = sSlotX[i] + SLOT_WIDTH_TILES * 8 - 1;
     }
     rects[party->count].top = TOUCH_RECT_END;
-    return GFL_HIDGetTouchPressedRect(rects);
+    return GFL_HIDGetTouchRectAt(rects, x, y);
+}
+
+// The slot touched, TOUCH_RECT_NONE for none
+static int CGearParty_GetTouchedSlot(CGearParty *party) {
+    u32 x, y;
+
+    if (!GFL_HIDGetTouchPressedPoint(&x, &y)) {
+        return TOUCH_RECT_NONE;
+    }
+    return CGearParty_GetSlotAt(party, x, y);
 }
 
 // The button touched, MENU_BUTTON_MAX for a touch beside the buttons; -1 with no touch
@@ -1312,16 +1347,11 @@ static BOOL CGearParty_DoButton(CGearParty *party, CGearPartyButton *entry, CGea
         CGearParty_ShowMenu(party);
         return FALSE;
     case MENU_GIVE:
-        request->appId = CGEAR_REQUEST_PARTY;
-        request->appParam = PARTY_REQUEST(PARTY_ACTION_GIVE, slot, 0);
-        break;
     case MENU_TAKE:
-        request->appId = CGEAR_REQUEST_PARTY;
-        request->appParam = PARTY_REQUEST(PARTY_ACTION_TAKE, slot, 0);
-        break;
     case MENU_READ:
+        // PARTY_ACTION_GIVE, _TAKE and _READ, in the buttons' order
         request->appId = CGEAR_REQUEST_PARTY;
-        request->appParam = PARTY_REQUEST(PARTY_ACTION_READ, slot, 0);
+        request->appParam = PARTY_REQUEST(PARTY_ACTION_GIVE + entry->action - MENU_GIVE, slot, 0);
         break;
     case MENU_MOVE: {
         u32 kind = CGearParty_GetMoveKind(entry->move);
@@ -1343,6 +1373,14 @@ static BOOL CGearParty_DoButton(CGearParty *party, CGearPartyButton *entry, CGea
     return TRUE;
 }
 
+// As the party screen's switch: the two Pokémon swap places, their held items with them, and the slots show it in the
+// next update (the follower follows the new lead in its next check)
+static void CGearParty_Swap(CGearParty *party, u32 slot, u32 other) {
+    PokeParty_SwapPkms(party->party, slot, other, party->context->heapId);
+    GFL_SndSEPlay(SEQ_SE_SYS_03);
+    party->refreshWait = REFRESH_FRAMES;
+}
+
 // The second Pokémon of a switch or of sharing HP touched (or the first again, which ends it)
 static BOOL CGearParty_Choose(CGearParty *party, int touched, CGearPageRequest *request) {
     u32 slot = party->selected;
@@ -1359,11 +1397,7 @@ static BOOL CGearParty_Choose(CGearParty *party, int touched, CGearPageRequest *
         request->appParam = PARTY_REQUEST(PARTY_ACTION_SHARE, slot, touched);
         return TRUE;
     }
-    // As the party screen's switch: the two Pokémon swap places, their held items with them, and the slots show it in
-    // the next update (the follower follows the new lead in its next check)
-    PokeParty_SwapPkms(party->party, slot, touched, party->context->heapId);
-    GFL_SndSEPlay(SEQ_SE_SYS_03);
-    party->refreshWait = REFRESH_FRAMES;
+    CGearParty_Swap(party, slot, touched);
     return FALSE;
 }
 
@@ -1457,6 +1491,96 @@ static BOOL CGearParty_UpdateMenu(CGearParty *party, CGearPageRequest *request) 
     return FALSE;
 }
 
+// A dragged slot's icon with its art centred at x, y and its BG priority, its item mark with it
+static void CGearParty_PutDraggedIcon(CGearParty *party, u32 slot, int x, int y, u32 bgPriority) {
+    ClActorPos pos;
+
+    pos.x = x - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_LEFT;
+    pos.y = y - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_TOP;
+    ClActor_SetSurfacePos(party->icons[slot], &pos, CLACT_SURFACE_SUB);
+    ClActor_SetBgPriority(party->icons[slot], bgPriority);
+    pos.x += ITEM_MARK_OFFSET;
+    pos.y += ITEM_MARK_OFFSET;
+    ClActor_SetSurfacePos(party->itemMarks[slot], &pos, CLACT_SURFACE_SUB);
+    ClActor_SetBgPriority(party->itemMarks[slot], bgPriority);
+}
+
+// Ends a press on a Pokémon; a drag's slots and icon go back as they were, and over another Pokémon the two swap
+static void CGearParty_EndDrag(CGearParty *party, BOOL swap) {
+    u32 from = party->dragFrom;
+    u32 over = party->dragOver;
+
+    if (party->dragging) {
+        CGearParty_SetSlotSelected(from, FALSE);
+        if (over < SLOT_COUNT) {
+            CGearParty_SetFrameRow(over, CGEAR_PAGE_ROW_PANELS);
+        }
+        CGearParty_PutDraggedIcon(party, from, sSlotX[from] + ICON_CENTER_X, sSlotY[from] + ICON_CENTER_Y,
+                                  ICON_BG_PRIORITY);
+        if (swap && over < SLOT_COUNT) {
+            CGearParty_Swap(party, from, over);
+        } else if (swap) {
+            GFL_SndSEPlay(SEQ_SE_CANCEL1);
+        }
+    }
+    party->dragFrom = SLOT_COUNT;
+    party->dragOver = SLOT_COUNT;
+    party->dragging = FALSE;
+}
+
+// A touch on the slots (unfocused): a tap selects the Pokémon and opens its menu when it is released; a press that
+// moves DRAG_DISTANCE pixels drags it (its slot in the bright flash look, the slot under the stylus pulsing, its icon
+// and item mark under the stylus), and released over another Pokémon the two swap places, as SWITCH does; anywhere
+// else it ends
+static void CGearParty_UpdateDrag(CGearParty *party, int touched) {
+    u32 x, y;
+    int over;
+
+    if (touched != TOUCH_RECT_NONE) {
+        GFL_HIDGetTouchPressedPoint(&x, &y);
+        party->dragFrom = touched;
+        party->dragX = x;
+        party->dragY = y;
+        return;
+    }
+    if (party->dragFrom >= SLOT_COUNT) {
+        return;
+    }
+    if (!GFL_HIDGetTouchHeldPoint(&x, &y)) {
+        // Released: a tap's Pokémon selected, a drag dropped
+        if (!party->dragging) {
+            GFL_SndSEPlay(SEQ_SE_SELECT1);
+            CGearParty_Select(party, party->dragFrom);
+        }
+        CGearParty_EndDrag(party, TRUE);
+        return;
+    }
+    if (!party->dragging) {
+        if ((x > party->dragX ? x - party->dragX : party->dragX - x) +
+                (y > party->dragY ? y - party->dragY : party->dragY - y) <
+            DRAG_DISTANCE) {
+            return;
+        }
+        party->dragging = TRUE;
+        party->bounceStart = OS_GetVBlankCount();
+        CGearParty_SetSlotSelected(party->dragFrom, TRUE);
+    }
+    over = CGearParty_GetSlotAt(party, x, y);
+    if (over == party->dragFrom || over == TOUCH_RECT_NONE) {
+        over = SLOT_COUNT;
+    }
+    if (over != party->dragOver) {
+        if (party->dragOver < SLOT_COUNT) {
+            CGearParty_SetFrameRow(party->dragOver, CGEAR_PAGE_ROW_PANELS);
+        }
+        if (over < SLOT_COUNT) {
+            CGearParty_SetFrameRow(over, DRAG_TARGET_ROW);
+        }
+        party->dragOver = over;
+    }
+    CGearParty_PutDraggedIcon(party, party->dragFrom, x, y, DRAGGED_ICON_BG_PRIORITY);
+}
+
 BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request) {
     int touched;
     u32 i;
@@ -1532,6 +1656,10 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
     if (party->hovered < SLOT_COUNT) {
         CGearParty_PlaceIcon(party, party->hovered, TRUE);
     }
+    if (!active || party->focused) {
+        // An event (the page's own request among them) or the X focus ends a drag
+        CGearParty_EndDrag(party, FALSE);
+    }
     if (!active) {
         // An event (the page's own request among them) closes the menu
         if (party->state != PARTY_STATE_SLOTS) {
@@ -1543,12 +1671,14 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
         return CGearParty_UpdateMenu(party, request);
     }
     touched = CGearParty_GetTouchedSlot(party);
-    // Focused, the D-pad moves the cursor and A opens its Pokémon's menu
-    if (party->focused) {
-        CGearParty_MoveHover(party);
-        if ((GCTX_HIDGetPressedKeys() & PAD_BUTTON_A) && party->hovered < SLOT_COUNT) {
-            touched = party->hovered;
-        }
+    if (!party->focused) {
+        CGearParty_UpdateDrag(party, touched);
+        return FALSE;
+    }
+    // Focused, the D-pad moves the cursor and A opens its Pokémon's menu (a touch opens it at once)
+    CGearParty_MoveHover(party);
+    if ((GCTX_HIDGetPressedKeys() & PAD_BUTTON_A) && party->hovered < SLOT_COUNT) {
+        touched = party->hovered;
     }
     if (touched == TOUCH_RECT_NONE) {
         return FALSE;
