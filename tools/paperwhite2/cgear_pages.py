@@ -103,9 +103,14 @@ PIECES = [
 # The pieces after the merged rings, in the member's order (CGEAR_ART_POCKET on): the later pages' pictures in the
 # pages' order (CGearArt_GetPagePiece), then Pocket's marks
 LATE_PIECES = [
-    ("pocket_art.png", 256, 192, 206, 4, "Pocket art",
+    ("pocket_art.png", 256, 192, 206, 2, "Pocket art",
      "The Pocket page (the bag's Free Space), Pocket's tab lit, under the bezel: the bars; the hexagons "
-     "(pocket_marks.png) and then the grid show where it is transparent."),
+     "(pocket_marks.png) and then the grid show where it is transparent. At most 2 palettes: the X focus's "
+     "highlights take the two rows after them. The pockets' bar (y 144-167) draws its six icons in colours 5 (the "
+     "icon), 6 (its details) and 9 (its edge) over the bar's grey 8, each icon within its own cells (columns 5-7, "
+     "9-10, 13-14, 17-18, 21-22 and 24-25 of the bar's three rows), which hold nothing else but the bar's lines 2 "
+     "and 7: "
+     "the focus's highlight recolours those cells (the icon the theme's darkest, the grey its brightest)."),
     ("map_art.png", 256, 192, 296, 3, "Map art",
      "The Map page, Map's tab lit, under the bezel: the routes and circles; the land (map_land.png) and the "
      "background (map_bg.png) show where it is transparent. The routes' lines in index 12 of the first palette and "
@@ -314,6 +319,34 @@ POCKET_SHIFT = 4
 POCKET_MARKS_WIDTH = 120 + (64 + 8) + (40 + 8) + 4 * 8
 
 
+# Pocket's bar of the pockets (pocket_art.png): its cell rows, each icon's cell columns (sPocketIconCells in
+# src/paperwhite2/ov084/paperwhite2_cgear_pocket.c), the colours the X focus's highlight recolours there (the icon's 5,
+# 6 and 9, the bar's grey 8) and the bar's lines (2 and 7) that may share the cells; the bar's slanted ends are outside
+# the columns checked
+POCKET_ART = "pocket_art.png"
+POCKET_BAR_ROWS = (18, 21)
+POCKET_ICON_CELLS = ((5, 3), (9, 2), (13, 2), (17, 2), (21, 2), (24, 2))
+POCKET_ICON_COLOURS = {5, 6, 9}
+POCKET_BAR_COLOURS = {2, 7, 8}
+POCKET_BAR_COLUMNS = (5, 27)
+
+
+def pocket_bar_check(pixels, name, width=256):
+    """Raises an ArtError where the pockets' bar's icons aren't each within their own cells (POCKET_ICON_CELLS), or
+    their cells hold another colour: the X focus's highlight recolours those cells whole."""
+    icon_columns = {column for first, count in POCKET_ICON_CELLS for column in range(first, first + count)}
+    for y in range(POCKET_BAR_ROWS[0] * 8, POCKET_BAR_ROWS[1] * 8):
+        for x in range(POCKET_BAR_COLUMNS[0] * 8, POCKET_BAR_COLUMNS[1] * 8):
+            v = pixels[y * width + x] % 16
+            if x // 8 in icon_columns:
+                if v not in POCKET_ICON_COLOURS | POCKET_BAR_COLOURS:
+                    raise ArtError(f"{name}: index {v} at ({x}, {y}) in a pocket icon's cells; they may hold only the "
+                                   "icon's 5, 6 and 9 and the bar's 2, 7 and 8 (the X focus recolours them)")
+            elif v in POCKET_ICON_COLOURS:
+                raise ArtError(f"{name}: an icon's colour {v} at ({x}, {y}) outside the pocket icons' cells (columns "
+                               "5-7, 9-10, 13-14, 17-18, 21-22 and 24-25 of the bar's rows 18-20)")
+
+
 def pocket_marks_packed(pixels, width=120, height=32):
     """Pocket's marks' pixels with the shifted hexagons and their meeting cells added at the right (POCKET_MARKS)."""
     rows = []
@@ -413,6 +446,8 @@ def analyse(piece, path=None, art_path=None):
         raise ArtError(f"{path.name}: must be {width} by {height}, not {png_width} by {png_height}")
     if name == POCKET_MARKS:
         pixels = pocket_marks_packed(pixels, width, height)
+    if name == POCKET_ART:
+        pocket_bar_check(pixels, path.name, width)
     if name == MAP_VIGNETTE:
         pixels = map_land_packed(pixels, art_path)
     if name == PARTY_SLOT:

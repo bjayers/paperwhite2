@@ -414,7 +414,7 @@ CGearPages *CGearPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 p
     context->font = CGearBars_GetFont(pages->bars);
 
 #if defined(CGEAR_PAGES_POCKET)
-    pages->page = CGearPocket_Create(context);
+    pages->page = CGearPocket_Create(context, pages->settings);
 #elif defined(CGEAR_PAGES_PARTY)
     pages->page = CGearParty_Create(context);
 #else

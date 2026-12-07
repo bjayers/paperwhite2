@@ -199,7 +199,7 @@ BOOL CGearDexnav_Update(CGearDexnav *dexnav, BOOL active, CGearPageRequest *requ
 
 // The Pocket page (paperwhite2_cgear_pocket.c, overlay 84)
 typedef struct CGearPocket CGearPocket;
-CGearPocket *CGearPocket_Create(CGearPageContext *context);
+CGearPocket *CGearPocket_Create(CGearPageContext *context, CGearSettings *settings);
 void CGearPocket_Free(CGearPocket *pocket);
 BOOL CGearPocket_Update(CGearPocket *pocket, BOOL active, CGearPageRequest *request);
 // A touch of an item, by its kind (docs/paperwhite2/plugins.md, C-Gear, "Pocket"): a key item the Y button can

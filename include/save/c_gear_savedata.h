@@ -47,7 +47,10 @@ struct CGearSettings {
     // Paper White 2: how the status bar shows the time and the date (CGEAR_STATUS_BAR_*), which Home's edit mode
     // toggles; 0 (24-hour, white) in a save without it
     u8 statusBar;
-    u8 padding15[0x25 - CGEAR_EXTRA_COLOR_MAX - 4];
+    // Paper White 2: the item the Pocket page's X focus last highlighted (its low and high byte, 0 for none), which the
+    // next focus highlights while it is in the Free Space
+    u8 pocketItem[2];
+    u8 padding17[0x25 - CGEAR_EXTRA_COLOR_MAX - 6];
 #else
     u8 padding0F[0x25];
 #endif
