@@ -1957,9 +1957,16 @@ static void SetVariation(u16 code, const FollowingPokemon *mon) {
 // member as R did before L and R changed the C-Gear's pages (2026-12-01); the follower's update takes it in its next
 // frame, or drops it
 static s8 sCycleRequest;
+// Paper White 2: sCycleRequest for the switch to the party's new lead (PaperWhite2_FollowingRequestLead), the choice
+// a lead's change makes (SelectFollower's direction 0) taken with the switch's recall and send-out
+#define CYCLE_REQUEST_LEAD 2
 
 void PaperWhite2_FollowingRequestCycle(void) {
     sCycleRequest = 1;
+}
+
+void PaperWhite2_FollowingRequestLead(void) {
+    sCycleRequest = CYCLE_REQUEST_LEAD;
 }
 
 // Paper White 2: whether the C-Gear's X focus holds the field (paperwhite2/cgear_focus.h): its event runs focused,
@@ -1975,6 +1982,7 @@ static BOOL IsCGearFocused(Field *field) {
 // follower by the state the event's end gives back
 static void CycleFollower(GameData *gameData, BOOL focused) {
     s32 step = sCycleRequest;
+    s32 direction = step == CYCLE_REQUEST_LEAD ? 0 : step;
     FieldActor *actor;
     FollowingState state;
     BOOL barred;
@@ -2036,7 +2044,7 @@ static void CycleFollower(GameData *gameData, BOOL focused) {
     // SelectFollower steps from the current pick; a large one skipped becomes the pick for the next step. Six steps
     // cover the party
     for (i = 0; i < FOLLOWER_SELECT_STEPS; i++) {
-        if (!SelectFollower(gameData, &next, step, &slot, NULL)) {
+        if (!SelectFollower(gameData, &next, direction, &slot, NULL)) {
             code = 0;
             break;
         }
@@ -2056,6 +2064,10 @@ static void CycleFollower(GameData *gameData, BOOL focused) {
     sFollower.selected = start;
     sFollower.slot = startSlot;
     sFollower.hasSelection = startHas;
+    // Paper White 2: a lead's change that keeps the follower (the follower button's pick) switches nothing
+    if (direction == 0 && startHas && FollowingPokemon_IsSame(&next, &start)) {
+        code = 0;
+    }
     if (code == 0) {
         // GetFollowerCode also read a skipped row: the current one is read again
         if (refused && startHas) {
@@ -2088,7 +2100,8 @@ static void CycleFollower(GameData *gameData, BOOL focused) {
     sPlayer = keep;
     sFollower.selected = next;
     sFollower.hasSelection = TRUE;
-    sFollower.slot = (s8)slot;
+    // Paper White 2: the new lead follows as the lead (no pick), so the next change of lead switches it again
+    sFollower.slot = (s8)(direction == 0 ? -1 : slot);
     sCode = code;
     SetVariation(code, &next);
     sCyclePending = TRUE;
@@ -2353,9 +2366,12 @@ static void UpdateBefore(MMSys *system) {
         if (GameData_CheckPairFlag(gameData)) {
             reason |= REASON_PAIR;
         }
+        // A lead's change the C-Gear asked to switch with its recall and send-out (CycleFollower, below) isn't taken
+        // at once here
         if (reason == 0 && !ownTalk &&
             (!paused || sRestore.magic == FOLLOWING_RESTORE_MAGIC || (sSummon && sReturnSummon)) &&
-            (sFollower.actor == NULL || sTick % 30 == 0 || (eventState & FOLLOWING_SCENE_REFRESH))) {
+            (sFollower.actor == NULL || sTick % 30 == 0 || (eventState & FOLLOWING_SCENE_REFRESH)) &&
+            !(sCycleRequest == CYCLE_REQUEST_LEAD && sFollower.actor != NULL)) {
             FollowingPokemon selected;
 
             if (!SelectFollower(gameData, &selected, 0, NULL, NULL)) {

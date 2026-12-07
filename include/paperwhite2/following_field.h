@@ -77,6 +77,10 @@ u16 PaperWhite2_FollowingGetSpecies(void);
 // Switches the follower to the next party member that can follow, as R did before L and R changed the C-Gear's pages
 // (the C-Gear Home's follower button): taken by the follower's next update where a switch can happen, else dropped
 void PaperWhite2_FollowingRequestCycle(void);
+// Switches the follower to the party's new lead, with the recall and the send-out, after the C-Gear's Party page
+// moved another Pokémon into the first place (its drag and SWITCH): taken as PaperWhite2_FollowingRequestCycle's
+// switch is, under the C-Gear's X focus too; nothing when the follower stays the same (a pick of the follower button's)
+void PaperWhite2_FollowingRequestLead(void);
 // The tile under the follower, as its terrain update last read it on a grid map, or TILE_TYPE_NONE with none out or
 // on rails (the conditions' follower terrain)
 u32 PaperWhite2_FollowingGetTile(void);
