@@ -35,6 +35,7 @@
 #include "paperwhite2/cgear_pages.h"
 #include "paperwhite2/field_moves.h"
 #include "paperwhite2/icon_palettes.h"
+#include "paperwhite2/party_restore.h"
 #include "paperwhite2/prestige.h"
 #include "paperwhite2/species.h"
 #include "pml/item.h"
@@ -241,11 +242,12 @@ static const u16 sFieldMoves[FIELD_MOVE_KINDS] = {
 };
 
 // What the buttons do: the Pokémon's menu, in the party screen's order (plist_menu.c, with the hack's FIELD MOVES:
-// SUMMARY, POKéDEX, FIELD MOVES, SWITCH, ITEM or MAIL), its field moves' (each move, then CANCEL back to the Pokémon's
-// menu) and its item's (GIVE and TAKE, or for mail READ, then CANCEL back)
+// SUMMARY, POKéDEX, FIELD MOVES, SWITCH, ITEM or MAIL; and the hack's RESTORE after POKéDEX), its field moves' (each
+// move, then CANCEL back to the Pokémon's menu) and its item's (GIVE and TAKE, or for mail READ, then CANCEL back)
 enum {
     MENU_SUMMARY,
     MENU_POKEDEX,
+    MENU_RESTORE,
     MENU_FIELD_MOVES,
     MENU_SWITCH,
     MENU_ITEM,
@@ -257,10 +259,12 @@ enum {
     MENU_READ,
     MENU_ACTION_COUNT,
 };
-// Each one's label in the party screen's text (TEXT_BANK_BTL_MAIN_11); a move's is its name
+// Each one's label in the party screen's text (TEXT_BANK_BTL_MAIN_11); a move's is its name, RESTORE's the page's
+// clang-format off
 static const u16 sMenuLabels[MENU_ACTION_COUNT] = {
     BtlMain11_Text_Summary,
     BtlMain11_Text_Pokedex,
+    Dexnav_Text_CGearPartyRestore,
     BtlMain11_Text_FieldMoves,
     BtlMain11_Text_Switch,
     BtlMain11_Text_Item,
@@ -271,6 +275,7 @@ static const u16 sMenuLabels[MENU_ACTION_COUNT] = {
     BtlMain11_Text_Take_2,
     BtlMain11_Text_Read,
 };
+// clang-format on
 
 // What the page is doing: showing the slots, a Pokémon's menu, its field moves' or its item's open, or choosing the
 // Pokémon to switch with or to share HP with
@@ -943,7 +948,8 @@ static void CGearParty_AddFieldMoves(CGearParty *party, PartyPkm *pkm, u32 room)
 }
 
 // The buttons for party->state: the Pokémon's menu as the party screen's in the field (SUMMARY, POKéDEX when the
-// species is in the Pokédex, FIELD MOVES when it has any, SWITCH, ITEM or MAIL; an egg's SUMMARY and SWITCH), its field
+// species is in the Pokédex, RESTORE when it lacks HP or has a status condition, FIELD MOVES when it has any, SWITCH,
+// ITEM or MAIL; an egg's SUMMARY and SWITCH), its field
 // moves' or its item's, each of those two with CANCEL last
 static void CGearParty_ListButtons(CGearParty *party) {
     CGearPartyMenu *menu = &party->menu;
@@ -970,6 +976,9 @@ static void CGearParty_ListButtons(CGearParty *party) {
         CGearParty_AddButton(menu, MENU_SUMMARY, 0);
         if (!shown->egg && !PaperWhite2_IsNotInPokedex(shown->species)) {
             CGearParty_AddButton(menu, MENU_POKEDEX, 0);
+        }
+        if (PaperWhite2_PartyRestore_IsNeeded(pkm)) {
+            CGearParty_AddButton(menu, MENU_RESTORE, 0);
         }
         if (!shown->egg && CGearParty_HasFieldMoves(party, pkm)) {
             CGearParty_AddButton(menu, MENU_FIELD_MOVES, 0);
@@ -1002,6 +1011,8 @@ static void CGearParty_DrawButton(CGearParty *party, u32 button, BOOL pressed) {
                  MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT);
     if (entry->action == MENU_MOVE) {
         GFL_MsgDataLoadStrbuf(menu->moveNames, entry->move, menu->label);
+    } else if (entry->action == MENU_RESTORE) {
+        GFL_MsgDataLoadStrbuf(context->msgData, sMenuLabels[MENU_RESTORE], menu->label);
     } else {
         GFL_MsgDataLoadStrbuf(menu->labels, sMenuLabels[entry->action], menu->label);
     }
@@ -1266,6 +1277,21 @@ static BOOL CGearParty_DoButton(CGearParty *party, CGearPartyButton *entry, CGea
     case MENU_POKEDEX:
         request->appId = FIELD_APP_POKEDEX_INFO;
         request->appParam = party->shown[slot].species;
+        break;
+    case MENU_RESTORE:
+        // The bag's medicine, chosen and used at once (paperwhite2/party_restore.h), with the party screen's recovery
+        // sound and no message (the slot shows it in the next update); without any that helps, the refusal's sound
+        // and a message
+        if (PaperWhite2_PartyRestore_Use(PokeParty_GetPkm(party->party, slot),
+                                         GameData_GetBag(party->context->gameData), party->context->heapId)) {
+            GFL_SndSEPlay(SEQ_SE_RECOVERY);
+            party->refreshWait = REFRESH_FRAMES;
+            CGearParty_CloseMenu(party);
+            return FALSE;
+        }
+        GFL_SndSEPlay(SEQ_SE_SYS_100);
+        request->appId = CGEAR_REQUEST_PARTY;
+        request->appParam = PARTY_REQUEST(PARTY_ACTION_MESSAGE, slot, Global10130_Text_CGearPartyNoMedicine);
         break;
     case MENU_SWITCH:
         CGearParty_StartChoosing(party, PARTY_STATE_SWITCH);

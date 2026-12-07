@@ -25,4 +25,5 @@ Global10130_Text_CGearPartyBagFull = The Bag is full.
 Global10130_Text_CGearPartyNotEnoughHp = Not enough HP...
 Global10130_Text_CGearPartyCantUseOnPokemon = This can't be used on\nthat Pokémon.
 Global10130_Text_CGearPartyHpRestored = {0102:0}'s HP was restored\nby {0202:3} point(s).
+Global10130_Text_CGearPartyNoMedicine = There is no suitable medicine\nin the Bag.
 \pad{d2}
