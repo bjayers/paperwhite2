@@ -269,8 +269,10 @@ Space icon's lines) in the art's light grey, **7**. The bar's grey **8** and its
 colours, so only the icon lights up. So draw the bar's icons in 5, 6 and 9 over the grey 8 (9 for the lines and edges),
 each within its own cells of the
 bar's three tile rows (y 144-167): columns **5-7, 9-10, 13-14, 17-18, 21-22 and 24-25** (pixels x 40-63, 72-87,
-104-119, 136-151, 168-183, 192-207), with nothing but 2, 7 and 8 besides; the build checks it (an icon's colour
-outside its cells wouldn't change with it). The Items icon has one edge pixel at x 47 and Medicine one at x 79, in the
+104-119, 136-151, 168-183, 192-207); the build checks it (an icon's colour outside its cells wouldn't change with
+it). Anything else in those cells must not be in 5, 6 or 9, or it lights up with the icon: the Pocket tab's corner,
+which reaches one pixel up into the Free Space icon's cells at (196, 167), was 5 and turned white with that icon's
+highlight, so you redrew it in the dark grey 3 (2026-12-07); colours other than 5, 6 and 9 keep theirs there. The Items icon has one edge pixel at x 47 and Medicine one at x 79, in the
 cell before; those cells are part of their icons' (three and two cells), which no longer shows since the grey stays.
 
 10. The status icons, drawn over the art (orange, x 72-183, y 0-23), as on DexNav.
