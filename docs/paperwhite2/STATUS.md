@@ -2,6 +2,22 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-06: the C-Gear's X focus, pass 2b (Pocket's icon colours, DexNav's Down, the follower under the focus) (ROM session helper)
+
+Three fixes the user asked for (plugins.md, C-Gear, "The X focus, pass 2b"; design/cgear.md, same title).
+**Pocket:** a highlighted or tapped bag icon changes only the icon: its dark grey 5 → the theme's darkest 15, the
+medium grey 9 round it (and the Free Space icon's lines) → the brightest 13, the Free Space bands 6 → the middle 14;
+the bar's light grey 8 stays, so no more blue box. **DexNav:** Down from a cell with none below goes to the shorter
+last row's nearest cell (its last). **Follower:** Home's follower button switches under the focus: the follower's
+update lets a switch through while the C-Gear's focus event is on (`IsCGearFocused`, the only exception to its "no
+switch while an event pauses the follower"; the scene isn't told the old actor's delete as the event's; the new
+follower is built and paused under the focus), so the top screen stays dark, the player can't move or start events
+and the button keeps the highlight; the 2.3 s unfocus path is removed; following-pokemon.md has the rule. Every other
+follower lock is unchanged. Proof (py-desmume, booted fresh, a copy of the save): `focus2b_*.png` in the screenshots
+folder. Overlay 36 +0xa0, 79 −0xe0: the arena 0x35c0 → 0x3600. **To test on hardware/RetroArch:** Home focused (X),
+Follower with A: the switch plays under the dark top screen and the focus stays; Pocket's bar icons focused; DexNav's
+Down on a list whose last row is short.
+
 ## 2026-12-06: the C-Gear's X focus, pass 2 (Map, DexNav, Party, Pocket; Home's fade and follower) (ROM session helper)
 
 The user's design, built (plugins.md, C-Gear, "The X focus, pass 2"; design/cgear.md, same title). **Host:** the pages

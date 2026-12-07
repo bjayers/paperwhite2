@@ -967,15 +967,12 @@ in the same VBlank, no frame shows another control's look).
   normal ones once a second. Moving between buttons: the old one's OAM goes back to row 0 and the new one's to 14 in the
   VBlank that also writes row 14 at its start (py-desmume, frame by frame: both in one frame). The press's animation
   can't change the look (mode 1 ignores the cell's palette); each update sets the row again.
-- **Home's follower switch while focused.** The follower can't switch while an event holds the field (its update gives
-  up with an event running, and the scene pauses it), and the focus is an event, so a switch asked for while focused
-  was dropped. Pressed while focused: the focus ends (`CGEAR_FOCUS_ENDING`), Home asks for the switch in its first
-  update with no event, holds the grid's controller (`FieldmapCtrlGrid_SetUpdateDisable`, as the Union Room holds the
-  player) so the D-pad can't walk, waits for the switch's effects (`FollowingEffects_IsBusy`, then 15 updates; a
-  refused switch the same 15), then its event check returns a new focus event, which focuses again on the follower
-  button (Home's last highlight). The top screen is lit for those frames (about 2.3 s with Pignite to Klink): keeping it
-  dark would need the follower to switch under an event. A, Y and START can still start field events in that time, and
-  on rails (another controller) the player could walk; an unfocused touch switches at once as before.
+- **Home's follower switch while focused** (reworked the same day, pass 2b below). The follower can't switch while an
+  event holds the field (its update gives up with an event running, and the scene pauses it), and the focus is an
+  event, so a switch asked for while focused was dropped. The first version ended the focus, asked for the switch once
+  no event ran, held the grid's controller meanwhile and focused again after (about 2.3 s with the top screen lit, A, Y
+  and START free to start field events, and on rails the player could walk). Since pass 2b the follower lets this one
+  request through under the focus's event, and the focus stays.
 - **Map.** The Fly button's highlight is its pressed row (row 15) faded as Home's (32 updates a cycle, the field's 30
   a second), in `CGearMap_UpdateHighlight`, which also writes the row's own pressed colours when there is no highlight
   (the fly mode's look). A opens the Town Map's fly mode (`FIELD_APP_TOWNMAP` with `PAPERWHITE2_TOWNMAP_FLY_PARAM` plus
@@ -983,11 +980,12 @@ in the same VBlank, no frame shows another control's look).
   so the C-Gear event's Town Map check (the item) doesn't apply); B in the map comes back focused (eventType 0).
 - **DexNav.** The chosen Pokémon is the highlight: focused, the page chooses the first of the page shown whenever none
   is (focusing, a method's or a page's change, a touch off the icons), without the touch's sound. The D-pad: up and
-  down within the column (not into an empty cell), left and right within the row and past its ends to the page before
-  or after where there are several (the same row's far end there, the last Pokémon if that row is shorter; nothing
-  with one page). SELECT: the next shown method after the current one, wrapping, its special method where only that
-  has Pokémon. Y: the star, as its touch (refused without a special method). A: the touch of a chosen cell does
-  nothing, so A does what the name's touch does, the seen Pokémon's Pokédex page; refused for one not seen.
+  down within the column (since pass 2b, down to a shorter last row goes to its nearest cell), left and right within
+  the row and past its ends to the page before or after where there are several (the same row's far end there, the
+  last Pokémon if that row is shorter; nothing with one page). SELECT: the next shown method after the current one,
+  wrapping, its special method where only that has Pokémon. Y: the star, as its touch (refused without a special
+  method). A: the touch of a chosen cell does nothing, so A does what the name's touch does, the seen Pokémon's
+  Pokédex page; refused for one not seen.
 - **Party.** The hover is the selected look without the menu: the slot's frame in the selected row (the VBlank writes
   its flash and pulse while a slot is hovered too) and its icon bouncing, from the hover's own start. The D-pad uses
   `PaperWhite2_CGearFocus_FindNearest` on the slots' middles, which follows the stagger (right from the left column's
@@ -1007,8 +1005,8 @@ in the same VBlank, no frame shows another control's look).
   (`highlightRow`: the bar's highlight, then the hexagons'), so `pocket_art.png` is limited to 2 palettes. The
   hexagon's: the marks' palette blended towards the theme's highlight, 8 to 14 sixteenths over 32 updates, written each
   update; its cells are the slot's without the columns it shares with its neighbours (in a row 4 pixels off the grid
-  the meeting cells hold both hexagons' edges). The bar's: the bar's palette with 5 → 15, 6 and 9 → 14, 8 → 13 (the
-  user's colours: the icon the theme's darkest, the grey round it the brightest), the cells `sPocketIconCells`
+  the meeting cells hold both hexagons' edges). The bar's: the bar's palette with the icon's colours changed (pass 2b:
+  5 → 15, 9 → 13, 6 → 14, the bar's 8 kept; before, 6 and 9 → 14 and 8 → 13), the cells `sPocketIconCells`
   (checked by the build, `pocket_bar_check`). **The cells check:** the icons' cells hold only the icon's 5, 6, 9 and
   the bar's 2 (its edge line), 7 (its top line) and 8 (its grey); no cell mixes two icons or the bar's slanted ends
   (which use 6 and 9 too, outside the checked columns). The Items icon's edge pixel at x 47 and Medicine's at x 79 sit
@@ -1021,6 +1019,43 @@ in the same VBlank, no frame shows another control's look).
   all under 79's end (0x02226600; 85's end 0x022263a0); no BSS outside the pages; the save's two bytes. Heap
   (`HEAPID_FIELD_MENU`, py-desmume through the focused pages and their changes): least free 9,432, least largest block
   8,076 (the page changes, as before); Party with a menu focused 15,816, DexNav 18,228, Pocket 23,080, Home 27,328.
+
+### The X focus, pass 2b (2026-12-06: Pocket's icon colours, DexNav's Down, the follower under the focus)
+
+Three fixes the user asked for after pass 2.
+
+- **Pocket's bar icons.** The highlight recoloured the bar's light grey (8) too, so the icon's whole cell box turned
+  the theme's colour. Now only the icon's colours change, read from `pocket_art.png`: 5 (57, 65, 82), the icons' dark
+  grey, → the theme's darkest (15); 9 (127, 131, 148), the medium grey round each icon (its anti-aliased edge) and the
+  Free Space icon's inner lines, → the theme's brightest (13), so those lines stay readable as light lines on the dark
+  icon; 6 (82, 90, 106), the Free Space icon's top and bottom bands (one shade above 5), → the theme's middle (14), to
+  keep that shading; the bar's 8 and its lines 2 and 7 keep their colours. The tap's flash is the same row. py-desmume:
+  each icon highlighted in turn (`focus2b_pocket_icons.png`, the last row unfocused) and the Free Space pocket's tap
+  frame by frame (`focus2b_pocket_tap.png`).
+- **DexNav's Down.** From a cell with none below, Down went nowhere; now it goes to the next row where it has any cell,
+  to its nearest: the rows fill from the left, so that is the row's last (a text cursor going to a shorter line). Only
+  a page's last row can be shorter, so Up is unchanged, as are Left, Right and the page flips. py-desmume with the list
+  made 13, 16 and 25 long in RAM: 8 → 12, 11 → 15, and on the second page 23 → 24 (`focus2b_dexnav_*.png`).
+- **The follower under the focus.** The follower's update (`UpdateBefore`, `paperwhite2_following_field.c`) skipped
+  the switch while an event paused it (`!paused`); the focus's event pauses it like any event. Now that one check lets
+  the switch through while the C-Gear's focus is on (`IsCGearFocused`: the field subscreen's `CGEAR_FOCUS_ON`, which
+  only the focus event sets, and which it clears before any event it starts, so it is the only event running then).
+  Three things follow from the pause, each only for this switch: `CycleFollower` reads the follower's state as the
+  one the event's end gives back (`FollowingScene_GetResumeState`: the pause shows `EVENT_PAUSED`); the scene isn't told
+  the old actor's delete as the event's (`FollowingScene_SetSwitching` around it; the scene otherwise recalls the
+  follower when an event deletes it, which ended the switch at once in the first try, `REASON_SCENE`); and the new
+  follower is built during the pause (`sCycleFocused`, while the focus is still on) and paused at once as the scene
+  pauses one (`FollowingScene_PauseAs` with its state), so the event's end hands it back following. Every other lock
+  is as before (the reasons, talk, fades, rails, surfing, the large follower's ball, other events). Home's follower
+  button just asks for the switch, focused or not; the `FOLLOWER_SWITCH_*` path (the focus's end and new focus, the
+  grid's hold, 15 updates' wait) is gone. py-desmume, frame by frame with left held from the 20th frame and Y at the
+  60th: Pignite recalled from frame 2, Klink built at 34 and sent out with the flash, the top screen dark with the arrow
+  bar throughout, the player's position unchanged, Y doing nothing, the follower button's highlight on throughout
+  (`focus2b_follower_switch.png`, `focus2b_follower_button.png`); X then ends the focus and Klink follows the player
+  down (`focus2b_follower_after_walk.png`). X pressed during the recall ends the focus and the switch finishes on the
+  free field as a normal one; an unfocused touch switches as before.
+- **Cost:** overlay 36 +0xa0, 79 −0xe0 (the arena 0x35c0 → 0x3600); 82 and 84 unchanged; 82, 84 and 85 still end
+  under 79's (85 by 0x180).
 
 ### The battery's dots, reworked (2026-12-06, the user's)
 

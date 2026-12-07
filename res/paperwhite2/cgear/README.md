@@ -263,13 +263,15 @@ shows the same in every row, and the copies cost a few of the marks' tiles (your
 **The X focus's highlights on Pocket** (no art of their own: they recolour yours). A highlighted item's hexagon
 pulses towards the theme's highlight (13): all its colours, between 8 and 14 sixteenths of the way. A highlighted
 pocket's icon in the bar (and a touched one, for a moment before its bag opens) shows its cells in a copy of the bar's
-palette: the icon's **5** (and its details **6** and edge **9**, the theme's 14) in the theme's darkest, **15**, and
-the bar's grey **8** in the theme's brightest, **13**, so the icon sits dark in a box of the theme's colour; the bar's
-lines **2** and **7** stay. So draw the bar's icons in 5, 6 and 9 over the grey 8, each within its own cells of the
+palette with only the icon's colours changed (2026-12-06, your choice): the icon's dark grey **5** in the theme's
+darkest, **15**; the medium grey **9** round it (and in the Free Space icon's lines) in the theme's brightest, **13**;
+**6** (the Free Space icon's top and bottom bands) in the theme's middle, **14**. The bar's grey **8** and its lines
+**2** and **7** keep their colours, so only the icon turns the theme's colour. So draw the bar's icons in 5, 6 and 9
+over the grey 8 (9 for the light lines and edges, which turn bright), each within its own cells of the
 bar's three tile rows (y 144-167): columns **5-7, 9-10, 13-14, 17-18, 21-22 and 24-25** (pixels x 40-63, 72-87,
-104-119, 136-151, 168-183, 192-207), with nothing but 2, 7 and 8 besides; the build checks it. The box is those cells,
-so an icon centred in two cells gets an even box: the Items icon has one edge pixel at x 47 and Medicine one at x 79,
-which make their boxes three and two cells (moving those pixels right by one would give two and one).
+104-119, 136-151, 168-183, 192-207), with nothing but 2, 7 and 8 besides; the build checks it (an icon's colour
+outside its cells wouldn't change with it). The Items icon has one edge pixel at x 47 and Medicine one at x 79, in the
+cell before; those cells are part of their icons' (three and two cells), which no longer shows since the grey stays.
 
 10. The status icons, drawn over the art (orange, x 72-183, y 0-23), as on DexNav.
 11. The items' area, y 26-143: three rows at y 37, 69 and 101 (two at 53 and 85, one at 69); a row of 232 pixels

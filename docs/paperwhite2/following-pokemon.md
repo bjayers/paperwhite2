@@ -526,6 +526,18 @@ the hack's is in the IRDO range.
 - A switch (the C-Gear's follower button, R before 2026-12-01): the follower goes back into its own ball type with the
   white silhouette shrinking, and the next one comes out with the flash; a switch with no other member to switch to
   gives the refused cue.
+- **The switch under the C-Gear's X focus (2026-12-06).** A switch is refused while an event pauses the follower
+  (`UpdateBefore`'s `!paused`), with one exception: the C-Gear's X focus, whose event pauses the field as the field
+  menu does (`IsCGearFocused`: the field subscreen's focus is on, which only the focus's event sets and which it clears
+  before any event it starts). Then the switch runs under the focus: `CycleFollower` judges the follower by the state
+  the event's end gives back (`FollowingScene_GetResumeState`), the scene doesn't take the old actor's delete as the
+  event's (`FollowingScene_SetSwitching`, else it recalls the follower and the switch ends at once), and the new
+  follower is built while the focus is still on (`sCycleFocused`) and paused at once (`FollowingScene_PauseAs` with
+  its state), so the focus's end gives it back following. Nothing else changed: every reason (the config, the field,
+  the player, the ex-state, pairs, fades, the scene's recall), the talk, other events, cutscenes, rails, surfing and the
+  large follower's ball lock the switch as before, and a switch pending when another event starts waits for its end as
+  before. If the focus ends mid-switch (X during the recall), the new follower is built on the free field as a normal
+  switch's. py-desmume: design/cgear.md, "The X focus, pass 2b".
 - A 64-pixel follower indoors or under a bridge waits as its resting ball, which hops, and leaves with the ball's
   sound.
 - A in front of the follower: it moves, shows a bubble, cries and talks in a balloon over it, closed with A or B; at
