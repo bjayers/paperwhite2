@@ -947,6 +947,81 @@ as before, and X is refused wherever the field menu's is (events, the dowsing sc
   submenu, the menu, the selection) and L/R through the party while its menu is open (the hook is the host's
   `CGearParty_IsBusy` early return in `CGearPages_Update`); X closing a page's open menu as it ends the focus.
 
+### The X focus, pass 2 (2026-12-06: DexNav, Party, Pocket and Map; Home's fade and follower)
+
+The user's design, all decided: X closes any open page menu as it ends the focus; B goes back one level and at the top
+ends the focus; touches keep working; the highlights follow the flicker rule (a cell's screen and its colours change
+in the same VBlank, no frame shows another control's look).
+
+- **The host.** `CGearPages_Update` sets `CGearPageContext`'s `focused` (focused, taking touches, no request pending)
+  before the page's update and clears `keysTaken`; a page that used B, L, R or START sets it, and the host then does
+  nothing with the keys (B ending the focus, START to Home, L and R to the tabs). Party's busy menu still holds the
+  tabs' touches. Each page keeps whether it was focused in its last update and acts on the edges: the start puts its
+  highlight, the end (X, B at the top, an event) takes it off and closes a menu.
+- **Home's side buttons, the fade (the user's).** The first pass toggled the button between its rows 0 and 1 every 12
+  updates, so a newly highlighted button could show its normal colours for 0.4 s. Now the button takes OBJ row 14 (mode
+  1, absolute: `ClActor_SetPalette(actor, 14, TRUE)`; Home's palette fade buffers rows 0-13 only, and 14 and 15 were
+  zeros on Home), and `CGearSw_VBlankTask` fills it after the fade's transfer: each colour BlendColors' sixteenths from
+  the pressed row's towards the normal row's, by (t/32)² of a 64-VBlank triangle, from the VBlank the highlight came
+  (`focusStart`). So the first frame is fully pressed, the colours stay near pressed most of the cycle and touch the
+  normal ones once a second. Moving between buttons: the old one's OAM goes back to row 0 and the new one's to 14 in the
+  VBlank that also writes row 14 at its start (py-desmume, frame by frame: both in one frame). The press's animation
+  can't change the look (mode 1 ignores the cell's palette); each update sets the row again.
+- **Home's follower switch while focused.** The follower can't switch while an event holds the field (its update gives
+  up with an event running, and the scene pauses it), and the focus is an event, so a switch asked for while focused
+  was dropped. Pressed while focused: the focus ends (`CGEAR_FOCUS_ENDING`), Home asks for the switch in its first
+  update with no event, holds the grid's controller (`FieldmapCtrlGrid_SetUpdateDisable`, as the Union Room holds the
+  player) so the D-pad can't walk, waits for the switch's effects (`FollowingEffects_IsBusy`, then 15 updates; a
+  refused switch the same 15), then its event check returns a new focus event, which focuses again on the follower
+  button (Home's last highlight). The top screen is lit for those frames (about 2.3 s with Pignite to Klink): keeping it
+  dark would need the follower to switch under an event. A, Y and START can still start field events in that time, and
+  on rails (another controller) the player could walk; an unfocused touch switches at once as before.
+- **Map.** The Fly button's highlight is its pressed row (row 15) faded as Home's (32 updates a cycle, the field's 30
+  a second), in `CGearMap_UpdateHighlight`, which also writes the row's own pressed colours when there is no highlight
+  (the fly mode's look). A opens the Town Map's fly mode (`FIELD_APP_TOWNMAP` with `PAPERWHITE2_TOWNMAP_FLY_PARAM` plus
+  the first Pokémon that can fly, as Party's Fly; through the host's `CGEAR_REQUEST_FLY` with `CGEAR_MAP_FLY_TOWN_MAP`,
+  so the C-Gear event's Town Map check (the item) doesn't apply); B in the map comes back focused (eventType 0).
+- **DexNav.** The chosen Pokémon is the highlight: focused, the page chooses the first of the page shown whenever none
+  is (focusing, a method's or a page's change, a touch off the icons), without the touch's sound. The D-pad: up and
+  down within the column (not into an empty cell), left and right within the row and past its ends to the page before
+  or after where there are several (the same row's far end there, the last Pokémon if that row is shorter; nothing
+  with one page). SELECT: the next shown method after the current one, wrapping, its special method where only that
+  has Pokémon. Y: the star, as its touch (refused without a special method). A: the touch of a chosen cell does
+  nothing, so A does what the name's touch does, the seen Pokémon's Pokédex page; refused for one not seen.
+- **Party.** The hover is the selected look without the menu: the slot's frame in the selected row (the VBlank writes
+  its flash and pulse while a slot is hovered too) and its icon bouncing, from the hover's own start. The D-pad uses
+  `PaperWhite2_CGearFocus_FindNearest` on the slots' middles, which follows the stagger (right from the left column's
+  first slot is the right column's first; down is the next in the column). The menu's highlight is the pressed look:
+  a button's whole width on one of two canvases used in turn (`labelCanvases[MENU_BUTTON_MAX]` and `+1`, their
+  characters kept from the first draw and their rows moved), so the button the highlight leaves (back to its own label)
+  never shows the next one's label in the frame between. B from a submenu (`menuReturn`) highlights the button that
+  opened it. L and R reselect the next or last Pokémon (`CGearParty_Select`, its menu at the other column when its side
+  changes), focused or not, since the tabs wait while a menu is open. **A glitch found and fixed:** a menu shown in
+  place of another (FIELD MOVES, ITEM, CANCEL, B, L, R) reset the labels' characters to the start of their range and
+  wrote the new labels at once, while the screen kept the old menu's cells until the next VBlank: two frames of mixed
+  labels (py-desmume, frame by frame; also by touch since 2026-12-05). The labels' characters now go round their
+  range (after the clock's, the loading screen's, then from the start), so a new menu's labels take the characters
+  after the old one's (only two menus together larger than the range could meet again; the frame-by-frame checks of
+  FIELD MOVES, B, L and R showed none).
+- **Pocket.** The highlight is a slot of the page shown or a pocket of the bar. Its rows follow the art's palettes
+  (`highlightRow`: the bar's highlight, then the hexagons'), so `pocket_art.png` is limited to 2 palettes. The
+  hexagon's: the marks' palette blended towards the theme's highlight, 8 to 14 sixteenths over 32 updates, written each
+  update; its cells are the slot's without the columns it shares with its neighbours (in a row 4 pixels off the grid
+  the meeting cells hold both hexagons' edges). The bar's: the bar's palette with 5 → 15, 6 and 9 → 14, 8 → 13 (the
+  user's colours: the icon the theme's darkest, the grey round it the brightest), the cells `sPocketIconCells`
+  (checked by the build, `pocket_bar_check`). **The cells check:** the icons' cells hold only the icon's 5, 6, 9 and
+  the bar's 2 (its edge line), 7 (its top line) and 8 (its grey); no cell mixes two icons or the bar's slanted ends
+  (which use 6 and 9 too, outside the checked columns). The Items icon's edge pixel at x 47 and Medicine's at x 79 sit
+  in the cell before, so their boxes are 3 and 2 cells wide (the others 2); a separate icon sheet isn't needed. The
+  D-pad: across, only the row's own items, and past its ends the page before or after (the same row's far end);
+  up and down, the nearest item or (down from the last row) pocket; on the bar left and right, up to the items. The
+  remembered item: `CGearSettings`' `pocketItem` (two spare bytes, low and high), written whenever an item takes the
+  highlight; focusing finds it in the Free Space, shows its page and highlights it, else the first item.
+- **Cost:** overlay 79 +0x140 (the arena 0x3700 → 0x35c0); 82 0x3f80 → 0x4320, 84 0x3560 → 0x3b80, 85 0x3c60 → 0x3fe0,
+  all under 79's end (0x02226600; 85's end 0x022263a0); no BSS outside the pages; the save's two bytes. Heap
+  (`HEAPID_FIELD_MENU`, py-desmume through the focused pages and their changes): least free 9,432, least largest block
+  8,076 (the page changes, as before); Party with a menu focused 15,816, DexNav 18,228, Pocket 23,080, Home 27,328.
+
 ### The battery's dots, reworked (2026-12-06, the user's)
 
 The group is 11 pixels wide, centred under the date's letters (the printed date's width from `GFL_FontGetBlockWidth`:

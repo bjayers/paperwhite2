@@ -22,7 +22,7 @@ with a message naming the problem (and where) when one breaks them.
 | `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the status bar (below) | 82 | 2 |
 | `grid.png` | 256×256 | the scrolling background of DexNav, Party and Pocket (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
-| `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show | 206 | 4 |
+| `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show. At most 2 palettes: the X focus's highlights take the two rows after them; the pockets' icons each in their own cells (Pocket, below) | 206 | 2 |
 | `pocket_marks.png` | 120×32 | Pocket's pieces: the two hexagons (**blended over the grid**) and the arrows (below); the build adds the hexagons' copies 4 pixels right, which count here | 88 | 1 |
 | `map_art.png` | 256×192 | Map, its tab lit: the bars, the routes (their lines **in index 12**, which light up once visited) and the places' circles; transparent where the vignette over the land shows | 296* | 3 |
 | `map_vignette.png` | 256×192 | Map's vignette (yours: the dark sides and corners), under `map_art.png`, **blended at 8/8 over the bottom layer** (cells the art covers are left out) | 140* | 4 |
@@ -259,6 +259,17 @@ is a sum of 64s and 40s, so its left edge is on the grid or 4 pixels right of it
 hexagons); for those rows the build makes copies of your hexagons 4 pixels right, and where two of them meet it makes
 the tile that holds both halves, from your pixels. So whatever you draw inside the pieces (the spacing, the edges)
 shows the same in every row, and the copies cost a few of the marks' tiles (yours 9, with the copies 14, of 88).
+
+**The X focus's highlights on Pocket** (no art of their own: they recolour yours). A highlighted item's hexagon
+pulses towards the theme's highlight (13): all its colours, between 8 and 14 sixteenths of the way. A highlighted
+pocket's icon in the bar (and a touched one, for a moment before its bag opens) shows its cells in a copy of the bar's
+palette: the icon's **5** (and its details **6** and edge **9**, the theme's 14) in the theme's darkest, **15**, and
+the bar's grey **8** in the theme's brightest, **13**, so the icon sits dark in a box of the theme's colour; the bar's
+lines **2** and **7** stay. So draw the bar's icons in 5, 6 and 9 over the grey 8, each within its own cells of the
+bar's three tile rows (y 144-167): columns **5-7, 9-10, 13-14, 17-18, 21-22 and 24-25** (pixels x 40-63, 72-87,
+104-119, 136-151, 168-183, 192-207), with nothing but 2, 7 and 8 besides; the build checks it. The box is those cells,
+so an icon centred in two cells gets an even box: the Items icon has one edge pixel at x 47 and Medicine one at x 79,
+which make their boxes three and two cells (moving those pixels right by one would give two and one).
 
 10. The status icons, drawn over the art (orange, x 72-183, y 0-23), as on DexNav.
 11. The items' area, y 26-143: three rows at y 37, 69 and 101 (two at 53 and 85, one at 69); a row of 232 pixels

@@ -1982,14 +1982,59 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     palettes; the edit mode keeps it on the edit button. The restrictions are the field menu's own
     (`FieldMenu_HasItem` on `FieldMenu_GetMenuType`'s kind of menu, for the Pokédex, party, bag, trainer card,
     options and save in `PaperWhite2_CGearEvent_CanOpen`), and where the menu has no Save Home hides the save button.
-    DexNav, Party, Pocket and Map take only B and START so far (pass 2: their highlights; Party's menu holds the keys
-    for its levels and L/R through the party). Overlay 12 +0x240, 36 +0xa0, 79 +0x3c0; the arena 0x3de0 → 0x3740
+    DexNav, Party, Pocket and Map took only B and START in this pass (their highlights: pass 2, below). Overlay 12 +0x240, 36 +0xa0, 79 +0x3c0; the arena 0x3de0 → 0x3740
     (0x3700 with the battery's rework); no heap. Proof (py-desmume, booted fresh, a copy of the save; `focus_*.png`):
     every control reached by the D-pad, the pulse, B and X X back to the field (the player moves after), the edit
     mode and a moved marker found, START to the save and No back focused, A on the bag and the trainer card and B back
     focused, L/R through every page focused and START to Home, a touch of the pictures button, Save hidden and START
     doing nothing while the season syncs (`forceSeasonSync` set in RAM), and with the C-Gear off (NoGear) X opening the
     field menu.
+  - **The X focus, pass 2 (2026-12-06; design/cgear.md, "The X focus, pass 2"):** the other pages. The pages' host
+    tells each page whether it is focused this update (`CGearPageContext`'s `focused`: taking touches, no request
+    pending) and leaves B, START, L and R to a page that took this update's keys (`keysTaken`); B at a page's top level
+    ends the focus; a page's highlight goes when the focus ends (X with a menu open closes it).
+    - **Home:** a highlighted side button moves to OBJ row 14 (free: Home's palette fade has 0-13), which each VBlank
+      fills from its pressed colours towards its normal ones and back (64 VBlanks, the square of a triangle, so dark
+      from the first frame and most of the cycle; `CGearSw_ShowFocusFade`). The **follower switch** pressed while focused
+      ends the focus, asks for the switch once no event holds the field (the follower can't switch during an event),
+      holds the grid's controller meanwhile (`FieldmapCtrlGrid_SetUpdateDisable`; on rails the player could walk), and
+      once its effects end focuses the C-Gear again on the button (`FOLLOWER_SWITCH_*`, Home's event check); the top
+      screen is lit for those ~2 seconds.
+    - **Map:** the Fly button, where it shows (out of the fly mode), takes the highlight, its pressed row fading as
+      Home's side buttons (`CGearMap_UpdateHighlight`); A opens the Town Map to fly as the party's Fly does
+      (`CGEAR_MAP_FLY_TOWN_MAP`); a touch still enters the C-Gear's fly mode. Without the button nothing is highlighted.
+    - **DexNav:** focused, a Pokémon is always chosen (the first of the page shown, also after the method or the page
+      changes); the D-pad moves it, past the left or right edge to the page before or after (the same row's far end);
+      SELECT the next method of the bar (wrapping), Y the star, A a seen Pokémon's Pokédex page (as its name's touch;
+      a touch of the chosen cell does nothing), refused for one not seen.
+    - **Party:** focusing hovers the first Pokémon (the selected look without the menu, `CGearParty_Hover`); the D-pad
+      through the staggered columns; A opens its menu, the first button highlighted in the pressed look, up/down move
+      it, A presses; B: a submenu back to the menu on its button, the menu to hovering, then the end; with the menu
+      open L/R open the next or last Pokémon's (in the party's order, the column following), START waits; SWITCH and
+      sharing HP: the cursor on another Pokémon, A chooses, B cancels. The pressed or highlighted button is on two
+      canvases used in turn, and the labels' characters go round their range, so a menu shown in place of another no
+      longer shows mixed labels for two frames (by touch too, before).
+    - **Pocket:** focusing highlights the item last highlighted, kept in the save (`CGearSettings`' `pocketItem`) and
+      shown on its page, else the first, or with none the Items pocket; the D-pad through a row (past its ends to the
+      page before or after), across rows to the nearest, down from the last row to the nearest pocket, along the bar,
+      up back; A uses the item or opens the pocket. An item's hexagon pulses towards the theme's highlight (its own BG
+      row after the bar's highlight); a pocket's icon shows in a copy of the bar's palette with its colours the theme's
+      darkest and the grey round it the theme's brightest, in its own cells (`sPocketIconCells`; `cgear_pages.py`
+      checks the art: pocket_art.png at most 2 palettes, each icon only in its cells, which hold only icon and bar
+      colours). A touched pocket (focused or not) flashes in that look for 6 updates before its bag opens.
+    - **Cost:** overlay 79 +0x140 (the slot's top: the arena 0x3700 → 0x35c0), 82 0x3f80 → 0x4320, 84 0x3560 → 0x3b80,
+      85 0x3c60 → 0x3fe0 (all under 79's end, 85 by 0x260); `HEAPID_FIELD_MENU` least 9,432 free and 8,076 the largest
+      block (the page changes, as before), Party with a menu focused 15,816, DexNav 18,228, Pocket 23,080.
+    - **Proof (py-desmume, booted fresh, a copy of the save, e24/):** Home's side button row frame by frame (pressed in
+      the first frame its OAM shows row 14, the move to another button in one frame), the follower switched focused
+      with left held (the player still, focused again after), an unfocused touch still switching; the Map with Fly
+      (HM02 and the move put in RAM, Fly's badge flag forced): A to "Fly to where?", B back focused, B to the end;
+      DexNav's moves, SELECT, Y, A refused and A to the Pokédex; Party's hover, menu, FIELD MOVES and B, R and L, B,
+      SWITCH and its cancel, a switch made, X with the menu open, frame by frame the highlight's move, a submenu and B;
+      Pocket's moves and page flip, the bar, the empty Free Space, the tap's flash frame by frame, the item kept
+      through a save and a reload; START from DexNav to Home; DexNav's paging (no area of the save has more than 18
+      Pokémon in a method, so the shown list was made 25 long in RAM): right past the row's end to the next page's
+      first, left back to the last page's row end, and on. Screenshots `focus2_*.png`.
   - **The bars' code** (`paperwhite2_cgear_bars.c`): the art, canvases of BG tiles drawn in RAM (text and icons at any
     pixel, over the art's cells or clear), the clock, the date, the status icons and the tabs' touch areas. Home's copy
     is the same file compiled into overlay 79 (`src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c`) under the names

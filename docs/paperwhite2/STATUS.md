@@ -2,6 +2,27 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-06: the C-Gear's X focus, pass 2 (Map, DexNav, Party, Pocket; Home's fade and follower) (ROM session helper)
+
+The user's design, built (plugins.md, C-Gear, "The X focus, pass 2"; design/cgear.md, same title). **Host:** the pages
+get `focused` and leave B/START/L/R to a page that took them (`keysTaken`); a page's highlight goes, and a menu closes,
+when the focus ends (X included). **Home:** a highlighted side button in its own OBJ row 14, pressed from the first
+frame and fading towards normal and back (64 VBlanks); Follower pressed focused: the focus ends, the switch runs with
+the grid controller held, then the focus comes back on the button (~2.3 s lit). **Map:** the Fly button highlighted
+(the same fade), A opens the Town Map's fly mode. **DexNav:** a Pokémon always chosen while focused, D-pad through the
+grid and pages, SELECT methods, Y the star, A a seen one's Pokédex page. **Party:** hover (the selected look without the
+menu), A the menu with a highlighted button, B levels, L/R through the party with the menu open, SWITCH by the D-pad;
+fixed on the way: two frames of mixed labels whenever a menu replaced another (the labels' characters now go round).
+**Pocket:** the last highlighted item kept in the save (`CGearSettings.pocketItem`), the D-pad through items, pages and
+down to the pockets' bar; an item's hexagon pulses to the theme's highlight; a pocket's icon in a box of the theme's
+brightest with the icon in its darkest (its own cells; the build checks `pocket_art.png`: 2 palettes at most, each icon
+in its cells), and a touched pocket flashes before its bag. Sizes: overlay 79 +0x140 (the arena 0x3700 → 0x35c0), 82
+0x4320, 84 0x3b80, 85 0x3fe0, all under 79's end; heap least 9,432 (largest 8,076, the page changes as before). py-desmume
+from a fresh boot, a save copy (e24/): every behaviour above, frame by frame where looks change; DexNav's paging with
+the list made 25 long in RAM (no area has over 18 Pokémon). Screenshots `focus2_*.png`. Build clean, no warnings, `verify_dsi_rom` ok,
+the plain build's `modules.ok` ok. For the user: the Items and Medicine bar icons each have one edge pixel in the cell
+before (x 47, x 79), so their highlight boxes are wider; moving those pixels one right evens them.
+
 ## 2026-12-06: the C-Gear's X focus, first pass (the framework and Home); the battery's dots reworked (ROM session helper)
 
 **X focus:** on the C-Gear's pages X focuses the touch screen (`paperwhite2_cgear_focus.c`, overlay 12; the hook where
