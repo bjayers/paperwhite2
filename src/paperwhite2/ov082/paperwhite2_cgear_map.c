@@ -3,6 +3,7 @@
 #include "constants/arc.h"
 #include "constants/sound.h"
 #include "constants/zones.h"
+#include "field/app_call.h"
 #include "field/field.h"
 #include "field/hidden_event.h"
 #include "field/player_action.h"
@@ -11,12 +12,14 @@
 #include "gfl/arc.h"
 #include "gfl/clact.h"
 #include "gfl/heap.h"
+#include "gfl/key.h"
 #include "gfl/sound.h"
 #include "gfl/touchpanel.h"
 #include "nitro/gx.h"
 #include "nitro/mi.h"
 #include "nitro/os.h"
 #include "nnsys/g2d.h"
+#include "paperwhite2/cgear_event.h"
 #include "paperwhite2/cgear_pages.h"
 #include "paperwhite2/field_moves.h"
 #include "paperwhite2/roamers.h"
@@ -80,6 +83,10 @@ enum {
 #define FILL_BIG_REACH 8
 #define FILL_SMALL_REACH 6
 
+// The focused Fly button (paperwhite2/cgear_focus.h), as Home's highlighted side buttons: its pressed row, which fades
+// from its pressed colours towards its normal ones and back, FOCUS_FADE_FRAMES updates a cycle, by the square of a
+// triangle (near the pressed colours most of the cycle)
+#define FOCUS_FADE_FRAMES 32
 // The fills' pulse in the fly mode: towards the theme's highlight and back, up to this many sixteenths
 #define PULSE_FRAMES 32
 #define PULSE_MAX 12
@@ -123,7 +130,12 @@ struct CGearMap {
     u8 frame;
     // The player's place, or the count for none
     u8 playerPlace;
-    u8 unused;
+    // Whether the Fly button has the focus's highlight, and the update it took it
+    u8 highlighted;
+    u8 highlightFrame;
+    // The button's normal and pressed colours (in marksColours), and its pressed row as shown
+    u16 *buttonColours;
+    u16 fadeColours[16];
     // The routes' and connectors' cells, and which of them show (a bit each)
     CGearMapLines *lines;
     u32 shownLines[CGEAR_MAP_LINES_MAX / 32];
@@ -373,8 +385,8 @@ CGearMap *CGearMap_Create(CGearPageContext *context) {
     DC_FlushRange(map->marksColours, sizeof(map->marksColours));
     GXS_LoadOBJPltt(map->marksColours, ROW_MARKS * CGEAR_PALETTE_SIZE, CGEAR_PALETTE_SIZE);
     gender = getTrainerGender(GetGameDataPlayerInfo(context->gameData)) & 1;
-    GXS_LoadOBJPltt(&map->marksColours[(1 + gender * BUTTON_PALETTES) * 16], ROW_BUTTONS * CGEAR_PALETTE_SIZE,
-                    BUTTON_PALETTES * CGEAR_PALETTE_SIZE);
+    map->buttonColours = &map->marksColours[(1 + gender * BUTTON_PALETTES) * 16];
+    GXS_LoadOBJPltt(map->buttonColours, ROW_BUTTONS * CGEAR_PALETTE_SIZE, BUTTON_PALETTES * CGEAR_PALETTE_SIZE);
     piece = CGearArt_Read(context->arc, CGEAR_ART_MAP_ROAMERS, HEAPID_TAIL(context->heapId));
     CGearMap_LoadFrames(map, piece, MAP_FRAME_ROAMERS);
     CGearArt_GetColours(piece, map->roamerColours, NULL);
@@ -453,6 +465,31 @@ static u32 CGearMap_GetTouchedPlace(CGearMap *map, u32 x, u32 y) {
     return map->places->count;
 }
 
+// The focus's highlight on the Fly button where it shows, out of the fly mode: the button in its pressed row, which
+// fades (FOCUS_FADE_FRAMES) from the pressed colours in the first update; the row's own colours again without it
+static void CGearMap_UpdateHighlight(CGearMap *map) {
+    BOOL highlighted = map->context->focused && map->canFly && !map->flyMode;
+    s32 half = FOCUS_FADE_FRAMES / 2;
+    s32 part;
+    u32 i;
+
+    if (highlighted != map->highlighted) {
+        map->highlighted = highlighted;
+        map->highlightFrame = map->frame;
+        ClActor_SetPalette(map->button, highlighted || map->flyMode, TRUE);
+    }
+    part = (u8)(map->frame - map->highlightFrame) % FOCUS_FADE_FRAMES;
+    if (part > half) {
+        part = FOCUS_FADE_FRAMES - part;
+    }
+    part = highlighted ? part * part * 16 / (half * half) : 0;
+    for (i = 0; i < 16; i++) {
+        BlendColors(&map->buttonColours[16 + i], &map->fadeColours[i], 1, part, map->buttonColours[i]);
+    }
+    DC_FlushRange(map->fadeColours, sizeof(map->fadeColours));
+    GXS_LoadOBJPltt(map->fadeColours, (ROW_BUTTONS + 1) * CGEAR_PALETTE_SIZE, CGEAR_PALETTE_SIZE);
+}
+
 BOOL CGearMap_Update(CGearMap *map, BOOL active, CGearPageRequest *request) {
     u32 x, y, place;
     int dx, dy;
@@ -470,7 +507,15 @@ BOOL CGearMap_Update(CGearMap *map, BOOL active, CGearPageRequest *request) {
         if (map->flyMode) {
             CGearMap_SetFlyMode(map, FALSE);
         }
+        CGearMap_UpdateHighlight(map);
         return FALSE;
+    }
+    CGearMap_UpdateHighlight(map);
+    // Focused, A on the Fly button flies as the party's Fly does: the Town Map in its fly mode
+    if (map->highlighted && (GCTX_HIDGetPressedKeys() & PAD_BUTTON_A)) {
+        request->appId = CGEAR_REQUEST_FLY;
+        request->appParam = CGEAR_MAP_FLY_TOWN_MAP;
+        return TRUE;
     }
     if (!GFL_HIDGetTouchPressedPoint(&x, &y)) {
         return FALSE;
@@ -480,6 +525,7 @@ BOOL CGearMap_Update(CGearMap *map, BOOL active, CGearPageRequest *request) {
     if (map->canFly && dx * dx + dy * dy <= BUTTON_RADIUS * BUTTON_RADIUS) {
         GFL_SndSEPlay(map->flyMode ? SEQ_SE_CANCEL1 : SEQ_SE_SELECT1);
         CGearMap_SetFlyMode(map, !map->flyMode);
+        CGearMap_UpdateHighlight(map);
         return FALSE;
     }
     if (!map->flyMode) {
@@ -503,6 +549,10 @@ GameEvent *CGearMap_CreateFlyEvent(GameSystem *gsys, Field *field, u32 zone) {
     slot = PaperWhite2_FieldMoves_FindFlyUser(gsys, &action);
     if (slot == FIELD_MOVE_NO_USER) {
         return NULL;
+    }
+    if (zone == CGEAR_MAP_FLY_TOWN_MAP) {
+        return PaperWhite2_CGearEvent_CreateWithParam(gsys, field, FIELD_APP_TOWNMAP,
+                                                      PAPERWHITE2_TOWNMAP_FLY_PARAM + slot);
     }
     RecordAddOne(GameData_GetRecords(GSYS_GetGameData(gsys)), RECORD_FLIGHTS);
     HiddenEventArgs_Set(&args, slot, HM_EVENT_FLY, zone);

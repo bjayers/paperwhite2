@@ -140,6 +140,10 @@ typedef struct {
     StrBuf *text;
     // The next free character of the BGs
     u16 nextChar;
+    // Whether the page is focused this update (paperwhite2/cgear_focus.h: the page takes the D-pad, A and its own
+    // keys), and whether it took this update's keys, which the host then leaves (B ending the focus, START, L and R)
+    u8 focused;
+    u8 keysTaken;
 } CGearPageContext;
 
 // Takes count characters of the BGs, the first's index, in order from the art's end: the budgets keep every page's
@@ -217,6 +221,8 @@ BOOL CGearMap_Update(CGearMap *map, BOOL active, CGearPageRequest *request);
 // The fly event to a place's zone (CGEAR_REQUEST_FLY's appParam), as the party's Fly makes it: NULL if Fly can't be
 // used where the player stands or no party Pokémon can use it (paperwhite2/field_moves.h)
 GameEvent *CGearMap_CreateFlyEvent(GameSystem *gsys, Field *field, u32 zone);
+// The zone that opens the Town Map to fly instead, as the party's Fly does (the focused Fly button's A)
+#define CGEAR_MAP_FLY_TOWN_MAP 0xffff
 // appId CGEAR_REQUEST_FLY flies to the zone appParam
 #define CGEAR_REQUEST_FLY (-3)
 

@@ -515,7 +515,6 @@ static void CGearPages_SetDark(CGearPages *pages, BOOL dark) {
 
 void CGearPages_Update(CGearPages *pages, BOOL active) {
     int touched;
-    BOOL focused;
 
     // Leaving for another page: nothing changes on the screen once the loading screen is asked for, and once it
     // shows the field's touch screen changes the page
@@ -533,6 +532,10 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
     }
     CGearPages_ScrollGrid(pages);
     CGearBars_Update(pages->bars);
+    // Focused (paperwhite2/cgear_focus.h) while it takes touches: the page moves its highlight and takes A and its own
+    // keys
+    pages->context.focused = active && !pages->requested && FieldSubscreen_IsCGearFocused(pages->subscreen);
+    pages->context.keysTaken = FALSE;
 #if defined(CGEAR_PAGES_POCKET)
     pages->requested = CGearPocket_Update(pages->page, active && !pages->requested, &pages->request);
 #elif defined(CGEAR_PAGES_PARTY)
@@ -549,22 +552,23 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
         return;
     }
 #ifdef CGEAR_PAGES_PARTY
-    // Party's menu open, or a second Pokémon being chosen: the tabs wait (and, focused, B, START, L and R: the next
-    // pass gives them the menu's levels and the party's members)
+    // Party's menu open, or a second Pokémon being chosen: the tabs wait, and the menu takes B, START, L and R
     if (CGearParty_IsBusy(pages->page)) {
         return;
     }
 #endif
-    // Focused (paperwhite2/cgear_focus.h): nothing on these pages takes the highlight yet, so B ends the focus
-    focused = FieldSubscreen_IsCGearFocused(pages->subscreen);
-    if (focused && (GCTX_HIDGetPressedKeys() & PAD_BUTTON_B)) {
+    if (pages->context.keysTaken) {
+        return;
+    }
+    // Focused, B at the page's top level ends the focus
+    if (pages->context.focused && (GCTX_HIDGetPressedKeys() & PAD_BUTTON_B)) {
         FieldSubscreen_SetCGearFocus(pages->subscreen, CGEAR_FOCUS_ENDING);
         return;
     }
     // A tab, or L or R for the tab left or right of this page's (focused, START for Home)
     touched = CGearBars_GetTouchedPage();
     if (touched < 0) {
-        touched = CGearBars_GetKeyedPage(pages->shown, focused);
+        touched = CGearBars_GetKeyedPage(pages->shown, pages->context.focused);
     }
     if (touched >= 0 && touched != pages->shown) {
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
