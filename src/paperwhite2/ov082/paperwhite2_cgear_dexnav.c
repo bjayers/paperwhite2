@@ -807,9 +807,10 @@ static BOOL CGearDexnav_Touch(CGearDexnav *dexnav, CGearPageRequest *request) {
     return FALSE;
 }
 
-// The keys while focused (paperwhite2/cgear_focus.h): the D-pad moves the chosen Pokémon through the grid, past its
-// left or right edge to the page before or after (to the same row's far end, or the last Pokémon); SELECT shows the
-// next method of the bar, wrapping, Y the star; A opens a seen Pokémon's Pokédex page, as a touch of its name
+// The keys while focused (paperwhite2/cgear_focus.h): the D-pad moves the chosen Pokémon through the grid (down to a
+// shorter last row, its nearest cell: the row's last, as the rows fill from the left), past its left or right edge to
+// the page before or after (to the same row's far end, or the last Pokémon); SELECT shows the next method of the bar,
+// wrapping, Y the star; A opens a seen Pokémon's Pokédex page, as a touch of its name
 static BOOL CGearDexnav_Keys(CGearDexnav *dexnav, CGearPageRequest *request) {
     u32 keys = GCTX_HIDGetPressedKeys();
     u32 pages = (dexnav->entryCount + GRID_CELLS - 1) / GRID_CELLS;
@@ -857,7 +858,7 @@ static BOOL CGearDexnav_Keys(CGearDexnav *dexnav, CGearPageRequest *request) {
         index -= GRID_COLUMNS;
         break;
     case DIR_DOWN:
-        if (cell >= GRID_CELLS - GRID_COLUMNS || index + GRID_COLUMNS >= dexnav->entryCount) {
+        if (cell >= GRID_CELLS - GRID_COLUMNS || index - column + GRID_COLUMNS >= dexnav->entryCount) {
             return FALSE;
         }
         index += GRID_COLUMNS;
