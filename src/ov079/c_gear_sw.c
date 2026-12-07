@@ -9,6 +9,7 @@
 #include "field/event_irc.h"
 #include "field/event_research_radar.h"
 #include "field/field.h"
+#include "field/field_controller.h"
 #include "field/field_menu.h"
 #include "field/field_sound.h"
 #include "field/intrude_work.h"
@@ -58,6 +59,7 @@
 #include "paperwhite2/cgear_event.h"
 #include "paperwhite2/cgear_focus.h"
 #include "paperwhite2/cgear_pages.h"
+#include "paperwhite2/following_effects.h"
 #include "paperwhite2/following_field.h"
 #endif
 
@@ -309,12 +311,15 @@ struct CGearSw {
     CGearSwap *swap;
     u8 visible;
     // Paper White 2: the X focus (paperwhite2/cgear_focus.h): whether Home is focused, the highlighted control (an
-    // index of sFocusControls), the frames of a side button's pulse, and whether the save button shows (where the
-    // field menu has Save)
+    // index of sFocusControls), whether the save button shows (where the field menu has Save), and the VBlank a side
+    // button's fade began (CGearSw_ShowFocusFade); a follower switch pressed while focused (FOLLOWER_SWITCH_*) and
+    // the updates it has waited
     u8 focused;
     u8 highlight;
-    u8 focusFrame;
     u8 saveUsable;
+    u8 followerSwitch;
+    u8 followerWait;
+    u32 focusStart;
 #endif
     u8 panels[PANEL_COUNT + 1];
     u8 gender;
@@ -716,9 +721,21 @@ static const u8 sFocusControls[] = {
 #define FOCUS_RIGHT_COLUMN (MARKER_COUNT + 3)
 #define FOCUS_COLUMN_SIZE 3
 #define FOCUS_EDIT FOCUS_RIGHT_COLUMN
-// The updates of each half of a highlighted side button's pulse, in its normal palette and then its pressed one (two
-// VBlanks each: the field runs at 30 frames a second)
-#define FOCUS_PULSE_FRAMES 12
+// A highlighted side button's look: an OBJ row of its own (Home's palette fade has rows 0-13, so 14 and 15 are free),
+// which each VBlank fades from its pressed colours (row 1) towards its normal ones (row 0) and back, FOCUS_FADE_FRAMES
+// VBlanks a cycle, by the square of a triangle, so that it is near the pressed colours most of the cycle
+#define FOCUS_OBJ_ROW 14
+#define FOCUS_FADE_FRAMES 64
+// The follower's switch pressed while focused: the follower can't switch while an event holds the field, so the focus
+// ends, the switch is asked for once no event runs, and when its effects have ended (or after FOLLOWER_SWITCH_WAIT
+// updates, a switch refused) the C-Gear is focused again, the highlight still on the button
+enum {
+    FOLLOWER_SWITCH_NONE,
+    FOLLOWER_SWITCH_ASK,
+    FOLLOWER_SWITCH_RUNNING,
+    FOLLOWER_SWITCH_REFOCUS,
+};
+#define FOLLOWER_SWITCH_WAIT 15
 #else
 static const u8 sMarkerActions[MARKER_COUNT] = { ACTION_IRC, ACTION_TVT, ACTION_GSYNC };
 #endif
@@ -1677,7 +1694,14 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
         // Paper White 2: switches the follower as R did, at once (the follower's next update)
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
         CGearSw_SetActorAnim(work->actors[ACTOR_FOLLOWER], ANIM_FOLLOWER_BUTTON_PRESSED);
-        PaperWhite2_FollowingRequestCycle();
+        if (work->focused) {
+            // Focused, the field is paused and the follower can't switch: the focus ends, the switch is asked for once
+            // no event holds the field, and the focus comes back after it (FOLLOWER_SWITCH_*, CGearSw_UpdateMain)
+            FieldSubscreen_SetCGearFocus(work->subscreen, CGEAR_FOCUS_ENDING);
+            work->followerSwitch = FOLLOWER_SWITCH_ASK;
+        } else {
+            PaperWhite2_FollowingRequestCycle();
+        }
         break;
     case TOUCH_OPTIONS:
         work->touchAction = ACTION_OPTIONS;
@@ -2733,9 +2757,10 @@ static void CGearSw_ShowHighlight(CGearSw *work, BOOL shown) {
             CGearSw_SetMarkerMode(work, touch, shown ? MARKER_EDIT : MARKER_NORMAL);
         }
     } else {
-        ClActor_SetPalette(CGearSw_GetButtonActor(work, touch), 0, 0);
+        // Its own row from the VBlank that shows it, which the same VBlank fills with the pressed colours
+        ClActor_SetPalette(CGearSw_GetButtonActor(work, touch), shown ? FOCUS_OBJ_ROW : 0, shown);
     }
-    work->focusFrame = 0;
+    work->focusStart = OS_GetVBlankCount();
 }
 
 // Moves the highlight, which the next focus starts from
@@ -2841,18 +2866,15 @@ static int CGearSw_GetKeyedButton(CGearSw *work) {
 
 // Follows the field's touch screen's focus: the highlight shows when it starts (where the last focus left it, on the
 // first marker before any, on the edit button while editing) and goes when it ends, as does the edit mode; a
-// highlighted side button pulses
+// highlighted side button keeps its own row (a press's animation may have set another)
 static void CGearSw_UpdateFocus(CGearSw *work) {
     BOOL focused = FieldSubscreen_IsCGearFocused(work->subscreen);
     u32 touch;
-    u32 lit;
 
     if (focused == work->focused) {
         touch = sFocusControls[work->highlight];
         if (focused && touch >= MARKER_COUNT) {
-            work->focusFrame++;
-            lit = work->focusFrame / FOCUS_PULSE_FRAMES % 2;
-            ClActor_SetPalette(CGearSw_GetButtonActor(work, touch), lit, lit);
+            ClActor_SetPalette(CGearSw_GetButtonActor(work, touch), FOCUS_OBJ_ROW, TRUE);
         }
         return;
     }
@@ -2873,12 +2895,59 @@ static void CGearSw_UpdateFocus(CGearSw *work) {
     }
     CGearSw_ShowHighlight(work, TRUE);
 }
+
+// While the follower switches for the focus (FOLLOWER_SWITCH_*), the player doesn't walk: the field runs, with no
+// event, so that the follower can switch, but the grid's controller takes no keys (as the Union Room holds it). On
+// rails the player can walk meanwhile
+static void CGearSw_HoldPlayer(CGearSw *work, BOOL hold) {
+    Field *field = GSYS_GetField(work->gsys);
+
+    if (field != NULL && Field_GetControllerTypeID(field) == FIELDMAP_CTRL_TYPE_GRID) {
+        FieldmapCtrlGrid_SetUpdateDisable(field, hold);
+    }
+}
+
+// In each VBlank while a side button is highlighted: its row, from its pressed colours in the first VBlank towards its
+// normal ones and back (FOCUS_FADE_FRAMES)
+static void CGearSw_ShowFocusFade(CGearSw *work) {
+    const u16 *rows = PaletteFade_GetFadedBuffer(work->fade, PALFADE_BUFFER_SUB_OBJ);
+    u16 *dest = (u16 *)HW_DB_OBJ_PLTT + FOCUS_OBJ_ROW * 16;
+    s32 half = FOCUS_FADE_FRAMES / 2;
+    s32 part = (OS_GetVBlankCount() - work->focusStart) % FOCUS_FADE_FRAMES;
+    u32 i;
+
+    if (!work->focused || sFocusControls[work->highlight] < MARKER_COUNT) {
+        return;
+    }
+    if (part > half) {
+        part = FOCUS_FADE_FRAMES - part;
+    }
+    // Each colour its own blend (BlendColors' sixteenths) from the pressed row's towards the normal row's
+    part = part * part * 16 / (half * half);
+    for (i = 0; i < 16; i++) {
+        BlendColors(&rows[16 + i], &dest[i], 1, part, rows[i]);
+    }
+}
 #endif
 
 static void CGearSw_UpdateMain(CGearSw *work) {
 #ifdef PAPERWHITE2
     CGearSw_UpdateUsable(work, FALSE);
     CGearSw_UpdateFocus(work);
+    // A follower switch pressed while focused: asked for once the focus's event has ended, then the focus again once
+    // its effects have ended (CGearSw_CheckEvent)
+    if (work->followerSwitch == FOLLOWER_SWITCH_ASK && !Field_IsEventRunning(GSYS_GetField(work->gsys))) {
+        work->followerSwitch = FOLLOWER_SWITCH_RUNNING;
+        work->followerWait = 0;
+        PaperWhite2_FollowingRequestCycle();
+        CGearSw_HoldPlayer(work, TRUE);
+    } else if (work->followerSwitch == FOLLOWER_SWITCH_RUNNING) {
+        if (FollowingEffects_IsBusy()) {
+            work->followerWait = 0;
+        } else if (++work->followerWait >= FOLLOWER_SWITCH_WAIT) {
+            work->followerSwitch = FOLLOWER_SWITCH_REFOCUS;
+        }
+    }
 #endif
     CGearSw_UpdateTouch(work);
     CGearSw_UpdateDark(work);
@@ -3149,6 +3218,10 @@ static void CGearSw_VBlankTask(TCB *tcb, void *data) {
 #endif
     if (work->fade != NULL) {
         PaletteFade_Transfer(work->fade);
+#ifdef PAPERWHITE2
+        // Paper White 2: the X focus's highlighted side button
+        CGearSw_ShowFocusFade(work);
+#endif
     }
 }
 
@@ -3245,6 +3318,12 @@ static void CGearSw_Exit(CGearSw *work) {
     if (comm != NULL && Intrude_GetVisitProgress(comm) == 2) {
         Intrude_SetCompleted(comm);
     }
+#ifdef PAPERWHITE2
+    // Paper White 2: a follower switch for the focus that Home leaves before it ends lets the player walk again
+    if (work->followerSwitch != FOLLOWER_SWITCH_NONE) {
+        CGearSw_HoldPlayer(work, FALSE);
+    }
+#endif
     CGearSw_StopNoticeGlow(work);
     CGearSwFlash_Exit(&work->flash);
     GCTX_HIDSetSleepCallback(NULL, NULL);
@@ -3391,6 +3470,14 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
     if (!enabled || field == NULL) {
         return NULL;
     }
+#ifdef PAPERWHITE2
+    // Paper White 2: the focus again after the follower's switch
+    if (work->followerSwitch == FOLLOWER_SWITCH_REFOCUS) {
+        work->followerSwitch = FOLLOWER_SWITCH_NONE;
+        CGearSw_HoldPlayer(work, FALSE);
+        return PaperWhite2_EventCGearFocus_Create(work->gsys, field);
+    }
+#endif
     switch (work->touchAction) {
 #ifndef PAPERWHITE2
     // Paper White 2: no marker starts these any more
