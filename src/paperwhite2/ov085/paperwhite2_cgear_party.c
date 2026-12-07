@@ -34,6 +34,7 @@
 #include "paperwhite2/cgear_focus.h"
 #include "paperwhite2/cgear_pages.h"
 #include "paperwhite2/field_moves.h"
+#include "paperwhite2/following_field.h"
 #include "paperwhite2/icon_palettes.h"
 #include "paperwhite2/party_restore.h"
 #include "paperwhite2/prestige.h"
@@ -46,6 +47,7 @@
 #include "system/game_data.h"
 #include "system/game_event.h"
 #include "system/game_system.h"
+#include "system/gf_font.h"
 #include "system/hp_gauge.h"
 #include "system/poke_icon.h"
 #include "system/printsys.h"
@@ -58,9 +60,10 @@
 // Paper White 2: the C-Gear's Party page, in overlay 85 (the Funfest mission view's, a shell) with its own copies of
 // the pages' host and bars, under the names CGEAR_PAGES_PARTY gives them: a slot for each party Pokémon with its icon,
 // its held item's mark, nickname, level, HP bar and HP. A slot with a Pokémon has a frame, party_slot.png, under the
-// art; the nickname, level and HP are drawn into the art in its text colours, the HP bar and a prestige level (the
-// party list's gold and black, paperwhite2/prestige.h) over it on the bezel's BG in the game's colours; a Pokémon with
-// a status condition (or fainted) shows the party list's badge for it in the level's place, as the party list does.
+// art; the nickname and HP are drawn into the art in its text colours, the HP bar and the level (the party list's bold
+// digits, a prestige level in its gold and black, paperwhite2/prestige.h) over it on the bezel's BG in the game's
+// colours; a Pokémon with a status condition (or fainted) shows the party list's badge for it in the level's place,
+// as the party list does.
 // Touching a Pokémon selects it (its frame in party_slot.png's selected colours) and opens its menu, the party screen's
 // in the field (docs/paperwhite2/plugins.md, C-Gear, "Party's menu"). See include/paperwhite2/cgear_pages.h
 
@@ -90,20 +93,22 @@ static const u8 sSlotY[SLOT_COUNT] = {
 // The places in a slot (pixels from its corner), after the mockup in the small font: the nickname right of the icon,
 // the HP bar under it, and the level under the icon with the HP right-aligned under the bar; each text's y is its
 // box's, the small font CGEAR_FONT_DROP lower, its letters TEXT_HEIGHT rows from there. Over the art: the nickname from
-// the slot's 41, 7, the line's level from 16, 27 and the HP right-aligned to the bar's right end. On the bezel's BG in
-// the game's colours: the party screen's HP bar (Paper White 2, 2026-12-07: plist_plate.c's, the "HP" label 15 by 7
-// from the slot's 31, 15, the label's two characters from ARCID_APP_MENU_COMMON's HP bar, then the bar's outline 50
-// by 4 and in it the fill, 48 by 2: the colour's row and its darker row), and a prestige level where the line's level
-// is. Each is drawn on a canvas of the cells its pixels cover at the slot's place: with SLOT_TOP_SHIFT 1 the name's
-// are rows 1-2 from the slot's grid row (its top's), the HP bar's row 2, the line's and a prestige level's rows 3-4,
-// so a slot's cells are within its own 5 rows
+// the slot's 41, 7 and the HP right-aligned to the bar's right end. On the bezel's BG in the game's colours: the party
+// screen's HP bar (Paper White 2, 2026-12-07: plist_plate.c's, the "HP" label 15 by 7 from the slot's 29, 16, the
+// label's two characters from ARCID_APP_MENU_COMMON's HP bar, then the bar's outline 50 by 4 and in it the fill, 48 by
+// 2: the colour's row and its darker row; the outline ends at 93, 4 pixels inside the hexagon's inner edge at its
+// rows, the user's of 2026-12-07), and the level from 16, 27 (LEVEL_FONT_FILE's, below).
+// Each is drawn on a canvas of the cells its pixels cover at the slot's place: with SLOT_TOP_SHIFT 1 the name's are
+// rows 1-2 from the slot's grid row (its top's), the HP bar's row 2, the line's and a prestige level's rows 3-4, so a
+// slot's cells are within its own 5 rows
 #define TEXT_HEIGHT 10
 #define NAME_LEFT 41
 #define NAME_TOP (5 + CGEAR_FONT_DROP)
 #define LINE_LEFT 16
 #define LINE_TOP (25 + CGEAR_FONT_DROP)
-#define HP_LABEL_LEFT 31
-#define HP_LABEL_TOP 15
+#define HP_LABEL_LEFT 29
+#define HP_LABEL_TOP 16
+#define HP_LABEL_HEIGHT 7
 #define HP_LABEL_TILES 2
 #define HP_LABEL_MAPPING 0
 #define HP_BAR_LEFT (HP_LABEL_LEFT + 16)
@@ -125,7 +130,7 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define HP_COLUMN (HP_LABEL_LEFT / 8)
 #define HP_WIDTH ((HP_RIGHT - 1) / 8 - HP_COLUMN + 1)
 #define HP_ROW CELL_ROW(HP_LABEL_TOP)
-#define HP_HEIGHT CELL_ROWS(HP_LABEL_TOP, 8)
+#define HP_HEIGHT CELL_ROWS(HP_LABEL_TOP, HP_LABEL_HEIGHT)
 #define PRESTIGE_WIDTH 5
 // The places in the canvases
 #define NAME_X (NAME_LEFT - NAME_COLUMN * 8)
@@ -151,9 +156,14 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define CONDITION_SIZE (CONDITION_WIDTH_TILES * CGEAR_TILE_SIZE)
 #define PRESTIGE_LETTER 1
 #define PRESTIGE_SHADOW 4
-#define PRESTIGE_COLOR PRINT_COLOR(PRESTIGE_LETTER, PRESTIGE_SHADOW, 0)
+// The level, as the party screen's plate prints it (2026-12-07, the user's): its "Lv" and bold digits, ARCID_FONT's
+// LEVEL_FONT_FILE (the party list's small font, whose "L" is the "Lv" glyph), on the prestige level's canvas (the
+// bezel's BG) in the game's colours, game_colours.png's white 1 and black 4 (CGEAR_PAGE_ROW_GAME), or a prestige
+// level's gold and black, its two in the badges' row at the same indices (CGEAR_PAGE_ROW_PARTY_CONDITIONS)
+#define LEVEL_FONT_FILE 3
+#define LEVEL_COLOR PRINT_COLOR(PRESTIGE_LETTER, PRESTIGE_SHADOW, 0)
 // The icon's center, from the slot's corner: its art centred there (CGearPage_CentreIcon)
-#define ICON_CENTER_X 20
+#define ICON_CENTER_X 19
 #define ICON_CENTER_Y 13
 // The icons' and item marks' BG priority: under the bezel's BG (the HP bars, a prestige level, the menu's buttons);
 // a dragged one is over every BG
@@ -167,10 +177,12 @@ static const u8 sSlotY[SLOT_COUNT] = {
 // How often the slots check the party for changes (HP lost to poison while walking)
 #define REFRESH_FRAMES 30
 
-// The held item's mark (the party list's: ARCID_APP_MENU_COMMON's item icon, sequence 0 an item and 1 mail), 8 right
-// of and 8 below the icon's actor, as the party list's plates put it (plist_plate.c: the icon at 24, 16 and the mark
-// at 32, 24), in front of the icon, in its own OBJ row; the sub screen's OBJs are mapped as the status icons' (32 KB)
-#define ITEM_MARK_OFFSET 8
+// The held item's mark (the party list's: ARCID_APP_MENU_COMMON's item icon, sequence 0 an item and 1 mail), 10 right
+// of and 6 below the icon's actor (the party list's plates put it 8 and 8 from the icon, plist_plate.c's 24, 16 and
+// 32, 24; 2 right and 2 up since 2026-12-07, off the level's "Lv"), in front of the icon, in its own OBJ row; the sub
+// screen's OBJs are mapped as the status icons' (32 KB)
+#define ITEM_MARK_X 10
+#define ITEM_MARK_Y 6
 #define ITEM_MARK_OBJ_ROW 6
 #define ITEM_MARK_MAPPING 0
 #define ITEM_MARK_SEQUENCE_MAIL 1
@@ -228,8 +240,10 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define PULSE_START_ANGLE 0xc000
 #define PULSE_ANGLE_STEP 0x400
 // Dragging a Pokémon to another's place (CGearParty_UpdateDrag): a press that moves DRAG_DISTANCE pixels (across and
-// down added) before it is released is a drag, else a tap. While it is dragged its slot shows the bright flash look,
-// steady, and the slot under the stylus the pulse in the menu's first row, which no button uses while no menu is open
+// down added) before it is released is a drag, else a tap. From the press its slot shows the bright flash look, steady
+// (a tap's selection goes on from there to the pulse); while it is dragged its text, HP bar and badge are hidden (the
+// Pokémon picked up out of its slot) and the slot under the stylus pulses in the menu's first row, which no button uses
+// while no menu is open
 #define DRAG_DISTANCE 4
 #define DRAG_TARGET_ROW CGEAR_PAGE_ROW_PARTY_MENU
 
@@ -381,6 +395,8 @@ struct CGearParty {
     void *conditionFile;
     NNSG2dCharacterData *conditions;
     u16 prestigeColours[CGEAR_PALETTE_SIZE / sizeof(u16)];
+    // The level's font (LEVEL_FONT_FILE)
+    Font *levelFont;
     // The HP bar's "HP" label, the party screen's characters
     u8 hpLabel[HP_LABEL_TILES * CGEAR_TILE_SIZE];
     u16 iconColours[SLOT_COUNT][ICON_BATTLE_COLOURS];
@@ -500,11 +516,14 @@ void CGearParty_VBlank(CGearParty *party) {
         CGearParty_FadeRow(objRows, ITEM_MARK_OBJ_ROW, ITEM_MARK_OBJ_ROW + ITEM_MARK_FADED_PALETTE);
         party->fadedRowsMade = TRUE;
     }
-    if (party->dragging) {
-        // A drag: the dragged slot in the bright flash look (its peak), the slot under the stylus pulsing
+    if (party->dragFrom < SLOT_COUNT) {
+        // A press on a Pokémon: its slot in the bright flash look (its peak) from its first frame; a drag's target
+        // pulsing
         CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT, FLASH_PEAK, CGEAR_PAGE_ROW_PANELS + 1);
-        CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT,
-                                    OS_GetVBlankCount() - party->bounceStart + FLASH_PEAK * 2, DRAG_TARGET_ROW);
+        if (party->dragging) {
+            CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT,
+                                        OS_GetVBlankCount() - party->bounceStart + FLASH_PEAK * 2, DRAG_TARGET_ROW);
+        }
     } else if (party->state != PARTY_STATE_SLOTS || party->hovered < SLOT_COUNT) {
         CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT, OS_GetVBlankCount() - party->bounceStart,
                                     CGEAR_PAGE_ROW_PANELS + 1);
@@ -543,8 +562,31 @@ static void CGearParty_FadeSlotCells(CGearParty *party, u32 slot, BOOL faded) {
     CGearParty_SetCanvasRow(&party->names[slot], faded ? CGEAR_PAGE_ROW_PARTY_FADED_ART : CGEAR_ROW_ART);
     CGearParty_SetCanvasRow(&party->lines[slot], faded ? CGEAR_PAGE_ROW_PARTY_FADED_ART : CGEAR_ROW_ART);
     CGearParty_SetCanvasRow(&party->hpBars[slot], faded ? CGEAR_PAGE_ROW_PARTY_FADED_GAME : CGEAR_PAGE_ROW_GAME);
-    CGearParty_SetCanvasRow(&party->prestige[slot],
-                            faded ? CGEAR_PAGE_ROW_PARTY_FADED_CONDITIONS : CGEAR_PAGE_ROW_PARTY_CONDITIONS);
+    CGearParty_SetCanvasRow(&party->prestige[slot], !faded ? party->prestige[slot].row
+                                                    : party->prestige[slot].row == CGEAR_PAGE_ROW_GAME
+                                                        ? CGEAR_PAGE_ROW_PARTY_FADED_GAME
+                                                        : CGEAR_PAGE_ROW_PARTY_FADED_CONDITIONS);
+}
+
+// A slot's text, HP bar and badge shown, or hidden while its Pokémon is dragged (their cells blank, the clear
+// character 0); the caller sends the screens
+static void CGearParty_ShowSlotText(CGearParty *party, u32 slot, BOOL shown) {
+    CGearCanvas *canvases[4];
+    u32 i;
+
+    canvases[0] = &party->names[slot];
+    canvases[1] = &party->lines[slot];
+    canvases[2] = &party->hpBars[slot];
+    canvases[3] = &party->prestige[slot];
+    for (i = 0; i < 4; i++) {
+        CGearCanvas *canvas = canvases[i];
+
+        if (shown) {
+            CGearCanvas_Flush(canvas);
+        } else {
+            GFL_BGSysFillScrArea(canvas->bg, 0, canvas->x, canvas->y, canvas->width, canvas->height, 0);
+        }
+    }
 }
 
 // Fades the slots of mask (a bit each) and brings the others back: their cells and frames in the next VBlank's
@@ -634,6 +676,9 @@ static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
     CGearCanvas *prestige = &party->prestige[slot];
     CGearPartyShown *shown = &party->shown[slot];
 
+    // The level's canvas in the game's row, a prestige level's or a badge's in the badges'
+    prestige->row = shown->prestige || shown->condition != APP_STATUS_ICON_NONE ? CGEAR_PAGE_ROW_PARTY_CONDITIONS
+                                                                                : CGEAR_PAGE_ROW_GAME;
     CGearCanvas_Clear(name);
     CGearCanvas_Clear(line);
     CGearCanvas_Clear(hpBar);
@@ -658,12 +703,9 @@ static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
             CGearCanvas_DrawImage(prestige, (const u8 *)party->conditions->pRawData + shown->condition * CONDITION_SIZE,
                                   CONDITION_WIDTH_TILES, 1, CONDITION_X, CONDITION_Y, CGEAR_PAGE_ROW_PARTY_CONDITIONS,
                                   context->heapId);
-        } else if (shown->prestige) {
-            CGearCanvas_Print(prestige, context->font, CGearPage_Format(context, Dexnav_Text_CGearPartyLevel), LEVEL_X,
-                              LEVEL_Y, PRESTIGE_COLOR, FALSE);
         } else {
-            CGearCanvas_Print(line, context->font, CGearPage_Format(context, Dexnav_Text_CGearPartyLevel), LEVEL_X,
-                              LEVEL_Y, CGEAR_TEXT_COLOR, FALSE);
+            CGearCanvas_Print(prestige, party->levelFont, CGearPage_Format(context, Dexnav_Text_CGearPartyLevel),
+                              LEVEL_X, LEVEL_Y, LEVEL_COLOR, FALSE);
         }
         WordSetNumber(context->wordSet, 0, shown->hp, 3, NUM_PAD_NONE, TRUE);
         WordSetNumber(context->wordSet, 1, shown->maxHp, 3, NUM_PAD_NONE, TRUE);
@@ -676,6 +718,10 @@ static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
     CGearCanvas_Flush(prestige);
     if ((party->faded >> slot) & 1) {
         CGearParty_FadeSlotCells(party, slot, TRUE);
+    }
+    // A dragged Pokémon's stay hidden
+    if (party->dragging && party->dragFrom == slot) {
+        CGearParty_ShowSlotText(party, slot, FALSE);
     }
     // The held item's mark, mail's for mail, shown with the icon
     ClActor_SetSequence(party->itemMarks[slot], PML_ItemIsMail(shown->item) ? ITEM_MARK_SEQUENCE_MAIL : 0);
@@ -742,6 +788,7 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
     party->iconChars = ClActSys_AllocChars(SLOT_COUNT * ICON_SIZE, CLACT_VRAM_SUB, context->heapId);
     arc = GFL_ArcSysCreateFileHandle(ARCID_APP_MENU_COMMON, context->heapId);
     party->conditionFile = GFL_ArcToolReadHeapNew(arc, AppMenuCommon_GetStatusIconCharFile(), context->heapId);
+    party->levelFont = GFL_FontCreate(ARCID_FONT, LEVEL_FONT_FILE, 0, FALSE, context->heapId);
     NNS_G2dGetUnpackedCharacterData(party->conditionFile, &party->conditions);
     file = GFL_ArcToolReadHeapNew(arc, AppMenuCommon_GetHpBarCharFile(HP_LABEL_MAPPING), HEAPID_TAIL(context->heapId));
     NNS_G2dGetUnpackedCharacterData(file, &chars);
@@ -800,8 +847,8 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
                                          CLACT_SURFACE_SUB, context->heapId);
         ClActor_SetAutoAnim(party->icons[i], FALSE);
         ClActor_SetVisible(party->icons[i], FALSE);
-        setup.x += ITEM_MARK_OFFSET;
-        setup.y += ITEM_MARK_OFFSET;
+        setup.x += ITEM_MARK_X;
+        setup.y += ITEM_MARK_Y;
         setup.priority = 0;
         party->itemMarks[i] = ClActor_Create(context->unit, party->itemChars, party->itemPalette, party->itemCells,
                                              &setup, CLACT_SURFACE_SUB, context->heapId);
@@ -849,6 +896,7 @@ void CGearParty_Free(CGearParty *party) {
         CGearCanvas_Free(&party->lines[i]);
         CGearCanvas_Free(&party->names[i]);
     }
+    GFL_FontFree(party->levelFont);
     GFL_HeapFree(party->conditionFile);
     ClActSys_FreePltt(party->itemPalette);
     ClActSys_FreeCellAnims(party->itemCells);
@@ -1374,11 +1422,15 @@ static BOOL CGearParty_DoButton(CGearParty *party, CGearPartyButton *entry, CGea
 }
 
 // As the party screen's switch: the two Pokémon swap places, their held items with them, and the slots show it in the
-// next update (the follower follows the new lead in its next check)
+// next update; with a new lead the follower switches to it
 static void CGearParty_Swap(CGearParty *party, u32 slot, u32 other) {
     PokeParty_SwapPkms(party->party, slot, other, party->context->heapId);
     GFL_SndSEPlay(SEQ_SE_SYS_03);
     party->refreshWait = REFRESH_FRAMES;
+    // A new lead: the follower is recalled and the new lead's sent out, as by the follower button
+    if (slot == 0 || other == 0) {
+        PaperWhite2_FollowingRequestLead();
+    }
 }
 
 // The second Pokémon of a switch or of sharing HP touched (or the first again, which ends it)
@@ -1499,19 +1551,30 @@ static void CGearParty_PutDraggedIcon(CGearParty *party, u32 slot, int x, int y,
     pos.y = y - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_TOP;
     ClActor_SetSurfacePos(party->icons[slot], &pos, CLACT_SURFACE_SUB);
     ClActor_SetBgPriority(party->icons[slot], bgPriority);
-    pos.x += ITEM_MARK_OFFSET;
-    pos.y += ITEM_MARK_OFFSET;
+    pos.x += ITEM_MARK_X;
+    pos.y += ITEM_MARK_Y;
     ClActor_SetSurfacePos(party->itemMarks[slot], &pos, CLACT_SURFACE_SUB);
     ClActor_SetBgPriority(party->itemMarks[slot], bgPriority);
 }
 
-// Ends a press on a Pokémon; a drag's slots and icon go back as they were, and over another Pokémon the two swap
+// Ends a press on a Pokémon (released, swap, or ended by an event or the X focus); a drag's slots, text and icon go
+// back as they were, and over another Pokémon the two swap. A press ended before it is a drag or a tap unselects its
+// slot (a tap's selection is the caller's)
 static void CGearParty_EndDrag(CGearParty *party, BOOL swap) {
     u32 from = party->dragFrom;
     u32 over = party->dragOver;
 
+    if (from >= SLOT_COUNT) {
+        return;
+    }
+    if (!party->dragging && !swap && from != party->hovered) {
+        CGearParty_SetSlotSelected(from, FALSE);
+    }
     if (party->dragging) {
         CGearParty_SetSlotSelected(from, FALSE);
+        CGearParty_ShowSlotText(party, from, TRUE);
+        CGearScreens_Queue(CGEAR_BG_ART);
+        CGearScreens_Queue(CGEAR_BG_BEZEL);
         if (over < SLOT_COUNT) {
             CGearParty_SetFrameRow(over, CGEAR_PAGE_ROW_PANELS);
         }
@@ -1537,10 +1600,12 @@ static void CGearParty_UpdateDrag(CGearParty *party, int touched) {
     int over;
 
     if (touched != TOUCH_RECT_NONE) {
+        // The slot in the bright flash look at once (CGearParty_VBlank), before a tap or a drag is known
         GFL_HIDGetTouchPressedPoint(&x, &y);
         party->dragFrom = touched;
         party->dragX = x;
         party->dragY = y;
+        CGearParty_SetSlotSelected(touched, TRUE);
         return;
     }
     if (party->dragFrom >= SLOT_COUNT) {
@@ -1549,8 +1614,10 @@ static void CGearParty_UpdateDrag(CGearParty *party, int touched) {
     if (!GFL_HIDGetTouchHeldPoint(&x, &y)) {
         // Released: a tap's Pokémon selected, a drag dropped
         if (!party->dragging) {
+            // The selection's flash goes on from its peak, which the press showed
             GFL_SndSEPlay(SEQ_SE_SELECT1);
             CGearParty_Select(party, party->dragFrom);
+            party->bounceStart = OS_GetVBlankCount() - FLASH_PEAK;
         }
         CGearParty_EndDrag(party, TRUE);
         return;
@@ -1563,7 +1630,9 @@ static void CGearParty_UpdateDrag(CGearParty *party, int touched) {
         }
         party->dragging = TRUE;
         party->bounceStart = OS_GetVBlankCount();
-        CGearParty_SetSlotSelected(party->dragFrom, TRUE);
+        CGearParty_ShowSlotText(party, party->dragFrom, FALSE);
+        CGearScreens_Queue(CGEAR_BG_ART);
+        CGearScreens_Queue(CGEAR_BG_BEZEL);
     }
     over = CGearParty_GetSlotAt(party, x, y);
     if (over == party->dragFrom || over == TOUCH_RECT_NONE) {
