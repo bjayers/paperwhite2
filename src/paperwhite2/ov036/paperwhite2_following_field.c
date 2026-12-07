@@ -12,6 +12,7 @@
 #include "field/field_map.h"
 #include "field/field_menu.h"
 #include "field/field_player.h"
+#include "field/subscreen.h"
 #include "gfl/arc.h"
 #include "gfl/billboard_actor.h"
 #include "gfl/heap.h"
@@ -204,6 +205,9 @@ static BOOL sEventsReady;
 static VecFx32 sCyclePose;
 static u16 sCycleFace;
 static u8 sCyclePending;
+// Paper White 2: TRUE while the switch pending was taken under the C-Gear's X focus (IsCGearFocused), whose new
+// follower is built under the focus's event too
+static u8 sCycleFocused;
 static FollowingRestore sRestore;
 // TRUE while the next follower should be placed at once, with its send-out, instead of waiting for the player to walk:
 // at boot, when SELECT turns it on, after a menu's application or a battle that closed the field, and after a warp that
@@ -1958,9 +1962,21 @@ void PaperWhite2_FollowingRequestCycle(void) {
     sCycleRequest = 1;
 }
 
-static void CycleFollower(GameData *gameData) {
+// Paper White 2: whether the C-Gear's X focus holds the field (paperwhite2/cgear_focus.h): its event runs focused,
+// and the button pressed there is the only request that may switch the follower while an event pauses it (UpdateBefore;
+// every other lock stays). The focus's own event is the only one while it is on: an event it starts ends it first
+static BOOL IsCGearFocused(Field *field) {
+    FieldSubscreen *subscreen = Field_GetSubscreen(field);
+
+    return subscreen != NULL && FieldSubscreen_IsCGearFocused(subscreen);
+}
+
+// focused: the switch is asked for under the C-Gear's focus, whose event pauses the follower; it then judges the
+// follower by the state the event's end gives back
+static void CycleFollower(GameData *gameData, BOOL focused) {
     s32 step = sCycleRequest;
     FieldActor *actor;
+    FollowingState state;
     BOOL barred;
     BOOL held;
     u8 oldFlying;
@@ -1984,6 +2000,10 @@ static void CycleFollower(GameData *gameData) {
         return;
     }
     actor = sFollower.actor;
+    state = sFollower.state;
+    if (focused && state == FOLLOWING_STATE_EVENT_PAUSED) {
+        state = FollowingScene_GetResumeState();
+    }
     // Where a large follower is barred, a switch brings out a small one, or the lead as its ball, and a large one in
     // its ball can still be switched out. Under a floor, switches are locked while the ball waits on the trail
     barred = IsLargeBarred();
@@ -1992,8 +2012,8 @@ static void CycleFollower(GameData *gameData) {
         return;
     }
     held = barred && sHeld && IsLargeActor(actor) && (actor->flags & FOLLOWING_ACTOR_FLAG_HIDDEN) &&
-           sFollower.state == FOLLOWING_STATE_WAITING;
-    if (!held && (sFollower.state != FOLLOWING_STATE_FOLLOWING || (actor->flags & FOLLOWING_ACTOR_FLAG_HIDDEN))) {
+           state == FOLLOWING_STATE_WAITING;
+    if (!held && (state != FOLLOWING_STATE_FOLLOWING || (actor->flags & FOLLOWING_ACTOR_FLAG_HIDDEN))) {
         return;
     }
     FollowingEffects_Prepare(actor);
@@ -2059,9 +2079,12 @@ static void CycleFollower(GameData *gameData) {
         FollowingEffects_Recall(actor);
     }
     keep = sPlayer;
-    // The actor's delete function must keep the route
+    // The actor's delete function must keep the route. Under the C-Gear's focus, the scene is told the delete is the
+    // switch's, not the focus's event's
     sCyclePending = TRUE;
+    FollowingScene_SetSwitching(focused);
     CleanupKeepingTrail(TRUE);
+    FollowingScene_SetSwitching(FALSE);
     sPlayer = keep;
     sFollower.selected = next;
     sFollower.hasSelection = TRUE;
@@ -2069,6 +2092,7 @@ static void CycleFollower(GameData *gameData) {
     sCode = code;
     SetVariation(code, &next);
     sCyclePending = TRUE;
+    sCycleFocused = focused;
     ClearRestore();
 }
 
@@ -2196,6 +2220,7 @@ static void UpdateBefore(MMSys *system) {
     BOOL ownTalk;
     u32 eventState;
     BOOL paused;
+    BOOL focusedCycle;
     u32 reason;
     FieldActor *actor;
 
@@ -2353,8 +2378,10 @@ static void UpdateBefore(MMSys *system) {
                 }
             }
         }
-        if (reason == 0 && !ownTalk && !paused && !FollowingTalk_IsActive()) {
-            CycleFollower(gameData);
+        // Paper White 2: an event that pauses the follower locks the switch, but for the C-Gear's focus
+        // (IsCGearFocused)
+        if (reason == 0 && !ownTalk && (!paused || IsCGearFocused(field)) && !FollowingTalk_IsActive()) {
+            CycleFollower(gameData, paused);
         }
     }
     sReason = reason;
@@ -2382,9 +2409,10 @@ static void UpdateBefore(MMSys *system) {
         FollowingTrail_Clear(&sFollower.trail);
         ClearEase();
     }
-    // Only a matching return from the PC's storage, or the return's summon, may build the follower again during a
-    // paused event
-    if (paused && sRestore.magic != FOLLOWING_RESTORE_MAGIC && !(sSummon && sReturnSummon)) {
+    // Only a matching return from the PC's storage, the return's summon, or a switch the C-Gear's focus made while it
+    // is still on, may build the follower again during a paused event
+    focusedCycle = paused && sCyclePending && sCycleFocused && IsCGearFocused(field);
+    if (paused && sRestore.magic != FOLLOWING_RESTORE_MAGIC && !(sSummon && sReturnSummon) && !focusedCycle) {
         return;
     }
     if (sRestore.magic == FOLLOWING_RESTORE_MAGIC &&
@@ -2393,7 +2421,7 @@ static void UpdateBefore(MMSys *system) {
          sRestore.player.z != sPlayer->wPos.z)) {
         ClearRestore();
     }
-    if (paused && sRestore.magic != FOLLOWING_RESTORE_MAGIC && !(sSummon && sReturnSummon)) {
+    if (paused && sRestore.magic != FOLLOWING_RESTORE_MAGIC && !(sSummon && sReturnSummon) && !focusedCycle) {
         return;
     }
     if (sFollower.actor == NULL) {
@@ -2487,6 +2515,11 @@ static void UpdateBefore(MMSys *system) {
                     RevealFollower(actor);
                     sFollower.state = FOLLOWING_STATE_FOLLOWING;
                 }
+            }
+            // Paper White 2: built under the C-Gear's focus, it waits as the event's pause has the follower, and the
+            // event's end gives it this state back
+            if (focusedCycle) {
+                FollowingScene_PauseAs(sFollower.state);
             }
         } else if (sRestore.magic == FOLLOWING_RESTORE_MAGIC && sRestore.zone == sPlayer->zoneId &&
                    sRestore.player.x == sPlayer->wPos.x && sRestore.player.y == sPlayer->wPos.y &&

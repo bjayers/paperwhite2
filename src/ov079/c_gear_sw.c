@@ -9,7 +9,6 @@
 #include "field/event_irc.h"
 #include "field/event_research_radar.h"
 #include "field/field.h"
-#include "field/field_controller.h"
 #include "field/field_menu.h"
 #include "field/field_sound.h"
 #include "field/intrude_work.h"
@@ -59,7 +58,6 @@
 #include "paperwhite2/cgear_event.h"
 #include "paperwhite2/cgear_focus.h"
 #include "paperwhite2/cgear_pages.h"
-#include "paperwhite2/following_effects.h"
 #include "paperwhite2/following_field.h"
 #endif
 
@@ -312,13 +310,10 @@ struct CGearSw {
     u8 visible;
     // Paper White 2: the X focus (paperwhite2/cgear_focus.h): whether Home is focused, the highlighted control (an
     // index of sFocusControls), whether the save button shows (where the field menu has Save), and the VBlank a side
-    // button's fade began (CGearSw_ShowFocusFade); a follower switch pressed while focused (FOLLOWER_SWITCH_*) and
-    // the updates it has waited
+    // button's fade began (CGearSw_ShowFocusFade)
     u8 focused;
     u8 highlight;
     u8 saveUsable;
-    u8 followerSwitch;
-    u8 followerWait;
     u32 focusStart;
 #endif
     u8 panels[PANEL_COUNT + 1];
@@ -726,16 +721,6 @@ static const u8 sFocusControls[] = {
 // VBlanks a cycle, by the square of a triangle, so that it is near the pressed colours most of the cycle
 #define FOCUS_OBJ_ROW 14
 #define FOCUS_FADE_FRAMES 64
-// The follower's switch pressed while focused: the follower can't switch while an event holds the field, so the focus
-// ends, the switch is asked for once no event runs, and when its effects have ended (or after FOLLOWER_SWITCH_WAIT
-// updates, a switch refused) the C-Gear is focused again, the highlight still on the button
-enum {
-    FOLLOWER_SWITCH_NONE,
-    FOLLOWER_SWITCH_ASK,
-    FOLLOWER_SWITCH_RUNNING,
-    FOLLOWER_SWITCH_REFOCUS,
-};
-#define FOLLOWER_SWITCH_WAIT 15
 #else
 static const u8 sMarkerActions[MARKER_COUNT] = { ACTION_IRC, ACTION_TVT, ACTION_GSYNC };
 #endif
@@ -1691,17 +1676,11 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
         work->touchAction = ACTION_TRAINER_CARD;
         break;
     case TOUCH_FOLLOWER:
-        // Paper White 2: switches the follower as R did, at once (the follower's next update)
+        // Paper White 2: switches the follower as R did, at once (the follower's next update); focused too, under the
+        // focus's event, which the follower lets this switch through (paperwhite2_following_field.c, IsCGearFocused)
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
         CGearSw_SetActorAnim(work->actors[ACTOR_FOLLOWER], ANIM_FOLLOWER_BUTTON_PRESSED);
-        if (work->focused) {
-            // Focused, the field is paused and the follower can't switch: the focus ends, the switch is asked for once
-            // no event holds the field, and the focus comes back after it (FOLLOWER_SWITCH_*, CGearSw_UpdateMain)
-            FieldSubscreen_SetCGearFocus(work->subscreen, CGEAR_FOCUS_ENDING);
-            work->followerSwitch = FOLLOWER_SWITCH_ASK;
-        } else {
-            PaperWhite2_FollowingRequestCycle();
-        }
+        PaperWhite2_FollowingRequestCycle();
         break;
     case TOUCH_OPTIONS:
         work->touchAction = ACTION_OPTIONS;
@@ -2896,17 +2875,6 @@ static void CGearSw_UpdateFocus(CGearSw *work) {
     CGearSw_ShowHighlight(work, TRUE);
 }
 
-// While the follower switches for the focus (FOLLOWER_SWITCH_*), the player doesn't walk: the field runs, with no
-// event, so that the follower can switch, but the grid's controller takes no keys (as the Union Room holds it). On
-// rails the player can walk meanwhile
-static void CGearSw_HoldPlayer(CGearSw *work, BOOL hold) {
-    Field *field = GSYS_GetField(work->gsys);
-
-    if (field != NULL && Field_GetControllerTypeID(field) == FIELDMAP_CTRL_TYPE_GRID) {
-        FieldmapCtrlGrid_SetUpdateDisable(field, hold);
-    }
-}
-
 // In each VBlank while a side button is highlighted: its row, from its pressed colours in the first VBlank towards its
 // normal ones and back (FOCUS_FADE_FRAMES)
 static void CGearSw_ShowFocusFade(CGearSw *work) {
@@ -2934,20 +2902,6 @@ static void CGearSw_UpdateMain(CGearSw *work) {
 #ifdef PAPERWHITE2
     CGearSw_UpdateUsable(work, FALSE);
     CGearSw_UpdateFocus(work);
-    // A follower switch pressed while focused: asked for once the focus's event has ended, then the focus again once
-    // its effects have ended (CGearSw_CheckEvent)
-    if (work->followerSwitch == FOLLOWER_SWITCH_ASK && !Field_IsEventRunning(GSYS_GetField(work->gsys))) {
-        work->followerSwitch = FOLLOWER_SWITCH_RUNNING;
-        work->followerWait = 0;
-        PaperWhite2_FollowingRequestCycle();
-        CGearSw_HoldPlayer(work, TRUE);
-    } else if (work->followerSwitch == FOLLOWER_SWITCH_RUNNING) {
-        if (FollowingEffects_IsBusy()) {
-            work->followerWait = 0;
-        } else if (++work->followerWait >= FOLLOWER_SWITCH_WAIT) {
-            work->followerSwitch = FOLLOWER_SWITCH_REFOCUS;
-        }
-    }
 #endif
     CGearSw_UpdateTouch(work);
     CGearSw_UpdateDark(work);
@@ -3318,12 +3272,6 @@ static void CGearSw_Exit(CGearSw *work) {
     if (comm != NULL && Intrude_GetVisitProgress(comm) == 2) {
         Intrude_SetCompleted(comm);
     }
-#ifdef PAPERWHITE2
-    // Paper White 2: a follower switch for the focus that Home leaves before it ends lets the player walk again
-    if (work->followerSwitch != FOLLOWER_SWITCH_NONE) {
-        CGearSw_HoldPlayer(work, FALSE);
-    }
-#endif
     CGearSw_StopNoticeGlow(work);
     CGearSwFlash_Exit(&work->flash);
     GCTX_HIDSetSleepCallback(NULL, NULL);
@@ -3470,14 +3418,6 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
     if (!enabled || field == NULL) {
         return NULL;
     }
-#ifdef PAPERWHITE2
-    // Paper White 2: the focus again after the follower's switch
-    if (work->followerSwitch == FOLLOWER_SWITCH_REFOCUS) {
-        work->followerSwitch = FOLLOWER_SWITCH_NONE;
-        CGearSw_HoldPlayer(work, FALSE);
-        return PaperWhite2_EventCGearFocus_Create(work->gsys, field);
-    }
-#endif
     switch (work->touchAction) {
 #ifndef PAPERWHITE2
     // Paper White 2: no marker starts these any more

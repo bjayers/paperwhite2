@@ -54,5 +54,8 @@ BOOL FollowingScene_BeginReturn(void);
 void FollowingScene_MarkMenu(GameEvent *event);
 // Whether no other actor stands on target or is stepping onto it, before the follower steps there
 BOOL FollowingScene_IsStepClear(FieldActor *follower, const VecFx32 *target);
+// Paper White 2: while switching is TRUE, the follower's actor deleted is the field's own switch under the C-Gear's
+// focus (paperwhite2_following_field.c, CycleFollower), not the running event's, which recalls it otherwise
+void FollowingScene_SetSwitching(BOOL switching);
 
 #endif // PAPERWHITE2_FOLLOWING_SCENE_H

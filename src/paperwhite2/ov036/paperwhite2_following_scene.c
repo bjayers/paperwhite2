@@ -83,6 +83,9 @@ typedef struct FollowingScene {
     GameEvent *battleRoot;
     BtlSetup *battleSetup;
     void (*recall)(void);
+    // Paper White 2: the follower's actor is being deleted by its switch under the C-Gear's focus
+    // (FollowingScene_SetSwitching)
+    BOOL switching;
 } FollowingScene;
 
 static FollowingScene sScene;
@@ -729,9 +732,13 @@ static void Observe(u32 kind, void *subject, uptr value) {
             Recall();
         }
     }
-    if (kind == FOLLOWING_EVENT_DELETE && subject == sScene.follower->actor) {
+    if (kind == FOLLOWING_EVENT_DELETE && subject == sScene.follower->actor && !sScene.switching) {
         Recall();
     }
+}
+
+void FollowingScene_SetSwitching(BOOL switching) {
+    sScene.switching = switching;
 }
 
 BOOL FollowingScene_Attach(MMSys *system, Follower *follower, u32 generation, void (*recall)(void)) {
