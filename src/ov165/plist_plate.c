@@ -49,6 +49,13 @@ struct PokeListPlate {
     ClActor *statusIcon;
     // Frames into the icon's hop
     u8 bounceTimer;
+#ifdef PAPERWHITE2
+    // Paper White 2: picked up by a drag (PaperWhite2_PokeListPlate_PickUp): its icon follows the stylus, not the
+    // hop; and whether its HP bar and status were shown before
+    u8 pickedUp;
+    u8 hpBarShown;
+    u8 statusShown;
+#endif
 };
 
 static PokeListPlate *PokeListPlate_CreateCore(PokeListWork *wk, u8 index, PartyPkm *pkm);
@@ -89,6 +96,9 @@ static PokeListPlate *PokeListPlate_CreateCore(PokeListWork *wk, u8 index, Party
     plate = GFL_HeapAllocate(wk->heapId, sizeof(PokeListPlate), FALSE, "plist_plate.c", 175);
     plate->index = index;
     plate->pkm = pkm;
+#ifdef PAPERWHITE2
+    plate->pickedUp = FALSE;
+#endif
     isEmpty = FALSE;
     if (pkm == NULL) {
         isEmpty = TRUE;
@@ -172,7 +182,12 @@ void PokeListPlate_Update(PokeListWork *wk, PokeListPlate *plate) {
             plate->nameDirty = FALSE;
             BmpWin_Transfer(plate->window);
         }
+#ifdef PAPERWHITE2
+        // Paper White 2: a picked up plate's icon follows the stylus instead
+        if (plate->selected == TRUE && GetStatusCond(plate->pkm) == 0 && plate->hp != 0 && !plate->pickedUp) {
+#else
         if (plate->selected == TRUE && GetStatusCond(plate->pkm) == 0 && plate->hp != 0) {
+#endif
             ClActorPos pos;
 
             PokeListPlate_GetIconPos(plate, 26, 19, &pos);
@@ -744,6 +759,48 @@ static u8 PokeListPlate_GetHpColor(PokeListPlate *plate) {
     return HPGauge_GetColor(plate->hp, PokeParty_GetParam(plate->pkm, PKM_PARAM_MAX_HP, NULL));
 }
 
+#ifdef PAPERWHITE2
+void PaperWhite2_PokeListPlate_PickUp(PokeListWork *wk, PokeListPlate *plate, BOOL pickedUp) {
+    u8 x = sPlatePos[plate->index][0];
+    u8 y = sPlatePos[plate->index][1];
+    ClActorPos pos;
+
+    plate->pickedUp = pickedUp;
+    if (pickedUp) {
+        // The text window's cells cleared as the slide clears them; the bar's and the status's actors hidden
+        plate->hpBarShown = ClActor_IsVisible(plate->hpBar);
+        plate->statusShown = ClActor_IsVisible(plate->statusIcon);
+        GFL_BGSysFillScrArea(1, 0, x + 16, y, 16, 6, 5);
+        ClActor_SetVisible(plate->hpBar, FALSE);
+        ClActor_SetVisible(plate->statusIcon, FALSE);
+        ClActor_SetBgPriority(plate->icon, 0);
+        ClActor_SetBgPriority(plate->itemIcon, 0);
+    } else {
+        BmpWin_FlushMap(plate->window);
+        ClActor_SetVisible(plate->hpBar, plate->hpBarShown);
+        ClActor_SetVisible(plate->statusIcon, plate->statusShown);
+        ClActor_SetBgPriority(plate->icon, 2);
+        ClActor_SetBgPriority(plate->itemIcon, 2);
+        PokeListPlate_GetIconPos(plate, plate->selected ? 26 : 24, plate->selected ? 19 : 16, &pos);
+        ClActor_SetSurfacePos(plate->icon, &pos, 0);
+        PokeListPlate_GetIconPos(plate, 32, 24, &pos);
+        ClActor_SetSurfacePos(plate->itemIcon, &pos, 0);
+    }
+    GFL_BGSysQueueScrLoad(1);
+}
+
+void PaperWhite2_PokeListPlate_MoveIcon(PokeListWork *wk, PokeListPlate *plate, int x, int y) {
+    ClActorPos pos;
+
+    // The icon's place is its centre's, the item's 8 right and 8 down of it (PokeListPlate_CreateActors)
+    PokeListPlate_GetIconPos(plate, x - sPlatePos[plate->index][0] * 8, y - sPlatePos[plate->index][1] * 8, &pos);
+    ClActor_SetSurfacePos(plate->icon, &pos, 0);
+    pos.x += 8;
+    pos.y += 8;
+    ClActor_SetSurfacePos(plate->itemIcon, &pos, 0);
+}
+
+#endif
 // Where the icon goes for a point of the plate
 static void PokeListPlate_GetIconPos(PokeListPlate *plate, int x, int y, ClActorPos *pos) {
     ClActorPos surfacePos;

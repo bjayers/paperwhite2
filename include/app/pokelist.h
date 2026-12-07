@@ -213,6 +213,16 @@ struct PokeListWork {
     BOOL unk284;
     u32 unk288;
     PokeListParam *param;
+#ifdef PAPERWHITE2
+    // Paper White 2: a press on a plate in the field's mode (plist_sys.c's PokeList_UpdateDrag): its plate
+    // (POKELIST_PLATE_COUNT for none), where it began, whether it became a drag, and the plate under the stylus
+    // (POKELIST_PLATE_COUNT for none)
+    u8 dragFrom;
+    u8 dragX;
+    u8 dragY;
+    u8 dragging;
+    u8 dragOver;
+#endif
 };
 
 extern GameProcFunctions POKELIST_PROC_FUNCTIONS;
@@ -273,6 +283,13 @@ void PokeListPlate_SetEntry(PokeListWork *wk, PokeListPlate *plate, int entry);
 u16 PokeListPlate_GetHp(PokeListWork *wk, PokeListPlate *plate);
 BOOL PokeListPlate_IsEgg(PokeListWork *wk, PokeListPlate *plate);
 u32 PokeListPlate_CheckEntry(PokeListWork *wk, PokeListPlate *plate);
+#ifdef PAPERWHITE2
+// Paper White 2: a drag's plate (plist_sys.c's PokeList_UpdateDrag): picked up, its name, level, HP and bar hidden and
+// its icon and item over everything, or put back as it was
+void PaperWhite2_PokeListPlate_PickUp(PokeListWork *wk, PokeListPlate *plate, BOOL pickedUp);
+// A picked up plate's icon (and item) centred on a point of the screen
+void PaperWhite2_PokeListPlate_MoveIcon(PokeListWork *wk, PokeListPlate *plate, int x, int y);
+#endif
 
 // plist_message.c
 PokeListMessage *PokeListMessage_Create(PokeListWork *wk);

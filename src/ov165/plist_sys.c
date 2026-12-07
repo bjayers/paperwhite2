@@ -128,6 +128,8 @@ static void PokeList_SetHeldItem(PokeListWork *wk, PartyPkm *pkm, u16 item);
 static u16 PokeList_GetBagCount(PokeListWork *wk, u16 item);
 #ifdef PAPERWHITE2
 static void PokeList_RestoreDone(PokeListWork *wk);
+static BOOL PokeList_StartPress(PokeListWork *wk);
+static void PokeList_UpdateDrag(PokeListWork *wk);
 #endif
 
 // BG 0's setup, which PokeList_CreateBG0 builds, again after plist_demo.c's 3D demo. The other BGs' setups are statics
@@ -171,6 +173,11 @@ BOOL PokeList_Init(PokeListWork *wk) {
     wk->param->unk73 = 0;
     wk->unk28 = TRUE;
     wk->playHealSe = FALSE;
+#ifdef PAPERWHITE2
+    wk->dragFrom = POKELIST_PLATE_COUNT;
+    wk->dragging = FALSE;
+    wk->dragOver = POKELIST_PLATE_COUNT;
+#endif
     for (i = 0; i < POKELIST_CL_RES_COUNT; i++) {
         wk->clResources[i] = CL_RES_NONE;
     }
@@ -1800,9 +1807,22 @@ static void func_ov165_0219c5d0(PokeListWork *wk) {
 }
 
 static void func_ov165_0219c7e8(PokeListWork *wk) {
+#ifdef PAPERWHITE2
+    // Paper White 2: a press on a plate waits for its release (a tap, the original's pick) or drags the Pokémon
+    if (wk->dragFrom < POKELIST_PLATE_COUNT) {
+        PokeList_UpdateDrag(wk);
+        return;
+    }
+#endif
     PokeList_ReadCursorKeys(wk);
     if (wk->input == 4) {
         PokeList_HandleTouch(wk);
+#ifdef PAPERWHITE2
+        // Paper White 2: a plate touched in the field's mode (selected and flashing, as the original's touch) waits
+        if (wk->input == 3 && PokeList_StartPress(wk)) {
+            wk->input = 4;
+        }
+#endif
     }
     if (wk->input != 4) {
         wk->subState = 2;
@@ -2954,6 +2974,97 @@ static void PokeList_AnswerSwapItem(PokeListWork *wk, u32 item) {
 }
 
 #ifdef PAPERWHITE2
+// Paper White 2: drag to switch, as on the C-Gear's Party page (paperwhite2_cgear_party.c), in the field's mode only: a
+// touch on a plate selects it at once as before, then a press that moves PLIST_DRAG_DISTANCE pixels (across and down
+// added) before its release picks the Pokémon up (its plate's text, HP and bar hidden, its icon and item under the
+// stylus) and the plate under the stylus shows the switch's target look (palette 8, the one that glows); released
+// over another Pokémon the two switch with the screen's own slide (PokeList_StartSwap), anywhere else it ends with the
+// cancel sound. A press released before it moves is the original's touch: the Pokémon's menu
+#define PLIST_DRAG_DISTANCE 4
+
+// A plate's touch (the original's, just taken): in the field's mode it waits for its release
+static BOOL PokeList_StartPress(PokeListWork *wk) {
+    u32 x, y;
+
+    if (wk->state != 2 || wk->param->mode != 0 || wk->cursorPos > 5 || !GFL_HIDGetTouchPressedPoint(&x, &y)) {
+        return FALSE;
+    }
+    wk->dragFrom = wk->cursorPos;
+    wk->dragX = x;
+    wk->dragY = y;
+    wk->dragging = FALSE;
+    wk->dragOver = POKELIST_PLATE_COUNT;
+    return TRUE;
+}
+
+// The plate with a Pokémon at a point, but the dragged one, POKELIST_PLATE_COUNT for none
+static u32 PokeList_GetDragTarget(PokeListWork *wk, u32 x, u32 y) {
+    u32 i;
+
+    for (i = 0; i < POKELIST_PLATE_COUNT; i++) {
+        TouchRect rects[2];
+
+        if (i == wk->dragFrom || !PokeListPlate_IsValid(wk, wk->plates[i])) {
+            continue;
+        }
+        PokeListPlate_GetTouchRect(wk, wk->plates[i], &rects[0]);
+        rects[1].top = TOUCH_RECT_END;
+        if (GFL_HIDGetTouchRectAt(rects, x, y) == 0) {
+            return i;
+        }
+    }
+    return POKELIST_PLATE_COUNT;
+}
+
+static void PokeList_UpdateDrag(PokeListWork *wk) {
+    PokeListPlate *plate = wk->plates[wk->dragFrom];
+    u32 from = wk->dragFrom;
+    u32 over = wk->dragOver;
+    u32 x, y;
+
+    if (!GFL_HIDGetTouchHeldPoint(&x, &y)) {
+        wk->dragFrom = POKELIST_PLATE_COUNT;
+        if (!wk->dragging) {
+            // A tap: the original's touch of the plate
+            wk->input = 3;
+            wk->subState = 2;
+            return;
+        }
+        PaperWhite2_PokeListPlate_PickUp(wk, plate, FALSE);
+        if (over < POKELIST_PLATE_COUNT) {
+            // As SWITCH's second Pokémon: the plates slide out, switch and slide back
+            PokeListPlate_SetPalette(wk, wk->plates[over], 3);
+            PokeListMessage_Close(wk, wk->message);
+            wk->selectPos = from;
+            wk->cursorPos = over;
+            PokeList_StartSwap(wk);
+        } else {
+            PokeListPlate_SetSelected(wk, plate, FALSE);
+            GFL_SndSEPlay(SEQ_SE_CANCEL1);
+        }
+        return;
+    }
+    if (!wk->dragging) {
+        if ((x > wk->dragX ? x - wk->dragX : wk->dragX - x) + (y > wk->dragY ? y - wk->dragY : wk->dragY - y) <
+            PLIST_DRAG_DISTANCE) {
+            return;
+        }
+        wk->dragging = TRUE;
+        PaperWhite2_PokeListPlate_PickUp(wk, plate, TRUE);
+    }
+    over = PokeList_GetDragTarget(wk, x, y);
+    if (over != wk->dragOver) {
+        if (wk->dragOver < POKELIST_PLATE_COUNT) {
+            PokeListPlate_SetPalette(wk, wk->plates[wk->dragOver], 3);
+        }
+        if (over < POKELIST_PLATE_COUNT) {
+            PokeListPlate_SetPalette(wk, wk->plates[over], 8);
+        }
+        wk->dragOver = over;
+    }
+    PaperWhite2_PokeListPlate_MoveIcon(wk, plate, x, y);
+}
+
 // Paper White 2: RESTORE's HP shown: the plate drawn again for a status condition cured, and back to picking a
 // Pokémon, as QUIT goes back
 static void PokeList_RestoreDone(PokeListWork *wk) {
