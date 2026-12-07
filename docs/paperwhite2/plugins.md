@@ -2289,6 +2289,16 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       py-desmume: `party6_follow_single_frames.png` (one drag, as before), `party6_follow_rapid_frames.png` (5 drags 17
       frames apart: one switch, then one more to the last lead), `party6_follow_rapid_focused_frames.png` (under the X
       focus, 3 swaps 10 frames apart: Klink out, then one switch to Swinub).
+    - **The level and HP 2 pixels left** (the user measured that this centres them in the slot): the bold level, or the
+      status badge in its place, from the slot's (14, 27) (the badge (14, 28)), the HP numbers right-aligned to 92;
+      the HP bar and its label stay at (29, 16) and (45, 19). The level's canvas starts a cell left (`PRESTIGE_COLUMN`
+      1) and is a cell wider (`PRESTIGE_WIDTH` 6, a prestige level's three digits reach x 49): 12 more characters for
+      the six slots (Party's canvases 342, the page to 595, below the change's 620), 384 bytes more of the page's heap
+      (at rest 19,280 free, a menu open 14,528, the least 12,488); overlay 85 the same 0x4480, the arena unchanged.
+      The badge moves with the level: it lines up with it as before. py-desmume after a fresh boot (Zekrom prestige
+      107, Flaaffy level 5, Oinkums paralysed): every slot's level, badge and HP 2 pixels left of round 5's and the
+      bars where they were (measured against `party5_level_bold.png`), the faded slots with a menu open and the
+      dragged slot's emptiness as before (`party6_level_hp*.png`).
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the
@@ -2762,7 +2772,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       unused, changed): 84 of 272 tiles, one palette.
     - **Party: status conditions** (the coordinator's item 6): poison, burn, paralysis, sleep, freeze and fainted
       (HP 0) show the party list's badge (`ARCID_APP_MENU_COMMON`'s status icons, 32 by 8, indexed by
-      `AppMenuCommon_GetStatusIcon`, the summary's mapping, the party list's in its own switch) **in place of the level**, prestige or not, at the slot's (16, 28): its six rows of art (y 28-33) on the
+      `AppMenuCommon_GetStatusIcon`, the summary's mapping, the party list's in its own switch) **in place of the level**, prestige or not, at the slot's (14, 28) (16 before round 6): its six rows of art (y 28-33) on the
       level's letters (27-33), its left column on theirs (x 17); the HP stays. The badge is BG tiles drawn on the
       prestige level's canvas (bezel BG, the slot's 5 by 2 cells), read once at the page's start (the char file
       kept, 1 KB of the page's heap). That canvas's palette row is `CGEAR_PAGE_ROW_PARTY_CONDITIONS` (the DexNav's

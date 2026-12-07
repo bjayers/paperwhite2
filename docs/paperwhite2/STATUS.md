@@ -9,10 +9,14 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   one away without effects (the wrong follower meanwhile; under the X focus until the focus ended). Now one switch
   runs at a time, a lead's change during it is remembered, and at its end one more recall and send-out goes to the
   current lead if it differs (any number of swaps coalesced). 25 timing cases: 22 broken before, all correct after.
-- **Room:** overlay 36 +0x60: the arena 0x2ee0 → 0x2e80.
+- **C-Gear Party:** the bold level (or the status badge in its place) and the HP numbers 2 pixels left in every slot,
+  which centres them; the HP bar and label stay. Prestige gold, faded slots and the dragged slot's emptiness checked.
+- **Room:** overlay 36 +0x60: the arena 0x2ee0 → 0x2e80; overlay 85 unchanged (0x4480); Party's heap 384 bytes less
+  (the level's canvas a cell wider and a cell left): the least 12,488 bytes free.
 - Proof (py-desmume, booted fresh, a copy of the save): `party6_*.png` in the screenshots folder. **To test in
   RetroArch:** swap the lead back and forth quickly on the C-Gear's Party page (drag, and SWITCH under X) while the
-  follower's ball is out; it should always end with the lead out and following.
+  follower's ball is out; it should always end with the lead out and following. The level and HP's new place on
+  the C-Gear's Party page.
 
 ## 2026-12-07: Party, round 5, and the party screen's RESTORE and drag (ROM session helper)
 

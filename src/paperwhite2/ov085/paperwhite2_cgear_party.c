@@ -93,18 +93,20 @@ static const u8 sSlotY[SLOT_COUNT] = {
 // The places in a slot (pixels from its corner), after the mockup in the small font: the nickname right of the icon,
 // the HP bar under it, and the level under the icon with the HP right-aligned under the bar; each text's y is its
 // box's, the small font CGEAR_FONT_DROP lower, its letters TEXT_HEIGHT rows from there. Over the art: the nickname from
-// the slot's 41, 7 and the HP right-aligned to the bar's right end. On the bezel's BG in the game's colours: the party
+// the slot's 41, 7 and the HP right-aligned 2 pixels short of the bar's right end. On the bezel's BG in the game's colours: the party
 // screen's HP bar (Paper White 2, 2026-12-07: plist_plate.c's, the "HP" label 15 by 7 from the slot's 29, 16, the
 // label's two characters from ARCID_APP_MENU_COMMON's HP bar, then the bar's outline 50 by 4 and in it the fill, 48 by
 // 2: the colour's row and its darker row; the outline ends at 93, 4 pixels inside the hexagon's inner edge at its
-// rows, the user's of 2026-12-07), and the level from 16, 27 (LEVEL_FONT_FILE's, below).
+// rows, the user's of 2026-12-07), and the level from 14, 27 (LEVEL_FONT_FILE's, below). Paper White 2, round 6
+// (2026-12-07, the user's): the level (or the badge in its place) and the HP numbers 2 pixels left of round 5's 16 and
+// 94, which centres them in the slot as the user measured; the HP bar and its label stay.
 // Each is drawn on a canvas of the cells its pixels cover at the slot's place: with SLOT_TOP_SHIFT 1 the name's are
 // rows 1-2 from the slot's grid row (its top's), the HP bar's row 2, the line's and a prestige level's rows 3-4, so a
 // slot's cells are within its own 5 rows
 #define TEXT_HEIGHT 10
 #define NAME_LEFT 41
 #define NAME_TOP (5 + CGEAR_FONT_DROP)
-#define LINE_LEFT 16
+#define LINE_LEFT 14
 #define LINE_TOP (25 + CGEAR_FONT_DROP)
 #define HP_LABEL_LEFT 29
 #define HP_LABEL_TOP 16
@@ -116,6 +118,8 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define HP_BAR_WIDTH 48
 #define HP_BAR_HEIGHT 2
 #define HP_RIGHT (HP_BAR_LEFT + HP_BAR_WIDTH + 1)
+// The HP numbers' right end, 2 pixels left of the bar's (round 6)
+#define HP_TEXT_RIGHT (HP_RIGHT - 2)
 // A canvas's first row and its rows (from the slot's grid row) for pixels from top, height rows, of a slot
 #define CELL_ROW(top) ((SLOT_TOP_SHIFT + (top)) / 8)
 #define CELL_ROWS(top, height) (CELL_ROW((top) + (height) - 1) - CELL_ROW(top) + 1)
@@ -131,13 +135,16 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define HP_WIDTH ((HP_RIGHT - 1) / 8 - HP_COLUMN + 1)
 #define HP_ROW CELL_ROW(HP_LABEL_TOP)
 #define HP_HEIGHT CELL_ROWS(HP_LABEL_TOP, HP_LABEL_HEIGHT)
-#define PRESTIGE_WIDTH 5
+// The level's canvas, a column left of the HP numbers' for the level 2 pixels left of the cell (round 6), a column
+// wider for a prestige level's three digits (14 to 49)
+#define PRESTIGE_COLUMN 1
+#define PRESTIGE_WIDTH 6
 // The places in the canvases
 #define NAME_X (NAME_LEFT - NAME_COLUMN * 8)
 #define NAME_Y (SLOT_TOP_SHIFT + NAME_TOP - NAME_ROW * 8)
-#define LEVEL_X (LINE_LEFT - LINE_COLUMN * 8)
+#define LEVEL_X (LINE_LEFT - PRESTIGE_COLUMN * 8)
 #define LEVEL_Y (SLOT_TOP_SHIFT + LINE_TOP - LINE_ROW * 8)
-#define HP_RIGHT_X (HP_RIGHT - LINE_COLUMN * 8)
+#define HP_RIGHT_X (HP_TEXT_RIGHT - LINE_COLUMN * 8)
 #define HP_LABEL_X (HP_LABEL_LEFT - HP_COLUMN * 8)
 #define HP_LABEL_Y (SLOT_TOP_SHIFT + HP_LABEL_TOP - HP_ROW * 8)
 #define HP_BAR_X (HP_BAR_LEFT - HP_COLUMN * 8)
@@ -146,11 +153,11 @@ static const u8 sSlotY[SLOT_COUNT] = {
     (NAME_WIDTH * NAME_HEIGHT + LINE_WIDTH * LINE_HEIGHT + HP_WIDTH * HP_HEIGHT + PRESTIGE_WIDTH * LINE_HEIGHT)
 // A status condition's badge (the party list's, ARCID_APP_MENU_COMMON's status icons: 32 by 8 each, in the order of
 // AppMenuCommon_GetStatusIcon's values), in place of the level, drawn on the prestige level's canvas: from the slot's
-// (16, 28), its 6 rows of art (y 28-33) on the level's letters (y 27-33), as low as can be. That canvas's palette row
+// (14, 28), its 6 rows of art (y 28-33) on the level's letters (y 27-33), as low as can be. That canvas's palette row
 // (CGEAR_PAGE_ROW_PARTY_CONDITIONS) is the badges' colours with a prestige level's two in their free entries 1 and 4,
 // so that a badge and a level never need another row: the canvas's characters land at once, its screen in a VBlank,
 // and with a row of their own a new badge showed in the game colours' row for the frames between (4 in py-desmume)
-#define CONDITION_X (LINE_LEFT - LINE_COLUMN * 8)
+#define CONDITION_X (LINE_LEFT - PRESTIGE_COLUMN * 8)
 #define CONDITION_Y (SLOT_TOP_SHIFT + 28 - LINE_ROW * 8)
 #define CONDITION_WIDTH_TILES 4
 #define CONDITION_SIZE (CONDITION_WIDTH_TILES * CGEAR_TILE_SIZE)
@@ -838,7 +845,7 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
         CGearCanvas_Init(&party->hpBars[i], CGEAR_BG_BEZEL, x + HP_COLUMN, y + HP_ROW, HP_WIDTH, HP_HEIGHT, slotChar,
                          CGEAR_PAGE_ROW_GAME, context->heapId);
         slotChar += HP_WIDTH * HP_HEIGHT;
-        CGearCanvas_Init(&party->prestige[i], CGEAR_BG_BEZEL, x + LINE_COLUMN, y + LINE_ROW, PRESTIGE_WIDTH,
+        CGearCanvas_Init(&party->prestige[i], CGEAR_BG_BEZEL, x + PRESTIGE_COLUMN, y + LINE_ROW, PRESTIGE_WIDTH,
                          LINE_HEIGHT, slotChar, CGEAR_PAGE_ROW_PARTY_CONDITIONS, context->heapId);
         setup.x = sSlotX[i] + ICON_CENTER_X - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_LEFT;
         setup.y = sSlotY[i] + ICON_CENTER_Y - CGEAR_ICON_SIZE / 2 + CGEAR_ICON_OBJ_TOP;

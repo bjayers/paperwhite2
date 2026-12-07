@@ -224,16 +224,17 @@ markers can't be dragged under the bars' rows.
     and 22 before).
 15. The nickname, letters from the slot's (41, 7) (its canvas the cells under them: x 64-127, y 40-55, 80-95 and
     120-135 on the left; x 168-231, y 48-63, 88-103 and 128-143 on the right).
-16. The line: "Lv.22" from the slot's (16, 27) in the party screen's bold level font and the game's white (since
-    2026-12-07, on the bezel's BG), the HP ("53/77") right-aligned to its x 94 (the HP bar's end) (canvas x 40-119, y 56-71,
+16. The line: "Lv.22" from the slot's (14, 27) in the party screen's bold level font and the game's white (since
+    2026-12-07, on the bezel's BG; its canvas from the slot's x 8, 48 wide), the HP ("53/77") right-aligned to its x 92,
+    2 short of the HP bar's end (both 2 pixels left since round 6, centred in the slot) (canvas x 40-119, y 56-71,
     96-111 and 136-151 on the left; x 144-223, y 64-79, 104-119 and 144-159 on the right).
 17. The HP bar, the party screen's (2026-12-07): the "HP" label from the slot's (29, 16), then a 50×4 outline round
     a 48×2 fill from (45, 19), 65×7 in all, in the game's colours. Its right end is at x 93, 4 pixels inside the
     hexagon's inner edge: leave the slot's inside clear there.
-18. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 16-55); the line leaves that
+18. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 14-49); the line leaves that
     place empty then.
 18b. A status condition (poison, burn, paralysis, sleep, freeze, or fainted at 0 HP) shows the party list's badge,
-    32×8 at the slot's (16, 28), in place of the level (prestige or not), as the party screen does; the HP stays.
+    32×8 at the slot's (14, 28), in place of the level (prestige or not), as the party screen does; the HP stays.
 18c. The held item's mark (the party list's: a capsule for an item, an envelope for mail), a sprite 10 right of and
     6 below the icon's sprite (2 right and 2 up of where the party list puts it, since 2026-12-07, off the "Lv"), in
     front of the icon.

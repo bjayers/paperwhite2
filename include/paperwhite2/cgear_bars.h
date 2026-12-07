@@ -229,8 +229,8 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 // icons moved a pixel out (82); the DexNav's and Pocket's art budgets (296 before) gave 24 and 90 to the texts they
 // show when there is nothing (the user's art is 84 and 119); Pocket's marks (96 before) gave 8 to its BG icons'
 // canvases, a column wider for the rows 4 pixels off the grid (the user's marks are 14 with the tool's copies of the
-// hexagons 4 pixels right). At their budgets the pages end at Party 571 (40 bezel,
-// 150 art and slot, 64 grid, 318 for the six slots' canvases), DexNav 617, Pocket 616 and Home 511 (its picture loads
+// hexagons 4 pixels right). At their budgets the pages end at Party 595 (40 bezel,
+// 150 art and slot, 64 grid, 342 for the six slots' canvases), DexNav 617, Pocket 616 and Home 511 (its picture loads
 // when it shows) and Map 600 (40 bezel, then its art, vignette and bottom layer, which share CGEAR_MAP_TILES_MAX, 580:
 // 296, 140 and 144 by default, any split the user's art needs; its sprites are OBJs), all below the change's first
 // (620: the icons 620-661, the clock 662-685, the loading screen 686-767). The Map page takes its characters by the

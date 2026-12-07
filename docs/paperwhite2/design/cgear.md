@@ -1104,6 +1104,13 @@ bar frames changed).
 - **The party screen** reuses RESTORE from overlay 12 and the screen's own switch, slide and glow rows; only the
   pick-up (hiding the plate's text window and actors, the icon over everything) is new.
 
+### Party, round 6 (2026-12-07: rapid lead swaps, the level and HP 2 pixels left)
+
+- **The follower:** a lead's change during the follower's switch waits for its end and is then at most one more
+  switch (following-pokemon.md, "Rapid lead swaps"); the page itself is unchanged and never holds a swap back.
+- **The level and HP** are 2 pixels left, which centres them in the slot by the user's measure; the level's canvas
+  starts a cell earlier for it and is a cell wider for a prestige level, 12 characters and 384 bytes of heap in all.
+
 ## To decide
 
 - **The buttons:** what each one starts (our apps, scripts, menus), and how many markers there should be.
