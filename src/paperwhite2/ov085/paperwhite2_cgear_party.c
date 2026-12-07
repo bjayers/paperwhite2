@@ -45,6 +45,7 @@
 #include "system/game_data.h"
 #include "system/game_event.h"
 #include "system/game_system.h"
+#include "system/hp_gauge.h"
 #include "system/poke_icon.h"
 #include "system/printsys.h"
 #include "system/str_tool.h"
@@ -88,21 +89,27 @@ static const u8 sSlotY[SLOT_COUNT] = {
 // The places in a slot (pixels from its corner), after the mockup in the small font: the nickname right of the icon,
 // the HP bar under it, and the level under the icon with the HP right-aligned under the bar; each text's y is its
 // box's, the small font CGEAR_FONT_DROP lower, its letters TEXT_HEIGHT rows from there. Over the art: the nickname from
-// the slot's 41, 7, the line's level from 16, 27 and the HP right-aligned to 89. On the bezel's BG in the game's
-// colours: the HP bar at 41, 19, 48 by 3, and a prestige level where the line's level is. Each is drawn on a canvas of
-// the cells its pixels cover at the slot's place: with SLOT_TOP_SHIFT 1 the name's are rows 1-2 from the slot's grid
-// row (its top's), the HP bar's row 2, the line's and a prestige level's rows 3-4, so a slot's cells are within its
-// own 5 rows
+// the slot's 41, 7, the line's level from 16, 27 and the HP right-aligned to the bar's right end. On the bezel's BG in
+// the game's colours: the party screen's HP bar (Paper White 2, 2026-12-07: plist_plate.c's, the "HP" label 15 by 7
+// from the slot's 31, 15, the label's two characters from ARCID_APP_MENU_COMMON's HP bar, then the bar's outline 50
+// by 4 and in it the fill, 48 by 2: the colour's row and its darker row), and a prestige level where the line's level
+// is. Each is drawn on a canvas of the cells its pixels cover at the slot's place: with SLOT_TOP_SHIFT 1 the name's
+// are rows 1-2 from the slot's grid row (its top's), the HP bar's row 2, the line's and a prestige level's rows 3-4,
+// so a slot's cells are within its own 5 rows
 #define TEXT_HEIGHT 10
 #define NAME_LEFT 41
 #define NAME_TOP (5 + CGEAR_FONT_DROP)
 #define LINE_LEFT 16
 #define LINE_TOP (25 + CGEAR_FONT_DROP)
-#define HP_RIGHT 89
-#define HP_BAR_LEFT 41
-#define HP_BAR_TOP 19
+#define HP_LABEL_LEFT 31
+#define HP_LABEL_TOP 15
+#define HP_LABEL_TILES 2
+#define HP_LABEL_MAPPING 0
+#define HP_BAR_LEFT (HP_LABEL_LEFT + 16)
+#define HP_BAR_TOP (HP_LABEL_TOP + 3)
 #define HP_BAR_WIDTH 48
-#define HP_BAR_HEIGHT 3
+#define HP_BAR_HEIGHT 2
+#define HP_RIGHT (HP_BAR_LEFT + HP_BAR_WIDTH + 1)
 // A canvas's first row and its rows (from the slot's grid row) for pixels from top, height rows, of a slot
 #define CELL_ROW(top) ((SLOT_TOP_SHIFT + (top)) / 8)
 #define CELL_ROWS(top, height) (CELL_ROW((top) + (height) - 1) - CELL_ROW(top) + 1)
@@ -114,10 +121,10 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define LINE_WIDTH 10
 #define LINE_ROW CELL_ROW(LINE_TOP)
 #define LINE_HEIGHT CELL_ROWS(LINE_TOP, TEXT_HEIGHT)
-#define HP_COLUMN 5
-#define HP_WIDTH 7
-#define HP_ROW CELL_ROW(HP_BAR_TOP)
-#define HP_HEIGHT CELL_ROWS(HP_BAR_TOP, HP_BAR_HEIGHT)
+#define HP_COLUMN (HP_LABEL_LEFT / 8)
+#define HP_WIDTH ((HP_RIGHT - 1) / 8 - HP_COLUMN + 1)
+#define HP_ROW CELL_ROW(HP_LABEL_TOP)
+#define HP_HEIGHT CELL_ROWS(HP_LABEL_TOP, 8)
 #define PRESTIGE_WIDTH 5
 // The places in the canvases
 #define NAME_X (NAME_LEFT - NAME_COLUMN * 8)
@@ -125,6 +132,8 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define LEVEL_X (LINE_LEFT - LINE_COLUMN * 8)
 #define LEVEL_Y (SLOT_TOP_SHIFT + LINE_TOP - LINE_ROW * 8)
 #define HP_RIGHT_X (HP_RIGHT - LINE_COLUMN * 8)
+#define HP_LABEL_X (HP_LABEL_LEFT - HP_COLUMN * 8)
+#define HP_LABEL_Y (SLOT_TOP_SHIFT + HP_LABEL_TOP - HP_ROW * 8)
 #define HP_BAR_X (HP_BAR_LEFT - HP_COLUMN * 8)
 #define HP_BAR_Y (SLOT_TOP_SHIFT + HP_BAR_TOP - HP_ROW * 8)
 #define SLOT_CHARS                                                                                                     \
@@ -143,7 +152,7 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define PRESTIGE_SHADOW 4
 #define PRESTIGE_COLOR PRINT_COLOR(PRESTIGE_LETTER, PRESTIGE_SHADOW, 0)
 // The icon's center, from the slot's corner: its art centred there (CGearPage_CentreIcon)
-#define ICON_CENTER_X 22
+#define ICON_CENTER_X 20
 #define ICON_CENTER_Y 13
 
 // An icon's two frames, 32 by 32 each; the shown frame changes every ICON_FRAME_TIME frames, as the party list's
@@ -358,6 +367,8 @@ struct CGearParty {
     void *conditionFile;
     NNSG2dCharacterData *conditions;
     u16 prestigeColours[CGEAR_PALETTE_SIZE / sizeof(u16)];
+    // The HP bar's "HP" label, the party screen's characters
+    u8 hpLabel[HP_LABEL_TILES * CGEAR_TILE_SIZE];
     u16 iconColours[SLOT_COUNT][ICON_BATTLE_COLOURS];
     CGearPartyMenu menu;
     u8 count;
@@ -603,13 +614,17 @@ static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
     CGearCanvas_Print(name, context->font, CGearPage_Format(context, Dexnav_Text_Name), NAME_X, NAME_Y,
                       CGEAR_TEXT_COLOR, FALSE);
     if (!shown->egg) {
-        u32 filled = shown->maxHp != 0 ? (shown->hp * HP_BAR_WIDTH + shown->maxHp - 1) / shown->maxHp : 0;
-        u8 colour = shown->hp * 2 > shown->maxHp   ? CGEAR_GAME_HP_GREEN
-                    : shown->hp * 5 > shown->maxHp ? CGEAR_GAME_HP_YELLOW
-                                                   : CGEAR_GAME_HP_RED;
+        // As the party screen's plate: the gauge's fill and colour (above half green, above a fifth yellow, else red)
+        u32 filled = shown->maxHp != 0 ? HPGauge_GetFill(shown->hp, shown->maxHp, HP_BAR_WIDTH) : 0;
+        u32 colour = CGEAR_GAME_HP_FILLS + HPGauge_GetColor(shown->hp, shown->maxHp) * 2;
 
+        // The outline under the label, whose "P" covers its first column's top
+        CGearCanvas_Fill(hpBar, HP_BAR_X - 1, HP_BAR_Y - 1, HP_BAR_WIDTH + 2, HP_BAR_HEIGHT + 2, CGEAR_GAME_HP_OUTLINE);
+        CGearCanvas_DrawImage(hpBar, party->hpLabel, HP_LABEL_TILES, 1, HP_LABEL_X, HP_LABEL_Y, CGEAR_PAGE_ROW_GAME,
+                              context->heapId);
         CGearCanvas_Fill(hpBar, HP_BAR_X, HP_BAR_Y, HP_BAR_WIDTH, HP_BAR_HEIGHT, CGEAR_GAME_HP_EMPTY);
-        CGearCanvas_Fill(hpBar, HP_BAR_X, HP_BAR_Y, filled, HP_BAR_HEIGHT, colour);
+        CGearCanvas_Fill(hpBar, HP_BAR_X, HP_BAR_Y, filled, 1, colour);
+        CGearCanvas_Fill(hpBar, HP_BAR_X, HP_BAR_Y + 1, filled, 1, colour + 1);
         WordSetNumber(context->wordSet, 0, shown->level, 3, NUM_PAD_NONE, TRUE);
         if (shown->condition != APP_STATUS_ICON_NONE) {
             CGearCanvas_DrawImage(prestige, (const u8 *)party->conditions->pRawData + shown->condition * CONDITION_SIZE,
@@ -681,6 +696,7 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
     CGearArtPiece *gameColours;
     CGearPartySlotLooks *looks;
     NNSG2dPaletteData *palette;
+    NNSG2dCharacterData *chars;
     void *file;
     u32 i;
 
@@ -697,6 +713,10 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
     arc = GFL_ArcSysCreateFileHandle(ARCID_APP_MENU_COMMON, context->heapId);
     party->conditionFile = GFL_ArcToolReadHeapNew(arc, AppMenuCommon_GetStatusIconCharFile(), context->heapId);
     NNS_G2dGetUnpackedCharacterData(party->conditionFile, &party->conditions);
+    file = GFL_ArcToolReadHeapNew(arc, AppMenuCommon_GetHpBarCharFile(HP_LABEL_MAPPING), HEAPID_TAIL(context->heapId));
+    NNS_G2dGetUnpackedCharacterData(file, &chars);
+    MI_CpuCopy8(chars->pRawData, party->hpLabel, sizeof(party->hpLabel));
+    GFL_HeapFree(file);
     file = GFL_ArcToolReadHeapNew(arc, AppMenuCommon_GetStatusIconPaletteFile(), HEAPID_TAIL(context->heapId));
     NNS_G2dGetUnpackedPaletteData(file, &palette);
     MI_CpuCopy16(palette->pRawData, party->prestigeColours, CGEAR_PALETTE_SIZE);

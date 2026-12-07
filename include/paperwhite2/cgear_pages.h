@@ -110,16 +110,22 @@ enum {
 #define CGEAR_PARTY_OBJ_ROW_ICONS 8
 
 // The text's colours in the art (CGEAR_TEXT_LETTER and CGEAR_TEXT_SHADOW), and the game's colours
-// (game_colours.png, in CGEAR_PAGE_ROW_GAME): the HP bar's green, yellow, red and empty part, and a prestige level's
-// gold letters and black shadow (the party list's plates' gold and black, PRESTIGE_PLATE_PRINT_COLOR's colours,
-// paperwhite2/prestige.h; Party prints it in a copy of them, its status badges' row)
+// (game_colours.png, in CGEAR_PAGE_ROW_GAME): the party screen's HP bar (Party's, as plist_plate.c draws it: the
+// "HP" label from ARCID_APP_MENU_COMMON's HP bar characters, in their own indices 1, 4, 13 and 14, which
+// game_colours.png has as that file's palette 0 has them; the bar's outline, its empty part (the label's black, 4)
+// and each colour's fill, a row and its darker row below, from the party list's plate palette, archive 75's palette
+// 0's 10-15), the yellow and red of a Repel's steps on Pocket, and a prestige level's gold letters and black shadow
+// (the party list's plates' gold and black, PRESTIGE_PLATE_PRINT_COLOR's colours, paperwhite2/prestige.h; Party
+// prints it in a copy of them, its status badges' row)
 #define CGEAR_TEXT_COLOR PRINT_COLOR(CGEAR_TEXT_LETTER, CGEAR_TEXT_SHADOW, 0)
-#define CGEAR_GAME_HP_GREEN 1
-#define CGEAR_GAME_HP_YELLOW 2
-#define CGEAR_GAME_HP_RED 3
+#define CGEAR_GAME_YELLOW 2
+#define CGEAR_GAME_RED 3
 #define CGEAR_GAME_HP_EMPTY 4
 #define CGEAR_GAME_PRESTIGE_LETTER 5
 #define CGEAR_GAME_PRESTIGE_SHADOW 6
+// The HP bar's fills, green, yellow and red (in HPGauge_GetColor's order), each two: the top row's, then the bottom's
+#define CGEAR_GAME_HP_FILLS 7
+#define CGEAR_GAME_HP_OUTLINE 13
 
 typedef struct {
     GameSystem *gsys;

@@ -165,8 +165,8 @@ static const u8 sPocketIconCells[POCKET_BUTTON_COUNT][2] = { { 5, 3 },  { 9, 2 }
 // The Repel's steps: in the art's colours above 50, the game's yellow at 50 or fewer and red at 20 or fewer
 #define STEPS_YELLOW 50
 #define STEPS_RED 20
-#define STEPS_YELLOW_COLOR PRINT_COLOR(CGEAR_GAME_HP_YELLOW, 6, 0)
-#define STEPS_RED_COLOR PRINT_COLOR(CGEAR_GAME_HP_RED, 6, 0)
+#define STEPS_YELLOW_COLOR PRINT_COLOR(CGEAR_GAME_YELLOW, 6, 0)
+#define STEPS_RED_COLOR PRINT_COLOR(CGEAR_GAME_RED, 6, 0)
 
 // The icons' palettes: the OBJ rows, then BG rows on the bezel's BG for the icons past them (as the DexNav page's);
 // icons with the same palette file share a row

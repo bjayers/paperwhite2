@@ -180,11 +180,12 @@ for i, (sx, sy) in enumerate((x, y + (SLOT_STAGGER if x == SLOT_X[1] else 0)) fo
         (13 if first else 0, FRAME, sx, sy, 104, 40, "a slot (104 by 40, at x 24, y 33, 73 and 113, and x 128, y 41, "
          "81 and 121): its frame is party_slot.png's first frame, blended over the grid, only where the party has a "
          "Pokemon (the selected one in its looks); the whole slot is its touch area"),
-        (14 if first else 0, OBJ, sx + 6, sy - 3, 32, 32, "the Pokemon's icon, its art centred at the slot's (22, 13)"),
+        (14 if first else 0, OBJ, sx + 4, sy - 3, 32, 32, "the Pokemon's icon, its art centred at the slot's (20, 13)"),
         (15 if first else 0, TEXT, sx + 40, row + 8, 64, 16, "the nickname's canvas: from the slot's (41, 7)"),
         (16 if first else 0, TEXT, sx + 16, row + 32, 80, 16, "the line's canvas: Lv. from the slot's (16, 27), the HP "
-         "right-aligned to its x 89"),
-        (17 if first else 0, GAME, sx + 41, sy + 19, 48, 3, "the HP bar, 48 by 3 (game_colours.png)"),
+         "right-aligned to its x 96"),
+        (17 if first else 0, GAME, sx + 31, sy + 15, 65, 7, "the party screen's HP label and bar, 65 by 7 (its fill "
+         "48 by 2 from the slot's (47, 18); game_colours.png)"),
         (18 if first else 0, GAME, sx + 16, row + 32, 40, 16, "a prestige level (Lv.107) in gold, over the line's left "
          "(game_colours.png)"),
         (0, OBJ, sx + 16, sy + 28, 32, 8, "a status condition's badge (the party list's), in place of the level"),
@@ -511,10 +512,15 @@ def placeholders():
         save("dexnav_marks.png", 64, 32, marks,
              [(0, 0, 0), (248, 248, 248), (60, 72, 104), (240, 240, 240), (150, 150, 160), (255, 255, 255),
               (80, 80, 88)] + [(0, 0, 0)] * 6 + THEME)
-    # The game's colors: 1-4 the HP bar's green, yellow, red and empty part, 5 and 6 a prestige level's letters and
-    # shadow (the party list's plates' gold and black, archive 75's palette 0's 13 and 7)
-    save("game_colours.png", 8, 8, bytearray(64), [(0, 0, 0), (88, 232, 96), (248, 208, 48), (240, 72, 64),
-                                                   (56, 56, 64), (238, 172, 0), (0, 0, 0)])
+    # The game's colors: the party screen's HP bar (the "HP" label's white 1, black 4 and grey 14 and the outline 13,
+    # app_menu_common's palette 0's; the fills 7-12, green, yellow and red, each a row and its darker row, the party
+    # list's plate palette, archive 75's palette 0's 10-15), 2 and 3 a Repel's steps' yellow and red on Pocket, 5 and
+    # 6 a prestige level's letters and shadow (the party list's plates' gold and black, archive 75's palette 0's 13
+    # and 7)
+    save("game_colours.png", 8, 8, bytearray(64), [(0, 0, 0), (255, 255, 255), (248, 208, 48), (240, 72, 64),
+                                                   (32, 32, 32), (238, 172, 0), (0, 0, 0), (98, 255, 98),
+                                                   (24, 197, 32), (255, 222, 0), (238, 172, 0), (255, 156, 156),
+                                                   (255, 74, 57), (49, 49, 49), (131, 131, 131)])
 
 
 # The Map page's placeholder background (map_bg.png): the grid's background colour with a horizontal scanline every
