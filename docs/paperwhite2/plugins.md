@@ -2143,7 +2143,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       second Pokémon is touched: they swap places (`PokeParty_SwapPkms`, `SEQ_SE_SYS_03`, as the party screen's
       switch), held items with them, and the slots show it in the next update, with no selection; the same Pokémon, a
       touch elsewhere or B ends it. A new lead switches the follower with its recall and send-out (since 2026-12-07,
-      "Party, round 5"; before, the old one went at once and the new one came out on the player's next step).
+      "Party, round 5"; before, the old one went at once and the new one came out on the player's next step); swaps
+      made while that switch runs are one more switch at its end ("Party, round 6").
     - **SUMMARY** and **POKéDEX**: the summary on the slot and the species' Pokédex page (`FIELD_APP_POKEDEX_INFO`),
       as before.
     - **ITEM** (`MENU_ITEM`): GIVE, TAKE, CANCEL (back to the Pokémon's menu); for mail READ, CANCEL. **GIVE** opens
@@ -2279,6 +2280,15 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       font), 0x300 past overlay 79's end; with overlay 36's +0x40 (the follower's lead switch) the arena 0x3040 →
       0x2ee0 (352 bytes). Heap (`e27/heap.py`: X, R to Party, A, Down, Down, A, B, B): Party at rest 19,664 bytes free
       (the level's font about 1.2 KB), with the menu 14,912, the least 12,872.
+  - **Party, round 6 (2026-12-07, the user's):**
+    - **Rapid lead swaps:** swapping the lead again before the follower's recall and send-out ended left the wrong
+      follower out, or none until the player stepped (following-pokemon.md, "Rapid lead swaps", has the proof). The
+      page still asks `PaperWhite2_FollowingRequestLead` on every swap that changes the first slot and is never held
+      back; the follower runs one switch at a time, remembers a change during it, and at its end makes one more recall
+      and send-out to the current lead if the follower differs. Overlay 36 +0x60: the arena 0x2ee0 → 0x2e80.
+      py-desmume: `party6_follow_single_frames.png` (one drag, as before), `party6_follow_rapid_frames.png` (5 drags 17
+      frames apart: one switch, then one more to the last lead), `party6_follow_rapid_focused_frames.png` (under the X
+      focus, 3 swaps 10 frames apart: Klink out, then one switch to Swinub).
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the

@@ -208,6 +208,12 @@ static u8 sCyclePending;
 // Paper White 2: TRUE while the switch pending was taken under the C-Gear's X focus (IsCGearFocused), whose new
 // follower is built under the focus's event too
 static u8 sCycleFocused;
+// Paper White 2: TRUE while a switch's new follower is still being sent out (its ball's effect), the end of the switch's
+// sequence that began with its recall (sCyclePending until the new actor is built)
+static u8 sCycleOut;
+// Paper White 2: a change of the party's lead (PaperWhite2_FollowingRequestLead) that waits for the switch running to
+// end: any number of them is one switch to the lead then, or none (IsCycleRunning, UpdateBefore)
+static u8 sLeadWanted;
 static FollowingRestore sRestore;
 // TRUE while the next follower should be placed at once, with its send-out, instead of waiting for the player to walk:
 // at boot, when SELECT turns it on, after a menu's application or a battle that closed the field, and after a warp that
@@ -1521,6 +1527,7 @@ static void CleanupKeepingTrail(BOOL keepTrail) {
     }
     sTerrainActor = NULL;
     sCyclePending = FALSE;
+    sCycleOut = FALSE;
     sBallOff = FALSE;
     sBeside.active = FALSE;
     ClearSwap();
@@ -1957,16 +1964,24 @@ static void SetVariation(u16 code, const FollowingPokemon *mon) {
 // member as R did before L and R changed the C-Gear's pages (2026-12-01); the follower's update takes it in its next
 // frame, or drops it
 static s8 sCycleRequest;
-// Paper White 2: sCycleRequest for the switch to the party's new lead (PaperWhite2_FollowingRequestLead), the choice
-// a lead's change makes (SelectFollower's direction 0) taken with the switch's recall and send-out
+// Paper White 2: sCycleRequest for the switch to the party's new lead (sLeadWanted, PaperWhite2_FollowingRequestLead),
+// the choice a lead's change makes (SelectFollower's direction 0) taken with the switch's recall and send-out
 #define CYCLE_REQUEST_LEAD 2
 
 void PaperWhite2_FollowingRequestCycle(void) {
     sCycleRequest = 1;
 }
 
+// Paper White 2: remembered, not taken at once, so that a change during a switch (its recall, the wait for the new
+// actor, its send-out) isn't lost: the follower's update takes it once no switch runs (2026-12-07, the user's)
 void PaperWhite2_FollowingRequestLead(void) {
-    sCycleRequest = CYCLE_REQUEST_LEAD;
+    sLeadWanted = TRUE;
+}
+
+// Paper White 2: whether a switch's sequence runs, from its recall to the end of the new follower's send-out. Only one
+// runs at a time: a lead's change waits for it, and the 30-frame check doesn't replace its follower
+static BOOL IsCycleRunning(void) {
+    return sCyclePending || sCycleOut;
 }
 
 // Paper White 2: whether the C-Gear's X focus holds the field (paperwhite2/cgear_focus.h): its event runs focused,
@@ -2255,6 +2270,7 @@ static void UpdateBefore(MMSys *system) {
         sOwner = system;
         sSummonSeen = FALSE;
         sSummon = sReturnSummon = sReturnHold = sMenuSession = FALSE;
+        sLeadWanted = FALSE;
         if (PaperWhite2_FollowingTokenConsume(FOLLOWING_TOKEN_SUMMON, &request, sizeof(request))) {
             BOOL here = request.source != FOLLOWING_SUMMON_BOOT && IsSummonOrigin(system->field, &request);
 
@@ -2282,6 +2298,10 @@ static void UpdateBefore(MMSys *system) {
         }
     }
     field = system->field;
+    // Paper White 2: a switch's sequence ends with its send-out
+    if (sCycleOut && !(IsOwned() && FollowingEffects_IsBusy())) {
+        sCycleOut = FALSE;
+    }
     if (field != NULL) {
         SyncBall(field->gameData);
         if (GSYS_GetNowEvent(field->gameSystem) == NULL) {
@@ -2367,11 +2387,14 @@ static void UpdateBefore(MMSys *system) {
             reason |= REASON_PAIR;
         }
         // A lead's change the C-Gear asked to switch with its recall and send-out (CycleFollower, below) isn't taken
-        // at once here
+        // at once here. Paper White 2: nor is any during a switch's sequence, whose follower it replaced with no
+        // send-out (a change during the recall or the wait cleared the switch, and the new one waited on the player's
+        // tile until the player stepped; one during the send-out swapped it away 30 frames later); the switch's end
+        // takes it (2026-12-07)
         if (reason == 0 && !ownTalk &&
             (!paused || sRestore.magic == FOLLOWING_RESTORE_MAGIC || (sSummon && sReturnSummon)) &&
             (sFollower.actor == NULL || sTick % 30 == 0 || (eventState & FOLLOWING_SCENE_REFRESH)) &&
-            !(sCycleRequest == CYCLE_REQUEST_LEAD && sFollower.actor != NULL)) {
+            !(sLeadWanted && sFollower.actor != NULL) && !IsCycleRunning()) {
             FollowingPokemon selected;
 
             if (!SelectFollower(gameData, &selected, 0, NULL, NULL)) {
@@ -2397,11 +2420,22 @@ static void UpdateBefore(MMSys *system) {
         // Paper White 2: an event that pauses the follower locks the switch, but for the C-Gear's focus
         // (IsCGearFocused)
         if (reason == 0 && !ownTalk && (!paused || IsCGearFocused(field)) && !FollowingTalk_IsActive()) {
+            // Paper White 2: the lead's changes remembered are one switch, once no switch runs: CycleFollower compares
+            // the follower with the party's lead then, and switches nothing when it is the follower already (or the
+            // follower button's pick stays). A request it can't take is dropped, as before, for the 30-frame check
+            if (sLeadWanted && !IsCycleRunning()) {
+                sLeadWanted = FALSE;
+                if (sCycleRequest == 0) {
+                    sCycleRequest = CYCLE_REQUEST_LEAD;
+                }
+            }
             CycleFollower(gameData, paused);
         }
     }
     sReason = reason;
     if (reason != 0) {
+        // Paper White 2: the follower is chosen again once it can be, by the lead
+        sLeadWanted = FALSE;
         // The restore that a fade keeps lasts through it
         if (sEventsReady && !(reason & REASON_FADE)) {
             FollowingEvents_Discard();
@@ -2530,6 +2564,7 @@ static void UpdateBefore(MMSys *system) {
                     FollowingEffects_Out(actor);
                     RevealFollower(actor);
                     sFollower.state = FOLLOWING_STATE_FOLLOWING;
+                    sCycleOut = TRUE;
                 }
             }
             // Paper White 2: built under the C-Gear's focus, it waits as the event's pause has the follower, and the
