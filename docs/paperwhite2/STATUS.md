@@ -2,6 +2,28 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-06: the C-Gear's X focus, first pass (the framework and Home); the battery's dots reworked (ROM session helper)
+
+**X focus:** on the C-Gear's pages X focuses the touch screen (`paperwhite2_cgear_focus.c`, overlay 12; the hook where
+the field menu's event starts, so X is refused where the menu's is); elsewhere (NoGear, the Entralink, any other touch
+screen) the field menu as before. Focused: the field paused, the top darkened with the menu's arrow bar, X ends from
+anywhere, B at the top level, START to Home (on Home: save, where Save shows), L/R tabs, touches. Home: the D-pad through
+the five markers and six side buttons (nearest within 45 degrees; side buttons by column, toward the rings to the
+nearest marker), A presses, B leaves edit mode or ends; markers highlight with their edit-mode rings, side buttons pulse
+normal/pressed palettes. After an app closed as the field menu's apps return to the menu (B out of the bag or trainer
+card, No at the save) the C-Gear is focused again on the same highlight; after anything that acts it isn't.
+Restrictions: the field menu's own (`FieldMenu_HasItem` on `FieldMenu_GetMenuType`), so Home hides the save button where
+the menu has no Save. DexNav, Party, Pocket and Map: B and START only (pass 2: their highlights, Party's menu levels and
+L/R through the party, X closing a page's menu). **Battery (the user's):** the group centred under the date's letters
+(x 196-206), three 3×2 dots on a DSi, two 5×2 bars on a DS, lit in the letters' colour, the lowest level's first one red
+(the arts' unused colour 10, set to (232, 56, 56) in every page art; README: set it in the Aseprite palette). Sizes:
+overlay 12 +0x240, 36 +0xa0, 79 0x4300 → 0x4700 (the slot's top): the DS arena 0x3de0 → 0x3700; no heap change (Home
+27,336 free focused and not, the focused change to DexNav's least 9,572). py-desmume from a fresh boot (a save copy,
+e23/): every test in plugins.md, C-Gear, "The X focus"; the battery at every level in both modes (DSi forced for the
+battery's call), the highlighted date's dots, seven page changes with 0 status bar frames changed. Screenshots
+`focus_*.png`, `focus_battery_*.png` (the old `prep_battery_*` ones were redrawn by the rerun). Build clean, no warnings,
+`verify_dsi_rom` ok, the plain build's `modules.ok` ok.
+
 ## 2026-12-06: preparing the C-Gear's X focus: battery dots, Save from Home, the info bar, the Medals label (ROM session helper)
 
 **Medals label:** the user's updated `Medals-label.png` on the green marker in all ten skins (`cgear_sprites.py label

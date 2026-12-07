@@ -884,6 +884,79 @@ in the middle with every field move in it and CANCEL; the user reworked it the s
   (`CGearSw_UpdateClock`, the hack's date digits included); in hack builds the function is empty, which paid for the
   dots: overlay 79 0x4400 to 0x4300.
 
+### The X focus (2026-12-06, first pass: the framework and Home)
+
+The user's design, all decided: X on the C-Gear's pages focuses the touch screen instead of opening the field menu;
+anywhere else (NoGear before the C-Gear or with it off, the Entralink, any other touch screen) X opens the field menu
+as before, and X is refused wherever the field menu's is (events, the dowsing screen).
+
+- **How it works.** The field's X (`src/ov036/fieldmap_event.c`, both the grid's and the rails' checks, where
+  `EventFieldMenu_Create` would start) makes `PaperWhite2_EventCGearFocus_Create` when the touch screen is the C-Gear's
+  (`FLD_SUBSCREEN_ID_DEFAULT`). The event (`src/paperwhite2/ov012/paperwhite2_cgear_focus.c`, overlay 12, loaded
+  while the field and its apps run) has three steps:
+  - *start*, once the touch screen is ready: the actors stop, the top screen darkens and shows the menu's arrow bar
+    (`FieldSubscreen_LoadBackdrop`, the field menu's own), and the field's touch screen is focused
+    (`FieldSubscreen_SetCGearFocus`, `CGEAR_FOCUS_ON`), with the menu's opening sound;
+  - *run*: X, a page's B at its top level (the page sets `CGEAR_FOCUS_ENDING`) or a screen other than the C-Gear's
+    ends it: the top screen as the cancelled field menu leaves it (`FieldSubscreen_ResumeField`), the actors move,
+    the menu's closing sound. The field checks for events before the events run in a frame, so the X that ends the
+    focus doesn't start it again. Each frame the event also asks the page for an event (`FieldSubscreen_CheckGameEvents`,
+    what a touch or A started), and if there is one it ends the focus as a touch leaves the field (`CGEAR_FOCUS_NONE`)
+    and runs it as its child;
+  - *app*: back from that event, the C-Gear is focused again if it was an app that closed the way the field menu's
+    apps return to the menu (the app call's `eventType` 0: B out of the bag, the trainer card, the Pokédex, No at the
+    save); after anything else (a save made, a field move, an item used, a message) the focus has ended.
+- **The page stays lit.** An event darkens the C-Gear's pages; while focused the field's touch screen hands the page
+  `active` TRUE (`FieldSubscreen_CGear_Update`). `CGEAR_FOCUS_ENDING` keeps it lit until the field has no event, so
+  that the frame in which the event ends doesn't darken it.
+- **Keys on every page.** L and R change tabs as before; START is Home on the other pages
+  (`CGearBars_GetKeyedPage(page, focused)`); a page change keeps the focus (the field's touch screen holds it, and the
+  next page reads it). On DexNav, Pocket, Party and Map nothing takes a highlight yet: B ends the focus. Party's menu
+  (open, or a second Pokémon being chosen) holds B, START, L and R for pass 2, as it holds the tabs.
+- **Home.** The controls are the five markers and the six side buttons (`sFocusControls`, by their touch areas):
+  - **D-pad** (with the keys' repeat): from a marker to the nearest control that way, the markers where they are now
+    (`PaperWhite2_CGearFocus_FindNearest`: of the controls within 45 degrees of the direction the nearest by the
+    distance along plus across; else the nearest further off; a weight on alignment alone left the middle marker
+    unreachable from the corners); from a side button up and down its column (left: trainer card, follower, save;
+    right: edit, pictures, options; nothing past the ends), and toward the rings the nearest marker that way. Every
+    control is reached (py-desmume: right, right, right, down, down, down, left ×4, down, down, right, up visits all 11).
+  - **A** presses the highlight as a touch (the same switch, `CGearSw_GetKeyedButton`); a touch moves the highlight
+    to what it pressed. **B** leaves the edit mode or ends the focus. **START** saves where the save button shows.
+  - **The look:** a highlighted marker shows the rings it has in the edit mode (`MARKER_EDIT`); a highlighted side
+    button pulses between its normal and pressed palettes (`ClActor_SetPalette` row 0 or 1, 12 updates each, about
+    0.4 s at the field's 30 updates a second). No new art.
+  - **The default:** where the last focus left it (each page's last highlight, kept in overlay 12 through the apps),
+    the first marker (the Pokédex) before any; the edit button while editing; never the hidden save button.
+  - **The edit mode** works as before by touch; while focused the highlight stays on the edit button (A or B leaves
+    the mode, the D-pad does nothing), and the focus's end leaves the mode too. After a marker is moved the D-pad
+    finds it at its new place.
+- **The restrictions are the field menu's.** `FieldMenu_HasItem` (`src/ov036/field_menu.c`) asks the menu's own
+  `FieldMenu_GetMenuType` and item table whether the menu has an item here and now; `PaperWhite2_CGearEvent_CanOpen`
+  uses it for the Pokédex, the party, the bag, the trainer card, the options and saving (before, the C-Gear's own copies
+  of those checks). Where the menu has no Save (the Union Room, Royal Unova, while the season syncs) Home hides the save
+  button (its actor, its touch, its highlight and START); the markers that can't open stay dimmed as before and can be
+  highlighted (A gives the refused sound, as a touch).
+- **The return after an app** (decided here): focused again after an app closed as the field menu's apps return to the
+  menu, with the highlight where it was (the bag's marker after the bag); unfocused after anything that acts. As the
+  touch path did, the C-Gear is dark while the app's return fades in and lights again when focused.
+- **Cost:** overlay 12 +0x240, 36 +0xa0, 79 +0x3c0 (the slot's top): the DS arena 0x3de0 → 0x3740 for the focus
+  (0x3700 with the battery's rework). `HEAPID_FIELD_MENU` unchanged (Home 27,336 free focused and not; the focused change
+  to DexNav's least 9,572, as unfocused).
+- **Pass 2:** each other page's controls in `CGearFocusPoint`s with `PaperWhite2_CGearFocus_FindNearest` and its
+  default and last highlight (`PaperWhite2_CGearFocus_Get/SetHighlight`, by page); Party's menu levels for B (the
+  submenu, the menu, the selection) and L/R through the party while its menu is open (the hook is the host's
+  `CGearParty_IsBusy` early return in `CGearPages_Update`); X closing a page's open menu as it ends the focus.
+
+### The battery's dots, reworked (2026-12-06, the user's)
+
+The group is 11 pixels wide, centred under the date's letters (the printed date's width from `GFL_FontGetBlockWidth`:
+x 196-206 under "Dec 6", whose letters are x 191-210; before x 195-204), y 20-21: in DSi mode three dots of 3 by 2, in
+DS mode two bars of 5 by 2 (the DS only tells full or low), each 1 apart. Lit dots are the letters' colour (the art's
+1, or the theme's 13 with the highlighted date); empty ones the art's 2; at the lowest level the first dot or bar is
+red, the art's colour 10, unused in every page's art and set to (232, 56, 56) in each (the user sets it in their
+palette too, README item 3). Still in the date's canvas, so the page changes' copy keeps it (seven changes, 0 status
+bar frames changed).
+
 ## To decide
 
 - **The buttons:** what each one starts (our apps, scripts, menus), and how many markers there should be.

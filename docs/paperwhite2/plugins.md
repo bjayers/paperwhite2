@@ -1966,6 +1966,30 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     pixel the same and the bezel never changes (py-desmume; the table and the proof in design/cgear.md, "The page
     changes' heap"). The tiles' second read costs about half a frame in the touch's frame. Overlays 79, 82, 84 and 85
     +0x40 each; overlay 79 is the slot's top, so the arena 0x3ac0 → 0x3a80.
+  - **The X focus (2026-12-06, first pass; design/cgear.md, "The X focus"):** on the C-Gear's pages X focuses the
+    touch screen instead of opening the field menu (`PaperWhite2_EventCGearFocus_Create` in
+    `src/paperwhite2/ov012/paperwhite2_cgear_focus.c`, started where the field menu's event would be, so X is refused
+    where the menu's is; NoGear, the Entralink and every other touch screen still open the field menu). The field
+    pauses, the top screen darkens and shows the arrow bar as for the field menu (`FieldSubscreen_LoadBackdrop`), and
+    the field's touch screen keeps the focus (`FieldSubscreen_SetCGearFocus`: none, on, or ending, which keeps the
+    page lit until the event has ended), which the pages read. X ends it from anywhere, B at a page's top level,
+    START goes to Home (on Home it saves where Save shows), L and R change tabs, touches work. An event a touch or A
+    starts ends the focus and runs; an app closed as the field menu's apps return to the menu (B out of the bag, No at
+    the save) focuses again. On Home the D-pad moves a highlight between the five markers and the six side buttons
+    (the nearest within 45 degrees, the markers where they are; the side buttons up and down their column and toward
+    the rings to the nearest marker), A presses it as a touch, a touch moves it, B leaves the edit mode or ends the
+    focus; a highlighted marker shows its edit-mode rings and a side button pulses between its normal and pressed
+    palettes; the edit mode keeps it on the edit button. The restrictions are the field menu's own
+    (`FieldMenu_HasItem` on `FieldMenu_GetMenuType`'s kind of menu, for the Pokédex, party, bag, trainer card,
+    options and save in `PaperWhite2_CGearEvent_CanOpen`), and where the menu has no Save Home hides the save button.
+    DexNav, Party, Pocket and Map take only B and START so far (pass 2: their highlights; Party's menu holds the keys
+    for its levels and L/R through the party). Overlay 12 +0x240, 36 +0xa0, 79 +0x3c0; the arena 0x3de0 → 0x3740
+    (0x3700 with the battery's rework); no heap. Proof (py-desmume, booted fresh, a copy of the save; `focus_*.png`):
+    every control reached by the D-pad, the pulse, B and X X back to the field (the player moves after), the edit
+    mode and a moved marker found, START to the save and No back focused, A on the bag and the trainer card and B back
+    focused, L/R through every page focused and START to Home, a touch of the pictures button, Save hidden and START
+    doing nothing while the season syncs (`forceSeasonSync` set in RAM), and with the C-Gear off (NoGear) X opening the
+    field menu.
   - **The bars' code** (`paperwhite2_cgear_bars.c`): the art, canvases of BG tiles drawn in RAM (text and icons at any
     pixel, over the art's cells or clear), the clock, the date, the status icons and the tabs' touch areas. Home's copy
     is the same file compiled into overlay 79 (`src/paperwhite2/ov079/paperwhite2_cgear_home_bars.c`) under the names
@@ -2494,6 +2518,10 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       art's **colour 1** (white), the others in its **2** (the text's shadow), the warning one dot in the theme's
       highlight **13** and two in 2; the date's letters setting doesn't change them (13 is the warning's). The bars
       print again when the dots change (`shownBattery`), the update reading the level each frame (a table look-up).
+      **Reworked the same day (the user's; design/cgear.md, "The battery's dots, reworked"):** the group is 11 pixels
+      wide and centred under the date's letters (x 196-206 under "Dec 6"); three 3 by 2 dots in DSi mode, two 5 by 2
+      bars in DS mode, 1 apart; lit in the letters' own colour (1, or 13 with the highlighted date); the warning the
+      first dot or bar in red, the arts' colour 10 (232, 56, 56), the rest empty.
       **The level** is what the original C-Gear read, `GCTX_HIDGetBatteryLevel` (`src/gfl/ui.c`, read by the system
       every 600 VBlanks, 10 s; 5 until the first read): in **DSi mode** (`OS_IsRunOnTwl`) `PM_GetBatteryLevel`'s 0-5,
       which the C-Gear showed as its DSi battery icon's four frames (`sBatteryFrames` { 0, 0, 1, 1, 2, 3 }): 5 is 3
