@@ -321,8 +321,8 @@ POCKET_MARKS_WIDTH = 120 + (64 + 8) + (40 + 8) + 4 * 8
 
 # Pocket's bar of the pockets (pocket_art.png): its cell rows, each icon's cell columns (sPocketIconCells in
 # src/paperwhite2/ov084/paperwhite2_cgear_pocket.c), the colours the X focus's highlight recolours there (the icon's 5,
-# 6 and 9, the bar's grey 8) and the bar's lines (2 and 7) that may share the cells; the bar's slanted ends are outside
-# the columns checked
+# 6 and 9: the theme's darkest, middle and brightest) and the bar's colours that may share the cells and keep theirs
+# (its lines 2 and 7, its grey 8); the bar's slanted ends are outside the columns checked
 POCKET_ART = "pocket_art.png"
 POCKET_BAR_ROWS = (18, 21)
 POCKET_ICON_CELLS = ((5, 3), (9, 2), (13, 2), (17, 2), (21, 2), (24, 2))
@@ -333,7 +333,7 @@ POCKET_BAR_COLUMNS = (5, 27)
 
 def pocket_bar_check(pixels, name, width=256):
     """Raises an ArtError where the pockets' bar's icons aren't each within their own cells (POCKET_ICON_CELLS), or
-    their cells hold another colour: the X focus's highlight recolours those cells whole."""
+    their cells hold another colour: the X focus's highlight shows those cells whole in its own palette row."""
     icon_columns = {column for first, count in POCKET_ICON_CELLS for column in range(first, first + count)}
     for y in range(POCKET_BAR_ROWS[0] * 8, POCKET_BAR_ROWS[1] * 8):
         for x in range(POCKET_BAR_COLUMNS[0] * 8, POCKET_BAR_COLUMNS[1] * 8):
