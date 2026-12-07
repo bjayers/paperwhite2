@@ -4,6 +4,7 @@
 // clang-format on
 #include "types.h"
 #include "constants/arc.h"
+#include "constants/directions.h"
 #include "constants/sound.h"
 #include "field/app_call.h"
 #include "field/enc_pokeset.h"
@@ -13,11 +14,13 @@
 #include "gfl/bg_sys.h"
 #include "gfl/clact.h"
 #include "gfl/heap.h"
+#include "gfl/key.h"
 #include "gfl/sound.h"
 #include "gfl/touchpanel.h"
 #include "nitro/mi.h"
 #include "nitro/os.h"
 #include "nnsys/g2d.h"
+#include "paperwhite2/cgear_focus.h"
 #include "paperwhite2/cgear_pages.h"
 #include "paperwhite2/dexnav.h"
 #include "paperwhite2/encounter_chain.h"
@@ -177,6 +180,8 @@ struct CGearDexnav {
     u8 special;
     u8 chosen;
     u8 page;
+    // Whether the page was focused in its last update
+    u8 focused;
     // What the lists were built for
     u16 zone;
     u16 area;
@@ -728,7 +733,6 @@ static void CGearDexnav_ShowMethod(CGearDexnav *dexnav, u32 method, BOOL special
 // Chooses an entry of the page shown. Every icon shows its first frame from this update, so that the next one can
 // write the new chosen one's second frame where the last one's was (CGearDexnav_LoadChosenFrame)
 static void CGearDexnav_Choose(CGearDexnav *dexnav, u32 index) {
-    GFL_SndSEPlay(SEQ_SE_SELECT1);
     dexnav->chosen = index;
     dexnav->chosenLoaded = FALSE;
     dexnav->chosenPending = dexnav->cellRows[index % GRID_CELLS] < OBJ_ICON_ROWS;
@@ -796,9 +800,96 @@ static BOOL CGearDexnav_Touch(CGearDexnav *dexnav, CGearPageRequest *request) {
         if (index >= dexnav->entryCount) {
             CGearDexnav_Unchoose(dexnav);
         } else if (index != dexnav->chosen) {
+            GFL_SndSEPlay(SEQ_SE_SELECT1);
             CGearDexnav_Choose(dexnav, index);
         }
     }
+    return FALSE;
+}
+
+// The keys while focused (paperwhite2/cgear_focus.h): the D-pad moves the chosen Pokémon through the grid, past its
+// left or right edge to the page before or after (to the same row's far end, or the last Pokémon); SELECT shows the
+// next method of the bar, wrapping, Y the star; A opens a seen Pokémon's Pokédex page, as a touch of its name
+static BOOL CGearDexnav_Keys(CGearDexnav *dexnav, CGearPageRequest *request) {
+    u32 keys = GCTX_HIDGetPressedKeys();
+    u32 pages = (dexnav->entryCount + GRID_CELLS - 1) / GRID_CELLS;
+    u32 index = dexnav->chosen;
+    u32 cell = index % GRID_CELLS;
+    u32 column = cell % GRID_COLUMNS;
+    u32 page = dexnav->page;
+    const DexnavEntry *entry;
+    u32 i, method;
+
+    if (keys & PAD_BUTTON_SELECT) {
+        for (i = 0; i < dexnav->shownMethodCount && dexnav->shownMethods[i] != dexnav->method; i++) {
+        }
+        if (dexnav->shownMethodCount != 0) {
+            method = dexnav->shownMethods[(i + 1) % dexnav->shownMethodCount];
+            CGearDexnav_ShowMethod(dexnav, method,
+                                   !CGearDexnav_HasPokemon(CGearDexnav_GetMethod(dexnav, method, FALSE)));
+        }
+        return FALSE;
+    }
+    if (keys & PAD_BUTTON_Y) {
+        if (dexnav->shownMethodCount != 0) {
+            CGearDexnav_ShowMethod(dexnav, dexnav->method, !dexnav->special);
+        }
+        return FALSE;
+    }
+    if (index == CHOSEN_NONE) {
+        return FALSE;
+    }
+    if (keys & PAD_BUTTON_A) {
+        entry = CGearDexnav_GetEntry(dexnav, index);
+        if (entry->seen) {
+            request->appId = FIELD_APP_POKEDEX_INFO;
+            request->appParam = entry->species;
+            return TRUE;
+        }
+        GFL_SndSEPlay(SEQ_SE_SYS_100);
+        return FALSE;
+    }
+    switch (PaperWhite2_CGearFocus_GetDirection()) {
+    case DIR_UP:
+        if (cell < GRID_COLUMNS) {
+            return FALSE;
+        }
+        index -= GRID_COLUMNS;
+        break;
+    case DIR_DOWN:
+        if (cell >= GRID_CELLS - GRID_COLUMNS || index + GRID_COLUMNS >= dexnav->entryCount) {
+            return FALSE;
+        }
+        index += GRID_COLUMNS;
+        break;
+    case DIR_LEFT:
+        if (column != 0) {
+            index--;
+            break;
+        }
+        page = (page + pages - 1) % pages;
+        index = page * GRID_CELLS + cell + GRID_COLUMNS - 1;
+        break;
+    case DIR_RIGHT:
+        if (column != GRID_COLUMNS - 1 && index + 1 < dexnav->entryCount) {
+            index++;
+            break;
+        }
+        page = (page + 1) % pages;
+        index = page * GRID_CELLS + cell - column;
+        break;
+    default:
+        return FALSE;
+    }
+    if (page != dexnav->page) {
+        if (pages < 2) {
+            return FALSE;
+        }
+        CGearDexnav_ShowPage(dexnav, page);
+    } else {
+        GFL_SndSEPlay(SEQ_SE_SELECT1);
+    }
+    CGearDexnav_Choose(dexnav, index < dexnav->entryCount ? index : dexnav->entryCount - 1);
     return FALSE;
 }
 
@@ -960,6 +1051,20 @@ BOOL CGearDexnav_Update(CGearDexnav *dexnav, BOOL active, CGearPageRequest *requ
         }
     }
     CGearDexnav_Animate(dexnav, loaded);
+    // Focused, a Pokémon is always chosen (the first of the page shown, after the method or the page changes), which
+    // the keys move; the focus's end leaves none
+    if (dexnav->context->focused) {
+        dexnav->focused = TRUE;
+        if (dexnav->chosen == CHOSEN_NONE && dexnav->entryCount != 0) {
+            CGearDexnav_Choose(dexnav, dexnav->page * GRID_CELLS);
+        }
+        if (CGearDexnav_Keys(dexnav, request)) {
+            return TRUE;
+        }
+    } else if (dexnav->focused) {
+        dexnav->focused = FALSE;
+        CGearDexnav_Unchoose(dexnav);
+    }
     if (!active) {
         return FALSE;
     }
