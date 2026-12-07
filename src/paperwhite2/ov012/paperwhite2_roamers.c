@@ -7,7 +7,7 @@
 #include "constants/pokemon.h"
 #include "field/field_script.h"
 #include "field/player_state.h"
-#include "field/townmap_util.h"
+#include "field/zone.h"
 #include "gfl/random.h"
 #include "gfl/rtc_cache.h"
 #include "gfl/std.h"
@@ -53,7 +53,7 @@ static void Roamers_CountDown(GameData *gameData, u32 slot, u32 elapsed);
 static u32 Roamers_GetTakenRoutes(GameData *gameData, RoamersSave *save, u32 slot);
 static void Roamers_GetDistances(u32 route, u8 *distances);
 static u32 Roamers_PickRoute(u32 routes);
-static void Roamers_MarkVisited(RoamersSave *save, u32 mapZone);
+static void Roamers_MarkVisited(RoamersSave *save, u32 zoneId);
 
 RoamersSave *Roamers_GetSave(GameData *gameData) {
     RoamersSave *save = SaveControl_GetBlockPtr(GameData_GetSaveControl(gameData), SAVE_BLOCK_WORLDTRADE);
@@ -208,7 +208,7 @@ void PaperWhite2_Roamers_OnZoneChange(GameData *gameData, u32 zoneId) {
     }
     save->lastSeconds = now;
     save->playerZone = zoneId;
-    Roamers_MarkVisited(save, TownMap_GetMapZone(gameData, zoneId));
+    Roamers_MarkVisited(save, zoneId);
     if (save->frozen || EntralinkRun_IsActive(gameData)) {
         return;
     }
@@ -228,10 +228,17 @@ void PaperWhite2_Roamers_OnZoneChange(GameData *gameData, u32 zoneId) {
     }
 }
 
-// Records the town map's place whose zone is mapZone as visited, for the C-Gear's Map: a route in visitedRoutes, a
-// place with no arrival flag in visitedPlaces (nothing for another zone)
-static void Roamers_MarkVisited(RoamersSave *save, u32 mapZone) {
+// Records the town map's place the zone is one of as visited, for the C-Gear's Map: a route in visitedRoutes, a
+// place with no arrival flag in visitedPlaces (nothing for another zone). A zone is one of its parent's when it has
+// the parent's place name: a gate belongs to the route beyond it (Castelia's to Skyarrow Bridge), but has its own name
+// and isn't on the route, so it marks nothing; a route's houses and a cave's floors have its name
+static void Roamers_MarkVisited(RoamersSave *save, u32 zoneId) {
+    u32 mapZone = GetZoneParentZone(zoneId);
     u32 i;
+
+    if (ZoneData_GetPlaceNameID(zoneId) != ZoneData_GetPlaceNameID(mapZone)) {
+        return;
+    }
 
     for (i = 0; i < ROAMERS_VISITED_ROUTE_COUNT; i++) {
         if (sVisitedRouteZones[i] == mapZone) {

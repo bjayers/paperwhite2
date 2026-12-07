@@ -2441,7 +2441,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     - **Visited routes (2026-12-03, design/cgear.md, "Visited routes light up"):** a route the player has been on
       shows its line (the art's index 12) in the theme's highlight (13): `visitedRoutes` in the roamers' save (the
       World Trade block's 0xd0, a bit for each of the town map's 30 routes), set by `PaperWhite2_Roamers_OnZoneChange`
-      (`Roamers_MarkRoute`, by `TownMap_GetMapZone`); each route's cells from `cgear_routes.py`
+      (`Roamers_MarkRoute`, by `TownMap_GetMapZone`; since 2026-12-07 only in the route's own zones, below); each route's cells from `cgear_routes.py`
       (`CGEAR_ART_MAP_ROUTES`, member version 12; overrides in `map_routes.json`; the check image
       `templates/map_routes_check.png`); the cells put again in BG palette row 5, the art's first with 12 in the
       highlight (`CGearMap_LoadRouteColours`, `CGearMap_ShowRoutes`). 30 routes found, every anchor on its line; 1069
@@ -2546,6 +2546,40 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
         frames while the fills pulse (12 looks) (`map_minor_markers_fly.png`); Anville Town's marker touched (41 pixels
         from any fill): the zone unchanged, the fly mode still on; Home to Map, Map to Home and back frame by frame:
         0 status bar and 0 bezel pixels changed.
+    - **Visited only in a place's own zones (2026-12-07, the user's report; design/cgear.md, "Visited routes light
+      up"):** entering Castelia's gate to Skyarrow Bridge lit the bridge on the Map from the third badge, though the
+      bridge is post-game. **Cause (proven):** the zone change marked the town map place of `TownMap_GetMapZone`, which
+      is the zone's parent (`GetZoneParentZone`) for any ordinary zone, and every gate's parent is the route or bridge
+      beyond it: zone 252 (the gate, `PLACE_BRIDGE_GATE`) has parent `ZONE_SKYARROW_BRIDGE`. py-desmume on the build
+      before the fix, booted fresh with a copy of the save: in the gate `visitedRoutes` 0x20 → 0x80020 (bit 19, the
+      bridge), and again when the bit was cleared in Castelia and the player walked back into the gate; the guard
+      ("Please wait to cross.") keeps the player off the bridge. **The rule:** `Roamers_MarkVisited`
+      (`src/paperwhite2/ov012/paperwhite2_roamers.c`) takes the zone itself and marks its parent's place only when
+      the zone has the parent's place name (`ZoneData_GetPlaceNameID`): every gate has its own name (Castelia Gate,
+      Bridge Gate, Route Gate...), while a route's houses, a cave's floors, a forest's or tower's levels and N's
+      Castle's halls have their place's. Map type wasn't usable: the Desert Resort's gate (`ZONE_ROUTE_GATE`) is type
+      0 as routes are, and Skyarrow Bridge (1), the drawbridges (11), Tubeline Bridge (13), Village Bridge (18) and the
+      Marine Tube (21) aren't 0. `TownMap_GetMapZone`'s own cases no longer matter here: the Plasma Frigate now marks
+      itself aboard (it used to mark the PWT, Route 21 or Giant Chasm by where it was docked, and itself only at its
+      own place); a Hidden Grotto marks nothing (it marked its route, which the player had just left); the Union
+      Room, the Black Tower or White Treehollow and their gates were never in the lists. **Every place checked**
+      (`res/field/zones/*.json`, each zone whose parent is one of the 30 routes or 30 minor places): no zone of a
+      place's name has another parent, so nothing is lost; the zones that no longer mark are the 24 gates (Accumula,
+      Aspertia, Black Gate ×2, Bridge Gate ×9 (three of them Skyarrow Bridge's), Castelia, Nacrene, Nimbasa ×3,
+      Opelucid ×2, Route Gate ×2 (the Desert Resort's and Route 1's), Undella, Virbank) and seven places inside
+      another, each reached only through it: Pinwheel Forest's Rumination Field, Route 9's Shopping Mall (2 zones),
+      Mistralton Cave's Guidance Chamber, Clay Tunnel's Underground Ruins (3) and its Rock Peak, Iceberg and Iron
+      Chambers, and the Entralink's Entree Forest (10). Undella Bay, the Marine Tube and the drawbridges are one zone
+      each, their own; the Desert Resort's two zones and the Relic Castle's 31 floors have their place's name. **Older
+      saves:** a bit a gate set stays set: the save has no history to tell a gate's bit from a visit, so no clean-up
+      is possible; clearing a wrong bit needs the debug menu or a save editor (0xd0 of the World Trade block).
+      Overlay 12 +0x20 (the arena 0x2ee0 → 0x2ec0, 0x2d220 → 0x2d240). **Proof (py-desmume, booted fresh, a copy of
+      the save, the player put beside a door by the debug warp and walking through it):** Castelia's Skyarrow Bridge
+      gate (zone 252), in and out to Castelia and back in on foot: `visitedRoutes` stays 0x20; the Pinwheel side's
+      gate (251) 0x20, then up onto the bridge (249) 0x80020; with the bits cleared, Castelia's gate to Route 4 (51)
+      from Castelia on foot: 0, then onto Route 4 (326): 0x20; the Castelia Sewers (495): `visitedPlaces` 0x40000,
+      then up into the Relic Passage (503): 0x840000 (bit 23); Castelia's Pokémon Center (41), out and back in on
+      foot: both 0.
     - **Where (until 2026-12-04, above):** overlay 84 with Pocket (82 had 0x640 under the slot's top, the page is 0x840): the pages from
       `CGEAR_PAGE_POCKET` on are overlay 84's (`field_subscreen.c`), whose host copy dispatches Pocket and Map. The see-
       through prototype is gone (the Map's land has the blend). Overlays 79 0x43c0, 82 0x3d60, 84 0x3c60, the arena

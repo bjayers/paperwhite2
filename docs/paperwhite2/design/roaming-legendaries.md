@@ -365,7 +365,8 @@ there). In short:
   of `ROAMERS_VISITED_ROUTE_ZONES`, set in `PaperWhite2_Roamers_OnZoneChange`; design/cgear.md, "Visited routes light
   up"). Since 2026-12-04 0xd4-0xd7 are `visitedPlaces`, the town map's 30 places that aren't routes and have no
   arrival flag the player has been in (`ROAMERS_VISITED_PLACE_ZONES`), for the Map's connectors (plugins.md, C-Gear,
-  "Map"): 0xd8 used, 0x20 free.
+  "Map"): 0xd8 used, 0x20 free. Since 2026-12-07 both are set only in a place's own zones (a zone with its parent's
+  place name), not in a gate that belongs to the route beyond it; bits set by a gate before then stay.
 - **Release:** script command `Roamers` (0x2f9, `Debug` moved to 0x2fa) with `ROAMERS_ACTION_RELEASE` and a roamer, a
   group or all; the debug menu's Encounters... > Roamers... > Release all calls the same function.
 - **Movement:** "settle, then scatter" on the clock, counted at every zone change and every field that opens (so a

@@ -2,6 +2,25 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-07: the C-Gear Map's visited routes only in their own zones (ROM session helper)
+
+- **The bug (the user's):** entering Castelia's gate to Skyarrow Bridge lit the bridge on the Map from the third badge.
+  **Cause, proven:** the zone change marked `TownMap_GetMapZone`'s place, the zone's parent, and every gate's parent is
+  the route or bridge beyond it (py-desmume, the build before: in the gate, and walking back into it from Castelia,
+  `visitedRoutes` 0x20 → 0x80020).
+- **The fix:** `Roamers_MarkVisited` marks the parent's place only when the zone has the parent's place name: gates
+  have their own names; a route's houses, a cave's floors and the like have their place's. Checked against every zone
+  of the 30 routes and 30 minor places (plugins.md, C-Gear, "Visited only in a place's own zones": 24 gates and the
+  places reached only through another, such as Rumination Field and the Shopping Mall, no longer mark; nothing else
+  changes but the Plasma Frigate, now marked aboard wherever it is docked).
+- **Older saves:** bits a gate already set stay (no history tells them from a visit); the debug menu or a save editor
+  can clear them (0xd0 of the World Trade block).
+- **Room:** overlay 12 +0x20, the arena 0x2ee0 → 0x2ec0.
+- Proof (py-desmume, booted fresh, a copy of the save): the bridge gate 0x20 kept, the bridge itself sets bit 19;
+  Castelia's gate to Route 4 nothing, Route 4 0x20; the Relic Passage from the sewers sets bit 23; Castelia's Pokémon
+  Center nothing. **To test in RetroArch:** Castelia's bridge gate before the bridge opens: the Map shows no bridge
+  line (if your save's bit is already set from before, it stays lit).
+
 ## 2026-12-07: Party, round 5, and the party screen's RESTORE and drag (ROM session helper)
 
 - **C-Gear Party:** a press shows the slot's white flash look from its first frame (a tap's selection continues from

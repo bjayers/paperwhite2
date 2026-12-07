@@ -106,8 +106,8 @@ typedef struct {
     u16 playerZone;                     // 0xc
     u16 unused;                         // 0xe
     Roamer roamers[ROAMERS_SAVE_SLOTS]; // 0x10
-    // A bit for each of the town map's routes the player has been on (a zone whose TownMap_GetMapZone is the
-    // route's): bit i for ROAMERS_VISITED_ROUTE_ZONES's i (30 routes)
+    // A bit for each of the town map's routes the player has been on (one of the route's own zones: its parent the
+    // route and with the route's place name, so not a gate): bit i for ROAMERS_VISITED_ROUTE_ZONES's i (30 routes)
     u32 visitedRoutes; // 0xd0
     // A bit for each of the town map's other places with no arrival flag the player has been in (the dungeons, Anville
     // Town and the places a flag shows): bit i for ROAMERS_VISITED_PLACE_ZONES's i (30 places)
