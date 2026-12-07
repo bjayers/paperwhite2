@@ -49,10 +49,12 @@
 #include "system/wordset.h"
 
 #ifdef PAPERWHITE2
+#include "paperwhite2/party_restore.h"
 #include "paperwhite2/pokedex_shortcut.h"
 #include "paperwhite2/pokelist_field_moves.h"
 #include "paperwhite2/shiny_candy.h"
 #include "paperwhite2/species.h"
+#include "text/system/btl_main_11.h"
 #endif
 
 // The party list's screen: its graphics, the cursor, and what each mode does with the Pokémon picked. The ROM
@@ -124,6 +126,9 @@ static void PokeList_AskTakeMail(PokeListWork *wk);
 static void PokeList_MessageDoneDemo(PokeListWork *wk);
 static void PokeList_SetHeldItem(PokeListWork *wk, PartyPkm *pkm, u16 item);
 static u16 PokeList_GetBagCount(PokeListWork *wk, u16 item);
+#ifdef PAPERWHITE2
+static void PokeList_RestoreDone(PokeListWork *wk);
+#endif
 
 // BG 0's setup, which PokeList_CreateBG0 builds, again after plist_demo.c's 3D demo. The other BGs' setups are statics
 // of PokeList_InitGraphics; this one is declared ahead of them, and its place there sets its place in .rodata
@@ -1189,8 +1194,9 @@ static void PokeList_OpenMenu(PokeListWork *wk) {
         } else {
 #ifdef PAPERWHITE2
             // Paper White 2: POKéDEX under SUMMARY, opening the Pokédex's page of the Pokémon, where the field opened
-            // the screen (paperwhite2/pokedex_shortcut.h), then FIELD MOVES, a menu of the moves usable outside
-            // battle (paperwhite2/pokelist_field_moves.h)
+            // the screen (paperwhite2/pokedex_shortcut.h), RESTORE when the Pokémon lacks HP or has a status
+            // condition, as on the C-Gear's Party page (paperwhite2/party_restore.h), then FIELD MOVES, a menu of
+            // the moves usable outside battle (paperwhite2/pokelist_field_moves.h)
             u32 i = 0;
 
             items[i++] = 0;
@@ -1198,6 +1204,9 @@ static void PokeList_OpenMenu(PokeListWork *wk) {
                 !PaperWhite2_IsNotInPokedex(
                     PokeParty_GetParam(PokeParty_GetPkm(wk->param->party, wk->cursorPos), PKM_PARAM_SPECIES, NULL))) {
                 items[i++] = POKELIST_MENU_POKEDEX;
+            }
+            if (wk->param->showPokedex && PaperWhite2_PartyRestore_IsNeeded(wk->pkm)) {
+                items[i++] = POKELIST_MENU_RESTORE;
             }
             items[i++] = POKELIST_MENU_FIELD_MOVES;
             items[i++] = 3;
@@ -2245,6 +2254,19 @@ static void PokeList_DoMenuItem(PokeListWork *wk) {
         func_ov165_0219ceec(wk);
         PokeList_OpenMenu(wk);
         break;
+    case POKELIST_MENU_RESTORE:
+        // Paper White 2: the bag's medicine used at once (overlay 12's, which stays loaded under the screen), its HP
+        // shown going up as an item's, with the recovery sound; with nothing that helps, the refused sound and a
+        // message
+        if (PaperWhite2_PartyRestore_Use(wk->pkm, wk->param->bag, wk->heapId)) {
+            wk->hpDoneFunc = PokeList_RestoreDone;
+            wk->playHealSe = TRUE;
+            wk->state = 10;
+        } else {
+            GFL_SndSEPlay(SEQ_SE_SYS_100);
+            PokeList_ShowMessage(wk, BtlMain11_Text_NoSuitableMedicine, TRUE, PokeList_MessageDoneSelect);
+        }
+        break;
 #endif
     case 20: {
         Regulation *regulation = wk->param->regulation;
@@ -2931,6 +2953,18 @@ static void PokeList_AnswerSwapItem(PokeListWork *wk, u32 item) {
     }
 }
 
+#ifdef PAPERWHITE2
+// Paper White 2: RESTORE's HP shown: the plate drawn again for a status condition cured, and back to picking a
+// Pokémon, as QUIT goes back
+static void PokeList_RestoreDone(PokeListWork *wk) {
+    PokeListPlate_Redraw(wk, wk->plates[wk->cursorPos]);
+    func_ov165_0219cdd8(wk, wk->cursorPos);
+    wk->pkm = NULL;
+    wk->state = 2;
+    PokeList_ShowModeMessage(wk);
+}
+
+#endif
 // The user's HP has gone down: the HP it shares is given to the Pokémon picked, whose HP goes up next
 static void PokeList_ShareHpDone(PokeListWork *wk) {
     PartyPkm *user = PokeParty_GetPkm(wk->param->party, wk->selectPos2);

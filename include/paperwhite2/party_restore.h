@@ -7,7 +7,10 @@
 
 // Paper White 2: RESTORE, the C-Gear Party menu's button that heals a Pokémon with the bag's medicine
 // (src/paperwhite2/ov012/paperwhite2_party_restore.c, docs/paperwhite2/items.md, "RESTORE"). In overlay 12, which
-// stays loaded under the field's apps, so the party screen can offer it too.
+// stays loaded under the field's apps, so the party screen offers it too (src/ov165/plist_sys.c).
+
+// The party screen's menu item, after the hack's field moves' (paperwhite2/pokelist_field_moves.h)
+#define POKELIST_MENU_RESTORE 34
 
 // Whether RESTORE has anything to do: a Pokémon, not an egg, below its most HP (fainted too) or with a status condition
 BOOL PaperWhite2_PartyRestore_IsNeeded(PartyPkm *pkm);

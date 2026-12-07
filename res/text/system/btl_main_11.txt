@@ -193,3 +193,5 @@ BtlMain11_Text_UsedLast = You used your last {0109:0}.
 BtlMain11_Text_BecameShiny = {0102:0} became shiny!
 BtlMain11_Text_Pokedex = POKÉDEX
 BtlMain11_Text_FieldMoves = FIELD MOVES
+BtlMain11_Text_Restore = RESTORE
+BtlMain11_Text_NoSuitableMedicine = There is no suitable medicine\nin the Bag.

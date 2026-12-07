@@ -15,6 +15,7 @@
 #endif
 
 #ifdef PAPERWHITE2
+#include "paperwhite2/party_restore.h"
 #include "paperwhite2/pokedex_shortcut.h"
 #include "text/system/btl_main_11.h"
 #endif
@@ -228,8 +229,9 @@ static void PokeListMenu_SetItems(PokeListWork *wk, PokeListMenu *menu, const u3
             break;
 #ifdef PAPERWHITE2
         case POKELIST_MENU_POKEDEX:
+        case POKELIST_MENU_RESTORE:
         case POKELIST_MENU_FIELD_MOVES_BACK:
-            // Paper White 2: POKéDEX, and the field moves' menu's CANCEL
+            // Paper White 2: POKéDEX, RESTORE, and the field moves' menu's CANCEL
             menu->items[menu->count] = items[i];
             menu->count++;
             break;
@@ -289,6 +291,9 @@ static StrBuf *PokeListMenu_GetItemName(PokeListWork *wk, PokeListMenu *menu, in
     } else if (item == POKELIST_MENU_POKEDEX) {
         // Paper White 2: POKéDEX, after the original's items
         str = GFL_MsgDataLoadStrbufNew(wk->msgData, BtlMain11_Text_Pokedex);
+    } else if (item == POKELIST_MENU_RESTORE) {
+        // Paper White 2: RESTORE, the bag's medicine used for the player (paperwhite2/party_restore.h)
+        str = GFL_MsgDataLoadStrbufNew(wk->msgData, BtlMain11_Text_Restore);
     } else if (item == POKELIST_MENU_FIELD_MOVES) {
         // Paper White 2: FIELD MOVES, and its menu's CANCEL
         str = GFL_MsgDataLoadStrbufNew(wk->msgData, BtlMain11_Text_FieldMoves);
