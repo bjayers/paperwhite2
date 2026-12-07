@@ -2017,9 +2017,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       shown on its page, else the first, or with none the Items pocket; the D-pad through a row (past its ends to the
       page before or after), across rows to the nearest, down from the last row to the nearest pocket, along the bar,
       up back; A uses the item or opens the pocket. An item's hexagon pulses towards the theme's highlight (its own BG
-      row after the bar's highlight); a pocket's icon shows in a copy of the bar's palette with its dark grey the
-      theme's darkest, the medium grey round it (and the Free Space icon's lines) the theme's brightest, its bands the
-      middle, and the bar's grey kept (pass 2b), in its own cells (`sPocketIconCells`; `cgear_pages.py`
+      row after the bar's highlight); a pocket's icon shows in a copy of the bar's palette with its dark grey and its
+      bands the art's white (1), the medium grey round it (and the Free Space icon's lines) the art's light grey (7),
+      and the bar's grey kept (pass 2b; white since 2026-12-07), in its own cells (`sPocketIconCells`; `cgear_pages.py`
       checks the art: pocket_art.png at most 2 palettes, each icon only in its cells, which hold only icon and bar
       colours). A touched pocket (focused or not) flashes in that look for 6 updates before its bag opens.
     - **Cost:** overlay 79 +0x140 (the slot's top: the arena 0x3700 → 0x35c0), 82 0x3f80 → 0x4320, 84 0x3560 → 0x3b80,
@@ -2036,8 +2036,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       Pokémon in a method, so the shown list was made 25 long in RAM): right past the row's end to the next page's
       first, left back to the last page's row end, and on. Screenshots `focus2_*.png`.
   - **The X focus, pass 2b (2026-12-06; design/cgear.md, "The X focus, pass 2b"):** three fixes. **Pocket:** a
-    highlighted or tapped pocket's icon changes only the icon's colours (5 → the theme's darkest 15, 9 → its brightest
-    13, 6 → its middle 14); the bar's light grey 8 is kept, so the cells no longer show as a box. **DexNav:** Down from
+    highlighted or tapped pocket's icon changes only the icon's colours (then 5 → the theme's darkest 15, 9 → its
+    brightest 13, 6 → its middle 14; since 2026-12-07 5 and 6 → the art's white 1, 9 → its light grey 7, the user's
+    choice: the theme's colours didn't work there); the bar's light grey 8 is kept, so the cells no longer show as a box. **DexNav:** Down from
     a cell with none below goes to the shorter last row's nearest cell (its last). **Follower:** the follower's update
     lets a switch through under the C-Gear's focus event (`IsCGearFocused` in `paperwhite2_following_field.c`, the only
     exception to "no switch while an event pauses the follower"; `FollowingScene_SetSwitching` keeps the scene from

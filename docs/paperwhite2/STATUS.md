@@ -2,6 +2,14 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-07: Pocket's highlighted bag icons in white (ROM session)
+
+- **Changed** (the user's choice: the theme's colours didn't work there): a highlighted or tapped pocket's icon in the
+  bar now shows its dark grey 5 and the Free Space icon's bands 6 in the art's white (1) and the medium grey 9 round it
+  in the art's light grey (7); the bar's grey 8 is still kept (`POCKET_ICON_LIT`, `POCKET_ICON_EDGE_LIT` in
+  `paperwhite2_cgear_pocket.c`). README and plugins.md updated. Built clean; not run in the emulator (a palette mapping
+  only).
+
 ## 2026-12-06: the C-Gear's X focus, pass 2b (Pocket's icon colours, DexNav's Down, the follower under the focus) (ROM session helper)
 
 Three fixes the user asked for (plugins.md, C-Gear, "The X focus, pass 2b"; design/cgear.md, same title).

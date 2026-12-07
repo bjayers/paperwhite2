@@ -104,8 +104,9 @@ static const u8 sPocketButtonEdges[POCKET_BUTTON_COUNT + 1] = { 24, 67, 96, 127,
 // The X focus (paperwhite2/cgear_focus.h): the highlight is a slot of the page shown (below SLOT_MAX) or a pocket's
 // button (FOCUS_BAR plus the pocket). A highlighted pocket's icon, and a touched one for POCKET_FLASH_UPDATES before
 // its bag opens, takes the row after the art's (highlightRow): the art's palette with the icon's dark grey
-// (POCKET_ICON) the theme's darkest, its details (POCKET_ICON_DETAIL, the Free Space icon's top and bottom bands) the
-// theme's middle colour and the medium grey round it and in its lines (POCKET_ICON_EDGE) the theme's brightest, the
+// (POCKET_ICON) and its details (POCKET_ICON_DETAIL, the Free Space icon's top and bottom bands) the art's white
+// (POCKET_ICON_LIT) and the medium grey round it and in its lines (POCKET_ICON_EDGE) the art's light grey
+// (POCKET_ICON_EDGE_LIT), the
 // bar's own light grey kept, in the icon's cells (sPocketIconCells: the columns of the bar's three rows that hold the
 // icon, from pocket_art.png; tools/paperwhite2/cgear_pages.py checks that only those cells hold the icons' colours
 // there). A highlighted item's hexagon takes the row after that, its colours pulsing towards the theme's highlight
@@ -119,6 +120,8 @@ static const u8 sPocketButtonEdges[POCKET_BUTTON_COUNT + 1] = { 24, 67, 96, 127,
 #define POCKET_ICON 5
 #define POCKET_ICON_DETAIL 6
 #define POCKET_ICON_EDGE 9
+#define POCKET_ICON_LIT 1
+#define POCKET_ICON_EDGE_LIT 7
 static const u8 sPocketIconCells[POCKET_BUTTON_COUNT][2] = { { 5, 3 },  { 9, 2 },  { 13, 2 },
                                                              { 17, 2 }, { 21, 2 }, { 24, 2 } };
 
@@ -1077,15 +1080,15 @@ CGearPocket *CGearPocket_Create(CGearPageContext *context, CGearSettings *settin
     GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, gameColours->colours, CGEAR_PALETTE_SIZE,
                               CGEAR_PAGE_ROW_POCKET_GAME * CGEAR_PALETTE_SIZE);
     GFL_HeapFree(gameColours);
-    // The focus's rows after the art's: the bar's cells' palette with its icons in the theme's colours (the bar's grey
+    // The focus's rows after the art's: the bar's cells' palette with its icons in white and light grey (the bar's grey
     // kept), then the hexagons' pulse (CGearPocket_UpdateFocus)
     pocket->barRow = CGEAR_ROW_ART + (CGearArt_GetMap(context->art)[POCKET_BAR_Y * 32 + sPocketIconCells[0][0]] >>
                                       CGEAR_ART_CELL_PALETTE_SHIFT);
     MI_CpuCopy16(&context->art->colours[(pocket->barRow - CGEAR_ROW_ART) * 16], pocket->barColours, CGEAR_PALETTE_SIZE);
     CGearTheme_Apply(pocket->barColours, 1, context->theme);
-    pocket->barColours[POCKET_ICON] = context->theme[2];
-    pocket->barColours[POCKET_ICON_DETAIL] = context->theme[1];
-    pocket->barColours[POCKET_ICON_EDGE] = context->theme[0];
+    pocket->barColours[POCKET_ICON] = pocket->barColours[POCKET_ICON_LIT];
+    pocket->barColours[POCKET_ICON_DETAIL] = pocket->barColours[POCKET_ICON_LIT];
+    pocket->barColours[POCKET_ICON_EDGE] = pocket->barColours[POCKET_ICON_EDGE_LIT];
     DC_FlushRange(pocket->barColours, sizeof(pocket->barColours));
     pocket->highlightRow = CGEAR_ROW_ART + context->art->paletteCount;
     GXS_LoadBGPltt(pocket->barColours, pocket->highlightRow * CGEAR_PALETTE_SIZE, CGEAR_PALETTE_SIZE);
