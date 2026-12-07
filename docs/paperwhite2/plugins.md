@@ -2076,7 +2076,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     the nickname and the line (level, HP) printed into the art, the HP bar and a prestige level on the bezel's BG in
     the game's colours; a slot whose Pokémon changed hides its icon and loads the new one in the next update; touching
     one opened its summary until 2026-12-05 (`FIELD_APP_POKESTATUS` with `CGEAR_SUMMARY_SLOT_PARAM` plus the slot,
-    `FieldAppCall_CreatePStatusParam`); now it selects the Pokémon and opens its menu ("Party's menu", below). The slots check the party every 30 frames (poison while walking). The real party
+    `FieldAppCall_CreatePStatusParam`); now it selects the Pokémon and opens its menu ("Party's menu", below; since 2026-12-07 on release, and a drag switches two Pokémon: "Party, round 4"). The slots check the party every 30 frames (poison while walking). The real party
     screen's and the bag's Medicine buttons are left out: the party screen is the blue marker on Home already (the bag
     can now open on a pocket or an item, Pocket below, if the button is wanted). The level is the party list's (`PaperWhite2_GetShownLevel`): a
     prestige level in the plates' gold and black (`game_colours.png`'s 5 and 6, `CGEAR_GAME_PRESTIGE_LETTER` and
@@ -2204,6 +2204,44 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       close and switch; heap at rest 21,340, a menu open at least 16,076; overlay 85 0x3b40 (under 0x4400), the arena
       0x3a00. Screenshots `party_menu3_*.png` (rest, left and right selected, pressed, field moves, and
       `party_menu3_flash_pulse_frames.png`, the selected slot's first 72 frames).
+  - **Party, round 4 (2026-12-07, the user's; design/cgear.md, "Party, round 4"):**
+    - **The HP bar is the party screen's** (`plist_plate.c`'s): the "HP" label, 15 by 7 (its two characters read from
+      `ARCID_APP_MENU_COMMON`'s HP bar, `AppMenuCommon_GetHpBarCharFile`), left of a 50 by 4 outline round a 48 by 2
+      fill, the colour's row over its darker row, the empty part the label's black. Fill and colour are the party
+      screen's own `HPGauge_GetFill` (at least a pixel while any HP is left) and `HPGauge_GetColor` (above half green,
+      above a fifth yellow, else red). The colours are in `game_colours.png` in the HP bar file's own indices, so the
+      label is drawn as read: white 1, black 4 (also the empty part), outline 13, grey 14 (app_menu_common's palette 0),
+      the fills 7-12 (green, yellow, red, each a row and its darker row: the party list's plate palette, archive 75's
+      palette 0's 10-15); 2, 3, 5 and 6 as before (`CGEAR_GAME_YELLOW`, `_RED` for Pocket's Repel steps). In the slot:
+      the label from (31, 15), the fill from (47, 18), on a canvas of the slot's cell row 2 (9 cells); the HP
+      right-aligned to the bar's end (96, was 89) and the icon 2 pixels left (its centre at 20, was 22) to clear the
+      label. The vanilla bar's fill is 2 rows, not 3: copied as it is. The faded slots' bars follow (the game row's
+      faded copy). py-desmume (`e26/hpbar.py`, `cmpbar.py`): full, just above half, half, just above a fifth, a fifth, 1
+      and 0 HP, each slot's label and box against the real party screen's with the same HP: all 291 pixels the same
+      (`party4_hpbar_levels.png`, `_fainted.png`, `_vanilla.png`).
+    - **Drag to switch** (touch, unfocused): a press on a Pokémon that moves `DRAG_DISTANCE` (4) pixels, across and
+      down added, before it is released is a drag; otherwise it is a tap, which selects the Pokémon **on release** (the
+      menu opens then; focused, A and a touch still open it at once). While dragged, its slot shows the bright flash
+      look steadily (row 9, the look at the flash's peak) and the slot under the stylus the pulse (`DRAG_TARGET_ROW`,
+      the menu's first row, which no button uses while no menu is open; its sine from the drag's start); the icon and
+      its item mark follow the stylus, centred under it, over every BG (`DRAGGED_ICON_BG_PRIORITY`). Released over
+      another Pokémon the two swap as SWITCH does (`CGearParty_Swap`: `PokeParty_SwapPkms`, `SEQ_SE_SYS_03`, held items
+      with them, the follower in its next check); anywhere else the cancel sound and nothing. The tabs and L/R wait
+      while a press is held (`CGearParty_IsBusy`); an event or the X focus ends a drag. py-desmume (`e26/drag.py`),
+      frame by frame: Oinkums onto Klink swapped, Keldeo dropped between the slots changed nothing, a press moved 2
+      pixels opened the menu (`party4_drag_*.png`).
+    - **RESTORE** (items.md, "RESTORE"): a button after POKéDEX, when the Pokémon isn't an egg and lacks HP (fainted
+      too) or has a status condition. It heals it with the bag's medicine at once (`PaperWhite2_PartyRestore_Use`,
+      overlay 12, `paperwhite2_party_restore.c`; the party screen can call it later), with the recovery sound and no
+      message; with nothing that helps, the refused sound and "There is no suitable medicine in the Bag." (10148).
+      **Items in the Free Space are never used**, so the player keeps an item from RESTORE by moving it there. The label
+      is the page's text (`Dexnav_Text_CGearPartyRestore`).
+    - **Room:** RESTORE's logic is overlay 12 (+0x3c0); overlay 85 0x4360 (the HP bar +0x20, RESTORE's button +0x80,
+      the drag +0x280 less 0x40 of sharing: GIVE, TAKE and READ one case, one icon placement), 0x200 past overlay 79's
+      end (the slot's top): the arena 0x3600 → 0x3040, 1,472 bytes in all (the agreed budget was about 1.5 KB). The
+      field-side actions (TAKE, field moves, sharing HP) stay in overlay 85: moved to overlay 12 they would cost the
+      same arena. Heap (`e26/heap.py`: X, R to Party, A, Down, Down, A on RESTORE, B): Party at rest 20,836 bytes free,
+      with the menu 15,412, the least 14,044 while RESTORE ran.
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the

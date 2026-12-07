@@ -99,10 +99,11 @@ The plan: **one palette of 16 colours per page** works for everything; more are 
   palette 1, 16-31 palette 2, ...), each with the same slots (16, 32 and 48 transparent; 29-31, 45-47, 61-63 the
   theme's; 17-18, 33-34, 49-50 the text's). **Every 8×8 tile must use one block** (and transparent); the check names
   each tile that mixes two.
-- **The game's own colours** never take your slots: the HP bars' green, yellow, red and empty part and a prestige
-  level's gold letters and black shadow are drawn **over** the art in a palette of their own (`game_colours.png`: 1-4
-  the HP bar's, 5 and 6 the prestige level's, the party list's (238, 172, 0) and (0, 0, 0); a Repel's steps on Pocket
-  in the HP bar's yellow and red with 6 as their shadow), as are the icons, the ball, the arrows and the star. Their places are on the templates in orange: leave them plain or draw what may show around
+- **The game's own colours** never take your slots: the HP bars and a prestige level's gold letters and black
+  shadow are drawn **over** the art in a palette of their own (`game_colours.png`: the party screen's HP bar in its own
+  file's indices, its label's white 1, black 4, outline 13 and grey 14 and the fills 7-12, green, yellow and red, each
+  a row and its darker row; 5 and 6 the prestige level's, the party list's (238, 172, 0) and (0, 0, 0); 2 and 3 a
+  Repel's steps' yellow and red on Pocket, with 6 as their shadow), as are the icons, the ball, the arrows and the star. Their places are on the templates in orange: leave them plain or draw what may show around
   them.
 
 ## Tiles
@@ -219,12 +220,12 @@ markers can't be dragged under the bars' rows.
     both columns, and the text and bars are placed to the pixel): its frame is `party_slot.png`'s first (blended over
     the grid; anything solid in `party_art.png`), the same piece at every slot, put only where the party has a
     Pokémon; the whole slot is its touch area (it selects the Pokémon).
-14. The Pokémon's icon, a sprite 32×32, its art centred at the slot's (22, 13).
+14. The Pokémon's icon, a sprite 32×32, its art centred at the slot's (20, 13) (22 before 2026-12-07).
 15. The nickname, letters from the slot's (41, 7) (its canvas the cells under them: x 64-127, y 40-55, 80-95 and
     120-135 on the left; x 168-231, y 48-63, 88-103 and 128-143 on the right).
-16. The line: "Lv.22" from the slot's (16, 27), the HP ("53/77") right-aligned to its x 89 (canvas x 40-119, y 56-71,
+16. The line: "Lv.22" from the slot's (16, 27), the HP ("53/77") right-aligned to its x 96 (the HP bar's end) (canvas x 40-119, y 56-71,
     96-111 and 136-151 on the left; x 144-223, y 64-79, 104-119 and 144-159 on the right).
-17. The HP bar, 48×3 at the slot's (41, 19), in the game's colours.
+17. The HP bar, the party screen's (2026-12-07): the "HP" label from the slot's (31, 15), then a 50×4 outline round a 48×2 fill from (47, 18), 65×7 in all, in the game's colours. Its right end is at x 96: leave the slot's inside clear there.
 18. A prestige level ("Lv.107"), in the game's gold over the line's left (the slot's x 16-55); the line leaves that
     place empty then.
 18b. A status condition (poison, burn, paralysis, sleep, freeze, or fainted at 0 HP) shows the party list's badge,
@@ -243,7 +244,7 @@ markers can't be dragged under the bars' rows.
     the other side when it is in the other column); touching the selected one again, anything that isn't a button or a
     Pokémon, or B (in a submenu: back to the Pokémon's menu) ends the selection; the tabs wait while it is open.
 
-**Pocket** (`pocket_art.png`, the pieces in `pocket_marks.png`)
+**Pocket** (`pocket_art.png`, the pieces in `pocket_marks.png`) The Free Space is also the player's way to keep an item from Party's RESTORE (2026-12-07), which never uses an item there.
 
 The bag's Free Space, every item in the bag's order (by name, as its "All" shows them). Each item is its icon on a
 hexagon from `pocket_marks.png`: the **wide** one (64×32) with its count ("x999", a plain x as the bag's) for an item the bag stacks, the

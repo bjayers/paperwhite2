@@ -1067,6 +1067,27 @@ red, the art's colour 10, unused in every page's art and set to (232, 56, 56) in
 palette too, README item 3). Still in the date's canvas, so the page changes' copy keeps it (seven changes, 0 status
 bar frames changed).
 
+### Party, round 4 (2026-12-07: Pocket's corner, the party screen's HP bar, drag to switch, RESTORE)
+
+- **Pocket's corner:** the user's `C-Gear-Pocket.png` redraws the Pocket tab's corner pixel at (196, 167), which reaches
+  one pixel up into the Free Space icon's cells, from the icon's 5 (lit white with the icon) to the dark grey 3. The
+  bar's check now refuses only an icon colour (5, 6, 9) outside the icons' cells; other colours may share them, since
+  the highlight's row changes only 5, 6 and 9.
+- **The HP bar** is the party screen's, measured on it (py-desmume, the real screen beside the page): label 15 by 7,
+  outline 50 by 4 starting under the label's last column, fill 48 by 2 (2 rows, the second darker; the user remembered
+  3: the outline makes it look so). The label's characters come from the archive, and the colours sit in
+  `game_colours.png` in the file's own indices, so nothing is remapped. 9 cells a slot on the bezel's BG (row 2), 2
+  more than before, so the page's characters grow by 12.
+- **Drag:** a tap now opens the menu on release (a press can't be told from a drag before it moves). The target's pulse
+  uses the menu's first BG row, free while no menu shows, so the drag needs no palette row of its own. Moving the icon
+  costs nothing (an OBJ), so it follows the stylus.
+- **RESTORE:** one function in overlay 12 for any screen (the logic and its choice in items.md). It reads each candidate's
+  item data once (an archive handle, about 1 KB of the page's heap for the list while it runs), then chooses from the
+  list in RAM, item by item, so 8 Potions cost no more reads than 1.
+- **Room:** overlay 85 could not stay under overlay 79's end: 0x200 past it, plus overlay 12's 0x3c0, 1,472 bytes of
+  arena (0x3600 → 0x3040). Moving Party's field-side code to overlay 12 would not help: overlay 12 is in the arena's
+  chain too.
+
 ## To decide
 
 - **The buttons:** what each one starts (our apps, scripts, menus), and how many markers there should be.

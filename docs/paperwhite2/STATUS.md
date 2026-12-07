@@ -2,6 +2,25 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-07: Party, round 4: Pocket's corner, the party screen's HP bar, drag to switch, RESTORE (ROM session helper)
+
+- **Pocket:** the user's `C-Gear-Pocket.png` (the tab's corner pixel at (196, 167) redrawn in the dark grey 3, so it no
+  longer lights with the Free Space icon); the bar check allows non-icon colours in the icons' cells.
+- **Party's HP bar** is the party screen's: the "HP" label from the game's own characters, a 50×4 outline round a 48×2
+  fill (2 rows, the second darker: the real bar has 2, not 3), the party screen's fill and breakpoints (above half
+  green, above a fifth yellow, else red); colours in `game_colours.png`. Pixel for pixel the same as the real screen's
+  at full, ½+1, ½, ⅕+1, ⅕, 1 and 0 HP. The icon is 2 pixels left and the HP numbers end under the bar's end.
+- **Drag to switch:** press a Pokémon and drag it onto another to swap them (as SWITCH); the dragged slot bright, the
+  one under the stylus pulsing, the icon following the stylus. A tap now opens the menu on release.
+- **RESTORE** (items.md, "RESTORE"): a menu button that heals a Pokémon from the bag at once (revives too; the smallest
+  medicine that covers the HP, medicines before berries; the status condition's own cure first). Never herbs, Sweet
+  Heart or anything with side effects; never items in the Free Space. Recovery sound and no message; "There is no
+  suitable medicine in the Bag." when nothing helps. Logic in overlay 12 for the party screen to reuse.
+- **Room:** overlay 12 +0x3c0, overlay 85 0x200 past overlay 79's end: the arena 0x3600 → 0x3040 (1,472 bytes in all).
+- Proof (py-desmume, booted fresh, a copy of the save, values set in RAM): `party4_*.png` in the screenshots folder.
+  **To test in RetroArch:** RESTORE on a hurt, poisoned and fainted Pokémon with your own bag; drag a Pokémon onto
+  another; the HP bars beside the real party screen's.
+
 ## 2026-12-07: Pocket's highlighted bag icons in white (ROM session)
 
 - **Changed** (the user's choice: the theme's colours didn't work there): a highlighted or tapped pocket's icon in the

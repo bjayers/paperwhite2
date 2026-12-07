@@ -27,6 +27,41 @@ registrable item needs a larger save.
 | Pixie Plate | `ITEM_PIXIE_PLATE` (unused item 125) | Items | no | `pml/poke_party.h` (`PaperWhite2_GetArceusPlateForm`) |
 | Nightmare Ball | `ITEM_NIGHTMARE_BALL` (unused item 126) | Items | no | `paperwhite2/entralink_run_state.h` |
 
+## RESTORE (the C-Gear's Party menu)
+
+Not an item but the bag's medicine used for the player: RESTORE, a button in a Pokémon's menu on the C-Gear's Party
+page (plugins.md, C-Gear, "Party, round 4"), after POKéDEX, shown when the Pokémon isn't an egg and lacks HP (fainted
+too) or has a status condition. `PaperWhite2_PartyRestore_Use` (`src/paperwhite2/ov012/paperwhite2_party_restore.c`,
+`include/paperwhite2/party_restore.h`; overlay 12, which stays loaded under the field's apps, so the party screen can
+call it too) heals it at once, with the recovery sound and no message; with nothing that helps, the refused sound and
+"There is no suitable medicine in the Bag.".
+
+- **What it may use** (the user's rules, 2026-12-07): the Medicine and Berries pockets' items **outside the Free
+  Space** (moving an item there keeps it from RESTORE), whose item data (`res/items/<item>/data.json`, `effects`) heals
+  HP, revives or cures a status condition and **does nothing else**: an item with any guard, level, evolution, stat
+  stage, PP, EV or friendship field set is left out. So the herbs (Energy Powder, Energy Root, Heal Powder, Revival
+  Herb), Sweet Heart and Rare Candy are never used; Sacred Ash neither (it revives the whole party). A new item with
+  only those effects is used without a code change.
+- **How it chooses**, one item at a time, each used as the party screen uses it (`status_rcv.c`: HP as
+  `StatusRcv_RestoreHp` counts all, half and a quarter of the most HP; any cure ends the condition):
+  1. A fainted Pokémon: the revive that gives back the least HP (Revive, half, before Max Revive); then its HP as
+     below.
+  2. Missing HP: the medicine that covers what it lacks with the least HP (a Potion for 10 even with a Hyper Potion
+     there), else the one that gives the most, again until it is full or nothing is left; medicines before berries
+     (an Oran Berry only without any medicine for HP); ties by price (so a Max Potion before a Full Restore, which is
+     used only when it is the HP's choice; its cure then comes with it).
+  3. A status condition (paralysis, sleep, freeze, burn, poison): the item for it alone (Antidote, Awakening, Burn
+     Heal, Ice Heal, Paralyze Heal), then one that cures more (Full Heal, Lava Cookie, Old Gateau, Casteliacone, by
+     price), then berries (its own, then Lum).
+- **Proof** (py-desmume, `e26/restore.py`, from one fresh-boot state, the pockets and Oinkums set in RAM): 10 missing
+  with Potions and Hyper Potions, a Potion; 150 missing with 10 Potions, 8; poisoned with Antidote, Full Heal and Pecha
+  Berry, the Antidote; Oran and Sitrus Berries only, an Oran; fainted with Revive, Max Revive and 5 Potions, the Revive
+  and 2 Potions; only Energy Powder, or Potions only in the Free Space, refused, nothing used; at full HP no button
+  (`party4_restore_*.png`).
+- **For the party screen later:** call `PaperWhite2_PartyRestore_IsNeeded` to offer the button and
+  `PaperWhite2_PartyRestore_Use` with the bag and the screen's heap (it allocates about 1 KB and an item archive handle
+  while it runs), then redraw the plate (`PokeListPlate_Redraw`) and play `SEQ_SE_RECOVERY`.
+
 ## Exp. Share
 
 A key item that the player turns on and off, as in Gen 6, instead of a held item.
