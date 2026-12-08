@@ -14,6 +14,34 @@
 #include "system/game_data.h"
 #include "system/game_system.h"
 
+// Paper White 2: the beacon search never runs: GSYS_CanBootGameComm is FALSE (design/wireless-shells.md, the final
+// pass). Its entry points, kept for the game comm system's table (system/game_comm.c) and the field's exit
+// (height_ex.c), make nothing, finish at once and do nothing
+#ifdef PAPERWHITE2
+void *GameBeaconSearch_Init(u32 *seq, void *param) {
+    return NULL;
+}
+
+BOOL GameBeaconSearch_InitWait(u32 *seq, void *param, void *work) {
+    return TRUE;
+}
+
+BOOL GameBeaconSearch_Exit(u32 *seq, void *param, void *work) {
+    return TRUE;
+}
+
+BOOL GameBeaconSearch_ExitWait(u32 *seq, void *param, void *work) {
+    return TRUE;
+}
+
+void GameBeaconSearch_Main(u32 *seq, void *param, void *work) {
+}
+
+void GameBeaconSearch_StartType35Wait(BeaconSearchWork *work) {
+}
+
+#else
+
 // The beacon this game sends, and reads from others
 typedef struct {
     u8 type;
@@ -351,3 +379,5 @@ static BeaconSearchBeacon *GameBeaconSearch_PickBetterBeacon(BeaconSearchBeacon 
 void GameBeaconSearch_StartType35Wait(BeaconSearchWork *search) {
     search->timer = 1800;
 }
+
+#endif // PAPERWHITE2

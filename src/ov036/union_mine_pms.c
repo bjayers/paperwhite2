@@ -13,6 +13,18 @@
 #include "system/game_system.h"
 #include "system/str_tool.h"
 
+// Paper White 2: the Union Room's chat can't be reached (no MapChangeUnionRoom; design/wireless-shells.md, the final
+// pass). Its two entry points are stubs: nothing is added and there are no lines
+#ifdef PAPERWHITE2
+void UnionChat_AppendLine(UnionSystem *unisys, UnionBeaconEntry *bpc, const u16 *mine_pmsdata, u8 mine_chat_type) {
+}
+
+UnionVisitor *UnionChat_GetLine(UnionVisitorList *list, u32 index) {
+    return NULL;
+}
+
+#else
+
 // The chat line of a player who said nothing
 #define UNION_CHAT_TYPE_NORMAL 0
 
@@ -131,3 +143,5 @@ static BOOL UnionChat_IsNewBeacon(UnionVisitorList *list, const u8 *mac, u16 cou
     }
     return TRUE;
 }
+
+#endif // PAPERWHITE2

@@ -24,6 +24,33 @@
 #include "system/wordset.h"
 #include "text/system/comm_entry_menu.h"
 
+// Paper White 2: the wireless group menu is a shell (design/wireless-shells.md, the final pass): only the Union Room
+// (gone), the musical's "with friends" desk and the Battle Subway's multi with a friend open it, each after DS wireless
+// is launched (global_10450.s's MusicalComm 12/13, global_10330.s's Tool 403/404 after Tool 400). It is cancelled at
+// once, which each caller takes as the player backing out
+#ifdef PAPERWHITE2
+CommEntryMenu *CommEntryMenu_Create(const PlayerInfo *info, Field *field, u32 minCount, u32 maxCount, HeapID heapId,
+                                    u32 kind, u32 mode, const u8 *mac) {
+    return NULL;
+}
+
+u32 CommEntryMenu_Free(CommEntryMenu *menu) {
+    return 0;
+}
+
+void CommEntryMenu_SetCallbacks(CommEntryMenu *menu, void *work, CommEntryMenuCallback onJoin,
+                                CommEntryMenuCallback onLeave) {
+}
+
+void CommEntryMenu_AddEntry(CommEntryMenu *menu, u32 netId, const PlayerInfo *info, u8 autoAccept, const u8 *mac) {
+}
+
+u32 CommEntryMenu_Update(CommEntryMenu *menu) {
+    return COMM_ENTRY_MENU_CANCELLED;
+}
+
+#else
+
 #define COMM_ENTRY_MEMBER_MAX 4
 #define COMM_ENTRY_LEADER_MAX 16
 // The game ID that the activity's beacons carry while its leader gathers a group
@@ -2114,3 +2141,5 @@ static BOOL CommEntryMenu_SendMemberList(CommEntryMemberList *list, u32 netIds, 
     return GFL_NetSendCommandToBits(NetHandle_GetOwn(), netIds, COMM_ENTRY_CMD_MEMBER_LIST,
                                     CommEntryMenu_GetMemberListSize(), list, 0, FALSE, TRUE);
 }
+
+#endif // PAPERWHITE2

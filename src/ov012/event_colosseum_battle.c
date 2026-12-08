@@ -12,6 +12,15 @@
 #include "system/game_event.h"
 #include "system/game_system.h"
 
+// Paper White 2: the Union Room's and Colosseum's linked battles can't be reached (no MapChangeUnionRoom;
+// design/wireless-shells.md, the final pass): the one entry point, kept for ov028/union_subproc.c, makes no event
+#ifdef PAPERWHITE2
+GameEvent *EventColosseumBattle_Create(GameSystem *gsys, Field *field, u32 category, ColosseumBattleParam *param) {
+    return NULL;
+}
+
+#else
+
 // No rule picked yet
 #define RULE_NONE 41
 
@@ -159,3 +168,5 @@ static void SetRuleIfNone(u32 *rule, u32 value) {
         *rule = value;
     }
 }
+
+#endif // PAPERWHITE2

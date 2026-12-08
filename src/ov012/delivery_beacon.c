@@ -6,6 +6,35 @@
 #include "gfl/net_whpipe.h"
 #include "gfl/std.h"
 
+// Paper White 2: nothing is received by beacon (design/wireless-shells.md, the final pass). Its entry points are stubs
+// whose receiving never starts: the Trial House's download (ov033/trial_house.c) takes that as nothing received, as
+// when the original's failed to start; Mystery Gift (gone from the title menu) and the download play's (ov196) were
+// its other users
+#ifdef PAPERWHITE2
+DeliveryBeaconWork *DeliveryBeacon_Init(const DeliveryInit *init) {
+    return NULL;
+}
+
+BOOL DeliveryBeacon_RecvStart(DeliveryBeaconWork *work) {
+    return FALSE;
+}
+
+BOOL DeliveryBeacon_IsAnyReceived(DeliveryBeaconWork *work) {
+    return FALSE;
+}
+
+BOOL DeliveryBeacon_IsReceiveDone(DeliveryBeaconWork *work) {
+    return FALSE;
+}
+
+void DeliveryBeacon_Main(DeliveryBeaconWork *work) {
+}
+
+void DeliveryBeacon_End(DeliveryBeaconWork *work) {
+}
+
+#else
+
 // A beacon of the data
 typedef struct {
     u16 crc;
@@ -284,3 +313,5 @@ void DeliveryBeacon_End(DeliveryBeaconWork *work) {
     GFL_HeapFree(work);
     GFL_NetExit(NULL);
 }
+
+#endif // PAPERWHITE2

@@ -3792,9 +3792,13 @@ static GameEventReturnCode CGearSw_EventMain(GameEvent *event, u32 *state, void 
     case ACTION_GSYNC:
         next = GameEvent_CreateOverlayDelegate(work->gsys, OVERLAY_ID(0), EventGameSync_CreateFromArgs, field);
         break;
+#ifndef PAPERWHITE2
+    // Paper White 2: no IR marker (sMarkerActions), so the IR menu's event is gone (design/wireless-shells.md, the
+    // final pass)
     case ACTION_IRC:
         next = CallIRC(work->gsys, field, NULL, TRUE);
         break;
+#endif
     case ACTION_TVT:
         next = GameEvent_CreateOverlayDelegate(work->gsys, OVERLAY_ID(17), EventCommTvt_Create, NULL);
         break;

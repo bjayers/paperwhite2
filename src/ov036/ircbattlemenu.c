@@ -49,6 +49,10 @@
 #include "system/wipe.h"
 #include "text/system/startmenu_2.h"
 
+// Paper White 2: the IR menu can't be reached: only the C-Gear's IR marker opened it (CallIRC), and the hack's
+// markers replace it (ov079/c_gear_sw.c, sMarkerActions). Nothing is built (design/wireless-shells.md, the final pass)
+#ifndef PAPERWHITE2
+
 #define IRC_MENU_BUTTON_WIN_MAX 4
 
 // Whether a touch was handled
@@ -1414,3 +1418,5 @@ const GameProcFunctions IRC_MENU_PROC = {
     IrcMenu_Main,
     IrcMenu_End,
 };
+
+#endif // PAPERWHITE2

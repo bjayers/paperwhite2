@@ -18,11 +18,26 @@ static BOOL DwcRapUtil_ProcMain(GameProc *proc, u32 *state, void *param, void *w
 static BOOL DwcRapUtil_ResetProcExit(GameProc *proc, u32 *state, void *param, void *work);
 static BOOL DwcRapUtil_ProcExit(GameProc *proc, u32 *state, void *param, void *work);
 
+#ifdef PAPERWHITE2
+// Paper White 2: a wireless-only shell (docs/paperwhite2/design/wireless-shells.md, the final pass): the title menu's
+// Nintendo WFC Settings only sets up Wi-Fi, so it ends at once; the title menu no longer lists it
+// (ov162/startmenu.c). DWC_UTILITY_PROC_FUNCTIONS, the Game Sync event's, is unchanged
+static BOOL DwcRapUtil_Shell(GameProc *proc, u32 *state, void *param, void *work) {
+    return TRUE;
+}
+
+const GameProcFunctions DWC_UTILITY_RESET_PROC_FUNCTIONS = {
+    DwcRapUtil_Shell,
+    DwcRapUtil_Shell,
+    DwcRapUtil_Shell,
+};
+#else
 const GameProcFunctions DWC_UTILITY_RESET_PROC_FUNCTIONS = {
     DwcRapUtil_ProcInit,
     DwcRapUtil_ProcMain,
     DwcRapUtil_ResetProcExit,
 };
+#endif
 
 const GameProcFunctions DWC_UTILITY_PROC_FUNCTIONS = {
     DwcRapUtil_ProcInit,

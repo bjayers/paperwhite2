@@ -8,6 +8,30 @@
 #include "gfl/random.h"
 #include "gfl/std.h"
 
+// Paper White 2: the infrared delivery is never started: only Mystery Gift (gone from the title menu) and the live
+// Battle Competition (a shell) used it (design/wireless-shells.md, the final pass). Its entry points are stubs whose
+// receiving never starts
+#ifdef PAPERWHITE2
+DeliveryIrcWork *DeliveryIrc_Init(const DeliveryIrcInit *init) {
+    return NULL;
+}
+
+BOOL DeliveryIrc_RecvStart(DeliveryIrcWork *work) {
+    return FALSE;
+}
+
+u8 DeliveryIrc_GetResult(DeliveryIrcWork *work) {
+    return 0;
+}
+
+void DeliveryIrc_Main(DeliveryIrcWork *work) {
+}
+
+void DeliveryIrc_End(DeliveryIrcWork *work) {
+}
+
+#else
+
 #define DELIVERY_IRC_BUFFER_SIZE 0x5e8
 
 // What the sender sends before the data
@@ -377,3 +401,5 @@ void DeliveryIrc_End(DeliveryIrcWork *work) {
     GFL_HeapFree(work);
     GFL_NetExit(NULL);
 }
+
+#endif // PAPERWHITE2

@@ -54,3 +54,78 @@ wireless").
 **Tested** (py-desmume, a copy of the save): the ROM boots, the title menu lists Continue, New Game, Mystery Gift,
 Game Sync Settings, Nintendo WFC Settings and Mic Test, the game continues to the field, the save report, the party,
 the C-Gear and a Center's PC box open and close as before. The shells themselves can't be reached, which is the point.
+
+## The final pass, round 1 (2026-12-08)
+
+The first round of the final wireless removal (ROADMAP, "Final wireless removal"): code that is strictly for wireless
+and that nothing local needs, in the overlays under the field's arena (12 and 36), the boot, and the title menu. Every
+cut is `#ifdef PAPERWHITE2` (a stub or nothing) with the original in `#else`, so the plain build is unchanged. A file
+whose definitions are all cut keeps only the stubs that other code still references; the linker keeps what is linked
+(`-nodead`), so only emptied definitions free bytes. **To restore** one, delete its `#ifdef PAPERWHITE2` branch (and,
+for the IR menu, the `#ifndef PAPERWHITE2` around `ACTION_IRC`'s case in `c_gear_sw.c`; for the Funfest display, the
+four guards in `fieldmap.c`; for the boot, the guard in `main.c`), then give the screen a path again.
+
+### What was cut
+
+| Group | Files | What the hack build has | Why it is wireless-only | Arena (debug build) |
+| --- | --- | --- | --- | --- |
+| 1a, field menus and the link's field | `ov036/ircbattlemenu.c`, `ov012/event_ircbattle.c` | nothing; `ACTION_IRC`'s case gone from `CGearSw_EventMain` (`ov079/c_gear_sw.c`) | only `CallIRC`, from the C-Gear's IR marker, which the hack's `sMarkerActions` replaced | 0x4460 → 0xa1a0, +23,872 bytes (overlay 36 −0x4f00, overlay 12 −0xe40) |
+| | `ov036/comm_entry_menu.c` | stubs: `CommEntryMenu_Create` NULL, `_Update` `COMM_ENTRY_MENU_CANCELLED`, the rest nothing | the Union Room (unreachable), the musical's "with friends" desk (`global_10450.s`: `MusicalComm 12/13` only after "Launch DS Wireless Communications?", `L_0556`) and the Battle Subway's multi with a friend (`global_10330.s`: `Tool 403/404` only after `Tool 400`, `BSubwayComm_InitNet`, on the modes 6 and 7 path); the local musical (`MusicalCall`) and the local Subway, NPC partner included, never use it. A cancel is what each caller takes as backing out | |
+| | `ov036/field_fmission_info.c` | nothing; `fieldmap.c` keeps `fmissionInfo` NULL and skips its four calls | the Funfest mission's time and score sprites; no mission can start (the mission view's shell, above). It ran at every field load (its actors and a task manager) and every frame | |
+| | `ov036/union_mine_pms.c` | stubs (no lines) | the Union Room's chat (`ov034`, `ov082/union_subdisp.c`), unreachable: no `MapChangeUnionRoom` | |
+| | `ov012/comm_player.c`, `ov036/field_comm_actor.c` | stubs that do nothing and find nobody; the comm actor's three move code functions empty, for `field_actor_movedata.c`'s table | the link's players on the field, made only by the Union Room and the Colosseum (`ov028`, `ov034`); no actor uses `MOVE_CODE_COMM_ACTOR` | |
+| 1b, beacons and deliveries | `ov012/game_beacon_set.c` | the 43 `GameBeacon_Broadcast*` functions empty; their ~40 local callers stay | each only filled this player's beacon to send (`GameBeaconSys->mine`) or scored a Funfest mission; nothing local reads `mine` | 0xa1a0 → 0xbee0, +7,488 (overlay 12) |
+| | `ov012/game_beacon_search.c` | stubs for the game comm table (`system/game_comm.c`) and `height_ex.c`: nothing made, finished at once | the beacon search, which `GSYS_CanBootGameComm` (FALSE) never starts | |
+| | `ov012/delivery_irc.c`, `ov012/delivery_beacon.c` | stubs whose receiving never starts | Mystery Gift (gone from the title), the live Battle Competition (a shell), the download play (ov196); the Trial House's download (Black 2's) takes a failed start as nothing received, as the original does | |
+| | `ov012/event_colosseum_battle.c` | `EventColosseumBattle_Create` NULL | the Union Room's battles (`ov028/union_subproc.c`), unreachable | |
+| | `ov036/scrcmd_net.c`'s `NetConnectWiFiClub`, `NetConnectGTS`, `NetConnectGTSNegotiation` | each returns FALSE, doing nothing | only in `global_10100.s`'s and `global_10105.s`'s `#else` branches | 0xbee0 → 0xbfa0, +192 |
+| 3, the title menu | `ov162/startmenu.c` (`StartMenu_InitItems`; the WFC icon starts hidden), `system/game_sync_settings_proc.c`, `ov197/mystery.c`, `ov182/dwc_raputil.c` | the menu: Continue, New Game, Mic Test. `GAME_SYNC_SETTINGS_PROC_FUNCTIONS` → `GameSyncSettings_Shell` (ARM9 main), `MYSTERY_GIFT_PROC_FUNCTIONS` → `MysteryProc_Shell` (overlay 197), `DWC_UTILITY_RESET_PROC_FUNCTIONS` → `DwcRapUtil_Shell` (overlay 182; `DWC_UTILITY_PROC_FUNCTIONS`, the Game Sync event's, unchanged) | Mystery Gift receives by wireless, infrared or Wi-Fi only; Game Sync Settings and Nintendo WFC Settings only set up Wi-Fi. The leave cases in `StartMenu_Leave` stay, unreachable | 0xbfa0 → 0xc100, +352 (ARM9 main) |
+| 2, the boot | `system/main.c` (`GameInit`) | no `GFL_NetBoot`, `setupDownloadPlayConfig`, `downloadPlayConfigForWifi` | they started the Wi-Fi library (DWC's check of the console's Wi-Fi settings, with its overlays swapped in and out), made the 40 KB child heap that the network's sessions are made in (`HEAPID_DLP`, 0x9e80 of `HEAPID_USER`) and the wireless config in it (`wih_dwc.c`'s `_localcfg`, used only by the wireless init). Nothing else allocates from `HEAPID_DLP`; `GFL_NetInit` falls back to its caller's parent heap without it | 0xc100 → 0xc120, +32; `HEAPID_USER` +40,592 bytes free |
+
+**In all:** the debug build's arena 0x4460 (17,504 bytes) → 0xc120 (49,440), +31,936; the release build's 0x81c0
+(33,216) → 0xfe80 (65,152), the same +31,936. `HEAPID_USER` free (py-desmume, a copy of the user's save): the title
+menu 972,952 → 1,013,544 bytes, the field 110,696 → 151,288, +40,592 everywhere (the DLP heap and its header).
+
+### Kept, with the evidence (the hack check)
+
+Every file above was checked with `git diff w2-original` (only the decomp's renames since the tag, no hack change),
+for `PAPERWHITE2` hooks (none), and against `src/paperwhite2/`, `include/paperwhite2/`, the hack's scripts and the
+plugins doc (no calls). Kept:
+
+- **The assertion screen's reserve:** `GFL_NetHeapInit` (`HEAPID_NET`, 0x4920 of `HEAPID_USER`) and
+  `GFL_NetErrInit` (its buffers, inside that heap). A failed `GFL_ASSERT` calls `AssertFailErrorDisp`, which frees
+  this heap so that the "An error has occurred" screen can load its font and text from `HEAPID_USER`, and
+  `GFL_NetErrIsReady` needs the buffer pointer set; the hack relies on that screen (STATUS.md 2026-10-29, the script
+  ID 2820; plugins.md, "Adding global scripts"). Without it a failed assertion would go on silently.
+- **The beacon system** (`GameBeaconSys_Create`, `_Update`, ARM9 main): the Join Avenue's field (`ov137/resort_field.c`)
+  calls `GameBeaconSys_SetAvenuePeople` and `_SetEnabled`, many beacon functions assert the system exists, and its
+  update returns at once while the network isn't initialized. The avenue's visitors are the hack's own
+  (`PaperWhite2_JoinAvenue_AddOwner`, `ResortField_AddInitialEntries`; `JoinAvenue_MergeExisting` turns away beacon
+  visitors), so emptying the broadcasts (above) changes nothing there.
+- **The game comm system and the festival:** `GameCommSys_*` and `LinkFestival` stay as they are: the Entralink's
+  warp (`ov033/entralink_warp.c`) waits for `GameCommSys_BootCheck` to say no connection, the Funfest levels' gimmick
+  (`ov130/gimmick_funfest_levels.c`) has hack hooks, and the per-frame calls (`GameCommSys_Main`,
+  `LinkFestival_Update`, `GFL_NetErrUpdate`, `GFL_NetErrShow(0)`, the field's `GameCommSys_FieldCreate`/`_FieldDelete`,
+  `GFL_NetHoldScan`, `Field_GetCommKind` for the `GameCommGetStatus` script command, `fieldmap_proc.c`'s
+  `SEQ_END_COMM`) each return at once with no comm booted; their code is shared, so cutting them frees nothing.
+- **`ov012/intrude_work.c`** (144 bytes; the Entralink's reads), **`ov036/field_wfbc.c`** (White Forest's city state for
+  the map loader, `field_g3d_mapper.c`; local), **`ov012/scrcmd_network.c`** (`FieldSubscreenDisable` and the comm
+  pause commands that local scripts use; it has hack hooks).
+- **`ov012/mystery_gift_pokemon.c`:** the Pokémon Centers' delivery person (`ov033/pdw_postman.c`) still hands out the
+  gifts stored in the save (`PdwPostman_FindMysteryCard`).
+- **`ov012/bsubway_comm.c`** (1.3 KB) for now: `Tool 400` (`BSubwayComm_InitNet`) and its sends and timing waits
+  follow the multi-with-a-friend choice in `global_10330.s`; stubbing them safely means cutting that choice in the
+  script too (round 2).
+- **Mic Test** (Chatot's Chatter), the local Xtransceiver (overlay 259), the Key System and Memory Link (overlay 332),
+  the IR genuine-card check at New Game (`GameBeaconSys_CheckGenuineCard`, overlay 338, the IR port directly).
+
+**Left for round 2:** the wireless libraries in ARM9 main (about 70 KB: NitroWiFi, DWC, the WM and IR layers, `net.c`
+and its devices), with the per-frame calls above once their callees go; `bsubway_comm.c` with its script choice; the
+musical's and the Battle Subway's wireless menu choices themselves (their entry menu now cancels at once).
+
+**Tested** (py-desmume, a copy of the user's save; `c-gear-templates/screenshots/wireless1_*.png`): the title menu
+lists Continue, New Game and Mic Test only (the WFC icon hidden), the cursor moves through the three, Mic Test runs
+and goes back to the title; Continue to the field (Route 4), walking, the C-Gear's X focus, the Xtransceiver from
+the C-Gear (the contacts list), the C-Gear's Save (saved), Options, the Party page and its menu, the Join Avenue
+with its visitors (the same as the main build's), the debug menu's warp to the Entralink (the hub as the main
+build's, then walked north into the forest), a wild battle on Route 5 (Gothita).

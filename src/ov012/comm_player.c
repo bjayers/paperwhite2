@@ -12,6 +12,46 @@
 #include "system/game_data.h"
 #include "system/game_system.h"
 
+// Paper White 2: the players of a link shown on the field (the Union Room's and the Colosseum's, ov028 and ov034) can't
+// be reached: only MapChangeUnionRoom and the IR and Union Room battles led there, gone (design/wireless-shells.md, the
+// final pass). Its entry points are stubs that do nothing and find nobody
+#ifdef PAPERWHITE2
+CommPlayerSys *CommPlayer_Init(u8 a0, GameSystem *gsys, HeapID heapId, u8 a3) {
+    return NULL;
+}
+
+void CommPlayer_Exit(GameSystem *gsys, CommPlayerSys *cps) {
+}
+
+void CommPlayer_Update(GameSystem *gsys, CommPlayerSys *cps) {
+}
+
+void CommPlayer_Add(CommPlayerSys *cps, int index, u16 a2, const CommPlayerStatus *status) {
+}
+
+void CommPlayer_HideActors(CommPlayerSys *cps) {
+}
+
+void CommPlayer_RestoreActors(CommPlayerSys *cps) {
+}
+
+BOOL CommPlayer_IsActive(CommPlayerSys *cps, int index) {
+    return FALSE;
+}
+
+void CommPlayer_SetStatus(CommPlayerSys *cps, int index, const CommPlayerStatus *status) {
+}
+
+BOOL CommPlayer_GetMyStatus(CommPlayerSys *cps, CommPlayerStatus *status) {
+    return FALSE;
+}
+
+BOOL CommPlayer_FindActor(CommPlayerSys *cps, s16 x, s16 y, s16 z, u32 *netId, u32 *index) {
+    return FALSE;
+}
+
+#else
+
 // Game Freak's name for GSYS_CheckField, which the asserts keep
 #define GAMESYSTEM_CheckFieldMapWork GSYS_CheckField
 
@@ -194,3 +234,5 @@ static void CommPlayer_CreateActSysIfReady(GameSystem *gsys, CommPlayerSys *cps)
         }
     }
 }
+
+#endif // PAPERWHITE2
