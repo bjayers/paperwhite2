@@ -16,6 +16,7 @@ import { editGlbFaces, moveGlbFaces, pasteGlbFaces, setGlbProps, type FaceEdits,
 import { Project, versionOf } from "./project.ts";
 import { Python, pythonFor } from "./python.ts";
 import { loadSettings } from "./settings.ts";
+import { readRomOptions, writeRomOptions } from "./romOptions.ts";
 import { UsageCache } from "./usage.ts";
 import { removable, weatherCalendarLimit } from "./weather.ts";
 import { BEFORE_REMAP, beforeRemapPaths, markSprite, saveSprite } from "./spriteEditor.ts";
@@ -1073,6 +1074,15 @@ const routes: Record<string, Handler> = {
     }
     const palette = await git.show(BEFORE_REMAP, paths.pal).then((b) => b.toString("utf8"), () => null);
     json(res, { image: png.toString("base64"), palette });
+  },
+  // The ROM Options page: paperwhite2.options.json at the root, which configure.py reads on every --hack configure
+  "GET /api/rom-options": (_req, res) => json(res, readRomOptions(ROOT)),
+  "PUT /api/rom-options": async (req, res) => {
+    try {
+      json(res, writeRomOptions(ROOT, await readJson(req)));
+    } catch (e) {
+      error(res, 400, (e as Error).message);
+    }
   },
   "GET /api/build": (_req, res) => json(res, builder.state),
   "POST /api/build": (_req, res) => json(res, { started: builder.start(settings.buildCommand) }),

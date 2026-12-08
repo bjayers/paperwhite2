@@ -2,6 +2,17 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-08: the editor's ROM Options page (editor helper)
+
+New tool page "ROM Options" (Tools section, `editor/src/modules/romoptions/`): a Debug build / Release build choice,
+saved at once to `paperwhite2.options.json` at the repository root (`{"debugBuild": bool}`; missing file or key means
+debug; other keys kept; written atomically by `editor/server/romOptions.ts`). Endpoints `GET` and `PUT /api/rom-options`
+(PUT refuses a body whose `debugBuild` isn't a boolean). The page lists what a debug build adds, what a release build
+is, when the last ROM was built, and says "Changed since the last build" when the file is newer than
+`build/paperwhite2.nds`. The memory cost shown ("about 15 KB") is the placeholder constant `DEBUG_MEMORY_COST` in the
+module: update it once measured. configure.py reads the file (the ROM session's side); the file should be git-ignored
+there. Test: `editor/tests/rom-options.test.ts`. Screenshot: `c-gear-templates/screenshots/rom_options.png`.
+
 ## 2026-12-08: the C-Gear Party page's menu opening and a drag's reorder (ROM session helper)
 
 - **Proven in py-desmume** (a fresh boot, a save copy; walking up the Castelia street with the Party page open; each

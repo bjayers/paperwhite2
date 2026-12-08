@@ -1,0 +1,13 @@
+/* The ROM Options page (module.tsx): headed sections, a label column beside the controls */
+.ro-page { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ro-page-head { display: flex; align-items: baseline; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.ro-body { flex: 1; overflow: auto; padding: 14px; max-width: 760px; }
+.ro-section { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.ro-section h3 { margin: 0 0 12px; font-size: 14px; }
+.ro-section ul { margin: 0 0 8px; padding-left: 20px; }
+.ro-section li { margin: 4px 0; }
+.ro-section p { margin: 0 0 4px; }
+.ro-row { display: grid; grid-template-columns: 110px auto minmax(0, 1fr); align-items: center; gap: 14px; margin-bottom: 12px; }
+.ro-row > :nth-child(2):last-child { grid-column: 2 / -1; }
+.ro-label { color: var(--muted); }
+.ro-waiting { color: var(--warning); }
