@@ -265,10 +265,10 @@ three, two or one rows, always 5 pixels under the 8×8 grid, so the layer is mov
 is a sum of 64s and 40s, so its left edge is on the grid or 4 pixels right of it (with an odd number of short
 hexagons); for those rows the build makes copies of your hexagons 4 pixels right, and where two of them meet it makes
 the tile that holds both halves, from your pixels. So whatever you draw inside the pieces (the spacing, the edges)
-shows the same in every row, and the copies cost a few of the marks' tiles (yours, with the copies and the meeting cells' lit versions, 13 of 88).
+shows the same in every row, and the copies cost a few of the marks' tiles (yours, with the copies and the meeting cells' lit versions, 11 of 88).
 
-**The X focus's highlights on Pocket.** A highlighted item's hexagon fades between `pocket_marks.png`'s normal
-look and its **hover look**, 64 frames a cycle; a pressed item's (and one chosen with A) shows its **tap look**
+**The X focus's highlights on Pocket.** A highlighted item's hexagon shows `pocket_marks.png`'s **hover look** at
+once and fades to its normal look and back, 64 frames a cycle; a pressed item's (and one chosen with A) shows its **tap look**
 (2026-12-07, below, "`pocket_marks.png`"). A highlighted
 pocket's icon in the bar (and a touched one, for a moment before its bag opens) shows its cells in a copy of the bar's
 palette with only the icon's colours changed (2026-12-07, your choice): the icon's dark grey **5** and **6** (the
@@ -590,8 +590,8 @@ counts and the arrows stay solid.
   - If an index takes two colours in a look (a pixel that should differ from the rest of its colour), the build gives
     that pixel an index of its own; it needs one unused index (of 1-12) for each, and one for each colour in the
     hexagons' first and last 4 columns (where two hexagons meet in a cell, the game keeps the unlit one's half as it
-    is). Yours: the wide hexagon's top right pixel (55, 1) is 13 where its other corners are 2, and both looks
-    colour it as the 2s, so it takes one (7); 2, 13 and 15 take 8-10.
+    is). Yours (2026-12-07 18:32, the stray pixel (55, 1) fixed and the bag icon cropped off, 128 wide): no pixel needs
+    its own index; 2, 13 and 15 take 7-9.
 
 ## Templates
 
@@ -641,13 +641,13 @@ left), or move them in the editor's Map anchors.
 **Graphics & Palettes → C-Gear** takes your working files as they are and writes the files here: drop a PNG on the
 page (or **Import PNG…**), and its name chooses the target (`C-Gear-Home.png`, `-DexNav`, `-Party`, `-Pocket`, `-Map`,
 `-Map-bkg` (the land), `-Map-bg` (the background, or `map_bg.png`), `-Map-vignette` (or `map_vignette.png`), `-Loading`,
-`dexnav_marks.png`, `pocket_marks.png`, `map_marks.png`, `roamers.png`, `grid.png`; the buttons `TrainerID.png`, `Follower.png`,
+`dexnav_marks.png`, `pocket_marks.png`, `map_marks.png`, `roamers.png`, `grid.png`; the buttons `TrainerID.png`, `Xtransceiver.png`,
 `Settings.png`, and names with edit, wallpaper or help, save or power; the Map's `C-Gear-Map-fly.png` or `fly.png`;
 Home's markers' labels `Medals-label.png`, `map-label.png`, `pokedex-label.png`, `bag-label.png`, `party-label.png`
 or `red-label.png` and the like; `party_menu.png` or `party_menu_layout.png`), which you can change. It does the steps by hand
 before: **Party**'s working file has the slot's hexagon at x 24-127, y 32-71 and its three selected looks (the bright
 flash below it, the pulse states right of the two), which become `party_slot.png`'s four frames and are cleared from
-`party_art.png`; a **`pocket_marks.png` 160 wide** (96 high: the pieces and the two looks) is cut to its left 120
+`party_art.png`; a **`pocket_marks.png` 128 or 160 wide** (96 high: the pieces and the two looks) is cut to its left 120
 (it says what it left out); a
 **button's icon** has its colours matched to the buttons' row. Then it runs the build's checks (above: the palettes'
 blocks, the tiles' budgets; and warns of opaque pixels where the README asks for clear ones) and shows the page as the

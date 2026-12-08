@@ -6,8 +6,8 @@ Palettes → C-Gear page).
 Each target (TARGETS) takes one PNG and does the mechanical steps the files need: Party's working file holds the slot's
 hexagon (at x 24-127, y 32-71) and its three selected looks (the bright flash below it, the two pulse states right of
 the two), which the game takes as party_slot.png's four frames, cut out and cleared from the art; the user's
-pocket_marks.png (the pieces, then the hexagons' hover and tap looks, 96 high) may be 160 wide, of which the
-game's is the left 120. Then it runs the build's own checks
+pocket_marks.png (the pieces, then the hexagons' hover and tap looks, 96 high) may be 128 or 160 wide, of which
+the game's is the left 120. Then it runs the build's own checks
 (cgear_pages.py: the palette blocks, the theme and text slots, each piece's tile budget) and the places the README asks
 to keep clear, and writes previews: the page as the touch screen shows it (over the grid or Home's rings, Party's
 slots blended over the grid, the Map's vignette blended over its bottom layer, the land mixed over the background as
@@ -89,10 +89,11 @@ TARGETS = [
      "Shown over the next page's art while the pages change; keep it transparent over the status bar."),
     ("dexnav_marks", "DexNav marks", "piece", [(64, 32)], ["dexnav_marks.png"], ["dexnav_marks", "dexnav-marks"],
      "The DexNav's cursor, arrows and star."),
-    ("pocket_marks", "Pocket marks", "piece", [(120, 96), (160, 96)], ["pocket_marks.png"],
+    ("pocket_marks", "Pocket marks", "piece", [(120, 96), (128, 96), (160, 96)], ["pocket_marks.png"],
      ["pocket_marks", "pocket-marks"],
      "Pocket's two hexagons and arrows (y 0-31), then the hexagons' hover look (y 32-63, the X focus's highlight) "
-     "and tap look (y 64-95), each the same shape recoloured; a sheet 160 wide is cut to its left 120 (the game's)."),
+     "and tap look (y 64-95), each the same shape recoloured; a sheet 128 or 160 wide is cut to its left 120 (the "
+     "game's)."),
     ("party_menu", "Party menu", "piece", [(64, 32), (88, 32)], ["party_menu.png"],
      ["party_menu", "party-menu", "c-gear-party-menu", "party_menu_layout"],
      "Party's menu: the button (64 by 16 at 0, 0) and the button pressed (0, 16, in the first or the second palette); "
@@ -137,7 +138,7 @@ LABEL_HINTS = {"red": ["pokedex-label"], "yellow": ["bag-label"], "blue": ["part
                "green": ["medals-label", "medal-label", "medal-box-label"], "purple": ["map-label", "town-map-label"]}
 BUTTON_HINTS = {"edit": ["edit"], "wallpaper": ["wallpaper", "help", "picture"], "save": ["save", "power"],
                 "trainer_card": ["trainerid", "trainer_card", "trainer-card", "trainercard"],
-                "follower": ["follower"], "options": ["settings", "options"]}
+                "xtransceiver": ["xtransceiver", "x-transceiver"], "options": ["settings", "options"]}
 
 
 def piece_of(file):

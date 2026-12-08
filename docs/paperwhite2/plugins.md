@@ -2336,6 +2336,11 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       107, Flaaffy level 5, Oinkums paralysed): every slot's level, badge and HP 2 pixels left of round 5's and the
       bars where they were (measured against `party5_level_bold.png`), the faded slots with a menu open and the
       dragged slot's emptiness as before (`party6_level_hp*.png`).
+  - **Final touches (2026-12-07, from the user's test on a real 3DS; design/cgear.md, "Final touches"):**
+    - **Pocket's sheet:** the user's `pocket_marks.png` of 18:32 (128 by 96: the bag icon cropped off, the stray
+      pixel (55, 1) of the wide hexagon 2 like its other corners). `cgear_import.py` takes 128 wide too (cut to the
+      left 120, x 120-127 clear). No pixel needs an index of its own now (`alias` all 0; the mechanism stays for a
+      sheet that needs it); 2, 13 and 15 have the spare indices 7-9. Tiles 11 of 88 (13).
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the
