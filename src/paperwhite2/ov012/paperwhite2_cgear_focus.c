@@ -31,14 +31,19 @@ typedef struct {
 static u8 sHighlights[CGEAR_PAGE_COUNT];
 // Whether the application the focus last opened ended as a cancelled one
 static u8 sAppCancelled;
+// Whether the event the focus started keeps the top screen dimmed (PaperWhite2_CGearFocus_KeepBackdrop)
+static u8 sKeepBackdrop;
 
 // Undoes the focus: the page lets go of the keys (focus, CGEAR_FOCUS_*), the top screen as the field menu leaves it
-// when cancelled (FieldMenu_RestoreSubscreenOnCancel), and the actors move again
+// when cancelled (FieldMenu_RestoreSubscreenOnCancel) unless the event started keeps it dimmed, and the actors move
+// again
 static void CGearFocus_End(Field *field, u32 focus) {
     FieldSubscreen *subscreen = Field_GetSubscreen(field);
 
     FieldSubscreen_SetCGearFocus(subscreen, focus);
-    FieldSubscreen_ResumeField(subscreen, Field_GetHeapID(field));
+    if (!sKeepBackdrop) {
+        FieldSubscreen_ResumeField(subscreen, Field_GetHeapID(field));
+    }
     EnableAllActorsMovement(Field_GetActorSystem(field));
 }
 
@@ -89,6 +94,7 @@ static GameEventReturnCode CGearFocus_Main(GameEvent *event, u32 *state, void *d
     case FOCUS_APP:
         // Back from the event: an application closed as the field menu's return to its menu would be, back to the
         // focus
+        sKeepBackdrop = FALSE;
         if (!sAppCancelled) {
             return GAMEEVENT_DONE;
         }
@@ -176,4 +182,12 @@ void PaperWhite2_CGearFocus_SetHighlight(u32 page, u32 control) {
 
 void PaperWhite2_CGearFocus_NoteAppCancelled(void) {
     sAppCancelled = TRUE;
+}
+
+void PaperWhite2_CGearFocus_KeepBackdrop(void) {
+    sKeepBackdrop = TRUE;
+}
+
+BOOL PaperWhite2_CGearFocus_KeepsBackdrop(void) {
+    return sKeepBackdrop;
 }

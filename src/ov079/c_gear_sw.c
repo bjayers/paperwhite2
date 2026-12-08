@@ -3485,9 +3485,13 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
     }
     if (event != NULL) {
 #ifdef PAPERWHITE2
-        // Paper White 2: the event ends the X focus; the pressed button's own effect shows
+        // Paper White 2: the event ends the X focus; the pressed button's own effect shows. Saving keeps the top screen
+        // dimmed (paperwhite2/cgear_focus.h)
         if (work->focused) {
             CGearSw_ShowHighlight(work, FALSE);
+            if (work->touchAction == ACTION_SAVE) {
+                PaperWhite2_CGearFocus_KeepBackdrop();
+            }
         }
 #endif
         work->action = work->touchAction;

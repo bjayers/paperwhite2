@@ -43,4 +43,12 @@ void PaperWhite2_CGearFocus_SetHighlight(u32 page, u32 control);
 // focus that opened it comes back
 void PaperWhite2_CGearFocus_NoteAppCancelled(void);
 
+// Keeps the top screen dimmed through the event the page starts now: saving (Home's save button or START), which dims
+// it as the focus does. The focus's end leaves the dimming, and saving's No leaves it for the focus that comes back,
+// so the top screen stays dark throughout (2026-12-07: it brightened for the save button's animation, 26 frames, and
+// for 5 frames after No)
+void PaperWhite2_CGearFocus_KeepBackdrop(void);
+// Whether the focus keeps the dimming for the event it started (PaperWhite2_CGearFocus_KeepBackdrop)
+BOOL PaperWhite2_CGearFocus_KeepsBackdrop(void);
+
 #endif // PAPERWHITE2_CGEAR_FOCUS_H

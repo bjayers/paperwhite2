@@ -109,8 +109,9 @@ static GameEventReturnCode PaperWhite2_CGearEvent_Main(GameEvent *event, u32 *st
             }
             // Saving's No changes the touch screen back to the C-Gear, the screen the report came from (report_event.c;
             // the field menu in the original, which showed for a moment); the field as a cancelled menu leaves it
-            // (FieldMenu_RestoreSubscreenOnCancel), undoing the dimming done above
-            if (input->appId == FIELD_APP_SAVE && input->eventType == 0) {
+            // (FieldMenu_RestoreSubscreenOnCancel), undoing the dimming done above, but for the X focus that comes
+            // back, which keeps it (PaperWhite2_CGearFocus_KeepsBackdrop)
+            if (input->appId == FIELD_APP_SAVE && input->eventType == 0 && !PaperWhite2_CGearFocus_KeepsBackdrop()) {
                 FieldSubscreen_ResumeField(Field_GetSubscreen(work->field), work->code);
             }
             return GAMEEVENT_DONE;

@@ -2359,6 +2359,20 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       (`DRAG_DISTANCE`) and the real party screen (`PLIST_DRAG_DISTANCE`, plist_sys.c). py-desmume: a press moved 5
       pixels is a tap (the menu) and 6 a drag, on the page unfocused and focused (`final_party_threshold_5_6.png`) and
       on the party screen (`final_plist_threshold_5_6.png`).
+    - **Saving from the X focus keeps the top screen dark.** Proven in py-desmume (a copy of the save, booted fresh;
+      the top screen's mean brightness, `FieldSubscreen_ResumeField` and `_LoadBackdrop` logged every frame; the field
+      dimmed with the arrow bar reads 65.2, dimmed without the bar 45.8, undimmed 68.1): START on Home (focused)
+      chained the save as the focus's event, whose start ended the focus with `CGearFocus_End`, and its
+      `FieldSubscreen_ResumeField` undimmed the field for the save button's animation (frames 2-31 after START: 26
+      bright frames); then the save's event dimmed it again (`FieldSubscreen_LoadBackdrop`). On No the save's event
+      undid its dimming (`ResumeField`) and the focus that came back dimmed it once the C-Gear's screen was ready, 5
+      frames later (2 without the bar, 1 bright, 2 with the bar bright): the flash. Now Home tells the focus that its
+      event is the save (`PaperWhite2_CGearFocus_KeepBackdrop`, focused only): the focus's end leaves the dimming, and
+      the save's No leaves it for the focus that comes back (`PaperWhite2_CGearFocus_KeepsBackdrop`), so the top screen
+      stays dimmed from the focus through the question and back (every frame 65.2). A completed save still ends the
+      focus and undims once, as the save from the C-Gear unfocused (the bar cleared, the brightness 11 frames
+      later, as before). `final_save_focused_no_*_frames.png` (before and after),
+      `final_save_focused_yes_after_frames.png`.
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the
