@@ -116,11 +116,15 @@ u32 CGearPage_AllocChars(CGearPageContext *context, u32 count) {
     return first;
 }
 
+// Not in Party's copy, which keeps its texts' formats and so has no context->format (overlay 85 sets the C-Gear slot's
+// top, and so the DS arena's start)
+#ifndef CGEAR_PAGES_PARTY
 const StrBuf *CGearPage_Format(CGearPageContext *context, u32 message) {
     GFL_MsgDataLoadStrbuf(context->msgData, message, context->format);
     GFL_WordSetFormatStrbuf(context->wordSet, context->text, context->format);
     return context->text;
 }
+#endif
 
 // A pixel of an icon's frame, and setting one
 static u32 CGearPage_GetIconPixel(const u8 *frame, u32 x, u32 y) {
@@ -303,7 +307,9 @@ static void CGearPages_InitBG(CGearPages *pages) {
 static void CGearPages_InitText(CGearPageContext *context) {
     context->msgData = GFL_MsgSysLoadData(FALSE, ARCID_SYSTEM_MESSAGE, TEXT_BANK_DEXNAV, context->heapId);
     context->wordSet = GFL_WordSetSystemCreateDefault(context->heapId);
+#ifndef CGEAR_PAGES_PARTY
     context->format = GFL_StrBufCreate(128, context->heapId);
+#endif
     context->text = GFL_StrBufCreate(128, context->heapId);
 }
 
@@ -464,7 +470,9 @@ void CGearPages_Free(CGearPages *pages) {
     ClActRenderer_Delete(pages->renderer);
     ClActUnit_Delete(context->unit);
     GFL_StrBufFree(context->text);
+#ifndef CGEAR_PAGES_PARTY
     GFL_StrBufFree(context->format);
+#endif
     GFL_WordSetSystemFree(context->wordSet);
     GFL_MsgDataFree(context->msgData);
     if (pages->art != NULL) {

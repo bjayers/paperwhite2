@@ -85,6 +85,11 @@ struct Font {
     u32 glyphsOffset;
     // A glyph's cell, as read
     u8 *cell;
+#ifdef PAPERWHITE2
+    // Paper White 2: the first glyphs' cells, loaded (in glyphs) for a font otherwise read a glyph at a time
+    // (GFL_FontPreloadGlyphs)
+    u32 preloadedCount;
+#endif
 };
 
 // Reads bits from the top of each byte down
@@ -224,6 +229,17 @@ void GFL_FontFreeWithMaps(Font *font) {
     font->maps = NULL;
     GFL_FontFree(font);
 }
+
+// Paper White 2: loads the cells of a font read a glyph at a time from glyph 0 up to count, in one read, so that
+// drawing those glyphs reads nothing from the ROM; the font's free frees them. A read for each glyph was most of the
+// time the C-Gear's Party page took to open a Pokémon's menu (2026-12-08)
+void GFL_FontPreloadGlyphs(Font *font, u32 count, HeapID heapId) {
+    u32 size = count * font->glyphInfo.cellSize;
+
+    font->glyphs = GFL_HeapAllocate(heapId, size, FALSE, "gf_font.c", __LINE__);
+    GFL_ArcToolReadRange(font->handle, font->fileId, font->glyphsOffset, size, font->glyphs);
+    font->preloadedCount = count;
+}
 #endif
 
 static void GFL_FontFreeBuffers(Font *font) {
@@ -261,6 +277,9 @@ static void GFL_FontInitCached(Font *font, u32 tilesWide, u32 tilesHigh, HeapID 
 
 static void GFL_FontInitStreamed(Font *font, u32 tilesWide, u32 tilesHigh, HeapID heapId) {
     font->glyphs = NULL;
+#ifdef PAPERWHITE2
+    font->preloadedCount = 0;
+#endif
     font->getGlyph = GFL_FontGetGlyphStreamed;
     if (tilesWide == 1) {
         font->copyBitmap = tilesHigh == 1 ? GFL_FontBitmapCopy_8x8 : GFL_FontBitmapCopy_8x16;
@@ -279,6 +298,12 @@ static void GFL_FontFreeLoadedGlyphs(Font *font) {
 }
 
 static void GFL_FontFreeGlyphsNone(Font *font) {
+#ifdef PAPERWHITE2
+    // Paper White 2: the glyphs GFL_FontPreloadGlyphs loaded
+    if (font->glyphs != NULL) {
+        GFL_HeapFree(font->glyphs);
+    }
+#endif
 }
 
 void GFL_FontGetGlyph(Font *font, u16 c, void *dest, GlyphInfo *info) {
@@ -331,6 +356,13 @@ static void GFL_FontGetGlyphCached(const Font *font, u32 index, void *dest, Glyp
 }
 
 static void GFL_FontGetGlyphStreamed(const Font *font, u32 index, void *dest, GlyphInfo *info) {
+#ifdef PAPERWHITE2
+    // Paper White 2: a glyph GFL_FontPreloadGlyphs loaded
+    if (index < font->preloadedCount) {
+        GFL_FontGlyphCopy(font, font->glyphs + index * font->glyphInfo.cellSize, font->lastBits, dest, info);
+        return;
+    }
+#endif
     GFL_ArcToolSeek(font->handle, font->fileOffset + (font->glyphsOffset + index * font->glyphInfo.cellSize));
     GFL_ArcToolReadRaw(font->handle, font->glyphInfo.cellSize, font->cell);
     GFL_FontGlyphCopy(font, font->cell, font->lastBits, dest, info);

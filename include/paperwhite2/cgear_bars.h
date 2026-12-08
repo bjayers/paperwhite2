@@ -34,6 +34,8 @@
 #define CGearCanvas_Fill CGearHomeCanvas_Fill
 #define CGearCanvas_DrawPiece CGearHomeCanvas_DrawPiece
 #define CGearCanvas_Flush CGearHomeCanvas_Flush
+#define CGearCanvas_PutCells CGearHomeCanvas_PutCells
+#define CGearCanvas_SendTiles CGearHomeCanvas_SendTiles
 #define CGearBars_Create CGearHomeBars_Create
 #define CGearBars_Free CGearHomeBars_Free
 #define CGearBars_Update CGearHomeBars_Update
@@ -64,6 +66,8 @@
 #define CGearCanvas_Fill CGearPocketCanvas_Fill
 #define CGearCanvas_DrawPiece CGearPocketCanvas_DrawPiece
 #define CGearCanvas_Flush CGearPocketCanvas_Flush
+#define CGearCanvas_PutCells CGearPocketCanvas_PutCells
+#define CGearCanvas_SendTiles CGearPocketCanvas_SendTiles
 #define CGearBars_Create CGearPocketBars_Create
 #define CGearBars_Free CGearPocketBars_Free
 #define CGearBars_Update CGearPocketBars_Update
@@ -94,6 +98,8 @@
 #define CGearCanvas_Fill CGearPartyCanvas_Fill
 #define CGearCanvas_DrawPiece CGearPartyCanvas_DrawPiece
 #define CGearCanvas_Flush CGearPartyCanvas_Flush
+#define CGearCanvas_PutCells CGearPartyCanvas_PutCells
+#define CGearCanvas_SendTiles CGearPartyCanvas_SendTiles
 #define CGearBars_Create CGearPartyBars_Create
 #define CGearBars_Free CGearPartyBars_Free
 #define CGearBars_Update CGearPartyBars_Update
@@ -385,6 +391,10 @@ void CGearCanvas_DrawPiece(CGearCanvas *canvas, const CGearArtPiece *piece, u32 
 void CGearCanvas_Fill(CGearCanvas *canvas, int x, int y, u32 width, u32 height, u8 colour);
 // Sends its tiles and writes its cells into the BG's screen buffer; the caller sends the screen
 void CGearCanvas_Flush(CGearCanvas *canvas);
+// Flush's two halves: its tiles sent, and its cells written into the BG's screen buffer (Paper White 2: Party sends a
+// changed slot's tiles in the VBlank that sends the screens, 2026-12-08)
+void CGearCanvas_SendTiles(CGearCanvas *canvas);
+void CGearCanvas_PutCells(CGearCanvas *canvas);
 
 typedef struct CGearBars CGearBars;
 

@@ -93,16 +93,16 @@ static const u8 sSlotY[SLOT_COUNT] = {
 // The places in a slot (pixels from its corner), after the mockup in the small font: the nickname right of the icon,
 // the HP bar under it, and the level under the icon with the HP right-aligned under the bar; each text's y is its
 // box's, the small font CGEAR_FONT_DROP lower, its letters TEXT_HEIGHT rows from there. Over the art: the nickname from
-// the slot's 41, 7 and the HP right-aligned 2 pixels short of the bar's right end. On the bezel's BG in the game's colours: the party
-// screen's HP bar (Paper White 2, 2026-12-07: plist_plate.c's, the "HP" label 15 by 7 from the slot's 29, 16, the
-// label's two characters from ARCID_APP_MENU_COMMON's HP bar, then the bar's outline 50 by 4 and in it the fill, 48 by
-// 2: the colour's row and its darker row; the outline ends at 93, 4 pixels inside the hexagon's inner edge at its
-// rows, the user's of 2026-12-07), and the level from 14, 27 (LEVEL_FONT_FILE's, below). Paper White 2, round 6
-// (2026-12-07, the user's): the level (or the badge in its place) and the HP numbers 2 pixels left of round 5's 16 and
-// 94, which centres them in the slot as the user measured; the HP bar and its label stay.
-// Each is drawn on a canvas of the cells its pixels cover at the slot's place: with SLOT_TOP_SHIFT 1 the name's are
-// rows 1-2 from the slot's grid row (its top's), the HP bar's row 2, the line's and a prestige level's rows 3-4, so a
-// slot's cells are within its own 5 rows
+// the slot's 41, 7 and the HP right-aligned 2 pixels short of the bar's right end. On the bezel's BG in the game's
+// colours: the party screen's HP bar (Paper White 2, 2026-12-07: plist_plate.c's, the "HP" label 15 by 7 from the
+// slot's 29, 16, the label's two characters from ARCID_APP_MENU_COMMON's HP bar, then the bar's outline 50 by 4 and in
+// it the fill, 48 by 2: the colour's row and its darker row; the outline ends at 93, 4 pixels inside the hexagon's
+// inner edge at its rows, the user's of 2026-12-07), and the level from 14, 27 (LEVEL_FONT_FILE's, below). Paper White
+// 2, round 6 (2026-12-07, the user's): the level (or the badge in its place) and the HP numbers 2 pixels left of round
+// 5's 16 and 94, which centres them in the slot as the user measured; the HP bar and its label stay. Each is drawn on a
+// canvas of the cells its pixels cover at the slot's place: with SLOT_TOP_SHIFT 1 the name's are rows 1-2 from the
+// slot's grid row (its top's), the HP bar's row 2, the line's and a prestige level's rows 3-4, so a slot's cells are
+// within its own 5 rows
 #define TEXT_HEIGHT 10
 #define NAME_LEFT 41
 #define NAME_TOP (5 + CGEAR_FONT_DROP)
@@ -168,6 +168,11 @@ static const u8 sSlotY[SLOT_COUNT] = {
 // bezel's BG) in the game's colours, game_colours.png's white 1 and black 4 (CGEAR_PAGE_ROW_GAME), or a prestige
 // level's gold and black, its two in the badges' row at the same indices (CGEAR_PAGE_ROW_PARTY_CONDITIONS)
 #define LEVEL_FONT_FILE 3
+// Paper White 2: the page's font's glyphs loaded with the page (GFL_FontPreloadGlyphs): the small font's ' ' to 'Z'
+// (its glyphs 0 to 58), every letter of the menu's labels but POKéDEX's é, the digits and the HP's '/'. Read a glyph
+// at a time, the labels' letters were a third of the time the menu took to open (2026-12-08). The lower case letters
+// (to 'z', 90) would cost 896 bytes more of the page's heap, whose least (RESTORE with the menu open) is 9,656
+#define PRELOADED_GLYPHS 59
 #define LEVEL_COLOR PRINT_COLOR(PRESTIGE_LETTER, PRESTIGE_SHADOW, 0)
 // The icon's center, from the slot's corner: its art centred there (CGearPage_CentreIcon)
 #define ICON_CENTER_X 19
@@ -339,6 +344,15 @@ enum {
 #define PARTY_REQUEST_SLOT(param) ((param) >> 8 & 0xff)
 #define PARTY_REQUEST_ARG(param) ((u32)(param) >> 16)
 
+// A slot's texts: its nickname, its level and its HP
+enum {
+    SLOT_TEXT_NAME,
+    SLOT_TEXT_LEVEL,
+    SLOT_TEXT_HP,
+    SLOT_TEXT_COUNT,
+};
+static const u16 sSlotTexts[SLOT_TEXT_COUNT] = { Dexnav_Text_Name, Dexnav_Text_CGearPartyLevel, Dexnav_Text_CGearHp };
+
 typedef struct {
     u16 species;
     u16 hp;
@@ -367,6 +381,15 @@ typedef struct {
     u8 prestige;
 } CGearPartyLevel;
 
+// Paper White 2: the Pokémon whose icon a slot's icon characters and colours hold (CGearParty_LoadIcon), so that two
+// slots whose Pokémon swapped places swap their icons in VRAM instead of reading both again (2026-12-08)
+typedef struct {
+    u32 personality;
+    u16 species;
+    u8 form;
+    u8 egg;
+} CGearPartyIconKey;
+
 typedef struct {
     u8 action;
     u16 move;
@@ -374,11 +397,16 @@ typedef struct {
 
 typedef struct {
     // party_menu.png, its colours (the button's and the pressed button's) and its tiles' first character (on the
-    // bezel's BG), while the menu is open
+    // bezel's BG). Paper White 2: loaded once the page shows and kept with the texts (CGearParty_LoadMenu); read at
+    // each menu's opening, they were a sixth of its time (2026-12-08)
     CGearArtPiece *piece;
     MsgData *labels;
     MsgData *moveNames;
     StrBuf *label;
+    // Paper White 2: the Pokémon's menu's labels (its actions, before MENU_MOVE), each read once (CGearParty_GetLabel),
+    // and the next one to read while the page waits (2026-12-08)
+    StrBuf *labelTexts[MENU_MOVE];
+    u8 nextLabelText;
     u16 colours[MENU_PALETTES * CGEAR_PALETTE_SIZE / sizeof(u16)];
     u16 firstChar;
     // The labels' canvases' next character: after the page's, to the change's clock (CGEAR_SWAP_CLOCK_FIRST_CHAR),
@@ -386,6 +414,8 @@ typedef struct {
     // of another takes the characters after the last one's, which the screen still shows until the next VBlank
     // (written at once, while the cells change with the screen)
     u16 nextChar;
+    // Whether a menu is open (its colours sent)
+    u8 open;
     u8 count;
     // The column's place in cells, and its height (0 while no button shows)
     u8 x;
@@ -424,9 +454,13 @@ struct CGearParty {
     u16 prestigeColours[CGEAR_PALETTE_SIZE / sizeof(u16)];
     // The level's font (LEVEL_FONT_FILE)
     Font *levelFont;
+    // Paper White 2: the slots' texts' formats (SLOT_TEXT_*), read once with the page: each slot drawn read all three
+    // (2026-12-08)
+    StrBuf *slotFormats[SLOT_TEXT_COUNT];
     // The HP bar's "HP" label, the party screen's characters
     u8 hpLabel[HP_LABEL_TILES * CGEAR_TILE_SIZE];
     u16 iconColours[SLOT_COUNT][ICON_BATTLE_COLOURS];
+    CGearPartyIconKey iconKeys[SLOT_COUNT];
     CGearPartyMenu menu;
     u8 count;
     // The next slot whose icon to load and the next to draw, one a frame each so that no frame reads every icon or
@@ -448,8 +482,9 @@ struct CGearParty {
     u32 bounceStart;
     // The X focus (paperwhite2/cgear_focus.h): whether the page was focused in its last update; the slot hovered
     // (SLOT_COUNT for none), in the selected look without the menu: the focus's cursor on the slots, and the second
-    // Pokémon of a switch or of sharing HP (in the drag's target look); the menu's highlighted button (MENU_BUTTON_MAX for none), in the pressed
-    // look; and the action whose submenu is open, whose button is highlighted when the submenu goes back
+    // Pokémon of a switch or of sharing HP (in the drag's target look); the menu's highlighted button (MENU_BUTTON_MAX
+    // for none), in the pressed look; and the action whose submenu is open, whose button is highlighted when the
+    // submenu goes back
     u8 focused;
     u8 hovered;
     u8 highlight;
@@ -461,6 +496,9 @@ struct CGearParty {
     u8 faded;
     u8 iconRows;
     u8 fadedRowsMade;
+    // Paper White 2: the slots redrawn on the screen whose canvases' tiles the next VBlank sends, with the screens that
+    // show them (CGearParty_DrawSlot)
+    u8 tilesPending;
     // A press on a Pokémon (CGearParty_UpdateDrag): its slot (SLOT_COUNT for none), where it began, whether it has
     // become a drag and the slot under the stylus (SLOT_COUNT for none)
     u8 dragFrom;
@@ -525,6 +563,14 @@ static void CGearParty_ShowSelectedLook(CGearParty *party, u16 *bgRows, u32 elap
     }
 }
 
+// A slot's canvases' tiles sent
+static void CGearParty_SendSlotTiles(CGearParty *party, u32 slot) {
+    CGearCanvas_SendTiles(&party->names[slot]);
+    CGearCanvas_SendTiles(&party->lines[slot]);
+    CGearCanvas_SendTiles(&party->hpBars[slot]);
+    CGearCanvas_SendTiles(&party->prestige[slot]);
+}
+
 void CGearParty_VBlank(CGearParty *party) {
     u16 *objRows = (u16 *)HW_DB_OBJ_PLTT;
     u32 rows = party->iconRows;
@@ -562,6 +608,13 @@ void CGearParty_VBlank(CGearParty *party) {
         CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT, OS_GetVBlankCount() - party->bounceStart,
                                     CGEAR_PAGE_ROW_PANELS + 1);
     }
+    // Paper White 2: the redrawn slots' tiles, in the VBlank that sends their cells (the screens follow this task)
+    for (slot = 0; slot < party->count; slot++) {
+        if ((party->tilesPending >> slot) & 1) {
+            CGearParty_SendSlotTiles(party, slot);
+        }
+    }
+    party->tilesPending = 0;
     // The icons' rows that changed, faded or as they are, in the VBlank that sends the cells' rows and the OAM
     party->iconRows = 0;
     for (slot = 0; slot < party->count; slot++) {
@@ -616,7 +669,7 @@ static void CGearParty_ShowSlotText(CGearParty *party, u32 slot, BOOL shown) {
         CGearCanvas *canvas = canvases[i];
 
         if (shown) {
-            CGearCanvas_Flush(canvas);
+            CGearCanvas_PutCells(canvas);
         } else {
             GFL_BGSysFillScrArea(canvas->bg, 0, canvas->x, canvas->y, canvas->width, canvas->height, 0);
         }
@@ -663,20 +716,54 @@ static void CGearParty_PlaceIcon(CGearParty *party, u32 slot, BOOL selected) {
     ClActor_SetSurfacePos(party->icons[slot], &pos, CLACT_SURFACE_SUB);
 }
 
-// The slot's icon, while its OBJ is hidden: its two frames, centred by their art, into its place of the icons'
-// characters, its colours (normal or shiny) into the OBJ row of its slot
-static void CGearParty_LoadIcon(CGearParty *party, u32 slot, PartyPkm *pkm) {
-    BoxPkm *boxPkm = PokeParty_ToBoxPkm(pkm);
-    void *file =
-        GFL_ArcSysReadHeapNew(ARCID_POKEICON, PaperWhite2_GetIconBattleFileOfPkm(boxPkm), party->context->heapId);
-    NNSG2dCharacterData *chars;
+// The Pokémon a slot shows, as its icon's key
+static void CGearParty_GetIconKey(CGearParty *party, u32 slot, CGearPartyIconKey *key) {
+    key->personality = party->shown[slot].personality;
+    key->species = party->shown[slot].species;
+    key->form = party->levels[slot].form;
+    key->egg = party->shown[slot].egg;
+}
+
+// Whether the icon characters of slot place hold the icon of slot's Pokémon
+static BOOL CGearParty_HoldsIcon(CGearParty *party, u32 place, u32 slot) {
+    CGearPartyIconKey key;
+
+    CGearParty_GetIconKey(party, slot, &key);
+    return MI_CpuComp8(&key, &party->iconKeys[place], sizeof(CGearPartyIconKey)) == 0;
+}
+
+// Swaps two places' count halfwords (VRAM takes no single bytes)
+static void CGearParty_SwapHalfwords(void *place, void *other, u32 count) {
+    u16 *a = place;
+    u16 *b = other;
+    u32 i;
+
+    for (i = 0; i < count; i++) {
+        u16 halfword = a[i];
+
+        a[i] = b[i];
+        b[i] = halfword;
+    }
+}
+
+// Paper White 2: the slot to be loaded (in party->reloads) whose icon characters hold slot's Pokémon's icon while
+// slot's hold its Pokémon's: the two Pokémon swapped places (SLOT_COUNT for none)
+static u32 CGearParty_FindIconSwap(CGearParty *party, u32 slot) {
+    u32 other;
+
+    for (other = 0; other < party->count; other++) {
+        if (other != slot && (party->reloads & 1 << other) && CGearParty_HoldsIcon(party, other, slot) &&
+            CGearParty_HoldsIcon(party, slot, other)) {
+            return other;
+        }
+    }
+    return SLOT_COUNT;
+}
+
+// A slot's colours into its OBJ row, and its icon shown with them
+static void CGearParty_ShowIcon(CGearParty *party, u32 slot) {
     NNSG2dImagePaletteProxy proxy;
 
-    NNS_G2dGetUnpackedCharacterData(file, &chars);
-    CGearPage_CentreIcon(chars->pRawData, 2, party->context->heapId);
-    ClActSys_WriteCharData(party->iconChars, chars->pRawData, ICON_SIZE, slot * ICON_SIZE, CLACT_VRAM_SUB);
-    GFL_HeapFree(file);
-    PaperWhite2_ReadIconColoursOfPkm(party->iconColours[slot], boxPkm);
     DC_FlushRange(party->iconColours[slot], sizeof(party->iconColours[slot]));
     GXS_LoadOBJPltt(party->iconColours[slot], slot * CGEAR_PALETTE_SIZE, CGEAR_PALETTE_SIZE);
     // A faded slot's faded in the VBlank that shows it
@@ -687,6 +774,43 @@ static void CGearParty_LoadIcon(CGearParty *party, u32 slot, PartyPkm *pkm) {
     ClActor_SetPalette(party->icons[slot], 0, TRUE);
     ClActor_SetVisible(party->icons[slot], TRUE);
     ClActor_SetVisible(party->itemMarks[slot], party->shown[slot].item != 0);
+}
+
+// Paper White 2: two slots' icons swapped in VRAM, their colours with them, while both OBJs are hidden: the same
+// characters and colours CGearParty_LoadIcon would read again, from the ROM (2026-12-08)
+static void CGearParty_SwapIcons(CGearParty *party, u32 slot, u32 other) {
+    u8 *chars = (u8 *)HW_DB_OBJ_VRAM + ClActSys_GetCharVramAddr(party->iconChars, TRUE);
+
+    CGearParty_SwapHalfwords(&chars[slot * ICON_SIZE], &chars[other * ICON_SIZE], ICON_SIZE / sizeof(u16));
+    CGearParty_SwapHalfwords(party->iconColours[slot], party->iconColours[other], ICON_BATTLE_COLOURS);
+    CGearParty_SwapHalfwords(&party->iconKeys[slot], &party->iconKeys[other], sizeof(CGearPartyIconKey) / sizeof(u16));
+    CGearParty_ShowIcon(party, slot);
+    CGearParty_ShowIcon(party, other);
+}
+
+// The slot's icon, while its OBJ is hidden: its two frames, centred by their art, into its place of the icons'
+// characters, its colours (normal or shiny) into the OBJ row of its slot. Paper White 2: two Pokémon that swapped
+// places (both to be loaded) swap their icons instead (2026-12-08)
+static void CGearParty_LoadIcon(CGearParty *party, u32 slot, PartyPkm *pkm) {
+    u32 other = CGearParty_FindIconSwap(party, slot);
+    BoxPkm *boxPkm;
+    void *file;
+    NNSG2dCharacterData *chars;
+
+    if (other < SLOT_COUNT) {
+        CGearParty_SwapIcons(party, slot, other);
+        party->reloads &= ~(1 << other);
+        return;
+    }
+    boxPkm = PokeParty_ToBoxPkm(pkm);
+    file = GFL_ArcSysReadHeapNew(ARCID_POKEICON, PaperWhite2_GetIconBattleFileOfPkm(boxPkm), party->context->heapId);
+    NNS_G2dGetUnpackedCharacterData(file, &chars);
+    CGearPage_CentreIcon(chars->pRawData, 2, party->context->heapId);
+    ClActSys_WriteCharData(party->iconChars, chars->pRawData, ICON_SIZE, slot * ICON_SIZE, CLACT_VRAM_SUB);
+    GFL_HeapFree(file);
+    PaperWhite2_ReadIconColoursOfPkm(party->iconColours[slot], boxPkm);
+    CGearParty_GetIconKey(party, slot, &party->iconKeys[slot]);
+    CGearParty_ShowIcon(party, slot);
 }
 
 // Points each icon at its frame
@@ -702,7 +826,17 @@ static void CGearParty_ShowFrame(CGearParty *party) {
     }
 }
 
-static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
+// A slot's text with the words set
+static const StrBuf *CGearParty_FormatSlotText(CGearParty *party, u32 text) {
+    GFL_WordSetFormatStrbuf(party->context->wordSet, party->context->text, party->slotFormats[text]);
+    return party->context->text;
+}
+
+// Draws a slot's text, HP bar and badge. Paper White 2: on the screen, their tiles go in the VBlank
+// that sends their cells (CGearParty_VBlank): sent at once, the screen showed the new tiles in the old cells' rows
+// until then, a swap of a Pokémon with a badge and one without a frame or two of a level in the badge's colours and of
+// torn text (2026-12-08); else (behind the loading screen) at once
+static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm, BOOL onScreen) {
     CGearPageContext *context = party->context;
     CGearCanvas *name = &party->names[slot];
     CGearCanvas *line = &party->lines[slot];
@@ -718,7 +852,7 @@ static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
     CGearCanvas_Clear(hpBar);
     CGearCanvas_Clear(prestige);
     loadPokemonNicknameToStrbuf(context->wordSet, 0, pkm);
-    CGearCanvas_Print(name, context->font, CGearPage_Format(context, Dexnav_Text_Name), NAME_X, NAME_Y,
+    CGearCanvas_Print(name, context->font, CGearParty_FormatSlotText(party, SLOT_TEXT_NAME), NAME_X, NAME_Y,
                       CGEAR_TEXT_COLOR, FALSE);
     if (!shown->egg) {
         // As the party screen's plate: the gauge's fill and colour (above half green, above a fifth yellow, else red)
@@ -738,18 +872,23 @@ static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
                                   CONDITION_WIDTH_TILES, 1, CONDITION_X, CONDITION_Y, CGEAR_PAGE_ROW_PARTY_CONDITIONS,
                                   context->heapId);
         } else {
-            CGearCanvas_Print(prestige, party->levelFont, CGearPage_Format(context, Dexnav_Text_CGearPartyLevel),
-                              LEVEL_X, LEVEL_Y, LEVEL_COLOR, FALSE);
+            CGearCanvas_Print(prestige, party->levelFont, CGearParty_FormatSlotText(party, SLOT_TEXT_LEVEL), LEVEL_X,
+                              LEVEL_Y, LEVEL_COLOR, FALSE);
         }
         WordSetNumber(context->wordSet, 0, shown->hp, 3, NUM_PAD_NONE, TRUE);
         WordSetNumber(context->wordSet, 1, shown->maxHp, 3, NUM_PAD_NONE, TRUE);
-        CGearCanvas_Print(line, context->font, CGearPage_Format(context, Dexnav_Text_CGearHp), HP_RIGHT_X, LEVEL_Y,
+        CGearCanvas_Print(line, context->font, CGearParty_FormatSlotText(party, SLOT_TEXT_HP), HP_RIGHT_X, LEVEL_Y,
                           CGEAR_TEXT_COLOR, TRUE);
     }
-    CGearCanvas_Flush(name);
-    CGearCanvas_Flush(line);
-    CGearCanvas_Flush(hpBar);
-    CGearCanvas_Flush(prestige);
+    CGearCanvas_PutCells(name);
+    CGearCanvas_PutCells(line);
+    CGearCanvas_PutCells(hpBar);
+    CGearCanvas_PutCells(prestige);
+    if (onScreen) {
+        party->tilesPending |= 1 << slot;
+    } else {
+        CGearParty_SendSlotTiles(party, slot);
+    }
     if ((party->faded >> slot) & 1) {
         CGearParty_FadeSlotCells(party, slot, TRUE);
     }
@@ -844,6 +983,10 @@ CGearParty *CGearParty_Create(CGearPageContext *context) {
     arc = GFL_ArcSysCreateFileHandle(ARCID_APP_MENU_COMMON, context->heapId);
     party->conditionFile = GFL_ArcToolReadHeapNew(arc, AppMenuCommon_GetStatusIconCharFile(), context->heapId);
     party->levelFont = GFL_FontCreate(ARCID_FONT, LEVEL_FONT_FILE, 0, FALSE, context->heapId);
+    GFL_FontPreloadGlyphs(context->font, PRELOADED_GLYPHS, context->heapId);
+    for (i = 0; i < SLOT_TEXT_COUNT; i++) {
+        party->slotFormats[i] = GFL_MsgDataLoadStrbufNew(context->msgData, sSlotTexts[i]);
+    }
     NNS_G2dGetUnpackedCharacterData(party->conditionFile, &party->conditions);
     file = GFL_ArcToolReadHeapNew(arc, AppMenuCommon_GetHpBarCharFile(HP_LABEL_MAPPING), HEAPID_TAIL(context->heapId));
     NNS_G2dGetUnpackedCharacterData(file, &chars);
@@ -929,8 +1072,15 @@ static void CGearParty_FreeLabels(CGearPartyMenu *menu) {
 
 // Frees what the menu holds while it is open: its labels' canvases, its piece and texts
 static void CGearParty_FreeMenu(CGearPartyMenu *menu) {
+    u32 i;
+
     CGearParty_FreeLabels(menu);
     if (menu->piece != NULL) {
+        for (i = 0; i < MENU_MOVE; i++) {
+            if (menu->labelTexts[i] != NULL) {
+                GFL_StrBufFree(menu->labelTexts[i]);
+            }
+        }
         GFL_StrBufFree(menu->label);
         GFL_MsgDataFree(menu->moveNames);
         GFL_MsgDataFree(menu->labels);
@@ -950,6 +1100,9 @@ void CGearParty_Free(CGearParty *party) {
         CGearCanvas_Free(&party->hpBars[i]);
         CGearCanvas_Free(&party->lines[i]);
         CGearCanvas_Free(&party->names[i]);
+    }
+    for (i = 0; i < SLOT_TEXT_COUNT; i++) {
+        GFL_StrBufFree(party->slotFormats[i]);
     }
     GFL_FontFree(party->levelFont);
     GFL_HeapFree(party->conditionFile);
@@ -1124,9 +1277,21 @@ static void CGearParty_ListButtons(CGearParty *party) {
     }
 }
 
-// The BG row of the menu's piece's cell: CGEAR_PAGE_ROW_PARTY_MENU, or the next for its second palette
-static u32 CGearParty_GetMenuRow(const CGearArtPiece *piece, u32 x, u32 y) {
-    return CGEAR_PAGE_ROW_PARTY_MENU + (CGearArt_GetMap(piece)[y * piece->width + x] >> CGEAR_ART_CELL_PALETTE_SHIFT);
+// An action's label (not a move's): RESTORE's, RECALL's and FOLLOW's are the page's texts. Paper White 2: the
+// Pokémon's menu's kept from their first read, the submenus' read each time into the menu's label
+static const StrBuf *CGearParty_GetLabel(CGearParty *party, u32 action) {
+    CGearPartyMenu *menu = &party->menu;
+    MsgData *texts = action == MENU_RESTORE || action == MENU_RECALL || action == MENU_FOLLOW ? party->context->msgData
+                                                                                              : menu->labels;
+
+    if (action > MENU_MOVE) {
+        GFL_MsgDataLoadStrbuf(texts, sMenuLabels[action], menu->label);
+        return menu->label;
+    }
+    if (menu->labelTexts[action] == NULL) {
+        menu->labelTexts[action] = GFL_MsgDataLoadStrbufNew(texts, sMenuLabels[action]);
+    }
+    return menu->labelTexts[action];
 }
 
 // A button, normal or pressed: the piece's cells, its label on a canvas of the cells under its letters
@@ -1138,18 +1303,17 @@ static void CGearParty_DrawButton(CGearParty *party, u32 button, BOOL pressed) {
     CGearCanvas *canvas = &menu->labelCanvases[label];
     u32 srcY = pressed ? MENU_BUTTON_HEIGHT : 0;
     u32 y = menu->y + button * MENU_BUTTON_HEIGHT;
+    const StrBuf *text = menu->label;
     u32 width, textX, first, cells;
 
     CGearArt_Put(menu->piece, CGEAR_BG_BEZEL, menu->firstChar, CGEAR_PAGE_ROW_PARTY_MENU, menu->x, y, 0, srcY,
                  MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT);
     if (entry->action == MENU_MOVE) {
         GFL_MsgDataLoadStrbuf(menu->moveNames, entry->move, menu->label);
-    } else if (entry->action == MENU_RESTORE || entry->action == MENU_RECALL || entry->action == MENU_FOLLOW) {
-        GFL_MsgDataLoadStrbuf(context->msgData, sMenuLabels[entry->action], menu->label);
     } else {
-        GFL_MsgDataLoadStrbuf(menu->labels, sMenuLabels[entry->action], menu->label);
+        text = CGearParty_GetLabel(party, entry->action);
     }
-    width = GFL_FontGetBlockWidth(menu->label, context->font, 0);
+    width = GFL_FontGetBlockWidth(text, context->font, 0);
     if (width > MENU_BUTTON_WIDTH * 8) {
         width = MENU_BUTTON_WIDTH * 8;
     }
@@ -1175,11 +1339,12 @@ static void CGearParty_DrawButton(CGearParty *party, u32 button, BOOL pressed) {
         menu->nextChar += cells * MENU_BUTTON_HEIGHT;
         menu->hasLabel[label] = TRUE;
     }
-    // The label's cells in the button's row: the pressed button's may be the piece's second palette's, the next row
+    // The label's cells in the button's row: the pressed button's are the piece's second palette's, the next row.
+    // Paper White 2: the piece's cells copied in as the canvas's art, not drawn over it (a copy pixel by pixel, a
+    // fifth of a button's time; 2026-12-08)
+    CGearCanvas_SetArt(canvas, menu->piece, first, srcY, CGEAR_PAGE_ROW_PARTY_MENU);
     CGearCanvas_Clear(canvas);
-    CGearCanvas_DrawPiece(canvas, menu->piece, first, srcY, cells, MENU_BUTTON_HEIGHT, 0, 0,
-                          CGearParty_GetMenuRow(menu->piece, first + cells / 2, srcY), context->heapId);
-    CGearCanvas_Print(canvas, context->font, menu->label, textX - first * 8, MENU_TEXT_Y, MENU_LABEL_COLOR, FALSE);
+    CGearCanvas_Print(canvas, context->font, text, textX - first * 8, MENU_TEXT_Y, MENU_LABEL_COLOR, FALSE);
     CGearCanvas_Flush(canvas);
 }
 
@@ -1195,8 +1360,8 @@ static void CGearParty_ClearMenu(CGearParty *party) {
     }
     GFL_BGSysFillScrArea(CGEAR_BG_BEZEL, 0, menu->x, menu->y, MENU_BUTTON_WIDTH, menu->height, 0);
     for (i = 0; i < party->count; i++) {
-        CGearCanvas_Flush(&party->hpBars[i]);
-        CGearCanvas_Flush(&party->prestige[i]);
+        CGearCanvas_PutCells(&party->hpBars[i]);
+        CGearCanvas_PutCells(&party->prestige[i]);
         if ((party->faded >> i) & 1) {
             CGearParty_FadeSlotCells(party, i, TRUE);
         }
@@ -1259,32 +1424,46 @@ static void CGearParty_MoveHover(CGearParty *party) {
     }
 }
 
+// Paper White 2: the menu's piece, its tiles (in the characters after the page's, which nothing else uses) and colours,
+// and its texts, kept for the page's life: loaded in the first update after the page's colours are in (the labels'
+// take the art's text colours) or by a menu opened before
+static void CGearParty_LoadMenu(CGearParty *party) {
+    CGearPageContext *context = party->context;
+    CGearPartyMenu *menu = &party->menu;
+    u32 i;
+
+    menu->piece = CGearArt_Read(context->arc, CGEAR_ART_PARTY_MENU, context->heapId);
+    menu->firstChar = context->nextChar;
+    CGearArt_LoadTiles(menu->piece, CGEAR_BG_BEZEL, menu->firstChar);
+    CGearArt_GetColours(menu->piece, menu->colours, context->theme);
+    for (i = 0; i < menu->piece->paletteCount; i++) {
+        const u16 *art = (const u16 *)HW_DB_BG_PLTT + CGEAR_ROW_ART * 16;
+
+        menu->colours[i * 16 + MENU_LABEL_LETTER] = art[CGEAR_TEXT_LETTER];
+        menu->colours[i * 16 + MENU_LABEL_SHADOW] = art[CGEAR_TEXT_SHADOW];
+    }
+    DC_FlushRange(menu->colours, sizeof(menu->colours));
+    menu->labels = GFL_MsgSysLoadData(FALSE, ARCID_SYSTEM_MESSAGE, TEXT_BANK_BTL_MAIN_11, context->heapId);
+    menu->moveNames = GFL_MsgSysLoadData(FALSE, ARCID_SYSTEM_MESSAGE, TEXT_BANK_MOVE_NAMES, context->heapId);
+    menu->label = GFL_StrBufCreate(32, context->heapId);
+}
+
 // Shows the buttons of party->state for the selected Pokémon in one column over the other column's slots, centred
 // down on the slots, and fades the other slots
 static void CGearParty_ShowMenu(CGearParty *party) {
-    CGearPageContext *context = party->context;
     CGearPartyMenu *menu = &party->menu;
     u32 i;
 
     CGearParty_ClearMenu(party);
     if (menu->piece == NULL) {
-        menu->piece = CGearArt_Read(context->arc, CGEAR_ART_PARTY_MENU, context->heapId);
-        menu->firstChar = context->nextChar;
-        CGearArt_LoadTiles(menu->piece, CGEAR_BG_BEZEL, menu->firstChar);
-        CGearArt_GetColours(menu->piece, menu->colours, context->theme);
-        for (i = 0; i < menu->piece->paletteCount; i++) {
-            const u16 *art = (const u16 *)HW_DB_BG_PLTT + CGEAR_ROW_ART * 16;
-
-            menu->colours[i * 16 + MENU_LABEL_LETTER] = art[CGEAR_TEXT_LETTER];
-            menu->colours[i * 16 + MENU_LABEL_SHADOW] = art[CGEAR_TEXT_SHADOW];
-        }
-        DC_FlushRange(menu->colours, sizeof(menu->colours));
+        CGearParty_LoadMenu(party);
+    }
+    // A menu opening: its colours over the row a drag's target pulsed in, its labels from their first character
+    if (!menu->open) {
         GFL_BGSysUploadStdPalette(CGEAR_BG_BEZEL, menu->colours, menu->piece->paletteCount * CGEAR_PALETTE_SIZE,
                                   CGEAR_PAGE_ROW_PARTY_MENU * CGEAR_PALETTE_SIZE);
-        menu->labels = GFL_MsgSysLoadData(FALSE, ARCID_SYSTEM_MESSAGE, TEXT_BANK_BTL_MAIN_11, context->heapId);
-        menu->moveNames = GFL_MsgSysLoadData(FALSE, ARCID_SYSTEM_MESSAGE, TEXT_BANK_MOVE_NAMES, context->heapId);
-        menu->label = GFL_StrBufCreate(32, context->heapId);
         menu->nextChar = menu->firstChar + menu->piece->tileCount - 1;
+        menu->open = TRUE;
     }
     CGearParty_ListButtons(party);
     menu->x = sSlotX[party->selected] < sSlotX[1] ? MENU_COLUMN_X_RIGHT : MENU_COLUMN_X_LEFT;
@@ -1330,7 +1509,7 @@ static void CGearParty_CloseMenu(CGearParty *party) {
     party->state = PARTY_STATE_SLOTS;
     party->pressed = MENU_BUTTON_MAX;
     CGearParty_ClearMenu(party);
-    CGearParty_FreeMenu(menu);
+    menu->open = FALSE;
     CGearParty_SetFaded(party, 0);
     // Focused, back to hovering the Pokémon
     if (party->focused) {
@@ -1498,6 +1677,9 @@ static BOOL CGearParty_DoButton(CGearParty *party, CGearPartyButton *entry, CGea
 // next update; with a new lead the follower switches to it
 static void CGearParty_Swap(CGearParty *party, u32 slot, u32 other) {
     PokeParty_SwapPkms(party->party, slot, other, party->context->heapId);
+    // Paper White 2: each level kept goes with its Pokémon, so the check that shows the swap works out neither again
+    // (2026-12-08)
+    CGearParty_SwapHalfwords(&party->levels[slot], &party->levels[other], sizeof(CGearPartyLevel) / sizeof(u16));
     GFL_SndSEPlay(SEQ_SE_SYS_03);
     party->refreshWait = REFRESH_FRAMES;
     // A new lead: the follower is recalled and the new lead's sent out, as by the follower button
@@ -1742,11 +1924,19 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
         party->nextIcon++;
     }
     if (party->nextDraw < party->count) {
-        CGearParty_DrawSlot(party, party->nextDraw, PokeParty_GetPkm(party->party, party->nextDraw));
+        CGearParty_DrawSlot(party, party->nextDraw, PokeParty_GetPkm(party->party, party->nextDraw), FALSE);
         party->nextDraw++;
         CGearScreens_Queue(CGEAR_BG_ART);
         CGearScreens_Queue(CGEAR_BG_BEZEL);
         return FALSE;
+    }
+    // Paper White 2: the menu's piece and texts once the page's colours are in, then the Pokémon's menu's labels one
+    // an update while no menu is open (each a read of its text; 2026-12-08)
+    if (party->menu.piece == NULL && party->fadedRowsMade) {
+        CGearParty_LoadMenu(party);
+    } else if (party->menu.piece != NULL && !party->menu.open && party->menu.nextLabelText < MENU_MOVE) {
+        CGearParty_GetLabel(party, party->menu.nextLabelText);
+        party->menu.nextLabelText++;
     }
     if (++party->frameWait >= ICON_FRAME_TIME) {
         party->frameWait = 0;
@@ -1769,7 +1959,7 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
                     ClActor_SetVisible(party->itemMarks[i], FALSE);
                     party->reloads |= 1 << i;
                 }
-                CGearParty_DrawSlot(party, i, pkm);
+                CGearParty_DrawSlot(party, i, pkm, TRUE);
                 changed = TRUE;
             }
         }

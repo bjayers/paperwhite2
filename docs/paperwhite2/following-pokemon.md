@@ -1384,7 +1384,7 @@ the FOLLOW and lead frames before and after, the bubble before and after).
 78-115 lines each tile step, `FollowingDialogue_Load` 82 on a new species' first step, `ActorPalettes_Bind` 61 on a
 new body's first frame); the city's own load (a third of the field frames take 3 VBlanks with or without a follower,
 and following off gives 87 of 121 frames on budget against 53 of 114 on); the Party page's menu opening and a drag's
-reorder (1,000+ lines each, overlay 85).
+reorder (1,000+ lines each, overlay 85; since done, the next section).
 
 **Real hardware.** The emulator's card reads cost about 10-14 lines for a small read and 65 for the 4.5 KB sheet;
 DeSmuME's ARM9 timing has no cache model. A real cartridge pays a command latency on every read, so the 8 small
@@ -1394,6 +1394,82 @@ follower), count for more there. The spins were real on both: they waited for a 
 **Memory.** Overlay 36 +0x320 (the VBlank task, the cache, `PrepareNext`; 0x48 of it `sDerived`), overlay 85 +0x80:
 the DS arena 0x2980 -> 0x25e0. No heap or VRAM change: the white sheet, the ball and a bubble take the same VRAM, bound
 a few lines later; the white sheet is read up to 4 updates earlier on a switch, while the old one is already freed.
+
+## Performance: the C-Gear Party page's menu and reorder (2026-12-08)
+
+What the last round left: opening a Pokémon's menu on the Party page took a 1,068-line field frame, and a drag's
+reorder 1,064. Measured the same way (py-desmume after a fresh boot, a copy of the save, walking up the Castelia street
+with the Party page open; each case's action at frame 40; scanlines of each suspect, entry to return, every
+`FS_ReadFile` with its caller; scratchpad `pperf/`: `pp.py` a case, `all.sh` every case, `table.py`, `steps.py`,
+`states.py` the look check, `heap.py`).
+
+**The causes, proven** (the page's update in the field frame that opened the menu: 966 lines, 6 buttons):
+
+| Cause | Where | Cost |
+| --- | --- | --- |
+| The page's small font is read a glyph at a time: each label letter a 28-byte ROM read (41 a menu), each slot's nickname and HP too | `GFL_FontGetGlyphStreamed` under `CGearCanvas_Print` | about 330 lines of a menu; 14 reads a redrawn slot |
+| Each menu opening read `party_menu.png`'s piece (and sent its tiles and colours) and opened two text banks (`BTL_MAIN_11`, the move names) | `CGearParty_ShowMenu` | 140-160 lines |
+| Each button read its label from the text bank (2 reads) | `CGearParty_DrawButton` | 21 lines a button |
+| Each button copied the piece's cells under its label into a bitmap and drew it over the canvas pixel by pixel (`GFL_BitmapCopyArea`) | `CGearCanvas_DrawPiece` | 15-25 lines a button |
+| A swap left each slot's kept level with the slot, not the Pokémon, so the check that showed it worked both levels out again from the growth tables | `CGearParty_Swap`, `CGearParty_ReadSlot` | 216 lines |
+| Each slot drawn read its three texts' formats (nickname, level, HP) from the DexNav bank | `CGearPage_Format` in `CGearParty_DrawSlot` | 63 lines a slot |
+| Both swapped slots' icons were read again from the ROM (the icon, its centring, its colours: a personal record each) | `CGearParty_LoadIcon`, the update after the check | 520-570 lines |
+
+**The fixes**, each with nothing changed in what shows:
+
+- **Glyphs:** `GFL_FontPreloadGlyphs` (`gf_font.c`, `#ifdef PAPERWHITE2`) loads a streamed font's first glyphs in one
+  read, and `GFL_FontGetGlyphStreamed` draws those from RAM. Party loads the page font's ' ' to 'Z' (glyphs 0-58,
+  1,652 bytes: every label letter but POKéDEX's é, the digits, '/'); lower case (to 90) would cost 896 bytes more of the
+  page's heap.
+- **The menu's piece and texts** are loaded once the page shows (`CGearParty_LoadMenu`, the first update after its
+  colours are in) and kept; each opening only sends the colours (a drag's target pulses in the menu's row) and starts
+  the labels' characters from the first, as before. The Pokémon's menu's labels (SUMMARY to MAIL) are read one an
+  update while the page waits and kept (`CGearParty_GetLabel`); the submenus' and the moves' are read as before.
+- **The button's cells** go in as the label canvas's art (`CGearCanvas_SetArt` and `Clear`, the canvas's own copy)
+  instead of `DrawPiece`: `party_menu.png`'s rows are all in one palette each, so the cells' rows are the same.
+- **A swap** swaps the two slots' kept levels with the Pokémon (`CGearParty_Swap`), and the update after the check
+  swaps the two icons in VRAM with their colours (`CGearParty_SwapIcons`) when each slot's characters hold the other's
+  Pokémon by personality, species, form and Egg (`CGearPartyIconKey`, set by `LoadIcon`), else reads them as before.
+- **The slots' formats** are read once with the page (`slotFormats`, `CGearParty_FormatSlotText`).
+- **Torn swaps, found by the look check:** a redrawn slot's tiles were sent at once while its cells went with the
+  screens in the next VBlank, so the frames between showed the new tiles in the old rows: on every swap of a Pokémon with
+  a badge and one without, a level in the badge's gold for two frames (the before run, frames 38-39), and torn digits
+  where a VBlank fell mid-update. A slot redrawn on the screen now sends its tiles from `CGearParty_VBlank`, the VBlank
+  task that runs just before the screens go (`CGearCanvas_SendTiles` and `PutCells`, Flush's halves); the slots drawn
+  behind the loading screen send theirs at once. `ClearMenu` and a drag's end only put the cells back (the tiles never
+  changed).
+- Party's copies of the host and bars leave out `CGearCanvas_DrawPiece` and `CGearPage_Format`, now unused there, and
+  the host its `format` buffer (264 bytes of the heap).
+
+**Before and after** (one run each; the action's field frame: `FieldRoutine_Run`'s lines and the VBlanks to the next
+field frame; the page's own update in it):
+
+| Action | Its field frame | The page's update |
+| --- | --- | --- |
+| Menu opening, a tap (6 buttons) | 1,076 lines, 7 VBlanks -> 398, 4 | 966 -> 296 |
+| Menu opening with RESTORE (7 buttons) | 1,174, 7 -> 396, 4 | 1,064 -> 294 |
+| Menu opening, focused A (the first button highlighted) | 1,312, 7 -> 446, 3 | 1,227 -> 362 |
+| FIELD MOVES submenu | 754, 5 -> 458, 3 | 468 -> 332 |
+| ITEM submenu | 596, 4 -> 285, 3 | 347 -> 159 |
+| Another Pokémon tapped with the menu open | 1,122, 7 -> 421, 4 | 858 -> 318 |
+| Drag reorder: the check that shows it / the icons | 792, 5 / 698, 4 -> 380, 3 / 118, 2 | 683 / 569 -> 279 / under 8 |
+| Drag to a new lead: the same | 718, 4 / 511, 4 -> 342, 3 / 109, 2 | 609 / 390 -> 241 / under 8 |
+| SWITCH's swap: the same | 811, 5 / 672, 4 -> 385, 3 / 234, 4 (the field's own) | 683 / 569 -> 279 / 8 |
+| Opening the Party page: the loading updates / the waits after | 481-949, 3-5 / 103, 2 -> 404-821, 3-5 / 129-157, 2 | 384-527 / - -> 306-433 / 27-138 |
+
+The walking city keeps its own heavy frames (a 457-line field frame near frame 105, 228-line 4-VBlank frames every
+30-60 frames) in every case, with or without the page. **The look check** (`states.py`): each frame's touch screen as
+its VRAM shows it (each shown BG cell's tile and row colours, the OBJ VRAM and colours; not the OAM, whose bounce and
+icon frames follow the timing, nor the clock's tiles or the selected and drag rows, which animate), consecutive repeats
+merged: in every case the after run's looks are the before run's in the same order, with only the before run's torn
+and badge-coloured frames left out, and the same last look; the menu shows in the same frame in both. Sheets:
+c-gear-templates/screenshots/follower/`party_perf_*.png` (before over after, each frame with its look).
+
+**Memory.** ARM9 main +0x80 (`GFL_FontPreloadGlyphs`), overlay 85 +0x280: the DS arena 0x25e0 -> 0x22e0 (8,928 bytes).
+The page's heap (`heap.py`: X, R to Party, A, down twice, RESTORE, B): at rest 19,188 -> 15,884 free (the glyphs
+1,652, the kept menu's piece, texts and labels, the formats), with a menu open 13,416 -> 11,696, the least (RESTORE
+running) 11,988 -> 9,656; through FIELD MOVES and ITEM 12,744 -> 11,024. No VRAM change: the menu's tiles sit where
+the first menu put them, in characters nothing else uses.
 
 ## What remains
 

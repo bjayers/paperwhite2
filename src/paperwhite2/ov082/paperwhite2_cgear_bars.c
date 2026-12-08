@@ -414,6 +414,8 @@ void CGearCanvas_DrawImage(CGearCanvas *canvas, const void *tiles, u32 widthTile
     }
 }
 
+// Not in Party's copy, which has no use for it (overlay 85 sets the C-Gear slot's top, and so the DS arena's start)
+#ifndef CGEAR_PAGES_PARTY
 void CGearCanvas_DrawPiece(CGearCanvas *canvas, const CGearArtPiece *piece, u32 srcX, u32 srcY, u32 width, u32 height,
                            int x, int y, u32 row, HeapID heapId) {
     u8 *tiles = GFL_HeapAllocate(HEAPID_TAIL(heapId), width * height * CGEAR_TILE_SIZE, FALSE,
@@ -428,13 +430,13 @@ void CGearCanvas_DrawPiece(CGearCanvas *canvas, const CGearArtPiece *piece, u32 
     CGearCanvas_DrawImage(canvas, tiles, width, height, x, y, row, heapId);
     GFL_HeapFree(tiles);
 }
+#endif
 
 void CGearCanvas_Fill(CGearCanvas *canvas, int x, int y, u32 width, u32 height, u8 colour) {
     GFL_BitmapFillArea(canvas->bitmap, x, y, width, height, colour);
 }
 
-// Writes a canvas's cells into its BG's screen buffer
-static void CGearCanvas_PutCells(CGearCanvas *canvas) {
+void CGearCanvas_PutCells(CGearCanvas *canvas) {
     u32 i, j;
 
     for (j = 0; j < canvas->height; j++) {
@@ -447,9 +449,13 @@ static void CGearCanvas_PutCells(CGearCanvas *canvas) {
     }
 }
 
-void CGearCanvas_Flush(CGearCanvas *canvas) {
+void CGearCanvas_SendTiles(CGearCanvas *canvas) {
     GFL_BGSysLoadChar(canvas->bg, GFL_BitmapGetPixelData(canvas->bitmap),
                       canvas->width * canvas->height * CGEAR_TILE_SIZE, canvas->firstChar);
+}
+
+void CGearCanvas_Flush(CGearCanvas *canvas) {
+    CGearCanvas_SendTiles(canvas);
     CGearCanvas_PutCells(canvas);
 }
 

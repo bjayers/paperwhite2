@@ -24,6 +24,9 @@ void GFL_FontFree(Font *font);
 // and its free, which leaves the maps (gf_font.c)
 Font *GFL_FontCreateWithMaps(u32 arcId, u32 fileId, const Font *mapsOf, HeapID heapId);
 void GFL_FontFreeWithMaps(Font *font);
+// Paper White 2: loads glyphs 0 to count - 1 of a font read a glyph at a time, so that drawing them reads nothing
+// (gf_font.c)
+void GFL_FontPreloadGlyphs(Font *font, u32 count, HeapID heapId);
 #endif
 
 // Draws a character's glyph into dest, a 2x2-tile bitmap's pixels

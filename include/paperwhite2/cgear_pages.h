@@ -142,6 +142,7 @@ typedef struct {
     Font *font;
     MsgData *msgData;
     WordSet *wordSet;
+    // CGearPage_Format's message and its text with the words set; Party (which formats its own) has no format
     StrBuf *format;
     StrBuf *text;
     // The next free character of the BGs

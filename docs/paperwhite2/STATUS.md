@@ -2,6 +2,35 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-08: the C-Gear Party page's menu opening and a drag's reorder (ROM session helper)
+
+- **Proven in py-desmume** (a fresh boot, a save copy; walking up the Castelia street with the Party page open; each
+  case's field frames, the scanlines of each suspect and every ROM read with its caller; scratchpad `pperf/`): the
+  menu's opening (966 lines of the page's update, a 1,076-line, 7-VBlank field frame) was a third ROM reads of single
+  glyphs (the page's small font streams each letter, 41 a menu), the menu's piece and two text banks read at every
+  opening (140-160), each button's label read from its bank (21 a button) and drawn over its cells pixel by pixel (15-25);
+  a drag's reorder was the check that shows it working both levels out again (the kept level stayed with the slot, 216
+  lines) and reading the three formats of each slot's texts (63 a slot), then the next update reading both icons
+  again from the ROM (569). The look check also found a frame or two of torn text and a level in a badge's gold on
+  every swap of a Pokémon with a badge and one without (the slots' tiles went at once, their cells a VBlank later).
+- **Fixed** with the same looks: `GFL_FontPreloadGlyphs` (`gf_font.c`, `#ifdef PAPERWHITE2`) loads the page font's
+  ' ' to 'Z'; the menu's piece and texts are loaded once the page shows and the Pokémon's menu's labels one an update
+  while it waits, then kept; the button's cells go in as the label canvas's art; a swap moves the kept levels and swaps
+  the icons in VRAM (keyed by personality, species, form and Egg); the slots' formats are read with the page; a slot
+  redrawn on the screen sends its tiles in the VBlank that sends its cells. Its field frame: the menu's opening 1,076 ->
+  398 lines (7 -> 4 VBlanks), focused 1,312 -> 446 (7 -> 3), another Pokémon tapped 1,122 -> 421, FIELD MOVES 754 ->
+  458, a reorder 792 + 698 -> 380 + 118 (5 + 4 -> 3 + 2 VBlanks), SWITCH's 811 + 672 -> 385 + 234. Every case's looks
+  (the screen's VRAM frame by frame, the animation aside) are the before run's in order, less the torn frames; the menu
+  shows in the same frame. following-pokemon.md, "Performance: the C-Gear Party page's menu and reorder", has the table.
+- **Room:** ARM9 main +0x80, overlay 85 +0x280: the arena 0x25e0 -> 0x22e0 (8,928 bytes). The page's heap at its least
+  (RESTORE with the menu open) 11,988 -> 9,656 free, at rest 19,188 -> 15,884; no VRAM change. Plain `modules.ok`
+  matches; `verify_dsi_rom.py` intact.
+- Proof: c-gear-templates/screenshots/follower/`party_perf_*.png` (the menu tapped and focused, a drag to a new lead,
+  SWITCH: before over after, each frame with its look). **To test on the 3DS:** open a Pokémon's menu while walking,
+  drag a Pokémon onto another and SWITCH two: the same, without the hitch (and no gold level or torn digits on a swap).
+- **Left:** a redrawn slot's nickname (lower case) and level still stream their glyphs (about 40 lines a slot; their
+  preload would cost 1.4 KB of the page's heap); FIELD MOVES' learnable HMs read a personal record (40 lines).
+
 ## 2026-12-07: the follower's lag on a switch, a recall and a send-out (ROM session helper)
 
 - **Proven in py-desmume** (a fresh boot, a save copy; walking up a Castelia street with the Party page open; every
