@@ -581,8 +581,9 @@ counts and the arrows stay solid.
 - **The looks** (2026-12-07), the two hexagons again at the same x, each **the same shape recoloured** (as
   `party_slot.png`'s looks: every pixel drawn where the first row's is, and each index of the first row one index
   here; only the palette changes in the game, so the looks cost no tiles):
-  - **hover** (y 32-63): the X focus's highlighted item; its hexagon fades from the normal look to this one and back,
-    64 frames a cycle (as Party's selected slot pulses);
+  - **hover** (y 32-63): the X focus's highlighted item; its hexagon shows this look from the first frame, then fades
+    to the normal look and back, 64 frames a cycle, near this look most of it (as Home's highlighted side buttons; it
+    began at the normal look until 2026-12-07);
   - **tap** (y 64-95): an item pressed by a touch, from the first frame until it is released (then it is used), and
     an item chosen with A, for 6 updates before it is used.
   - x 104-119 of these rows is unused: leave it transparent (the arrows have no looks). The theme's 13-15 follow the

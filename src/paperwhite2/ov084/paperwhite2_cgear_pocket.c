@@ -121,13 +121,13 @@ static const u8 sPocketButtonEdges[POCKET_BUTTON_COUNT + 1] = { 24, 67, 96, 127,
 // The lit item's hexagon (one at most: the one pressed, else the highlighted one) takes the row after that
 // (CGearPocket_VBlank), in pocket_marks.png's looks (CGearPocketMarkLooks): pressed by a touch, the tap look from the
 // first frame until it is released, when the item is used; A on the highlighted item, the tap look for
-// ITEM_PRESS_UPDATES before it is used; highlighted, fading from the normal look to the hover look and back as the
-// Party slot's pulse does, a sine of HEX_PULSE_ANGLE_STEP an angle a VBlank (64 VBlanks a cycle) from the normal look
-// (HEX_PULSE_START_ANGLE, where the sine is lowest)
+// ITEM_PRESS_UPDATES before it is used; highlighted, in the hover look from its first VBlank, fading towards the
+// normal look and back as Home's highlighted side buttons do (CGearSw_ShowFocusFade): HEX_FADE_FRAMES VBlanks a cycle,
+// by the square of a triangle, so that it is near the hover look most of the cycle (Paper White 2, 2026-12-07, the
+// user's: it began at the normal look, a sine as the Party slot's pulse)
 #define FOCUS_BAR SLOT_MAX
 #define FOCUS_NONE 0xff
-#define HEX_PULSE_START_ANGLE 0xc000
-#define HEX_PULSE_ANGLE_STEP 0x400
+#define HEX_FADE_FRAMES 64
 #define POCKET_FLASH_UPDATES 6
 #define ITEM_PRESS_UPDATES POCKET_FLASH_UPDATES
 #define POCKET_ICON 5
@@ -593,13 +593,15 @@ void CGearPocket_VBlank(CGearPocket *pocket) {
             lit[i] = marks[looks->index[CGEAR_POCKET_LOOK_TAP][i]];
         }
     } else {
-        s32 pulse =
-            (FX_SinIdx((u16)(HEX_PULSE_START_ANGLE + (OS_GetVBlankCount() - pocket->litStart) * HEX_PULSE_ANGLE_STEP)) +
-             FX32_ONE) /
-            2;
+        s32 half = HEX_FADE_FRAMES / 2;
+        s32 part = (OS_GetVBlankCount() - pocket->litStart) % HEX_FADE_FRAMES;
 
+        if (part > half) {
+            part = HEX_FADE_FRAMES - part;
+        }
         for (i = 0; i < 16; i++) {
-            lit[i] = CGearPocket_Mix(marks[i], marks[looks->index[CGEAR_POCKET_LOOK_HOVER][i]], pulse, FX32_ONE);
+            lit[i] =
+                CGearPocket_Mix(marks[looks->index[CGEAR_POCKET_LOOK_HOVER][i]], marks[i], part * part, half * half);
         }
     }
     // The neighbours' halves of the meeting cells as they are

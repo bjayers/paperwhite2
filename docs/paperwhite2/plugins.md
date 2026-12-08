@@ -2341,6 +2341,12 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       pixel (55, 1) of the wide hexagon 2 like its other corners). `cgear_import.py` takes 128 wide too (cut to the
       left 120, x 120-127 clear). No pixel needs an index of its own now (`alias` all 0; the mechanism stays for a
       sheet that needs it); 2, 13 and 15 have the spare indices 7-9. Tiles 11 of 88 (13).
+    - **Pocket's focused hover starts at the hover look:** a highlighted item's hexagon shows the hover look in its
+      first VBlank and fades to the normal look and back as Home's side buttons do (`HEX_FADE_FRAMES` 64, the square of
+      a triangle, so near the hover look most of the cycle; a sine from the normal look before). py-desmume after a
+      fresh boot (25 items in the Free Space, the lit row's colours against the build's looks every frame): X, the
+      hover look exact in the first lit frame, the normal look exactly at frame 32, back at 64; after each of Right,
+      Down and Left the next item exact in its first frame (`final_pocket_hover_frames.png`).
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the
