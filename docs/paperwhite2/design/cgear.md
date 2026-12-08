@@ -1152,8 +1152,15 @@ bar frames changed).
 - **The follower's controls moved to Party:** Home's follower button cycled through the party; the Party page's
   FOLLOW names the Pokémon directly and RECALL turns following off as SELECT does, so the button's place is Home's
   Xtransceiver shortcut (the user's icon), dimmed like a marker whose app can't open. FOLLOW is the old cycle's pick in
-  every rule (it outlives lead changes, not the field's closing), reusing the cycle's switch path and its coalescing.
-  Open: whether a FOLLOW pick should outlive menus and battles (it would need the pick in the summon token).
+  every rule (it outlives lead changes), reusing the cycle's switch path and its coalescing.
+- **The pick until an area change (the user's decision):** a FOLLOW pick outlives menus, battles and the save and ends
+  at an area change, read as any warp: the same line the summon token draws between a return (the same zone and tile)
+  and a map change, so a field that comes back where it closed is the same place, and a door, a gate or Fly is
+  another. Walking across a zone line on one map isn't a reload, so it keeps the pick (no seamless line was reachable
+  by the debug warp in py-desmume; the runtime has no hook there). The pick rides in a resident token of its own, not
+  the save: a reset starts with the lead.
+- **SWITCH's look:** choosing the second Pokémon reads as a drag: the first held in white, the target pulsing. Each has
+  its own palette row, since a shared row let the cursor's flash show on the first (the white-flash bug).
 
 ## To decide
 

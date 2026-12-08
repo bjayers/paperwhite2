@@ -217,10 +217,8 @@ static const u8 sSlotY[SLOT_COUNT] = {
 #define MENU_MIDDLE_ROW 12
 // The label's box in a button, the small font CGEAR_FONT_DROP lower (its letters TEXT_HEIGHT rows from there)
 #define MENU_TEXT_Y ((MENU_BUTTON_HEIGHT * 8 - TEXT_HEIGHT) / 2 + CGEAR_FONT_DROP)
-// How long a pressed button shows before its action, and the selected slot's flashing while the Pokémon to switch
-// with or to share HP with is chosen
+// How long a pressed button shows before its action
 #define MENU_PRESS_FRAMES 8
-#define CHOOSE_FLASH_FRAMES 8
 
 // While a Pokémon's menu is open the other slots are faded: their icons' colours (written over their OBJ rows in the
 // VBlank, CGearParty_VBlank, and back), their item marks' (the next OBJ row, a faded copy), and their text, HP bars,
@@ -250,7 +248,9 @@ static const u8 sSlotY[SLOT_COUNT] = {
 // down added) before it is released is a drag, else a tap. From the press its slot shows the bright flash look, steady
 // (a tap's selection goes on from there to the pulse); while it is dragged its text, HP bar and badge are hidden (the
 // Pokémon picked up out of its slot) and the slot under the stylus pulses in the menu's first row, which no button uses
-// while no menu is open. 6 pixels since 2026-12-07 (4 before; the user's, for fingers on a real 3DS)
+// while no menu is open. 6 pixels since 2026-12-07 (4 before; the user's, for fingers on a real 3DS). Choosing the
+// second Pokémon of SWITCH or of sharing HP looks the same (Paper White 2, 2026-12-07): the first steady in the flash
+// look, the X focus's cursor pulsing in the drag's target row
 #define DRAG_DISTANCE 6
 #define DRAG_TARGET_ROW CGEAR_PAGE_ROW_PARTY_MENU
 
@@ -426,17 +426,15 @@ struct CGearParty {
     // characters or palette row of an icon on the screen
     u8 reloads;
     // PARTY_STATE_*, the selected Pokémon's slot, the button pressed (MENU_BUTTON_MAX for none) and the frames until
-    // its action, the frames until the selected slot's frame flashes again, and the VBlank its icon's bounce began
+    // its action, and the VBlank its icon's bounce began
     u8 state;
     u8 selected;
     u8 pressed;
     u8 pressWait;
-    u8 flashWait;
-    u8 flashOn;
     u32 bounceStart;
     // The X focus (paperwhite2/cgear_focus.h): whether the page was focused in its last update; the slot hovered
     // (SLOT_COUNT for none), in the selected look without the menu: the focus's cursor on the slots, and the second
-    // Pokémon of a switch or of sharing HP; the menu's highlighted button (MENU_BUTTON_MAX for none), in the pressed
+    // Pokémon of a switch or of sharing HP (in the drag's target look); the menu's highlighted button (MENU_BUTTON_MAX for none), in the pressed
     // look; and the action whose submenu is open, whose button is highlighted when the submenu goes back
     u8 focused;
     u8 hovered;
@@ -534,6 +532,15 @@ void CGearParty_VBlank(CGearParty *party) {
         // pulsing
         CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT, FLASH_PEAK, CGEAR_PAGE_ROW_PANELS + 1);
         if (party->dragging) {
+            CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT,
+                                        OS_GetVBlankCount() - party->bounceStart + FLASH_PEAK * 2, DRAG_TARGET_ROW);
+        }
+    } else if (party->state == PARTY_STATE_SWITCH || party->state == PARTY_STATE_SHARE) {
+        // Paper White 2: the second Pokémon chosen as a drag's: the first steady in the flash look, the cursor pulsing
+        // in the drag's target row. Both shared the selected row before, so each move of the cursor restarted the
+        // row's flash on the first too, whenever its blink had it lit (2026-12-07)
+        CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT, FLASH_PEAK, CGEAR_PAGE_ROW_PANELS + 1);
+        if (party->hovered < SLOT_COUNT) {
             CGearParty_ShowSelectedLook(party, (u16 *)HW_DB_BG_PLTT,
                                         OS_GetVBlankCount() - party->bounceStart + FLASH_PEAK * 2, DRAG_TARGET_ROW);
         }
@@ -1176,7 +1183,8 @@ static void CGearParty_SetHighlight(CGearParty *party, u32 button) {
 }
 
 // The slot hovered (SLOT_COUNT for none): its frame in the selected look from a flash and its icon bouncing, without
-// the menu; the one it leaves as it is
+// the menu; the one it leaves as it is. While a second Pokémon is chosen, its frame pulses in the drag's target row
+// instead (CGearParty_VBlank)
 static void CGearParty_Hover(CGearParty *party, u32 slot) {
     if (party->hovered < SLOT_COUNT) {
         CGearParty_SetSlotSelected(party->hovered, FALSE);
@@ -1184,7 +1192,11 @@ static void CGearParty_Hover(CGearParty *party, u32 slot) {
     }
     party->hovered = slot;
     if (slot < SLOT_COUNT) {
-        CGearParty_SetSlotSelected(slot, TRUE);
+        if (party->state == PARTY_STATE_SWITCH || party->state == PARTY_STATE_SHARE) {
+            CGearParty_SetFrameRow(slot, DRAG_TARGET_ROW);
+        } else {
+            CGearParty_SetSlotSelected(slot, TRUE);
+        }
         party->bounceStart = OS_GetVBlankCount();
     }
 }
@@ -1268,8 +1280,6 @@ static void CGearParty_Select(CGearParty *party, u32 slot) {
     party->state = PARTY_STATE_MENU;
     party->pressed = MENU_BUTTON_MAX;
     party->bounceStart = OS_GetVBlankCount();
-    party->flashWait = CHOOSE_FLASH_FRAMES;
-    party->flashOn = TRUE;
     CGearParty_ShowMenu(party);
     CGearParty_SetSlotSelected(slot, TRUE);
 }
@@ -1500,11 +1510,6 @@ static BOOL CGearParty_UpdateMenu(CGearParty *party, CGearPageRequest *request) 
         return CGearParty_DoButton(party, &menu->buttons[touched], request);
     }
     if (party->state == PARTY_STATE_SWITCH || party->state == PARTY_STATE_SHARE) {
-        if (--party->flashWait == 0) {
-            party->flashWait = CHOOSE_FLASH_FRAMES;
-            party->flashOn ^= 1;
-            CGearParty_SetSlotSelected(party->selected, party->flashOn);
-        }
         touched = CGearParty_GetTouchedSlot(party);
         // Focused, the D-pad moves the cursor and A chooses its Pokémon
         if (party->focused) {

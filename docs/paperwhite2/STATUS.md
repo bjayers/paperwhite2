@@ -2,6 +2,25 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-07: FOLLOW's pick until an area change; Party's SWITCH look and its white flash (ROM session helper)
+
+- **FOLLOW's pick** (the user's decision) now survives menus (the C-Gear's SUMMARY and POKéDEX, the bag...), battles
+  and the save, and resets only on an **area change**, read as any warp (a door, gate, Fly, Dig, Teleport, the Escape
+  Rope, a whiteout): the field's unload leaves the pick in a resident token (`FOLLOWING_TOKEN_PICK`, ARM9 main, RAM
+  only, so a reset starts with the lead) with its zone and tile, and the next field keeps it only back on them (the
+  summon token's own test). Walking across zones on one map keeps it (no reload). RECALL (and SELECT off) also drops
+  the pick now. py-desmume: Swinub's SUMMARY and back, a wild battle and RUN, 1,290 frames of walking: Swinub;
+  Join Avenue's door: the lead; RECALL then SELECT: the lead.
+- **SWITCH on Party:** the first Pokémon shows the drag's white look steadily (it blinked); the X focus's cursor pulses
+  in the drag's target row. **The white-flash bug, proven:** both the blinking first Pokémon and the cursor used the
+  selected palette row, and each cursor move restarted that row's selection flash, so the first flashed white whenever
+  its blink had it lit during a move (50 frames in one run, peak 4 times); now each has its own row and neither
+  flashes (203 of 203 frames clean). Unfocused SWITCH and drags as before.
+- **Room:** main +0x20, overlay 36 +0x160, 85 unchanged: the arena 0x2b00 → 0x2980.
+- Proof: `final2_*.png` in c-gear-templates/screenshots. **To test in RetroArch / on the 3DS:** FOLLOW, then SUMMARY,
+  a battle, a door; SWITCH focused (moving the cursor) and unfocused. **Not reproduced:** a seamless zone line (the
+  debug warp's spots were gates or off the walkable ground); the code has no hook there, so it keeps the pick.
+
 ## 2026-12-07: C-Gear final touches from the user's 3DS test (ROM session helper)
 
 - **Pocket:** the user's `pocket_marks.png` of 18:32 (stray pixel fixed, bag icon cropped; no split index now); the
@@ -19,7 +38,7 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
 - Proof (py-desmume, booted fresh, a copy of the save): `final_*.png` in c-gear-templates/screenshots. **To test in
   RetroArch / on the 3DS:** drag with a finger focused and not; save from Home focused (Yes, No); the Xtransceiver
   button; FOLLOW/RECALL focused and not, FOLLOW with following off. **Decide:** should a FOLLOW pick survive menus and
-  battles (today it resets like the old button's)?
+  battles (today it resets like the old button's)? (Decided: until an area change, the entry above.)
 
 ## 2026-12-07: C-Gear Pocket's hover and tap looks (ROM session helper)
 

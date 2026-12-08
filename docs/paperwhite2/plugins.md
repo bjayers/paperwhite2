@@ -2176,8 +2176,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       lower), the block centred between the bars as before (`SLOT_TOP` 33, `SLOT_STAGGER` 8: the hexagons y 34-159, 8
       rows clear above and 9 below). A whole cell keeps both columns the same pixel under the grid, so the frames' one
       BG scroll (1 pixel) serves both and the slot's tiles need no shifted copies; the user's art is unchanged.
-    - **SWITCH**: the buttons go, every slot shows unfaded, and the selected slot flashes (8 updates each way) until the
-      second Pokémon is touched: they swap places (`PokeParty_SwapPkms`, `SEQ_SE_SYS_03`, as the party screen's
+    - **SWITCH**: the buttons go, every slot shows unfaded, and the selected slot shows the drag's white look steadily
+      (the flash look at its peak; it flashed on and off, 8 updates each way, until 2026-12-07, "Final touches 2")
+      until the second Pokémon is touched: they swap places (`PokeParty_SwapPkms`, `SEQ_SE_SYS_03`, as the party screen's
       switch), held items with them, and the slots show it in the next update, with no selection; the same Pokémon, a
       touch elsewhere or B ends it. A new lead switches the follower with its recall and send-out (since 2026-12-07,
       "Party, round 5"; before, the old one went at once and the new one came out on the player's next step); swaps
@@ -2387,8 +2388,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       and the include); `PaperWhite2_FollowingRequestCycle` stays in the follower's runtime, with no caller now.
     - **The Party page's FOLLOW and RECALL**, after SWITCH (before ITEM): RECALL on the follower turns following off
       exactly as SELECT does; FOLLOW on another party member makes it the follower with the recall and send-out (under
-      the X focus too), as the follower button's switch did, the choice kept through lead changes until the field
-      closes (a menu's app, a battle, a warp) or it can't follow; with following off it turns following on with that
+      the X focus too), as the follower button's switch did, the choice kept through lead changes, menus and battles
+      until an area change (any warp: "Final touches 2") or it can't follow; with following off it turns following on with that
       Pokémon (focused, it comes out when the focus ends). No button on an Egg or a fainted Pokémon (a fainted one
       follows only when every one has fainted). following-pokemon.md, "FOLLOW and RECALL", has the runtime's side and
       the results. Labels in the page's text (`Dexnav_Text_CGearPartyRecall`, `_Follow`).
@@ -2399,6 +2400,31 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       13,376. py-desmume after a fresh boot: the Xtransceiver opened by a touch and by the focus's A, B back (focused
       again), dimmed and refused with the item taken in RAM (`final_xtransceiver_*.png`); FOLLOW and RECALL unfocused
       and focused (`final_follow_*.png`).
+  - **Final touches 2 (2026-12-07, the user's; design/cgear.md, "Final touches"):**
+    - **SWITCH's first Pokémon steady white, the cursor in the pulse:** choosing the second Pokémon of SWITCH (or of
+      sharing HP) looks as a drag does: the first in the flash look at its peak, steady (CGearParty_VBlank shows
+      `CGEAR_PAGE_ROW_PANELS + 1` at `FLASH_PEAK`), and the X focus's cursor in the drag's target row
+      (`DRAG_TARGET_ROW`, the menu's first row, free while no button shows; the menu's colours are loaded again when it
+      next opens) with the pulse alone (the elapsed time plus `FLASH_PEAK * 2`, as the drag's target). Unfocused, a
+      touch chooses as before. The blink (`flashWait`, `flashOn`, `CHOOSE_FLASH_FRAMES`) is gone.
+    - **The white flash while choosing, proven:** the first Pokémon blinked by moving its frame between the slot's row
+      (8) and the selected row (9) every 8 updates, and the focus's cursor was on row 9 too (`CGearParty_Hover`); each
+      cursor move restarted row 9's selection flash (`bounceStart` reset, 12 VBlanks to the flash look's peak at 6 and
+      back), the hover's flash meant for the cursor alone. Both slots share the row, so whenever the first was lit
+      during those 12 VBlanks it flashed white too, and not otherwise: "sometimes". py-desmume after a fresh boot
+      (X, Keldeo's SWITCH, the cursor moved right, down, left, down, right, up, up, left 20 frames apart;
+      `CGearParty_SetFrameRow`, `_Hover` and `_ShowSelectedLook`'s elapsed time logged every frame): before, 50 frames
+      of the first Pokémon on row 9 inside a flash (levels 1 to 6, the peak 4 times; 79 flash frames in all), its row
+      changing 12 times, and the cursor flashing on every move; after, the first on row 9 at the peak in all 203
+      frames (its row never changing) and the cursor on row 10 with the pulse in all 203, none in a flash. The fix is
+      the rows (each slot its own), not the steady white. A cancelled choice goes back to the hover on the first
+      Pokémon (the slots' hover, with its flash, as before); unfocused, Keldeo held white until Flaaffy was touched
+      and they swapped; a focused drag as before (`final2_switch_*.png`, the logs `final2_switch_focused_*_log.txt`).
+      Overlay 85 the same size (0x4520).
+    - **FOLLOW's pick lasts until an area change:** kept through menus (SUMMARY, POKéDEX, the bag), battles and the
+      save, dropped by any warp (a door, Fly, Dig, a whiteout); RAM only, in the resident `FOLLOWING_TOKEN_PICK`.
+      following-pokemon.md, "FOLLOW's pick lasts until an area change"; main +0x20, overlay 36 +0x160, the arena 0x2b00
+      → 0x2980 (`final2_pick_*.png`).
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the
