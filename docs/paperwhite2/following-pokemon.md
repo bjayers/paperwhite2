@@ -579,10 +579,8 @@ the hack's is in the IRDO range.
   `CycleFollower` takes as a lead's change (the same checks, recall and send-out, under the X focus too), with
   `SelectFollower` choosing the wished one; with no follower out the 30-frame check simply chooses it. The choice is the
   pick the follower button's switch made (`sFollower.slot`): it stays through changes of the lead (a drag or SWITCH
-  switches nothing), until it can't follow or leaves the party, or until the follower's statics reset with overlay 36:
-  a menu's application or a battle that closes the field (the C-Gear's SUMMARY and POKéDEX too) and a warp (a door, a
-  Fly) bring back the lead; walking between zones keeps it. FOLLOW on the lead follows the lead (no pick). With
-  following off, FOLLOW turns it on as SELECT does, with that Pokémon (under the X focus it comes out with its send-out
+  switches nothing), until it can't follow or leaves the party, or until an area change (below). FOLLOW on the lead
+  follows the lead (no pick). With following off, FOLLOW turns it on as SELECT does, with that Pokémon (under the X focus it comes out with its send-out
   once the focus ends). **RECALL** (`PaperWhite2_FollowingRequestRecall`) turns following off exactly as SELECT does
   (`ToggleBySelect`, which now takes the page's requests: the same recall, the same setting); under the X focus the
   event checks are skipped for the requests and the scene is told the delete is the follower's own
@@ -591,8 +589,25 @@ the hack's is in the IRDO range.
   dragged onto Klink (no switch: Keldeo stays), RECALL (recall 16, following off), FOLLOW Swinub with following off
   (Swinub chosen, send-out 19); SELECT off and on the same recall and send-out; focused, FOLLOW (recall 20, send-out
   49 under the dark field), RECALL, FOLLOW with following off (nothing under the focus, Keldeo sent out 12 frames
-  after X); after Swinub's SUMMARY, and after a warp, Klink (the lead) follows; 1,200 frames of walking keep Swinub.
-  plugins.md, C-Gear, "Final touches"; `final_follow_*.png`.
+  after X); after Swinub's SUMMARY, and after a warp, Klink (the lead) followed (before the next entry); 1,200 frames
+  of walking keep Swinub. plugins.md, C-Gear, "Final touches"; `final_follow_*.png`.
+- **FOLLOW's pick lasts until an area change (2026-12-07, the user's).** The pick lived in overlay 36's statics, so
+  any field reload (a menu's application, the C-Gear's SUMMARY and POKéDEX, a battle) brought back the lead. Now the
+  field's unload (`PaperWhite2_FollowingUnload`) leaves it in a resident token, `FOLLOWING_TOKEN_PICK` (40 bytes in
+  ARM9 main's `sFollowingTokens`: the follower's `FollowingPokemon` and slot with the zone and tile it was left on,
+  as the summon token's `FollowingSummon`), and the next field takes it (`ApplyPick`, in both the preload, so the sheet
+  bound is the pick's, and the follower's first update) only when it is back on that zone and tile
+  (`IsSummonOrigin`, the summon's own test of a menu's or a battle's return). **An area change is any warp**: a door,
+  a gate, a warp tile, Fly, Dig, Teleport, the Escape Rope, a whiteout, all of which reload the field elsewhere and
+  drop the pick for the lead. Walking from zone to zone on one map (no reload) keeps it, as before, and so does the
+  save (it keeps the field). The token is RAM only: a reset or a fresh boot starts with the lead. RECALL (and SELECT
+  off) now also drops the pick, so turning following on again starts with the lead. A carried pick is set up by the
+  field's first choice (`sCode` 0: this overlay hasn't chosen its code and palette yet), else the follower stayed
+  unbuilt. Results (py-desmume after a fresh boot, a copy of the save; Route 4, Oinkums the lead, FOLLOW Swinub, slot
+  4): Swinub's SUMMARY from the C-Gear and B back: Swinub chosen in the preload and placed beside the player; a wild
+  battle (grass forced) and RUN: Swinub; 1,290 frames walking up Route 4: Swinub; into Join Avenue's door (zone 490):
+  Oinkums; RECALL then SELECT: Oinkums. Main +0x20, overlay 36 +0x160; the DS arena 0x2b00 -> 0x2980.
+  `final2_pick_*.png`.
 - A 64-pixel follower indoors or under a bridge waits as its resting ball, which hops, and leaves with the ball's
   sound.
 - A in front of the follower: it moves, shows a bubble, cries and talks in a balloon over it, closed with A or B; at

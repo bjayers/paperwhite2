@@ -9,16 +9,14 @@ typedef struct FollowingTokens {
     u8 restore[FOLLOWING_TOKEN_RESTORE_SIZE];
     u8 mount[FOLLOWING_TOKEN_MOUNT_SIZE];
     FollowingSummon summon;
+    u8 pick[FOLLOWING_TOKEN_PICK_SIZE];
     // A bit for each valid token, by kind
     u32 valid;
 } FollowingTokens;
 
 static FollowingEventHooks sFollowingHooks;
 static FollowingTokens sFollowingTokens = {
-    { 0 },
-    { 0 },
-    { FOLLOWING_SUMMON_BOOT, 0, 0, 0 },
-    1 << (FOLLOWING_TOKEN_SUMMON - 1),
+    { 0 }, { 0 }, { FOLLOWING_SUMMON_BOOT, 0, 0, 0 }, { 0 }, 1 << (FOLLOWING_TOKEN_SUMMON - 1),
 };
 
 static u8 *GetToken(u32 kind, u32 size) {
@@ -30,6 +28,9 @@ static u8 *GetToken(u32 kind, u32 size) {
     }
     if (kind == FOLLOWING_TOKEN_SUMMON && size == FOLLOWING_TOKEN_SUMMON_SIZE) {
         return (u8 *)&sFollowingTokens.summon;
+    }
+    if (kind == FOLLOWING_TOKEN_PICK && size == FOLLOWING_TOKEN_PICK_SIZE) {
+        return sFollowingTokens.pick;
     }
     return NULL;
 }
@@ -57,7 +58,7 @@ BOOL PaperWhite2_FollowingTokenConsume(u32 kind, void *destination, u32 size) {
 }
 
 void PaperWhite2_FollowingTokenDiscard(u32 kind) {
-    if (kind >= FOLLOWING_TOKEN_RESTORE && kind <= FOLLOWING_TOKEN_SUMMON) {
+    if (kind >= FOLLOWING_TOKEN_RESTORE && kind <= FOLLOWING_TOKEN_PICK) {
         sFollowingTokens.valid &= ~(1 << (kind - 1));
     }
 }

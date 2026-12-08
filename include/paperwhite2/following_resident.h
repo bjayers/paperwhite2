@@ -10,17 +10,20 @@
 // (src/paperwhite2/main/paperwhite2_following_resident.c), ported from Pokeweb's resident_events.c
 // (docs/paperwhite2/following-pokemon.md)
 
-// The tokens: a few bytes of the follower's state that a menu, a PC or a battle carries from one field to the next
+// The tokens: a few bytes of the follower's state that a menu, a PC or a battle carries from one field to the next.
+// Paper White 2: the pick, the C-Gear's FOLLOW choice, carried until an area change (2026-12-07)
 enum {
     FOLLOWING_TOKEN_RESTORE = 1,
     FOLLOWING_TOKEN_MOUNT,
     FOLLOWING_TOKEN_SUMMON,
+    FOLLOWING_TOKEN_PICK,
 };
 
 // Each token's size, which a store or consume must give
 #define FOLLOWING_TOKEN_RESTORE_SIZE 60
 #define FOLLOWING_TOKEN_MOUNT_SIZE 44
 #define FOLLOWING_TOKEN_SUMMON_SIZE 16
+#define FOLLOWING_TOKEN_PICK_SIZE 40
 
 // Why the next field places the follower at once: the summon token, valid from boot as FOLLOWING_SUMMON_BOOT
 typedef struct FollowingSummon {

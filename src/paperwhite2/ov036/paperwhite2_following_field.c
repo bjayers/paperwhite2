@@ -152,6 +152,15 @@ typedef struct {
     u8 covered;
 } FollowingCover;
 
+// Paper White 2: the pick (the C-Gear's FOLLOW, sFollower's selection and slot) that a field's unload leaves for the
+// next field in the resident pick token (FOLLOWING_TOKEN_PICK_SIZE bytes), with the zone and tile it was left on
+typedef struct FollowingPickToken {
+    FollowingSummon place;
+    FollowingPokemon selected;
+    s8 slot;
+    u8 padding[3];
+} FollowingPickToken;
+
 static void Noop(FieldActor *actor);
 static void Move(FieldActor *actor);
 static void Removed(FieldActor *actor);
@@ -220,6 +229,10 @@ static u8 sLeadWanted;
 // follower; with following off it turns following on (ToggleBySelect). And its RECALL
 // (PaperWhite2_FollowingRequestRecall), following turned off as SELECT does, once the update can (2026-12-07)
 static u8 sFollowWanted;
+// Paper White 2: the pick the last field's unload left (FOLLOWING_TOKEN_PICK), taken by the first of the preload and
+// the follower's first update on this field (TakePick), applied where its zone and tile are this field's (ApplyPick)
+static FollowingPickToken sPick;
+static u8 sPickHeld;
 static u32 sFollowWho;
 static u32 sFollowTrainer;
 static u8 sRecallWanted;
@@ -1926,6 +1939,20 @@ static BOOL SelectFollower(GameData *gameData, FollowingPokemon *out, s32 direct
     return TRUE;
 }
 
+// Paper White 2: a pick lasts until an area change (2026-12-07). The unload leaves it with its zone and tile, and a
+// field that comes back there (a menu's, a battle's) keeps it; any warp (a door, Fly, Dig, a whiteout) lands elsewhere,
+// and the lead follows. Walking between zones never reloads the field, so it keeps the pick
+static void ApplyPick(Field *field) {
+    if (!sPickHeld && PaperWhite2_FollowingTokenConsume(FOLLOWING_TOKEN_PICK, &sPick, sizeof(sPick))) {
+        sPickHeld = TRUE;
+    }
+    if (sPickHeld && IsSummonOrigin(field, &sPick.place)) {
+        sFollower.selected = sPick.selected;
+        sFollower.slot = sPick.slot;
+        sFollower.hasSelection = TRUE;
+    }
+}
+
 // The map's spawn has finished its actors and weather, and the entrance fade hasn't run, so binding the follower's
 // sheet here is the game's own covered upload. The actor itself is built hidden by the field update and sent out
 // with its ball once its trail is ready, as a map entry always was; a body created here appeared already out, with
@@ -1960,6 +1987,8 @@ void PaperWhite2_FollowingPreloadFollower(Field *field, MMSys *system) {
     }
     FollowingEffects_Warm(system);
     sWarmed = FollowingEffects_IsAvailable() ? system : NULL;
+    // Paper White 2: the pick that lasts until an area change, so the sheet bound is its Pokémon's
+    ApplyPick(field);
     slot = -1;
     if (!SelectFollower(gameData, &selected, 0, &slot, NULL)) {
         return;
@@ -2280,6 +2309,8 @@ static void ToggleBySelect(Field *field, BOOL ownTalk, BOOL paused, u32 *reason)
         SetFollowersOff(gameData, TRUE);
         sSummon = FALSE;
         sFollowWanted = FALSE;
+        // Paper White 2: RECALL (and SELECT off) also drops the pick, so following on again starts with the lead
+        sFollower.slot = -1;
         *reason |= REASON_OFF;
     } else {
         SetFollowersOff(gameData, FALSE);
@@ -2368,7 +2399,10 @@ static void UpdateBefore(MMSys *system) {
             sFollower.selected = manual;
             sFollower.slot = (s8)manualSlot;
             sFollower.hasSelection = TRUE;
+        } else {
+            ApplyPick(system->field);
         }
+        sPickHeld = FALSE;
         sEventsReady = FollowingScene_Attach(system, &sFollower, sGeneration, RecallForScene);
         if (sReturnSummon && !(sEventsReady && FollowingScene_BeginReturn())) {
             sReturnSummon = FALSE;
@@ -2486,7 +2520,10 @@ static void UpdateBefore(MMSys *system) {
             sFollowWanted = FALSE;
             if (!chosen) {
                 reason |= REASON_SELECTION;
-            } else if (!sFollower.hasSelection || !FollowingPokemon_IsSame(&selected, &sFollower.selected)) {
+            } else if (!sFollower.hasSelection || sCode == 0 ||
+                       !FollowingPokemon_IsSame(&selected, &sFollower.selected)) {
+                // Paper White 2: sCode 0 is a pick carried from the last field (UpdateBefore), whose code and palette
+                // variation this field's overlay hasn't set yet
                 u16 code = GetFollowerCode(system, &selected);
 
                 if (code == 0) {
@@ -2913,6 +2950,22 @@ void PaperWhite2_FollowingUnload(GameSystem *gsys, Field *field) {
         PaperWhite2_FollowingTokenStore(FOLLOWING_TOKEN_SUMMON, &request, sizeof(request));
     } else {
         PaperWhite2_FollowingTokenConsume(FOLLOWING_TOKEN_SUMMON, &request, sizeof(request));
+    }
+    // Paper White 2: the pick goes to the next field with this zone and tile, which keeps it only there (ApplyPick). A
+    // field that closes before the follower's update ran (sOwner NULL) passes on the pick it was given
+    if (sOwner == NULL) {
+        if (sPickHeld) {
+            PaperWhite2_FollowingTokenStore(FOLLOWING_TOKEN_PICK, &sPick, sizeof(sPick));
+            sPickHeld = FALSE;
+        }
+    } else if (player != NULL && sFollower.hasSelection && sFollower.slot >= 0) {
+        MI_CpuFill8(&sPick, 0, sizeof(sPick));
+        sPick.place = request;
+        sPick.selected = sFollower.selected;
+        sPick.slot = sFollower.slot;
+        PaperWhite2_FollowingTokenStore(FOLLOWING_TOKEN_PICK, &sPick, sizeof(sPick));
+    } else {
+        PaperWhite2_FollowingTokenDiscard(FOLLOWING_TOKEN_PICK);
     }
     sSummon = sReturnSummon = sReturnHold = sMenuSession = FALSE;
     FollowingScene_Detach();
