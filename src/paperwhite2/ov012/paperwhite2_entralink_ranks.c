@@ -122,6 +122,7 @@ static u32 EntralinkRanks_GetRank(EntralinkProgress *progress, u32 tree) {
     return tree == ENTRALINK_TREE_WHITE ? EntralinkRanks_GetWhite(progress) : EntralinkRanks_GetBlack(progress);
 }
 
+#ifdef PAPERWHITE2_DEBUG_MENU
 void EntralinkRanks_DebugRaise(GameData *gameData, u32 tree) {
     EntralinkProgress *progress = EntralinkRanks_GetProgress(gameData);
     u32 unmet;
@@ -147,6 +148,7 @@ void EntralinkRanks_DebugReset(GameData *gameData) {
     progress->records.shardsEarned = 0;
     progress->debugMilestones = 0;
 }
+#endif
 
 u32 EntralinkRanks_GetTreeStage(GameData *gameData, u32 tree) {
     u32 rank = EntralinkRanks_GetRank(EntralinkRanks_GetProgress(gameData), tree);

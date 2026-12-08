@@ -458,6 +458,7 @@ BOOL Scrcmd_PaperWhite2_Roamers(VM *vm, FieldScriptEnv *env) {
     return FALSE;
 }
 
+#ifdef PAPERWHITE2_DEBUG_MENU
 BOOL Roamers_DebugBringHere(GameData *gameData, u32 slot) {
     RoamersSave *save = Roamers_GetSave(gameData);
     Roamer *roamer = &save->roamers[slot];
@@ -520,3 +521,4 @@ void Roamers_DebugExpireTimers(GameData *gameData) {
         save->roamers[i].timer = 0;
     }
 }
+#endif

@@ -880,6 +880,7 @@ void FollowingRender_AdjustCamera(u32 index, FieldCameraDefaults *defaults) {
     }
 }
 
+#ifdef PAPERWHITE2_DEBUG_MENU
 void FollowingRender_ApplyCamera(FieldCamera *camera) {
     FieldCameraDefaults defaults;
 
@@ -893,6 +894,7 @@ void FollowingRender_ApplyCamera(FieldCamera *camera) {
         GFL_G3DSysSetSwapBufferParams(GX_SORTMODE_AUTO, GX_BUFFERMODE_Z);
     }
 }
+#endif
 
 fx32 FollowingRender_ClipOffset(FieldCamera *camera, fx32 offset) {
     const FollowingCameraFix *fix = GetCameraFix(camera->defaultsIndex);

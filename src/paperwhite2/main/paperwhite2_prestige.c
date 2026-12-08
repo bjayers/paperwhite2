@@ -95,6 +95,7 @@ BOOL PaperWhite2_AddPrestigeExp(BoxPkm *pkm, u32 exp) {
     return rose;
 }
 
+#ifdef PAPERWHITE2_DEBUG_MENU
 BOOL PaperWhite2_AddPrestigeLevel(BoxPkm *pkm) {
     u32 prestige;
 
@@ -108,6 +109,7 @@ BOOL PaperWhite2_AddPrestigeLevel(BoxPkm *pkm) {
     PML_PkmSetParam(pkm, PKM_PARAM_PRESTIGE, prestige + 1);
     return TRUE;
 }
+#endif
 
 BOOL PaperWhite2_GetPrestigeProgress(BoxPkm *pkm, u32 *progress, u32 *cost, u32 *total) {
     u32 value;

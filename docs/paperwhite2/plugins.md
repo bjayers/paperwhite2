@@ -218,8 +218,8 @@ the stat calculation (`PokeParty_RecalcStats`) and Hidden Power read.
 
 ### Debug menu
 
-`PAPERWHITE2_DEBUG_MENU`, defined in every hack build for now (`configure.py`, beside `PAPERWHITE2`): START in the
-field, on grid maps and rails, starts `Script_2` of `res/field/scripts/global_10200.s` (script 10201,
+`PAPERWHITE2_DEBUG_MENU`, defined in every hack build but a release build (`configure.py`, beside `PAPERWHITE2`;
+Release builds, below): START in the field, on grid maps and rails, starts `Script_2` of `res/field/scripts/global_10200.s` (script 10201,
 `SCRID_PAPERWHITE2_DEBUG_MENU` in `src/ov036/fieldmap_event.c`), where the original's field doesn't use START. That
 file is the original's `dummy.ev`, whose range 10200-10249 (`GLOBAL_SCRIPT_TABLE`) held only its empty Script_1, which
 no script, zone or code starts; the menu moved there from `field_event.ev` (`global_10130.s`), which had 3 IDs left and
@@ -281,9 +281,8 @@ DEBUG                           L_DebugMenu
     Entralink                       the Pass Power app's warp in, and its refusal where vanilla refused (below)
     Walk through walls: ON/OFF      EVENT_FLAG_DEBUG_WALK_THROUGH_WALLS
     Money...                        Set money... (number, 0-9999999) / +100000
-  Pokédex...
-    Fill Pokédex                    every species seen and caught, each sex it has, shiny, every form and language
-    Give National Pokédex           as Juniper does (PokeDexGiveNational, PokeDexEnableHabitatList)
+    Entralink buffs...              a buff set to a level (entralink-roguelike-prototype.md)
+    Entralink records...            Reset records; Entree White / Black Lv +1; Entree ranks: reset
   Info                            zone and place, x/y/z (or the rail's line, front and side), season and mode,
                                   time of day, weather, follower
   Conditions                      All pages, or one: World and tiles / Party and seeds / Sample rules (each debug
@@ -344,8 +343,6 @@ of the last number entry.
 | `PARTY_LEVEL_100` (49) | | the target to level 100 (`setLevel`) |
 | `PARTY_ALL_LEVEL_100` (50) | | every Pokémon but Eggs to level 100 |
 | `PARTY_ADD_PRESTIGE` (51) | | the target's prestige level + 1, its shown level in word 2; FALSE below level 100 or at the greatest |
-| `POKEDEX_FILL` (52) | | `PokeDex_PaperWhite2_FillAll` (below); the national seen and caught counts in words 0 and 1 |
-| `POKEDEX_NATIONAL` (53) | | the National Pokédex and the habitat list, as Juniper's script gives them; FALSE when the player had it |
 | `GIVE_POKEMON` (11) | species | at the number's level, made as `PokePartyAdd` makes one (`addPkmToParty`, else `GameData_AddBoxPkm`); `DEBUG_GIVE_PARTY`, `_BOX` or `_FULL` |
 | `GIVE_ITEM` (12) | item | the number of them, `BagSave_AddItem`; name in word 0, count in word 2; whether it fit |
 | `GIVE_KEY_ITEMS` (13) | | each of `sDebugKeyItems` the Bag lacks; how many, also in word 0 |
@@ -427,17 +424,8 @@ the Colress Machine, the Grubby Hanky, the Dropped Items), those that come with 
 the Prop Case), the Liberty Pass, the Xtransceivers (given at the start, one per sex), and the Key Items pocket's
 leftovers from the other games.
 
-**Fill Pokédex** (`PokeDex_PaperWhite2_FillAll`, `#ifdef PAPERWHITE2_DEBUG_MENU` at the end of
-`src/system/pokedex_savedata.c`, since the bits' setters are that file's statics) does for every species 1-649 what
-catching one of each kind would (`addPkmToDex`'s steps): caught, seen in each sex it can have (by its sex ratio:
-male-only and genderless species in the male lists alone, as `PokeDex_SetSeenSex` puts them, female-only in the female
-ones), normal and shiny, in every form of the Pokédex's form directory (85 bits each), and in the seven languages
-(all 649 species, in the hack's Pokédex save, Save expansion below). A species not seen before shows its first form, normal, in its first sex; one seen keeps what
-it shows. Spinda's personality is set (a random one) only when unset. It changes no flag, variable or story state, and
-not the National Pokédex: without that bit the list only shows Unova's, and the seen and caught counts it shows are
-Unova's. **Give National Pokédex** sets it as Aspertia's script does after the story (`PokeDexGiveNational` then
-`PokeDexEnableHabitatList`); scripts read it (`PokeDexHaveNational` in `global_10380.s` and `global_10510.s`), as do
-the summary, the box and the trades, so it is its own choice.
+The Pokédex submenu (Fill Pokédex, Give National Pokédex, actions 52 and 53) and the Entralink records' readout (Show
+records, action 60) were removed on 2026-12-08 to give the field memory back; their numbers stay unused.
 
 **Adding an option.** For a new action: its `DEBUG_ACTION_*` number in `debug_actions.h` (after the last), its `case` in
 `DebugCommands_Run`, and its messages at the end of `global_10200.txt`. Then in the script: an entry in its menu's
@@ -468,11 +456,35 @@ both tables, its entry in the JSON, then `python3 tools/script/field_script.py i
 | `Debug action, arg1, arg2, result` | 0x2fa (762) | a `DEBUG_ACTION_*`, two arguments, each a value or a variable, and the variable for the result | `Scrcmd_PaperWhite2_Debug` (`src/paperwhite2/ov012/paperwhite2_debug_commands.c`); the actions above. A warp action waits a frame, as the map change commands do |
 
 **Memory.** The menu costs about 4 KB of the budget (the main arena had 159 KB left before it, 155 KB after): the
-command's code and tables in overlay 12, the overrides and the shiny PID in main, the hooks.
+command's code and tables in overlay 12, the overrides and the shiny PID in main, the hooks. With everything the define
+gates since (the flag watch, the Memory readout, the crash report, the roamers', ranks' and spawns' debug functions),
+a release build has 0x81c0 bytes (32 KB) of arena left where the debug build has 0x4460 (17 KB), 2026-12-08.
+
+### Release builds
+
+`paperwhite2.options.json` at the repository's root, never committed (`.gitignore`), holds the hack build's options as
+one JSON object; the editor's ROM Options page reads and writes it:
+
+```json
+{"debugBuild": false}
+```
+
+`debugBuild` (`true` when the file or the key is missing, so a plain checkout builds as before) decides whether
+`configure.py --hack` defines `PAPERWHITE2_DEBUG_MENU`. `false` is a release build: no debug menu (START does nothing in
+the field), no `Debug` command (0x2fa) and no script 10201, no crash report, flag watch or Memory readout, and none of
+the functions only they call (`Roamers_Debug*`, `EntralinkRanks_DebugRaise` and `_DebugReset`,
+`EntralinkRecords_Clear`, `Spawns_GetGroupInfo`, `PaperWhite2_WanderersGetInfo`, `PaperWhite2_AddPrestigeLevel`,
+`FollowingRender_ApplyCamera`, the follower's `FollowingDebug_*`). The save's layout is the same in both (the Entralink
+progress keeps `debugMilestones`, which a release build only reads). `python3 configure.py w2_us --hack --release`
+makes a release build whatever the file says, and keeps `--release` when ninja configures again. configure prints
+`Paper White 2: debug build` or `Paper White 2: release build (no debug menu)`. A change to the file configures again
+at the next `ninja`; a file created after the last configure needs `python3 configure.py w2_us --hack` once. The
+Version Key (`ITEM_GALACTIC_KEY`) is given only by the debug menu (Give key items, Give item), so a release build's
+player can't get it.
 
 ### Crash report
 
-Every hack build (`PAPERWHITE2_DEBUG_MENU`) draws what went wrong over the main engine as a VRAM bitmap, 8-digit hex
+Every debug build (`PAPERWHITE2_DEBUG_MENU`) draws what went wrong over the main engine as a VRAM bitmap, 8-digit hex
 words two to a row (`include/paperwhite2/crash_watch.h`, `src/paperwhite2/main/paperwhite2_crash_watch.c`, hooked in
 `src/system/main.c`):
 
@@ -482,13 +494,10 @@ words two to a row (`include/paperwhite2/crash_watch.h`, `src/paperwhite2/main/p
 - **Blue, an exception:** through NitroSDK's `OS_SetUserExceptionHandler` (added to `lib/nitro/src/os/os_exception.c`;
   the original drops it). Rows 1-4 the first exception's pc + 4, lr, sp, cpsr (the SPSR, the mode it came from), r0-r3;
   rows 6-9 the main thread's; row 11 the count of exceptions and the context's next words.
-- **Magenta, code that changed:** the code of ARM9 main and overlays 12, 36, 167 and 168 is checksummed in 2 KB
-  blocks when each loads (`GFL_OvlIsLoaded`, `GFL_OvlGetLoadCount` in `src/gfl/gf_overlay.c`) and 32 blocks are
-  checked each frame; row 1 the block's address and the module's index, row 2 the two checksums, then the main
-  thread's registers.
 
 Look the addresses up in that build's `build/w2_us/arm9.o.xMAP`: overlays share addresses, so several functions may
-match; the module that was loaded tells which.
+match; the module that was loaded tells which. The code check that drew magenta when a loaded module's code changed
+(5.6 KB of checksums) was removed on 2026-12-08, with its overlay loader hooks.
 
 ### Version places
 

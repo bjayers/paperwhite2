@@ -41,7 +41,6 @@ L_DebugMenu:
     ListMenuAdd Global10200_Text_DebugWorld, 65535, 2
     ListMenuAdd Global10200_Text_DebugEncounters, 65535, 3
     ListMenuAdd Global10200_Text_DebugPlayer, 65535, 4
-    ListMenuAdd Global10200_Text_DebugPokedex, 65535, 9
     ListMenuAdd Global10200_Text_DebugInfo, 65535, 5
     ListMenuAdd Global10200_Text_DebugConditions, 65535, 6
     ListMenuAdd Global10200_Text_DebugFollower, 65535, 7
@@ -66,8 +65,6 @@ L_DebugMenu:
     VMJumpIf CMP_EQ, L_DebugFollower
     WorkCmpConst 0x8020, 8
     VMJumpIf CMP_EQ, L_DebugMemory
-    WorkCmpConst 0x8020, 9
-    VMJumpIf CMP_EQ, L_DebugPokedex
 
 L_DebugClose:
     SystemMsgClose
@@ -978,21 +975,18 @@ L_DebugBuffShow:
     VMJump L_DebugBuffs
 
 L_DebugRecords:
-    // Entralink records...: the save's records (paperwhite2/entralink_records.h) a page at a time, 0x8026 the page,
-    // and their reset; and the Entree's ranks (paperwhite2/entralink_ranks.h) each one higher, or both back to 0,
-    // the White rank in words 0 and 1, the Black in 2 and 3. The hub's trees and NPCs follow on its next load
+    // Entralink records...: the save's records' reset (paperwhite2/entralink_records.h), and the Entree's ranks
+    // (paperwhite2/entralink_ranks.h) each one higher, or both back to 0, the White rank in words 0 and 1, the Black in
+    // 2 and 3. The hub's trees and NPCs follow on its next load
     Debug DEBUG_ACTION_ENTREE_RANK_WORDS, 0, 0, 0x8025
     SystemMsg Global10200_Text_DebugRecordsTitle, 2
     ListMenuAnchorTopRight 31, 1, 0, 1, 0x8020
-    ListMenuAdd Global10200_Text_DebugRecordsShow, 65535, 0
     ListMenuAdd Global10200_Text_DebugRecordsReset, 65535, 1
     ListMenuAdd Global10200_Text_DebugEntreeWhite, 65535, 2
     ListMenuAdd Global10200_Text_DebugEntreeBlack, 65535, 3
     ListMenuAdd Global10200_Text_DebugEntreeReset, 65535, 4
     ListMenuAdd Global10200_Text_DebugBack, 65535, DEBUG_LIST_BACK
     ListMenuShow
-    WorkCmpConst 0x8020, 0
-    VMJumpIf CMP_EQ, L_DebugRecordsShowStart
     WorkCmpConst 0x8020, 1
     VMJumpIf CMP_EQ, L_DebugRecordsReset
     WorkCmpConst 0x8020, 2
@@ -1019,18 +1013,6 @@ L_DebugEntreeReset:
     SystemMsg Global10200_Text_DebugEntreeResetDone, 2
     LastKeyWait
     VMJump L_DebugRecords
-
-L_DebugRecordsShowStart:
-    WorkSetConst 0x8026, 0
-
-L_DebugRecordsShow:
-    Debug DEBUG_ACTION_RECORDS_PAGE, 0x8026, 0, 0x8025
-    WorkCmpConst 0x8025, 0
-    VMJumpIf CMP_EQ, L_DebugRecords
-    SystemMsg Global10200_Text_DebugRecordsPage, 2
-    LastKeyWait
-    WorkAdd 0x8026, 1
-    VMJump L_DebugRecordsShow
 
 L_DebugRecordsReset:
     Debug DEBUG_ACTION_RECORDS_RESET, 0, 0, 0x8025
@@ -1087,42 +1069,6 @@ L_DebugMemory:
     VMJumpIf CMP_NE, L_DebugMenu
     Debug DEBUG_ACTION_MEMORY_RESET_PEAKS, 0, 0, 0x8025
     VMJump L_DebugMemory
-
-// Pokédex...: everything seen and caught, and the National Pokédex, which the fill doesn't give: without it the list
-// shows only Unova's
-L_DebugPokedex:
-    SystemMsg Global10200_Text_DebugPokedexTitle, 2
-    ListMenuAnchorTopRight 31, 1, 0, 1, 0x8020
-    ListMenuAdd Global10200_Text_DebugPokedexFill, 65535, 0
-    ListMenuAdd Global10200_Text_DebugPokedexNational, 65535, 1
-    ListMenuAdd Global10200_Text_DebugBack, 65535, DEBUG_LIST_BACK
-    ListMenuShow
-    WorkCmpConst 0x8020, 0
-    VMJumpIf CMP_EQ, L_DebugPokedexFill
-    WorkCmpConst 0x8020, 1
-    VMJumpIf CMP_EQ, L_DebugPokedexNational
-    VMJump L_DebugMenu
-
-L_DebugPokedexFill:
-    Debug DEBUG_ACTION_POKEDEX_FILL, 0, 0, 0x8025
-    SEPlay SEQ_SE_SELECT1
-    SystemMsg Global10200_Text_DebugPokedexFillDone, 2
-    LastKeyWait
-    VMJump L_DebugPokedex
-
-L_DebugPokedexNational:
-    Debug DEBUG_ACTION_POKEDEX_NATIONAL, 0, 0, 0x8025
-    WorkCmpConst 0x8025, 0
-    VMJumpIf CMP_EQ, L_DebugPokedexNationalHad
-    SEPlay SEQ_SE_SELECT1
-    SystemMsg Global10200_Text_DebugPokedexNationalDone, 2
-    LastKeyWait
-    VMJump L_DebugPokedex
-
-L_DebugPokedexNationalHad:
-    SystemMsg Global10200_Text_DebugPokedexNationalHad, 2
-    LastKeyWait
-    VMJump L_DebugPokedex
 
 // Info: the zone, the position, the season, the time, the weather and the follower, on a grid or on rails
 L_DebugInfo:

@@ -2,6 +2,31 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-08: the debug tools trimmed, and a release build (ROM session helper)
+
+- **Removed** (the user's choice, from the memory audit): the crash report's code check (`sCodeSums`, 5.6 KB of BSS,
+  `CodeCheck_*`, the magenta screen, and `GFL_OvlIsLoaded` and the load count in `gf_overlay.c`, which only it used,
+  so that file is back to the original); the freeze (red) and exception (blue) reports stay. The debug menu's
+  Entralink records readout (Player... > Entralink records... > Show records, action 60, `DebugCommands_RecordsPage`,
+  `_RecordsLine` and their helpers) and its Pokédex submenu (Fill Pokédex, Give National Pokédex, actions 52 and 53,
+  `PokeDex_PaperWhite2_FillAll`), with their texts; Reset records and the Entree's rank entries stay, and the Entree's
+  own Records page (overlay 143) is untouched. The other actions keep their numbers.
+- **Release build:** `paperwhite2.options.json` at the root (ignored), `{"debugBuild": false}`, or
+  `python3 configure.py w2_us --hack --release`, builds without `PAPERWHITE2_DEBUG_MENU`; no file or no key is a debug
+  build, as before. configure prints `Paper White 2: debug build` or `release build (no debug menu)`. The functions
+  only the debug tools called are gated with it now (`Roamers_Debug*`, `EntralinkRanks_DebugRaise`/`_DebugReset`,
+  `EntralinkRecords_Clear`, `Spawns_GetGroupInfo`, `PaperWhite2_WanderersGetInfo`, `PaperWhite2_AddPrestigeLevel`,
+  `FollowingRender_ApplyCamera`); the save's layout is the same (`debugMilestones` stays and is read). The Version Key
+  comes only from the debug menu's Give key items or Give item, so a release player can't get it. The editor's ROM
+  Options page (editor/, another helper) writes the file. plugins.md, Release builds.
+- **Arena left** (`build/w2_us/memory.txt`): 0x22e0 (8,928 bytes) before; the debug build 0x4460 (17,504, +8,576:
+  ARM9 main −6,784, overlay 12 −1,792); the release build 0x81c0 (33,216, +24,288: ARM9 main −11,424, overlay 12
+  −11,296, overlay 36 −1,568). Both build without warnings and pass `verify_dsi_rom.py`. design/memory.md's table.
+- **Tested in py-desmume** (a fresh boot of a copy of the user's save, Route 4): the debug build's START menu without
+  Pokédex..., Player... > Entralink records... with Reset records (its message) and the Entree entries but no Show
+  records, Info and Money still working; the release build's START does nothing, walking, the C-Gear's X focus and its
+  Party button (`c-gear-templates/screenshots/debug_trim_*.png`).
+
 ## 2026-12-08: the C-Gear Party page's menu opening and a drag's reorder (ROM session helper)
 
 - **Proven in py-desmume** (a fresh boot, a save copy; walking up the Castelia street with the Party page open; each

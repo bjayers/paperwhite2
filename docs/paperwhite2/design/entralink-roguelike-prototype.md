@@ -1179,7 +1179,7 @@ conditions.
 
 ### The debug readout
 
-START > Player... > **Entralink records...**: **Show records** pages through the records, six lines a page (the run's,
+START > Player... > **Entralink records...**: **Show records** (removed 2026-12-08, with action 60) paged through the records, six lines a page (the run's,
 the rooms' counts and ids, each boss, the codex and each entry, the cards offered and taken and each card taken, the
 hall of fame and its golds; species and cards by number); **Reset records** clears the records (not the battles won,
 catches, runs completed, Reserve Box or Shards). Actions `DEBUG_ACTION_RECORDS_PAGE` and `_RESET` (60, 61), list id 6

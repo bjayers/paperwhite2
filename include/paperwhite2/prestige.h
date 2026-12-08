@@ -35,9 +35,11 @@ BOOL PaperWhite2_AddPrestigeExp(BoxPkm *pkm, u32 exp);
 // A level 100 Pokémon's Prestige Points toward its next prestige level, what that level costs, and all it has gained
 // (the levels' costs and the progress); FALSE below level 100
 BOOL PaperWhite2_GetPrestigeProgress(BoxPkm *pkm, u32 *progress, u32 *cost, u32 *total);
+#ifdef PAPERWHITE2_DEBUG_MENU
 // Raises a level 100 Pokémon's prestige level by one, from no progress, for the debug menu; FALSE below level 100 or
 // at the greatest
 BOOL PaperWhite2_AddPrestigeLevel(BoxPkm *pkm);
+#endif
 
 // The colors a screen prints a prestige level in, for its font palette: the standard one (archive 23's palette 5,
 // gold letters with the dark gray of normal text as the shadow); the party list's plates (archive 75's palette 0, its

@@ -642,6 +642,29 @@ HACK_GAMECODE_CRC = 0xE2DB
 PLUGIN_PATHS = ("src/paperwhite2/", "include/paperwhite2/")
 # The user's own dump of a DS's ARM7 BIOS, which the hack's ROM needs once ARM9 main changes, never committed
 ARM7_BIOS = "orig/bios7.bin"
+# Paper White 2: the hack build's options, a JSON object the user (or the editor's ROM Options page) keeps at the root,
+# never committed. "debugBuild" (true when the file or the key is missing) builds the debug menu and the crash report
+# (PAPERWHITE2_DEBUG_MENU); false makes a release build without them (docs/paperwhite2/plugins.md, Release builds)
+HACK_OPTIONS = "paperwhite2.options.json"
+
+
+def hack_debug_build(release: bool) -> bool:
+    """Whether a hack build has the debug tools: not with --release, else HACK_OPTIONS's debugBuild, true by default."""
+    if release:
+        return False
+    path = ROOT / HACK_OPTIONS
+    if not path.exists():
+        return True
+    try:
+        options = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        sys.exit(f"{HACK_OPTIONS} isn't valid JSON: {error}")
+    if not isinstance(options, dict):
+        sys.exit(f"{HACK_OPTIONS} must hold a JSON object")
+    debug = options.get("debugBuild", True)
+    if not isinstance(debug, bool):
+        sys.exit(f"{HACK_OPTIONS}: debugBuild must be true or false")
+    return debug
 
 
 def plugin_sources() -> list[tuple[Path, str]]:
@@ -662,7 +685,7 @@ def plugin_sources() -> list[tuple[Path, str]]:
 
 
 def add_version(n: Writer, version: str, dsd: Path, bugfix: bool, shift: int,
-                hack: bool) -> tuple[list[Path], list[str]]:
+                hack: bool, debug: bool = True) -> tuple[list[Path], list[str]]:
     """Adds the build steps of one version. Returns its check targets and dsd config files. A build with the bugs fixed,
     with its code shifted or of Paper White 2 does not match, so its only targets are the ROM and its archives."""
     matching = not bugfix and not shift and not hack
@@ -707,10 +730,10 @@ def add_version(n: Writer, version: str, dsd: Path, bugfix: bool, shift: int,
             implicit=[extract_dir / "config.yaml", "config/linker_symbols.toml"], variables={"config": str(arm9_config)})
     link_lcf = lcf_file
     link_objects_file = objects_file
-    # Paper White 2: PAPERWHITE2_DEBUG_MENU is the debug menu that START opens in the field, on in every hack build for
-    # now; leave it out to build without it
+    # Paper White 2: PAPERWHITE2_DEBUG_MENU is the debug tools (the debug menu that START opens in the field, the crash
+    # report), in a hack build unless it is a release build (hack_debug_build)
     version_defines = (VERSIONS[version]["defines"] + (["BUGFIX"] if bugfix else [])
-                       + (["PAPERWHITE2", "PAPERWHITE2_DEBUG_MENU"] if hack else []))
+                       + (["PAPERWHITE2"] if hack else []) + (["PAPERWHITE2_DEBUG_MENU"] if hack and debug else []))
     defines = " ".join(f"-d {define}" for define in version_defines)
     # Paper White 2: the hack's own code, src/paperwhite2/<module>/, compiled like the game's and placed after its
     # module's original objects (tools/build/plugin_lcf.py, docs/paperwhite2/plugins.md)
@@ -1046,7 +1069,11 @@ def main():
     parser.add_argument("--hack", action="store_true",
                         help="Paper White 2: build the modified ROM as build/paperwhite2.nds, without the SHA1 and "
                              "archive checks")
+    parser.add_argument("--release", action="store_true",
+                        help=f"Paper White 2: with --hack, a release build without the debug tools, whatever "
+                             f"{HACK_OPTIONS} says")
     args = parser.parse_args()
+    debug = hack_debug_build(args.release)
 
     versions = args.versions or [v for v in VERSIONS if (ROOT / "orig" / f"baserom_{v}.nds").exists()]
     if not versions:
@@ -1164,6 +1191,7 @@ def main():
     n.rule("progress", "$python tools/build/progress.py $in", "Progress")
     # A regeneration keeps the options that chose the tools, so that a build with another dsd keeps it
     configure_args = [*args.versions, *(["--bugfix"] if args.bugfix else []), *(["--hack"] if args.hack else []),
+                      *(["--release"] if args.release else []),
                       *([f"--shift {args.shift:#x}"] if args.shift else []),
                       *([f"--dsd {shlex.quote(str(args.dsd.resolve()))}"] if args.dsd else []),
                       *(["--dsd-from-source"] if args.dsd_from_source else []),
@@ -1425,7 +1453,7 @@ def main():
 
     checks, configs = [], []
     for version in versions:
-        version_checks, version_configs = add_version(n, version, dsd, args.bugfix, args.shift, args.hack)
+        version_checks, version_configs = add_version(n, version, dsd, args.bugfix, args.shift, args.hack, debug)
         checks += version_checks
         configs += version_configs
 
@@ -1446,8 +1474,10 @@ def main():
         source_dirs.append(PLUGIN_DIR.relative_to(ROOT).as_posix())
     data_dirs = sorted({str(p.relative_to(ROOT)) for d in source_dirs for p in [ROOT / d, *(ROOT / d).rglob("*")]
                         if p.is_dir()})
+    # Paper White 2: a change to the options file configures again (one created after this run needs a configure)
+    options = [HACK_OPTIONS] if args.hack and (ROOT / HACK_OPTIONS).exists() else []
     n.build(["build.ninja"], "configure", ["configure.py"],
-            implicit=[*configs, "config/compiler_flags.toml", "config/deadstrip.toml",
+            implicit=[*configs, *options, "config/compiler_flags.toml", "config/deadstrip.toml",
                       *(str(p.relative_to(ROOT)) for p in sorted(LIB_DIR.glob("*/library.toml"))), *data_dirs])
     sources = sorted(str(p.relative_to(ROOT)) for pattern in ("src/**/*.c", "lib/*/src/**/*.[ch]", "include/**/*.h",
                                                                "lib/*/include/**/*.h") for p in ROOT.glob(pattern)
@@ -1461,6 +1491,8 @@ def main():
     fixes = (", with the bugs fixed" if args.bugfix else "") + (", as Paper White 2" if args.hack else "")
     shifted = f", with the code shifted by {args.shift:#x} bytes" if args.shift else ""
     print(f"Wrote build.ninja for {', '.join(versions)}{fixes}{shifted}, now run ninja")
+    if args.hack:
+        print("Paper White 2: debug build" if debug else "Paper White 2: release build (no debug menu)")
     if args.hack and not (ROOT / ARM7_BIOS).exists():
         print(f"No ARM7 BIOS at {ARM7_BIOS}: the ROM build fails once ARM9 main changes, see docs/paperwhite2/plugins.md")
 

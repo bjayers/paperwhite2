@@ -46,6 +46,8 @@ enum {
     WANDERER_TOUCHED,
 };
 
+#ifdef PAPERWHITE2_DEBUG_MENU
 BOOL PaperWhite2_WanderersGetInfo(u32 index, WandererInfo *out);
+#endif
 
 #endif // PAPERWHITE2_WANDERERS_H

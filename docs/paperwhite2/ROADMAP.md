@@ -11,7 +11,7 @@ Avenue's further lines) wait with it (STATUS.md, 2026-11-06 "where things stand"
 
 | Area | State |
 | --- | --- |
-| Small things (shiny rate, Shiny Candy, the party-wide Exp. Share, summary EVs/IVs, START debug menu, wild triples) | Done |
+| Small things (shiny rate, Shiny Candy, the party-wide Exp. Share, summary EVs/IVs, START debug menu (trimmed, and a release build without it, 2026-12-08), wild triples) | Done |
 | Conditions module | Done |
 | Encounter overhaul (seasons, times of day, weathers), habitat Dex, level scaling | Done |
 | NPC spawn system | Mostly done (loose ends below) |
@@ -39,7 +39,7 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
 
 1. **Small things first: done.** The shiny rate and the Shiny Candy, the Exp. Share as a key item (STATUS.md,
    2026-10-29; `docs/paperwhite2/items.md`), EVs/IVs on the summary (plugins.md, Hidden stats on the summary screen), the
-   START debug menu (plugins.md, Debug menu), the title and boot screens' art (the editor's Graphics & Palettes,
+   START debug menu (plugins.md, Debug menu; a release build leaves it out, plugins.md, Release builds), the title and boot screens' art (the editor's Graphics & Palettes,
    STATUS.md 2026-10-31) and wild triple battles (STATUS.md, 2026-10-30; `encounters.md`, Wild triples). The grid behind
    the Season globe's preview: the Season app has its grid on both screens (STATUS.md 2026-10-28), not checked further.
 2. **Phase 1, foundations that change data formats:**

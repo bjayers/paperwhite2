@@ -586,6 +586,7 @@ u32 Spawns_GetAmbients(GameSystem *gsys, HeapID heapId, SpawnAmbient *out, u32 m
 void Spawns_Refresh(GameSystem *gsys) {
 }
 
+#ifdef PAPERWHITE2_DEBUG_MENU
 u32 Spawns_GetGroupInfo(GameSystem *gsys, HeapID heapId, u32 first, SpawnsGroupInfo *out, u32 max) {
     GameData *gameData = GSYS_GetGameData(gsys);
     EventData *events = GameData_GetEventData(gameData);
@@ -607,3 +608,4 @@ u32 Spawns_GetGroupInfo(GameSystem *gsys, HeapID heapId, u32 first, SpawnsGroupI
     GFL_HeapFree(table);
     return report.count;
 }
+#endif

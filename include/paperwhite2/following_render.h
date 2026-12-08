@@ -79,8 +79,10 @@ void FollowingRender_PlaceOval(VecFx32 *pos, s16 *scale);
 // FieldCamera_ReadDefaults's setup index of archive 0x3b changed by its camera fix (a Z-buffer and a near plane), then
 // by the camera-side variant
 void FollowingRender_AdjustCamera(u32 index, FieldCameraDefaults *defaults);
+#ifdef PAPERWHITE2_DEBUG_MENU
 // The camera's planes and buffering set again from its setup, as a map load does, so a new variant shows at once
 void FollowingRender_ApplyCamera(FieldCamera *camera);
+#endif
 // The actors' clip Z offset (objectProjectionMatrixOffset, or half of it for the effects) for the camera's near plane:
 // multiplied by the near plane in units where the setup's camera fix scales it, unchanged elsewhere
 fx32 FollowingRender_ClipOffset(FieldCamera *camera, fx32 offset);

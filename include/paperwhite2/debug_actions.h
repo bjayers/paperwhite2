@@ -154,12 +154,7 @@
 // FALSE below level 100 or at the greatest
 #define DEBUG_ACTION_PARTY_ADD_PRESTIGE 51
 
-// Fills the Pokédex (PokeDex_PaperWhite2_FillAll): every species seen and caught, in each sex, shininess, form and
-// language. Puts the national counts of seen (0) and caught (1) species
-#define DEBUG_ACTION_POKEDEX_FILL 52
-// Gives the National Pokédex as Juniper does (PokeDexGiveNational, then PokeDexEnableHabitatList). Returns FALSE when
-// the player had it
-#define DEBUG_ACTION_POKEDEX_NATIONAL 53
+// 52 and 53 were the Pokédex's Fill and National, removed
 
 // Warps into the Entralink as the Pass Power app's Entralink button did (func_ov033_021773e4, then
 // EventEntralinkWarpIn_Create), which refuses with its own message where the zone's entralink_warp flag is clear, on a
@@ -181,9 +176,7 @@
 // The Entralink run's buffs (paperwhite2/entralink_buffs.h): sets buff arg1 to level arg2 (a blue's or purple's
 // count, a type card's for the target's first type; a gold's rank, in a free slot or else the first; 0 takes it away)
 #define DEBUG_ACTION_SET_BUFF 59
-// The Entralink records (paperwhite2/entralink_records.h): page arg1 of the readout, its lines in words 0 to 5, TRUE
-// while there is one; and the records cleared
-#define DEBUG_ACTION_RECORDS_PAGE 60
+// The Entralink records (paperwhite2/entralink_records.h) cleared (60 was their readout's page, removed)
 #define DEBUG_ACTION_RECORDS_RESET 61
 // The Entree's ranks (paperwhite2/entralink_ranks.h): the White Tree's rank and highest in words 0 and 1, the Black
 // Tree's in words 2 and 3; tree arg1's rank one higher (ENTRALINK_TREE_*, EntralinkRanks_DebugRaise); and both back to

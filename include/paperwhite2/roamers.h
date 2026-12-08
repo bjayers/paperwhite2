@@ -162,6 +162,7 @@ void PaperWhite2_Roamers_MakePkm(PartyPkm *pkm, GameData *gameData, u32 slot, u3
 // The script command (0x2f9): Roamers action, arg1, arg2, result, a ROAMERS_ACTION_* of paperwhite2/roamer_actions.h
 BOOL Scrcmd_PaperWhite2_Roamers(VM *vm, FieldScriptEnv *env);
 
+#ifdef PAPERWHITE2_DEBUG_MENU
 // The debug menu's (src/paperwhite2/ov012/paperwhite2_debug_commands.c): a roamer to the player's route (FALSE when
 // the player isn't on one of its routes, or it was caught); healed (and back if knocked out); every knocked out one
 // back now; every roamer unreleased; and the clocks of all run out, so that the next zone change moves them
@@ -170,5 +171,6 @@ void Roamers_DebugHeal(GameData *gameData, u32 slot);
 u32 Roamers_DebugRespawn(GameData *gameData);
 void Roamers_DebugReset(GameData *gameData);
 void Roamers_DebugExpireTimers(GameData *gameData);
+#endif
 
 #endif // POKEBW2_PAPERWHITE2_ROAMERS_H

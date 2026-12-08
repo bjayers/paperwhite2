@@ -172,7 +172,9 @@ typedef struct {
 
 #define SPAWNS_GROUP_PICKED_NOBODY 0xff
 
+#ifdef PAPERWHITE2_DEBUG_MENU
 // The zone's groups from the first, at most max, into out, as the field picks them now; how many
 u32 Spawns_GetGroupInfo(GameSystem *gsys, HeapID heapId, u32 first, SpawnsGroupInfo *out, u32 max);
+#endif
 
 #endif // PAPERWHITE2_SPAWNS_H

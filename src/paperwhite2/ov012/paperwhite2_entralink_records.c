@@ -212,6 +212,7 @@ void EntralinkRecords_EndRun(GameData *gameData, u32 round, u32 shards) {
     }
 }
 
+#ifdef PAPERWHITE2_DEBUG_MENU
 void EntralinkRecords_Clear(GameData *gameData) {
     EntralinkProgress *progress = EntralinkProgress_Get(GameData_GetSaveControl(gameData));
 
@@ -219,6 +220,7 @@ void EntralinkRecords_Clear(GameData *gameData) {
     // (and the debug menu's White milestones, which stand for records)
     progress->debugMilestones = 0;
 }
+#endif
 
 u32 EntralinkRecords_GetCodexCount(void) {
     // An empty codex has a placeholder 0

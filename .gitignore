@@ -34,3 +34,5 @@ objdiff.json
 .claude/audit-state.json
 !.claude/settings.json
 paperwhite2.local
+# Paper White 2: the hack build's options (configure.py, HACK_OPTIONS), kept by the user or the editor
+paperwhite2.options.json

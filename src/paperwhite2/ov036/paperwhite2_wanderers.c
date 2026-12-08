@@ -1014,6 +1014,7 @@ BOOL PaperWhite2_WanderersUseObjCode(u16 objCode) {
     return FALSE;
 }
 
+#ifdef PAPERWHITE2_DEBUG_MENU
 BOOL PaperWhite2_WanderersGetInfo(u32 index, WandererInfo *out) {
     const Wanderer *wanderer;
 
@@ -1030,3 +1031,4 @@ BOOL PaperWhite2_WanderersGetInfo(u32 index, WandererInfo *out) {
     out->z = wanderer->z;
     return TRUE;
 }
+#endif
