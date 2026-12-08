@@ -1598,16 +1598,20 @@ static void CGearParty_EndDrag(CGearParty *party, BOOL swap) {
     party->dragging = FALSE;
 }
 
-// A touch on the slots (unfocused): a tap selects the Pokémon and opens its menu when it is released; a press that
+// A touch on the slots, focused or not: a tap selects the Pokémon and opens its menu when it is released; a press that
 // moves DRAG_DISTANCE pixels drags it (its slot in the bright flash look, the slot under the stylus pulsing, its icon
 // and item mark under the stylus), and released over another Pokémon the two swap places, as SWITCH does; anywhere
-// else it ends
+// else it ends. Focused, the press takes the cursor away (the selected look's row is the press's), and a drag gives it
+// back on the dragged Pokémon where it landed; a tap's menu takes it, and its close hovers the Pokémon
 static void CGearParty_UpdateDrag(CGearParty *party, int touched) {
     u32 x, y;
     int over;
+    u32 landed;
+    BOOL dragged;
 
     if (touched != TOUCH_RECT_NONE) {
         // The slot in the bright flash look at once (CGearParty_VBlank), before a tap or a drag is known
+        CGearParty_Hover(party, SLOT_COUNT);
         GFL_HIDGetTouchPressedPoint(&x, &y);
         party->dragFrom = touched;
         party->dragX = x;
@@ -1620,13 +1624,18 @@ static void CGearParty_UpdateDrag(CGearParty *party, int touched) {
     }
     if (!GFL_HIDGetTouchHeldPoint(&x, &y)) {
         // Released: a tap's Pokémon selected, a drag dropped
-        if (!party->dragging) {
+        dragged = party->dragging;
+        landed = party->dragOver < SLOT_COUNT ? party->dragOver : party->dragFrom;
+        if (!dragged) {
             // The selection's flash goes on from its peak, which the press showed
             GFL_SndSEPlay(SEQ_SE_SELECT1);
             CGearParty_Select(party, party->dragFrom);
             party->bounceStart = OS_GetVBlankCount() - FLASH_PEAK;
         }
         CGearParty_EndDrag(party, TRUE);
+        if (dragged && party->focused) {
+            CGearParty_Hover(party, landed);
+        }
         return;
     }
     if (!party->dragging) {
@@ -1712,6 +1721,10 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
             CGearScreens_Queue(CGEAR_BG_BEZEL);
         }
     }
+    // An event (the page's own request among them) or the X focus's start or end ends a drag
+    if (!active || party->context->focused != party->focused) {
+        CGearParty_EndDrag(party, FALSE);
+    }
     // The X focus: its end (X among them) closes the menu and the cursor goes; its start hovers the first Pokémon, or
     // highlights the open menu's first button or puts the cursor on another Pokémon
     if (party->context->focused != party->focused) {
@@ -1732,10 +1745,6 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
     if (party->hovered < SLOT_COUNT) {
         CGearParty_PlaceIcon(party, party->hovered, TRUE);
     }
-    if (!active || party->focused) {
-        // An event (the page's own request among them) or the X focus ends a drag
-        CGearParty_EndDrag(party, FALSE);
-    }
     if (!active) {
         // An event (the page's own request among them) closes the menu
         if (party->state != PARTY_STATE_SLOTS) {
@@ -1746,22 +1755,19 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
     if (party->state != PARTY_STATE_SLOTS) {
         return CGearParty_UpdateMenu(party, request);
     }
+    // Touches the same focused or not (Paper White 2, 2026-12-07, the user's: focused, a touch opened the menu at once,
+    // so a drag couldn't start)
     touched = CGearParty_GetTouchedSlot(party);
-    if (!party->focused) {
+    if (!party->focused || touched != TOUCH_RECT_NONE || party->dragFrom < SLOT_COUNT) {
         CGearParty_UpdateDrag(party, touched);
         return FALSE;
     }
-    // Focused, the D-pad moves the cursor and A opens its Pokémon's menu (a touch opens it at once)
+    // Focused, the D-pad moves the cursor and A opens its Pokémon's menu
     CGearParty_MoveHover(party);
     if ((GCTX_HIDGetPressedKeys() & PAD_BUTTON_A) && party->hovered < SLOT_COUNT) {
-        touched = party->hovered;
+        GFL_SndSEPlay(SEQ_SE_SELECT1);
+        CGearParty_Select(party, party->hovered);
     }
-    if (touched == TOUCH_RECT_NONE) {
-        return FALSE;
-    }
-    // A Pokémon touched: selected, and its menu
-    GFL_SndSEPlay(SEQ_SE_SELECT1);
-    CGearParty_Select(party, touched);
     return FALSE;
 }
 

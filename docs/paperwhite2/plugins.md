@@ -2347,6 +2347,14 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       fresh boot (25 items in the Free Space, the lit row's colours against the build's looks every frame): X, the
       hover look exact in the first lit frame, the normal look exactly at frame 32, back at 64; after each of Right,
       Down and Left the next item exact in its first frame (`final_pocket_hover_frames.png`).
+    - **Party's touches the same focused or not:** under the X focus a touch on a Pokémon opened its menu at once, so
+      it couldn't be dragged. Now `CGearParty_UpdateDrag` takes the touches focused too: the press shows the white
+      look (the cursor taken away, its row being the press's), a drag of `DRAG_DISTANCE` switches as unfocused, a
+      release without one selects the Pokémon and opens its menu (its first button highlighted; B back hovers that
+      Pokémon); after a drag the cursor is on the dragged Pokémon where it landed. A drag ends when the focus starts or
+      ends (before, any focused update ended it). Keys as before. py-desmume after a fresh boot: focused, Keldeo
+      dragged onto Swinub swapped them, the cursor on Keldeo after (`final_party_focused_drag_*.png`); a tap opened
+      the menu on release and B hovered Keldeo (`final_party_focused_tap_*.png`).
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the
