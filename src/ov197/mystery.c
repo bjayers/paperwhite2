@@ -261,11 +261,27 @@ static const u8 sBgPalTypes[2] = { PALTYPE_MAIN_BG, PALTYPE_SUB_BG };
 // The palette of the stars and the effect for each kind of gift
 static const u16 sKindPalettes[7] = { 0, 1, 2, 6, 6, 3, 0 };
 
+#ifdef PAPERWHITE2
+// Paper White 2: a wireless-only shell (docs/paperwhite2/design/wireless-shells.md, the final pass): Mystery Gift
+// only receives gifts by wireless, infrared or Wi-Fi, so it ends at once and draws nothing; the title menu no longer
+// lists it (ov162/startmenu.c). The gifts already received stay in the save, and the Pokémon Centers' delivery person
+// still hands them out (ov033/pdw_postman.c, ov012/mystery_gift_pokemon.c)
+static BOOL MysteryProc_Shell(GameProc *proc, u32 *state, void *param, void *work) {
+    return TRUE;
+}
+
+const GameProcFunctions MYSTERY_GIFT_PROC_FUNCTIONS = {
+    MysteryProc_Shell,
+    MysteryProc_Shell,
+    MysteryProc_Shell,
+};
+#else
 const GameProcFunctions MYSTERY_GIFT_PROC_FUNCTIONS = {
     MysteryProc_Init,
     MysteryProc_Main,
     MysteryProc_Exit,
 };
+#endif
 
 static BOOL MysteryProc_Init(GameProc *proc, u32 *state, void *param, void *work) {
     MysteryWork *wk;

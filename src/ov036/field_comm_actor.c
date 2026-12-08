@@ -7,6 +7,21 @@
 #include "gfl/heap.h"
 #include "nitro/mi.h"
 
+// Paper White 2: only the link's players on the field (ov012/comm_player.c, a stub now) made these actors
+// (design/wireless-shells.md, the final pass). The move code's three functions stay, empty, for the move code table
+// (field_actor_movedata.c); no actor uses MOVE_CODE_COMM_ACTOR
+#ifdef PAPERWHITE2
+void FieldCommActor_MoveInit(FieldActor *actor) {
+}
+
+void FieldCommActor_MoveDelete(FieldActor *actor) {
+}
+
+void FieldCommActor_Move(FieldActor *actor) {
+}
+
+#else
+
 typedef struct {
     u32 netId;
     u16 actorDeleted;
@@ -219,3 +234,5 @@ static void FieldCommActor_SetMoveWork(FieldActor *actor, const u16 *dir, const 
 static u16 FieldCommActor_ConvertDir(u16 dir) {
     return dir;
 }
+
+#endif // PAPERWHITE2

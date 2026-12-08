@@ -8,6 +8,141 @@
 #include "system/game_data.h"
 #include "system/str_tool.h"
 
+// Paper White 2: nothing is sent by beacon (design/wireless-shells.md, the final pass). Each of these only filled this
+// player's beacon to send (GameBeaconSys->mine) or scored a Funfest mission, which can't start, and nothing local
+// reads either. The local callers stay, and the functions do nothing
+#ifdef PAPERWHITE2
+void GameBeacon_BroadcastWildBattleStart(u16 value) {
+}
+
+void GameBeacon_BroadcastWildBattleWin(u16 value) {
+}
+
+void GameBeacon_BroadcastTrainerBattleStart(u16 itemId) {
+}
+
+void GameBeacon_BroadcastTrainerBattleWin(u16 itemId) {
+}
+
+void GameBeacon_BroadcastLeaderBattleStart(u16 itemId) {
+}
+
+void GameBeacon_BroadcastLeaderBattleWin(u16 itemId) {
+}
+
+void GameBeacon_BroadcastSpecialTrainerBattleStart(u16 itemId) {
+}
+
+void GameBeacon_BroadcastSpecialTrainerBattleWin(u16 itemId) {
+}
+
+void GameBeacon_BroadcastPassPower(u32 passPower) {
+}
+
+void GameBeacon_BroadcastFoundItem(u16 value) {
+}
+
+void GameBeacon_BroadcastPokedexComplete(void) {
+}
+
+void GameBeacon_BroadcastThankedCount(u32 value) {
+}
+
+void GameBeacon_BroadcastUnionRoomReception(void) {
+}
+
+void GameBeacon_BroadcastBattleEscape(u16 value) {
+}
+
+void GameBeacon_BroadcastLowHP(u16 value, const StrBuf *name) {
+}
+
+void GameBeacon_BroadcastLowPP(u16 value, const StrBuf *name) {
+}
+
+void GameBeacon_BroadcastFainted(u16 value, const StrBuf *name) {
+}
+
+void GameBeacon_BroadcastStatusCondition(const StrBuf *name) {
+}
+
+void GameBeacon_BroadcastFieldMove(u16 value) {
+}
+
+void GameBeacon_BroadcastEggReceived(void) {
+}
+
+void GameBeacon_BroadcastEggHatched(u16 species) {
+}
+
+void GameBeacon_BroadcastShopping(void) {
+}
+
+void GameBeacon_BroadcastBattleSubwayChallenge(void) {
+}
+
+void GameBeacon_BroadcastBattleSubwayWinStreak(u32 value) {
+}
+
+void GameBeacon_BroadcastBattleSubwayTrophy(void) {
+}
+
+void GameBeacon_BroadcastBattleInstituteChallenge(void) {
+}
+
+void GameBeacon_BroadcastBattleInstituteRank(u8 value) {
+}
+
+void GameBeacon_BroadcastFerrisWheel(void) {
+}
+
+void GameBeacon_BroadcastPokeTransfer(void) {
+}
+
+void GameBeacon_BroadcastMusical(const StrBuf *name) {
+}
+
+void GameBeacon_BroadcastReceivedPassPower(u32 passPower) {
+}
+
+void GameBeacon_BroadcastThanks(GameData *gameData, u16 value) {
+}
+
+void GameBeacon_BroadcastPokestarShooting(u8 value) {
+}
+
+void GameBeacon_BroadcastPokestarWatching(u8 value) {
+}
+
+void GameBeacon_BroadcastTournamentChallenge(u16 value) {
+}
+
+void GameBeacon_BroadcastTournamentWin(u16 value, u8 kind) {
+}
+
+void GameBeacon_BroadcastTournamentLoss(u16 value, u8 extra) {
+}
+
+void GameBeacon_BroadcastJoinAvenueShopping(void) {
+}
+
+void GameBeacon_BroadcastAreaChallenge(u8 extra, u16 value) {
+}
+
+void GameBeacon_BroadcastAreaCleared(u8 extra, u16 value) {
+}
+
+void GameBeacon_BroadcastBattleLostMission(void) {
+}
+
+void GameBeacon_BroadcastMission(u8 type, u16 value) {
+}
+
+void GameBeacon_BroadcastPhrase(StrBuf *name, u8 value) {
+}
+
+#else
+
 static void GameBeacon_TryWildBattleStart(u16 value);
 static void GameBeacon_FillWildBattleStart(GameBeacon *info, u16 value);
 static void GameBeacon_TryWildBattleWin(u16 value);
@@ -685,3 +820,5 @@ void GameBeacon_BroadcastMission(u8 type, u16 value) {
         GameBeaconSendSlot_SetMission(&GameBeaconSys->mine, type + 0x3a, value);
     }
 }
+
+#endif // PAPERWHITE2

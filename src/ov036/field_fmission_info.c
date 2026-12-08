@@ -21,6 +21,10 @@
 #include "system/fest_mission.h"
 #include "system/game_system.h"
 
+// Paper White 2: no Funfest mission can start (design/wireless-shells.md, the Funfest mission view), so the field
+// never makes this display (ov036/fieldmap.c). Nothing is built (design/wireless-shells.md, the final pass)
+#ifndef PAPERWHITE2
+
 // The archive's files
 enum {
     FMISSION_FILE_PALETTE,
@@ -518,3 +522,5 @@ static void FieldFMissionInfo_TimeHighlightTask(TCBEx *task, void *data) {
     info->timeAnim = FALSE;
     GFL_TCBExRequestEnd(task);
 }
+
+#endif // PAPERWHITE2

@@ -141,9 +141,15 @@ static void GameInit(void) {
     GFL_OvlLoad(OVERLAY_ID(27));
     GFL_TextRndInit(0);
     g_MainMemoryPriorityBlocked = FALSE;
+#ifndef PAPERWHITE2
+    // Paper White 2: no wireless (design/wireless-shells.md, the final pass): no Wi-Fi library start (DWC's check of
+    // the console's Wi-Fi settings), no 40 KB heap that the network's sessions are made in (HEAPID_DLP) and no
+    // wireless config in it. The network error screen's reserve (GFL_NetHeapInit) stays: a failed assertion's
+    // "An error has occurred" screen frees it to draw (AssertFailErrorDisp)
     GFL_NetBoot(1, 0, 1, 12);
     setupDownloadPlayConfig(12);
     downloadPlayConfigForWifi();
+#endif
     GCTX_ProcMgrQueueProc(OVERLAY_NONE, &EVENT_TITLE_FUNCS, NULL);
 
     SaveControl_Create(7);

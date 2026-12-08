@@ -341,7 +341,13 @@ u32 FieldRoutine_MapLoad(GameSystem *gsys, Field *field) {
         field->msgBGSys = CreateFieldMsgBGSystem(field->heapId, field->g3dCamera);
         field->moneyWin = NULL;
         field->placeName = FieldPlaceName_Create(gsys, HEAPID_FIELD_PLACE_NAME, field->msgBGSys);
+#ifdef PAPERWHITE2
+        // Paper White 2: no Funfest mission can start, so its time and score sprites are never made (design/
+        // wireless-shells.md, the final pass)
+        field->fmissionInfo = NULL;
+#else
         field->fmissionInfo = FieldFMissionInfo_Create(gsys, field->heapId);
+#endif
         field->skillMapEff =
             FieldSkillMapEff_Create(FieldStatus_GetFlashPerms(GameData_GetFieldStatus(field->gameData)), field->heapId);
         field->cameraSystem = FieldCamera_Create(GetZoneDefaultCameraIndex(field->zoneId), 0, field->g3dCamera,
@@ -549,9 +555,11 @@ u32 FieldRoutine_Run(GameSystem *gsys, Field *field) {
     if (field->placeName != NULL) {
         PlaceName_Main(field->placeName);
     }
+#ifndef PAPERWHITE2
     if (field->fmissionInfo != NULL) {
         FieldFMissionInfo_Update(field->fmissionInfo);
     }
+#endif
     FieldSkillMapEff_Update(field->skillMapEff);
     FieldPlayer_SyncState(field->player);
     if (GetZoneIsUnionRoom(field->zoneId) == TRUE || IsZone150Or151(field->zoneId) == TRUE) {
@@ -625,9 +633,11 @@ u32 FieldRoutine_RunAltFrame(GameSystem *gsys, Field *field) {
     if (field->placeName != NULL) {
         PlaceName_Draw(field->placeName);
     }
+#ifndef PAPERWHITE2
     if (field->fmissionInfo != NULL) {
         FieldFMissionInfo_UpdateDisplay(field->fmissionInfo);
     }
+#endif
     MI_SetMainMemoryPriority(MI_PROCESSOR_ARM9);
     FieldG3D_RenderPhase2(field);
     MI_SetMainMemoryPriority(MI_PROCESSOR_ARM7);
@@ -650,9 +660,11 @@ u32 FieldRoutine_MapUnload(GameSystem *gsys, Field *field) {
     FieldPlayer_SyncState(field->player);
     FieldAsyncProcManager_Free(field->asyncProcManager);
     GameCommSys_FieldDelete(GSYS_GetGameCommSystem(gsys), field);
+#ifndef PAPERWHITE2
     if (field->fmissionInfo != NULL) {
         FieldFMissionInfo_Free(field->fmissionInfo);
     }
+#endif
     if (field->placeName != NULL) {
         FieldPlaceName_Free(field->placeName);
     }

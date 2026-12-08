@@ -24,6 +24,10 @@
 #include "system/game_event.h"
 #include "system/game_system.h"
 
+// Paper White 2: the IR menu can't be reached: only the C-Gear's IR marker opened it (CallIRC), and the hack's
+// markers replace it (ov079/c_gear_sw.c, sMarkerActions). Nothing is built (design/wireless-shells.md, the final pass)
+#ifndef PAPERWHITE2
+
 void setPartyLv50(PokeParty *party) {
     int i;
 
@@ -496,3 +500,5 @@ GameSystem *EventIRC_GetGameSystem(EventIRCWork *work) {
 SaveControl *EventIRC_GetSaveControl(EventIRCWork *work) {
     return work->save;
 }
+
+#endif // PAPERWHITE2

@@ -2,6 +2,44 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-08: the final wireless pass, round 1 (ROM session helper)
+
+- **Cut** (design/wireless-shells.md, "The final pass, round 1", with the table of what, why and how to restore; all
+  `#ifdef PAPERWHITE2`, the plain build unchanged): from overlay 36 the IR menu (`ircbattlemenu.c`, with its event
+  `ov012/event_ircbattle.c` and the C-Gear's `ACTION_IRC` case), the wireless group menu (`comm_entry_menu.c`, stubs
+  that cancel: the musical's and the Battle Subway's wireless choices only), the Funfest mission display
+  (`field_fmission_info.c`, no longer made at each field load or run each frame), the Union Room's chat
+  (`union_mine_pms.c`), the link's field actors (`field_comm_actor.c`) and the field's Wi-Fi script commands
+  (`scrcmd_net.c`'s three `NetConnect*`); from overlay 12 the link's players (`comm_player.c`), the beacons' sending
+  (`game_beacon_set.c`, the 43 broadcasts empty, their callers kept) and search (`game_beacon_search.c`), the IR and
+  beacon deliveries (`delivery_irc.c`, `delivery_beacon.c`) and the Colosseum's battle event. The boot no longer runs
+  `GFL_NetBoot` and the download play's config (`main.c`): no Wi-Fi library start and no 40 KB network heap. The
+  title menu lists Continue, New Game and Mic Test; Game Sync Settings (ARM9 main), Mystery Gift (197) and Nintendo
+  WFC Settings (182) are shells.
+- **Kept, with the evidence** (the hack check: no file above had a hack change or hook, and nothing in
+  `src/paperwhite2/`, `include/paperwhite2/` or the hack's scripts calls them): the assertion screen's reserve
+  (`GFL_NetHeapInit`, `GFL_NetErrInit`: `AssertFailErrorDisp` frees it to draw "An error has occurred"), the beacon
+  system (the Join Avenue's `resort_field.c` calls it), the game comm system and the festival (the Entralink's warp
+  waits on `GameCommSys_BootCheck`; the Funfest levels' hooks), the per-frame comm checks (each returns at once),
+  `intrude_work.c`, `field_wfbc.c` (White Forest), `scrcmd_network.c`, `mystery_gift_pokemon.c` (the delivery person
+  hands out stored gifts), `bsubway_comm.c` (needs its script choice cut too), Mic Test, the local Xtransceiver, the
+  Key System and Memory Link, the IR genuine-card check.
+- **Arena left** (`build/w2_us/memory.txt`): the debug build 0x4460 (17,504 bytes) → 0xc120 (49,440), +31,936: the
+  field overlays' group +23,872 (overlay 36 −0x4f00, overlay 12 −0xe40), the beacons and deliveries +7,488, the
+  script commands +192, the title's shells +352 (ARM9 main), the boot +32; the release build 0x81c0 (33,216) →
+  0xfe80 (65,152), +31,936. Both build without warnings and pass `verify_dsi_rom.py`; a plain build's
+  modules all match (modules.ok; its data files differ by the hack's `res/`, as before). **`HEAPID_USER` free** (py-desmume, a copy of the user's save): the title menu 972,952 →
+  1,013,544 bytes, the field 110,696 → 151,288 (+40,592: the network heap and its header). design/memory.md's table.
+- **Tested in py-desmume** (a copy of the user's save; `c-gear-templates/screenshots/wireless1_*.png`): the title
+  menu with Continue, New Game and Mic Test only (the WFC icon hidden at first, fixed), the cursor, Mic Test and back;
+  Continue to Route 4, walking, the C-Gear's X focus, the Xtransceiver from the C-Gear, Save (saved), Options, the Party
+  page and its menu (its Pokédex entry), the Join Avenue with its visitors (the same as the main build's), the debug
+  warp to the Entralink (the hub as the main build's, then north into the forest), a wild battle on Route 5. The
+  release build boots to the field. Not tested: fishing, a run room's battle, a link's menus (unreachable).
+- **Next (round 2):** the wireless libraries in ARM9 main (about 70 KB: NitroWiFi, DWC, the WM and IR layers, `net.c`
+  and its devices) with the per-frame calls once their callees go; `bsubway_comm.c` with `global_10330.s`'s multi
+  with a friend, and the musical's "with friends" desk (`global_10450.s`), whose group menus now cancel at once.
+
 ## 2026-12-08: the debug tools trimmed, and a release build (ROM session helper)
 
 - **Removed** (the user's choice, from the memory audit): the crash report's code check (`sCodeSums`, 5.6 KB of BSS,

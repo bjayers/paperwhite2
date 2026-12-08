@@ -1313,6 +1313,11 @@ static void StartMenu_InitObj(StartMenuWork *wk) {
     wk->actors[ACTOR_WFC_SETTINGS] =
         ClActor_Create(wk->clactUnit, wk->chars[OBJ_RES_WFC_SETTINGS], wk->palettes[OBJ_RES_WFC_SETTINGS],
                        wk->cellAnims[OBJ_RES_WFC_SETTINGS], &sWFCSettingsActorSetup, 0, HEAPID_STARTMENU);
+#ifdef PAPERWHITE2
+    // Paper White 2: the menu has no Nintendo WFC Settings (StartMenu_InitItems), so its icon starts hidden; nothing
+    // else shows it
+    ClActor_SetVisible(wk->actors[ACTOR_WFC_SETTINGS], FALSE);
+#endif
     for (i = ACTOR_KEYS; i <= ACTOR_KEYS + 2; i++) {
         wk->actors[i] =
             ClActor_Create(wk->clactUnit, wk->chars[OBJ_RES_KEYS], wk->palettes[OBJ_RES_KEYS],
@@ -1379,12 +1384,13 @@ static void StartMenu_InitItems(StartMenuWork *wk) {
         n++;
     }
     wk->items[n] = ITEM_NEW_GAME;
-    *(wk->items + n + 1) = ITEM_MYSTERY_GIFT;
 #ifdef PAPERWHITE2
-    // Paper White 2: no Unova Link: the places' versions are the globe's (paperwhite2/version_places.h), and the
+    // Paper White 2: no Mystery Gift, which receives by wireless, infrared or Wi-Fi only (design/wireless-shells.md,
+    // the final pass); no Unova Link: the places' versions are the globe's (paperwhite2/version_places.h), and the
     // difficulty and the Regis' chambers are to be the hack's own
-    n += 2;
+    n += 1;
 #else
+    *(wk->items + n + 1) = ITEM_MYSTERY_GIFT;
     *(wk->items + n + 2) = ITEM_UNOVA_LINK;
     n += 3;
 #endif
@@ -1396,6 +1402,12 @@ static void StartMenu_InitItems(StartMenuWork *wk) {
         n++;
     }
 #endif
+#ifdef PAPERWHITE2
+    // Paper White 2: no Game Sync Settings or Nintendo WFC Settings, which only set up Wi-Fi
+    // (design/wireless-shells.md, the final pass); Mic Test stays, for Chatot's Chatter
+    wk->items[n] = ITEM_MIC_TEST;
+    n++;
+#else
     if (TrainerGameInfo_GetStartMenuItemFlags(wk->gameInfo, 2)) {
         wk->items[n] = ITEM_GAME_SYNC_SETTINGS;
         n++;
@@ -1403,6 +1415,7 @@ static void StartMenu_InitItems(StartMenuWork *wk) {
     wk->items[n] = ITEM_WFC_SETTINGS;
     *(wk->items + n + 1) = ITEM_MIC_TEST;
     n += 2;
+#endif
     while (n < ITEM_COUNT) {
         wk->items[n++] = ITEM_NONE;
     }

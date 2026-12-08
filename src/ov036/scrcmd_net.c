@@ -38,6 +38,23 @@ BOOL Scrcmd_Net_WifiListCountFriends(VM *vm, FieldScriptEnv *env) {
     return FALSE;
 }
 
+#ifdef PAPERWHITE2
+// Paper White 2: no script reaches these three: global_10100.s and global_10105.s use them only in their #else
+// branches (design/wireless-shells.md). Each does nothing, and the Wi-Fi Club's, the GTS's and GTS negotiations'
+// events (overlays 8, 4 and 1) are never made (design/wireless-shells.md, the final pass)
+BOOL Scrcmd_Net_NetConnectWiFiClub(VM *vm, FieldScriptEnv *env) {
+    return FALSE;
+}
+
+BOOL Scrcmd_Net_NetConnectGTS(VM *vm, FieldScriptEnv *env) {
+    return FALSE;
+}
+
+BOOL Scrcmd_Net_NetConnectGTSNegotiation(VM *vm, FieldScriptEnv *env) {
+    return FALSE;
+}
+
+#else
 BOOL Scrcmd_Net_NetConnectWiFiClub(VM *vm, FieldScriptEnv *env) {
     EventWifiClubArgs args;
     ScriptWork *work = FieldScriptEnv_GetScriptWork(env);
@@ -70,3 +87,5 @@ BOOL Scrcmd_Net_NetConnectGTSNegotiation(VM *vm, FieldScriptEnv *env) {
         work, GameEvent_CreateOverlayDelegate(gsys, OVERLAY_ID(1), EventGtsNego_CreateFromArgs, GSYS_GetField(gsys)));
     return TRUE;
 }
+
+#endif // PAPERWHITE2

@@ -32,7 +32,7 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
 | Entralink roguelike (the Entree) | Built and playtested; screens' art, C-Gear run display and reaching it in play left |
 | Roaming legendaries | Phase 1 built (roaming, encounters, weather, debug menu), with harsh sun and the dry thunderstorm; DexNav page, gate board, editor, story left |
 | Harsh sun and the dry thunderstorm (new field weathers) | Built 2026-11-27, night embers made motes of light 2026-11-28; the user's look check and the 3DS shimmer check left |
-| Final wireless removal | Started: 9 wireless-only screens are shells; the final pass at the end |
+| Final wireless removal | Started: 9 wireless-only screens are shells; the final pass's round 1 done 2026-12-08 (the field overlays' wireless code, the boot's Wi-Fi start and heap, the title's Mystery Gift, Game Sync and WFC Settings); round 2: the wireless libraries in ARM9 main |
 | Move and ability effect designer | Later |
 
 ## Order, with what became of each step
@@ -218,7 +218,13 @@ open problem"). The Map Editor and the Overworld Editor stay separate editors on
 - **Final wireless removal:** one pass at the very end for whatever wireless is left. Until then wireless goes feature
   by feature as each is reworked to be local; no full audit before. Started 2026-11-23: the GTS, Wi-Fi Club, Game
   Sync, IR ranking, linked trades, link multi battles, the recorder's online rankings, the Battle Competition and the
-  Dream Radar are shells (`design/wireless-shells.md`).
+  Dream Radar are shells (`design/wireless-shells.md`). The final pass's round 1 (2026-12-08, `design/wireless-shells.md`,
+  "The final pass, round 1"): the IR menu, the wireless group menu, the Funfest mission display, the Union Room's chat
+  and players, the beacons' sending and search, the IR and beacon deliveries, the Colosseum's battle event and the
+  field's Wi-Fi script commands cut from overlays 12 and 36 (+31.5 KB of arena); the boot's Wi-Fi start and its 40 KB
+  heap gone (`HEAPID_USER` +40.6 KB); the title menu without Mystery Gift, Game Sync Settings and Nintendo WFC Settings
+  (their processes shells). Round 2: the wireless libraries in ARM9 main (about 70 KB), the Battle Subway's link and
+  the musical's and Subway's wireless choices.
 - **The berry picker and the wild-Pokémon interaction menu:** wanted, not designed.
 - **Icons and followers:** the loose ends under Shiny palettes, above.
 - **The move and ability effect designer:** later. The pieces for it are in `paperwhite2_battle.c` (small rules kept

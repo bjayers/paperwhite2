@@ -35,11 +35,26 @@ static BOOL GameSyncSettings_Init(GameProc *proc, u32 *state, void *param, void 
 static BOOL GameSyncSettings_Main(GameProc *proc, u32 *state, void *param, void *work);
 static BOOL freeMemResetSystem(GameProc *proc, u32 *state, void *param, void *work);
 
+#ifdef PAPERWHITE2
+// Paper White 2: a wireless-only shell (docs/paperwhite2/design/wireless-shells.md, the final pass): Game Sync
+// Settings only logs in to Wi-Fi for the Dream World's account, so it ends at once and draws nothing; the title menu
+// no longer lists it (ov162/startmenu.c)
+static BOOL GameSyncSettings_Shell(GameProc *proc, u32 *state, void *param, void *work) {
+    return TRUE;
+}
+
+const GameProcFunctions GAME_SYNC_SETTINGS_PROC_FUNCTIONS = {
+    GameSyncSettings_Shell,
+    GameSyncSettings_Shell,
+    GameSyncSettings_Shell,
+};
+#else
 const GameProcFunctions GAME_SYNC_SETTINGS_PROC_FUNCTIONS = {
     GameSyncSettings_Init,
     GameSyncSettings_Main,
     freeMemResetSystem,
 };
+#endif
 
 // With an account, the proc skips the login and only shows the Game Sync ID
 static BOOL GameSyncSettings_Init(GameProc *proc, u32 *state, void *param, void *work) {

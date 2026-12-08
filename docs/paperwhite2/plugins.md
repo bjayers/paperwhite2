@@ -2983,6 +2983,12 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   (`FieldSubscreenDisable`, used by the Royal Unova, the Battle Subway's wireless multi and the Pokémon Center's
   wireless rooms). The Royal Unova (`castelia_city_11.s`) no longer asks to turn it off. With the C-Gear on, closing
   the lid sleeps (`GSYS_SleepCheckCallback`).
+- **The final wireless pass, round 1 (2026-12-08):** `CGearSw_EventMain` (`src/ov079/c_gear_sw.c`) no longer has the
+  IR marker's case (`CallIRC`; no marker has the action), and the IR menu, the wireless group menu, the Funfest mission
+  display, the link's players on the field, the beacons' sending and searching, the IR and beacon deliveries and the
+  title menu's Mystery Gift, Game Sync Settings and Nintendo WFC Settings are gone or stubs; the boot no longer starts
+  the Wi-Fi library or makes its 40 KB heap (`src/system/main.c`). What was cut, the keep-list with its evidence and how
+  to restore: `design/wireless-shells.md`, "The final pass, round 1".
 - **The info bar without wireless (2026-12-06):** the bar along the top of the field menu's touch screen (the vanilla X
   menu; X opens it with or without the C-Gear) had the clock, three wireless lamps (IR,
   ONLINE for Wi-Fi, WIRELESS for DS wireless and the C-Gear's beacons) and the battery. It is `InfoWin`
