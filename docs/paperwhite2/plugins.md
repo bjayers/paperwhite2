@@ -2355,6 +2355,10 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       ends (before, any focused update ended it). Keys as before. py-desmume after a fresh boot: focused, Keldeo
       dragged onto Swinub swapped them, the cursor on Keldeo after (`final_party_focused_drag_*.png`); a tap opened
       the menu on release and B hovered Keldeo (`final_party_focused_tap_*.png`).
+    - **The drag's threshold 6 pixels** (4 before; across and down added), for fingers: the C-Gear's Party page
+      (`DRAG_DISTANCE`) and the real party screen (`PLIST_DRAG_DISTANCE`, plist_sys.c). py-desmume: a press moved 5
+      pixels is a tap (the menu) and 6 a drag, on the page unfocused and focused (`final_party_threshold_5_6.png`) and
+      on the party screen (`final_plist_threshold_5_6.png`).
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the

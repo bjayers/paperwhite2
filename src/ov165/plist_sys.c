@@ -2979,8 +2979,9 @@ static void PokeList_AnswerSwapItem(PokeListWork *wk, u32 item) {
 // added) before its release picks the Pokémon up (its plate's text, HP and bar hidden, its icon and item under the
 // stylus) and the plate under the stylus shows the switch's target look (palette 8, the one that glows); released
 // over another Pokémon the two switch with the screen's own slide (PokeList_StartSwap), anywhere else it ends with the
-// cancel sound. A press released before it moves is the original's touch: the Pokémon's menu
-#define PLIST_DRAG_DISTANCE 4
+// cancel sound. A press released before it moves is the original's touch: the Pokémon's menu. 6 pixels since
+// 2026-12-07 (4 before; the user's, for fingers on a real 3DS), as the C-Gear's
+#define PLIST_DRAG_DISTANCE 6
 
 // A plate's touch (the original's, just taken): in the field's mode it waits for its release
 static BOOL PokeList_StartPress(PokeListWork *wk) {

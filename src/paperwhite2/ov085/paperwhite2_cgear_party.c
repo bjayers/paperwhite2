@@ -250,8 +250,8 @@ static const u8 sSlotY[SLOT_COUNT] = {
 // down added) before it is released is a drag, else a tap. From the press its slot shows the bright flash look, steady
 // (a tap's selection goes on from there to the pulse); while it is dragged its text, HP bar and badge are hidden (the
 // Pokémon picked up out of its slot) and the slot under the stylus pulses in the menu's first row, which no button uses
-// while no menu is open
-#define DRAG_DISTANCE 4
+// while no menu is open. 6 pixels since 2026-12-07 (4 before; the user's, for fingers on a real 3DS)
+#define DRAG_DISTANCE 6
 #define DRAG_TARGET_ROW CGEAR_PAGE_ROW_PARTY_MENU
 
 // The moves usable outside battle (plist_sys.c's sHMMoves), each at its kind: CheckAllowHMEvent's and CreateHMEvent's,
