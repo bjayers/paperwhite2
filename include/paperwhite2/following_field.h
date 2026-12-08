@@ -75,14 +75,28 @@ BOOL PaperWhite2_FollowingGetSelection(FollowingPokemon *pokemon, FieldActor **a
 // The species of the Pokémon that follows the player, or 0 with none (the debug menu's Info)
 u16 PaperWhite2_FollowingGetSpecies(void);
 // Switches the follower to the next party member that can follow, as R did before L and R changed the C-Gear's pages
-// (the C-Gear Home's follower button): taken by the follower's next update where a switch can happen, else dropped
+// (the C-Gear Home's follower button until 2026-12-07, which opens the Xtransceiver since; no caller now): taken by the
+// follower's next update where a switch can happen, else dropped
 void PaperWhite2_FollowingRequestCycle(void);
 // Switches the follower to the party's new lead, with the recall and the send-out, after the C-Gear's Party page
 // moved another Pokémon into the first place (its drag and SWITCH): taken as PaperWhite2_FollowingRequestCycle's
-// switch is, under the C-Gear's X focus too; nothing when the follower stays the same (a pick of the follower button's).
+// switch is, under the C-Gear's X focus too; nothing when the follower stays the same (a pick of FOLLOW's).
 // During a switch's recall and send-out it is remembered, and any number of changes is one switch at its end
 // (2026-12-07)
 void PaperWhite2_FollowingRequestLead(void);
+// The C-Gear's Party page's button for a party member (2026-12-07): RECALL on the follower (following on), FOLLOW on
+// every other one that can follow (not an Egg, not fainted), none on the rest
+#define FOLLOWING_PARTY_BUTTON_NONE 0
+#define FOLLOWING_PARTY_BUTTON_RECALL 1
+#define FOLLOWING_PARTY_BUTTON_FOLLOW 2
+u32 PaperWhite2_FollowingGetPartyButton(GameData *gameData, u32 slot);
+// FOLLOW: the party member follows, with the recall and the send-out as a switch to a new lead (under the C-Gear's X
+// focus too), and stays the follower through changes of the lead, as the follower button's pick did, while it is in
+// the party and can follow; on the lead, the lead follows. With following off it turns following on, as SELECT does,
+// with this one; under the focus it comes out once the focus ends
+void PaperWhite2_FollowingRequestFollow(GameData *gameData, u32 slot);
+// RECALL: following turned off, as SELECT does (under the C-Gear's X focus too)
+void PaperWhite2_FollowingRequestRecall(void);
 // The tile under the follower, as its terrain update last read it on a grid map, or TILE_TYPE_NONE with none out or
 // on rails (the conditions' follower terrain)
 u32 PaperWhite2_FollowingGetTile(void);

@@ -8,6 +8,7 @@
 #include "field/field_script_event.h"
 #include "field/hidden_event.h"
 #include "field/itemuse_event.h"
+#include "field/player_action.h"
 #include "field/player_state.h"
 #include "field/subscreen.h"
 #include "gfl/heap.h"
@@ -31,6 +32,9 @@ typedef struct {
 
 // The field menu's script for an app's result 5
 #define CGEAR_APP_RESULT_SCRIPT 0x2a01
+// The Xtransceiver's field action, which PlayerActionPerms blocks where it can't be used (its registered use's,
+// ShortcutMenu_GetActionFromKeyItem)
+#define CGEAR_XTRANSCEIVER_ACTION 10
 
 BOOL PaperWhite2_CGearEvent_CanOpen(GameSystem *gsys, s32 appId) {
     GameData *gameData = GSYS_GetGameData(gsys);
@@ -66,6 +70,19 @@ BOOL PaperWhite2_CGearEvent_CanOpen(GameSystem *gsys, s32 appId) {
         return BagSave_GetItemCountByID(bag, ITEM_MEDAL_BOX, HEAPID_GAMEEVENT) != 0;
     case FIELD_APP_TOWNMAP:
         return BagSave_GetItemCountByID(bag, ITEM_TOWN_MAP, HEAPID_GAMEEVENT) != 0;
+    // The Xtransceiver, from Home's side button (2026-12-07), where its registered use in the Y menu opens it: had (the
+    // boy's or the girl's), not while the season syncs, and where its field action isn't blocked
+    case FIELD_APP_XTRANSCEIVER: {
+        PlayerActionPerms perms;
+
+        if ((BagSave_GetItemCountByID(bag, ITEM_XTRANSCEIVER_MALE, HEAPID_GAMEEVENT) == 0 &&
+             BagSave_GetItemCountByID(bag, ITEM_XTRANSCEIVER_FEMALE, HEAPID_GAMEEVENT) == 0) ||
+            GameData_IsForceSeasonSync(gameData)) {
+            return FALSE;
+        }
+        PlayerActionPerms_Create(&perms, gsys, GSYS_GetField(gsys));
+        return !PlayerActionPerms_IsActionBlocked(&perms, CGEAR_XTRANSCEIVER_ACTION);
+    }
     }
     return FALSE;
 }

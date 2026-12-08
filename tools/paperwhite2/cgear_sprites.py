@@ -58,7 +58,7 @@ MAIN_CELLS = {
     53: "marker_base_ir", 54: "lamp_ir", 55: "lamp_ir", 56: "marker_base_wireless", 57: "lamp_wireless",
     58: "lamp_wireless", 59: "marker_base_online", 60: "lamp_online", 61: "lamp_online", 62: "touch",
     63: "marker_base_green", 64: "lamp_green", 65: "lamp_green", 66: "marker_base_purple", 67: "lamp_purple",
-    68: "lamp_purple", 69: "trainer_card", 70: "trainer_card_pressed", 71: "follower", 72: "follower_pressed",
+    68: "lamp_purple", 69: "trainer_card", 70: "trainer_card_pressed", 71: "xtransceiver", 72: "xtransceiver_pressed",
     73: "options", 74: "options_pressed",
 }
 SKIN_CELLS = {1: "red", 2: "yellow", 3: "blue", 4: "green", 5: "purple"}
@@ -71,12 +71,12 @@ BUTTONS = [
     ("wallpaper", "Toggle wallpaper", "right, middle (240, 96)", 23, 26),
     ("options", "Options", "right, bottom (236, 121)", 73, 74),
     ("trainer_card", "Trainer Card", "left, top (19, 70)", 69, 70),
-    ("follower", "Follower", "left, middle (15, 96)", 71, 72),
+    ("xtransceiver", "Xtransceiver", "left, middle (15, 96)", 71, 72),
     ("save", "Save", "left, bottom (19, 121)", 22, 25),
 ]
 # Each button's middle on the screen (SIDE_BUTTON_* in c_gear_sw.c)
 BUTTON_CENTRES = {"edit": (236, 70), "wallpaper": (240, 96), "options": (236, 121), "trainer_card": (19, 70),
-                  "follower": (15, 96), "save": (19, 121)}
+                  "xtransceiver": (15, 96), "save": (19, 121)}
 ICON_SIZE = 16
 
 

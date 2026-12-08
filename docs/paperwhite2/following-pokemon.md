@@ -3,7 +3,7 @@
 The plan and the map for porting Pokeweb's Following Pokémon runtime (bjayers/pokeweb-serverless, pull request #1,
 branch `pr-1`, commit 315ca50 "Show the follower's own ball type", `runtime/following-pokemon/`) from its five PMC DLLs
 into this source, 1:1 with the user's ROM (`orig/paperwhite2_v0.21.nds`). Only the **base package** is ported: grounded
-followers, switching the follower (L/R in Pokeweb; since 2026-12-01 the C-Gear's follower button), dialogue, emotes, effects, scene safety, walking-gap positioning, the Options row and the
+followers, switching the follower (L/R in Pokeweb; from 2026-12-01 the C-Gear's follower button; since 2026-12-07 the C-Gear Party page's FOLLOW and RECALL), dialogue, emotes, effects, scene safety, walking-gap positioning, the Options row and the
 battle opening, with the follower's own ball type. Riding and custom Surf (the "full" package: `surf.c`, `land.c`,
 `land_speed.c`, `transition.c` and their `.s`, `FW_MOUNT`, `FW_ARCEUS_SURF`) are dropped. The work is on the branch
 `following-port`. How hack code is added is `plugins.md`.
@@ -451,8 +451,9 @@ saved state. The ABI and size checks between modules are gone.
 
 **To test** (melonDS, `build/paperwhite2.nds`): the lead walks behind the player on a route and in a town; it swaps
 when the player steps back onto it; it climbs stairs and drops off ledges; on a rail map (the Skyarrow Bridge, the Driftveil
-Drawbridge) it follows the rail; the C-Gear Home's follower button (the middle one up the left side; L and R until
-2026-12-01, which now change the C-Gear's tabs) switches it to the next party member; a 64-pixel
+Drawbridge) it follows the rail; the C-Gear Party page's FOLLOW makes another party member follow and RECALL turns
+following off (2026-12-07; Home's follower button, the middle one up the left side, switched to the next member from
+2026-12-01 to 2026-12-07, and L and R before); a 64-pixel
 follower stays in its ball indoors and under a bridge (the ball isn't drawn yet); grass shakes on its tile and covers
 its feet; its shadow sits on the ground; it disappears while a script, the menu or a battle runs, and walks in again;
 after the menu leaves the field for the party or the bag it
@@ -523,7 +524,7 @@ the hack's is in the IRDO range.
 
 **To test** (melonDS, `build/paperwhite2.nds`), besides step 3's list:
 
-- A switch (the C-Gear's follower button, R before 2026-12-01): the follower goes back into its own ball type with the
+- A switch (the C-Gear Party page's FOLLOW; Home's follower button from 2026-12-01 to 2026-12-07, R before): the follower goes back into its own ball type with the
   white silhouette shrinking, and the next one comes out with the flash; a switch with no other member to switch to
   gives the refused cue.
 - **The switch under the C-Gear's X focus (2026-12-06).** A switch is refused while an event pauses the follower
@@ -569,6 +570,29 @@ the hack's is in the IRDO range.
   still dropped) and its pick through lead swaps are as before. The recall's wait is also shorter in py-desmume (16
   frames instead of 38): the field updated about once in 4 frames while the old check ran every update during it.
   `party6_follow_*.png`.
+- **FOLLOW and RECALL on the C-Gear's Party page (2026-12-07, the user's; Home's follower button became the
+  Xtransceiver's).** The page's menu shows RECALL on the follower and FOLLOW on every other party member that can follow
+  (not an Egg, not fainted: a fainted one follows only when all have fainted, `FollowingParty_SelectSlot`), after
+  SWITCH (`PaperWhite2_FollowingGetPartyButton`). **FOLLOW** (`PaperWhite2_FollowingRequestFollow`) remembers the
+  Pokémon by its personality and trainer (`sFollowWanted`, like `sLeadWanted`: it waits while a switch's sequence runs,
+  so any number of requests is one switch at its end); the follower's update makes it `CYCLE_REQUEST_FOLLOW`, which
+  `CycleFollower` takes as a lead's change (the same checks, recall and send-out, under the X focus too), with
+  `SelectFollower` choosing the wished one; with no follower out the 30-frame check simply chooses it. The choice is the
+  pick the follower button's switch made (`sFollower.slot`): it stays through changes of the lead (a drag or SWITCH
+  switches nothing), until it can't follow or leaves the party, or until the follower's statics reset with overlay 36:
+  a menu's application or a battle that closes the field (the C-Gear's SUMMARY and POKéDEX too) and a warp (a door, a
+  Fly) bring back the lead; walking between zones keeps it. FOLLOW on the lead follows the lead (no pick). With
+  following off, FOLLOW turns it on as SELECT does, with that Pokémon (under the X focus it comes out with its send-out
+  once the focus ends). **RECALL** (`PaperWhite2_FollowingRequestRecall`) turns following off exactly as SELECT does
+  (`ToggleBySelect`, which now takes the page's requests: the same recall, the same setting); under the X focus the
+  event checks are skipped for the requests and the scene is told the delete is the follower's own
+  (`FollowingScene_SetSwitching`, as a focused switch). Results (py-desmume after a fresh boot, the recall, send-out and
+  the follower's choice logged per frame): FOLLOW Keldeo (recall frame 17, Keldeo chosen, send-out 45), then Oinkums
+  dragged onto Klink (no switch: Keldeo stays), RECALL (recall 16, following off), FOLLOW Swinub with following off
+  (Swinub chosen, send-out 19); SELECT off and on the same recall and send-out; focused, FOLLOW (recall 20, send-out
+  49 under the dark field), RECALL, FOLLOW with following off (nothing under the focus, Keldeo sent out 12 frames
+  after X); after Swinub's SUMMARY, and after a warp, Klink (the lead) follows; 1,200 frames of walking keep Swinub.
+  plugins.md, C-Gear, "Final touches"; `final_follow_*.png`.
 - A 64-pixel follower indoors or under a bridge waits as its resting ball, which hops, and leaves with the ball's
   sound.
 - A in front of the follower: it moves, shows a bubble, cries and talks in a balloon over it, closed with A or B; at

@@ -58,7 +58,6 @@
 #include "paperwhite2/cgear_event.h"
 #include "paperwhite2/cgear_focus.h"
 #include "paperwhite2/cgear_pages.h"
-#include "paperwhite2/following_field.h"
 #endif
 
 // The C-Gear, the field's touch screen while it is on, named after the ROM's "c_gear_sw.c" ("sw" is probably swan,
@@ -121,6 +120,8 @@ enum {
     // Paper White 2: the left side's top and bottom buttons open the trainer card and the options
     ACTION_TRAINER_CARD,
     ACTION_OPTIONS,
+    // Paper White 2: the left side's middle button opens the Xtransceiver (the follower's switch until 2026-12-07)
+    ACTION_XTRANSCEIVER,
 #endif
 };
 
@@ -138,7 +139,7 @@ enum {
 #ifdef PAPERWHITE2
     // Paper White 2: the left side's buttons, after the original's in sCGearSwButtonRects
     TOUCH_TRAINER_CARD,
-    TOUCH_FOLLOWER,
+    TOUCH_XTRANSCEIVER,
     TOUCH_OPTIONS,
 #endif
     TOUCH_COLOR,
@@ -162,9 +163,9 @@ enum {
     ACTOR_HELP,
     ACTOR_EDIT,
 #ifdef PAPERWHITE2
-    // Paper White 2: the left side's buttons: the trainer card, the follower's switch and the options
+    // Paper White 2: the left side's buttons: the trainer card, the Xtransceiver and the options
     ACTOR_TRAINER_CARD,
-    ACTOR_FOLLOWER,
+    ACTOR_XTRANSCEIVER,
     ACTOR_OPTIONS,
 #endif
     ACTOR_RADAR,
@@ -314,6 +315,8 @@ struct CGearSw {
     u8 focused;
     u8 highlight;
     u8 saveUsable;
+    // Paper White 2: whether the Xtransceiver's button opens it now (CGearSw_UpdateUsable)
+    u8 xtransceiverUsable;
     u32 focusStart;
 #endif
     u8 panels[PANEL_COUNT + 1];
@@ -596,7 +599,7 @@ static const u8 sDarkActors[] = {
 #ifdef PAPERWHITE2
 // Paper White 2: the buttons up the sides, each centred on the circle line under it (the rings' outer circle, its
 // middle at x 127.5, y 95.5, radius 112: at y 96 x 15.5 and 239.5, at y 70 and 121 x 18.4 and 236.6, measured on the
-// screen): up the right side options, help and edit, up the left save (power), the follower's switch and the trainer
+// screen): up the right side options, help and edit, up the left save (power), the Xtransceiver and the trainer
 // card, the left's places the right's mirrored (x' = 255 - x)
 #define SIDE_BUTTON_LOW_Y 121
 #define SIDE_BUTTON_MIDDLE_Y 96
@@ -606,12 +609,13 @@ static const u8 sDarkActors[] = {
 #define SIDE_BUTTON_LEFT_X (255 - SIDE_BUTTON_RIGHT_X)
 #define SIDE_BUTTON_LEFT_MIDDLE_X (255 - SIDE_BUTTON_RIGHT_MIDDLE_X)
 #define SIDE_BUTTON_RADIUS 10
-// The user's icons of the trainer card, the follower's switch and the options, on the right buttons' circle, each with
-// its pressed animation (the same icon in the pressed palette): 18.nanr's animations 38-43, 17.ncer's cells 69-74
+// The user's icons of the trainer card, the Xtransceiver (the follower's switch's place until 2026-12-07) and the
+// options, on the right buttons' circle, each with its pressed animation (the same icon in the pressed palette):
+// 18.nanr's animations 38-43, 17.ncer's cells 69-74
 #define ANIM_TRAINER_CARD_BUTTON 38
 #define ANIM_TRAINER_CARD_BUTTON_PRESSED 39
-#define ANIM_FOLLOWER_BUTTON 40
-#define ANIM_FOLLOWER_BUTTON_PRESSED 41
+#define ANIM_XTRANSCEIVER_BUTTON 40
+#define ANIM_XTRANSCEIVER_BUTTON_PRESSED 41
 #define ANIM_OPTIONS_BUTTON 42
 #define ANIM_OPTIONS_BUTTON_PRESSED 43
 // The status bar's three touch areas in the edit mode, inside the bezel (y 0-23): the time (toggles 24 and 12 hours),
@@ -633,7 +637,7 @@ static const u8 sDarkActors[] = {
 // bar while editing, CGearSw_GetTouchedButton); the power (save) button at the left side's bottom, then help and edit
 // up the right side; the survey and the log are gone, so their places are skipped; the title strip's place is the
 // status bar's icons, inside the bezel (they cycle the markers' shapes while editing); then the trainer card and the
-// follower's switch up the left side and the options at the right side's bottom
+// Xtransceiver up the left side and the options at the right side's bottom
 static const TouchRect sCGearSwButtonRects[] = {
     { STATUS_BAR_TOP, STATUS_BAR_BOTTOM, TIME_TOUCH_LEFT, TIME_TOUCH_RIGHT },
     { STATUS_BAR_TOP, STATUS_BAR_BOTTOM, DATE_TOUCH_LEFT, DATE_TOUCH_RIGHT },
@@ -689,6 +693,8 @@ static s32 CGearSw_GetActionApp(u32 action) {
         return FIELD_APP_TRAINER_CARD;
     case ACTION_OPTIONS:
         return FIELD_APP_CONFIG;
+    case ACTION_XTRANSCEIVER:
+        return FIELD_APP_XTRANSCEIVER;
     }
     return FIELD_APP_TOWNMAP;
 }
@@ -704,11 +710,11 @@ static const u8 sMarkerPalettes[MARKER_COUNT] = { 2, 3, 4, 7, 8 };
 static const u8 sIdleLampPalettes[LAMP_COUNT] = { 6, 8, 7, 11, 12 };
 
 // What the X focus's highlight moves between (paperwhite2/cgear_focus.h), by their touch areas: the markers, then the
-// buttons up the left side from the top (the trainer card, the follower's switch, save) and up the right side (edit,
-// the background pictures, the options)
+// buttons up the left side from the top (the trainer card, the Xtransceiver, save) and up the right side (edit, the
+// background pictures, the options)
 static const u8 sFocusControls[] = {
-    TOUCH_MARKER,   TOUCH_MARKER + 1, TOUCH_MARKER + 2, TOUCH_MARKER + 3, TOUCH_MARKER + 4, TOUCH_TRAINER_CARD,
-    TOUCH_FOLLOWER, TOUCH_POWER,      TOUCH_EDIT,       TOUCH_HELP,       TOUCH_OPTIONS,
+    TOUCH_MARKER,       TOUCH_MARKER + 1, TOUCH_MARKER + 2, TOUCH_MARKER + 3, TOUCH_MARKER + 4, TOUCH_TRAINER_CARD,
+    TOUCH_XTRANSCEIVER, TOUCH_POWER,      TOUCH_EDIT,       TOUCH_HELP,       TOUCH_OPTIONS,
 };
 #define FOCUS_CONTROL_COUNT NELEMS(sFocusControls)
 // The side buttons' columns in sFocusControls, three buttons each, and the edit button
@@ -721,6 +727,10 @@ static const u8 sFocusControls[] = {
 // VBlanks a cycle, by the square of a triangle, so that it is near the pressed colours most of the cycle
 #define FOCUS_OBJ_ROW 14
 #define FOCUS_FADE_FRAMES 64
+// The Xtransceiver's button while the player can't open it (not had yet, or not here): the other free OBJ row, which
+// each VBlank fills with the faded normal row darkened by DIMMED_SIXTEENTHS (so it follows Home's own fades)
+#define DIMMED_OBJ_ROW 15
+#define DIMMED_SIXTEENTHS 8
 #else
 static const u8 sMarkerActions[MARKER_COUNT] = { ACTION_IRC, ACTION_TVT, ACTION_GSYNC };
 #endif
@@ -1675,12 +1685,8 @@ static void CGearSw_UpdateTouch(CGearSw *work) {
     case TOUCH_TRAINER_CARD:
         work->touchAction = ACTION_TRAINER_CARD;
         break;
-    case TOUCH_FOLLOWER:
-        // Paper White 2: switches the follower as R did, at once (the follower's next update); focused too, under the
-        // focus's event, which the follower lets this switch through (paperwhite2_following_field.c, IsCGearFocused)
-        GFL_SndSEPlay(SEQ_SE_MSCL_07);
-        CGearSw_SetActorAnim(work->actors[ACTOR_FOLLOWER], ANIM_FOLLOWER_BUTTON_PRESSED);
-        PaperWhite2_FollowingRequestCycle();
+    case TOUCH_XTRANSCEIVER:
+        work->touchAction = ACTION_XTRANSCEIVER;
         break;
     case TOUCH_OPTIONS:
         work->touchAction = ACTION_OPTIONS;
@@ -1754,13 +1760,13 @@ static const CGearSwActorData sActorData[ACTOR_COUNT - ACTOR_CLOCK] = {
     { 0, 201, 13, 1, 1, 0 },  { 0, 207, 13, 1, 1, 0 },  { 0, 201, 23, 1, 1, 0 },  { 0, 207, 23, 1, 1, 0 },
     { 21, 128, 10, 1, 1, 0 },
     // Paper White 2: the buttons up the sides of the circle, under the status bar: save (power) at the left side's
-    // bottom, help and edit up the right side; the trainer card and the follower's switch up the left side and the
+    // bottom, help and edit up the right side; the trainer card and the Xtransceiver up the left side and the
     // options at the right side's bottom
     { 6, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_LOW_Y, 1, 1, 0 },
     { 8, SIDE_BUTTON_RIGHT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, 1, 1, 0 },
     { 10, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_HIGH_Y, 1, 1, 0 },
     { ANIM_TRAINER_CARD_BUTTON, SIDE_BUTTON_LEFT_X, SIDE_BUTTON_HIGH_Y, 1, 1, 0 },
-    { ANIM_FOLLOWER_BUTTON, SIDE_BUTTON_LEFT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, 1, 1, 0 },
+    { ANIM_XTRANSCEIVER_BUTTON, SIDE_BUTTON_LEFT_MIDDLE_X, SIDE_BUTTON_MIDDLE_Y, 1, 1, 0 },
     { ANIM_OPTIONS_BUTTON, SIDE_BUTTON_RIGHT_X, SIDE_BUTTON_LOW_Y, 1, 1, 0 },
     { 12, 35, 160, 1, 1, 0 }, { 3, 128, 96, 1, 7, 0 },
 #else
@@ -2713,6 +2719,14 @@ static void CGearSw_UpdateUsable(CGearSw *work, BOOL force) {
         ClActor_SetVisible(work->actors[ACTOR_POWER], usable);
         work->saveUsable = usable;
     }
+    // The Xtransceiver's button, dimmed while it can't be opened (DIMMED_OBJ_ROW), as a marker's
+    usable = PaperWhite2_CGearEvent_CanOpen(work->gsys, FIELD_APP_XTRANSCEIVER) != FALSE;
+    if (force || usable != work->xtransceiverUsable) {
+        work->xtransceiverUsable = usable;
+        if (!work->focused || sFocusControls[work->highlight] != TOUCH_XTRANSCEIVER) {
+            ClActor_SetPalette(work->actors[ACTOR_XTRANSCEIVER], usable ? 0 : DIMMED_OBJ_ROW, !usable);
+        }
+    }
 }
 
 // The X focus (paperwhite2/cgear_focus.h)
@@ -2736,8 +2750,14 @@ static void CGearSw_ShowHighlight(CGearSw *work, BOOL shown) {
             CGearSw_SetMarkerMode(work, touch, shown ? MARKER_EDIT : MARKER_NORMAL);
         }
     } else {
-        // Its own row from the VBlank that shows it, which the same VBlank fills with the pressed colours
-        ClActor_SetPalette(CGearSw_GetButtonActor(work, touch), shown ? FOCUS_OBJ_ROW : 0, shown);
+        // Its own row from the VBlank that shows it, which the same VBlank fills with the pressed colours; without it,
+        // its normal colours or the dimmed Xtransceiver's
+        u32 row = shown ? FOCUS_OBJ_ROW : 0;
+
+        if (!shown && touch == TOUCH_XTRANSCEIVER && !work->xtransceiverUsable) {
+            row = DIMMED_OBJ_ROW;
+        }
+        ClActor_SetPalette(CGearSw_GetButtonActor(work, touch), row, row != 0);
     }
     work->focusStart = OS_GetVBlankCount();
 }
@@ -3173,8 +3193,12 @@ static void CGearSw_VBlankTask(TCB *tcb, void *data) {
     if (work->fade != NULL) {
         PaletteFade_Transfer(work->fade);
 #ifdef PAPERWHITE2
-        // Paper White 2: the X focus's highlighted side button
+        // Paper White 2: the X focus's highlighted side button, and the Xtransceiver's dimmed
         CGearSw_ShowFocusFade(work);
+        if (!work->xtransceiverUsable) {
+            BlendColors(PaletteFade_GetFadedBuffer(work->fade, PALFADE_BUFFER_SUB_OBJ),
+                        (u16 *)HW_DB_OBJ_PLTT + DIMMED_OBJ_ROW * 16, 16, DIMMED_SIXTEENTHS, GX_RGB(0, 0, 0));
+        }
 #endif
     }
 }
@@ -3457,6 +3481,7 @@ GameEvent *CGearSw_CheckEvent(CGearSw *work, BOOL enabled, FieldSubscreen *subsc
     case ACTION_SAVE:
     case ACTION_TRAINER_CARD:
     case ACTION_OPTIONS:
+    case ACTION_XTRANSCEIVER:
         if (PaperWhite2_CGearEvent_CanOpen(work->gsys, CGearSw_GetActionApp(work->touchAction))) {
             GFL_SndSEPlay(SEQ_SE_MSCL_07);
             event = CGearSw_CreateEvent(work, work->touchAction);
@@ -3728,6 +3753,11 @@ static GameEvent *CGearSw_CreateEvent(CGearSw *work, u32 action) {
         work->buttonAnim =
             action == ACTION_TRAINER_CARD ? ANIM_TRAINER_CARD_BUTTON_PRESSED : ANIM_OPTIONS_BUTTON_PRESSED;
         break;
+    case ACTION_XTRANSCEIVER:
+        work->effect = EFFECT_BUTTON;
+        work->buttonActor = ACTOR_XTRANSCEIVER;
+        work->buttonAnim = ANIM_XTRANSCEIVER_BUTTON_PRESSED;
+        break;
 #endif
     }
     return event;
@@ -3798,6 +3828,7 @@ static GameEventReturnCode CGearSw_EventMain(GameEvent *event, u32 *state, void 
     case ACTION_SAVE:
     case ACTION_TRAINER_CARD:
     case ACTION_OPTIONS:
+    case ACTION_XTRANSCEIVER:
         next = PaperWhite2_CGearEvent_Create(work->gsys, field, CGearSw_GetActionApp(eventData->action));
         break;
 #endif

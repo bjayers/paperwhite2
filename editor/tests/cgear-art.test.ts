@@ -55,7 +55,7 @@ test("every target is listed with its files, and the names the user's files have
   const list = targets();
   const names = list.map((t) => t.name);
   for (const name of ["home", "dexnav", "party", "pocket", "map", "loading", "dexnav_marks", "pocket_marks", "grid",
-                      "button_edit", "button_wallpaper", "button_save", "button_trainer_card", "button_follower", "button_options"]) {
+                      "button_edit", "button_wallpaper", "button_save", "button_trainer_card", "button_xtransceiver", "button_options"]) {
     assert.ok(names.includes(name), name);
   }
   assert.deepEqual(list.find((t) => t.name === "party")!.files,
@@ -70,7 +70,7 @@ test("every target is listed with its files, and the names the user's files have
   assert.equal(guess("dexnav_marks.png"), "dexnav_marks");
   assert.equal(guess("pocket_marks.png"), "pocket_marks");
   assert.equal(guess("C:\\art\\TrainerID.png"), "button_trainer_card");
-  assert.equal(guess("Follower.png"), "button_follower");
+  assert.equal(guess("Xtransceiver.png"), "button_xtransceiver");
   assert.equal(guess("Settings.png"), "button_options");
   assert.equal(guess("save icon.png"), "button_save");
   assert.equal(guess("untitled.png", [256, 256]), "grid");
@@ -169,11 +169,11 @@ test("the build's checks: a tile mixing palettes, a budget passed, a wrong size,
 
 test("a button's icon: colors matched to the buttons' palette, the nearest named, the wrong size refused", () => {
   const dir = scratch();
-  const icon = join(dir, "Follower.png");
+  const icon = join(dir, "Xtransceiver.png");
   // The buttons' row 0 (14.pal): 1 is (41, 197, 246), 3 (0, 82, 115); index 4 here is a color the row doesn't have
   fixture(icon, 16, 16, "1 if x < 4 else (3 if x < 8 else (4 if x < 10 else 0))",
           "[(0, 0, 0), (41, 197, 246), (0, 0, 0), (0, 82, 115), (250, 10, 10)] + [(0, 0, 0)] * 11");
-  const report = check("button_follower", icon, join(dir, "out"), "--preview", join(dir, "preview"));
+  const report = check("button_xtransceiver", icon, join(dir, "out"), "--preview", join(dir, "preview"));
   assert.ok(report.ok, report.errors.join("; "));
   assert.match(report.steps[0], /1 #29c5f6 → 1, 3 #005273 → 3, 4 #fa0a0a → \d+/);
   assert.match(report.notes[0], /index 4 #fa0a0a has no match in the buttons' palette/);

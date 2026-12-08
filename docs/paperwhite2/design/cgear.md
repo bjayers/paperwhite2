@@ -1137,6 +1137,24 @@ bar frames changed).
   out.
 - **A on an item** shows the tap look for 6 updates before using it, as a pocket's button flashes.
 
+### Final touches (2026-12-07: the user's test on a real 3DS)
+
+- **Pocket's sheet and hover:** the user fixed the stray corner pixel, so the split index isn't needed (the mechanism
+  stays). The focused hover starts at the hover look and stays near it, the same shape as Home's side buttons' fade
+  (the square of a triangle), so a highlight reads at once instead of fading in from nothing.
+- **Party's touches under the focus:** a touch behaves as without the focus (press, drag or tap on release), since the
+  focus is a keys mode, not a touch mode; only the cursor follows the touch (taken away while pressed, given back on
+  the dragged Pokémon or kept by the menu). The drag threshold is 6 pixels for fingers, on the page and the party
+  screen alike.
+- **Saving from the focus:** the save dims the top screen as the focus does, so the focus hands the dimming over
+  instead of undoing it (and No hands it back): one dark top screen from X to the focus's end, no flash. The hand-over
+  is only for the save; every other event the focus starts gets the field undimmed as before.
+- **The follower's controls moved to Party:** Home's follower button cycled through the party; the Party page's
+  FOLLOW names the Pokémon directly and RECALL turns following off as SELECT does, so the button's place is Home's
+  Xtransceiver shortcut (the user's icon), dimmed like a marker whose app can't open. FOLLOW is the old cycle's pick in
+  every rule (it outlives lead changes, not the field's closing), reusing the cycle's switch path and its coalescing.
+  Open: whether a FOLLOW pick should outlive menus and battles (it would need the pick in the summon token).
+
 ## To decide
 
 - **The buttons:** what each one starts (our apps, scripts, menus), and how many markers there should be.

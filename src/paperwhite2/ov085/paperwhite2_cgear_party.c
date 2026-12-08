@@ -272,14 +272,17 @@ static const u16 sFieldMoves[FIELD_MOVE_KINDS] = {
 };
 
 // What the buttons do: the Pokémon's menu, in the party screen's order (plist_menu.c, with the hack's FIELD MOVES:
-// SUMMARY, POKéDEX, FIELD MOVES, SWITCH, ITEM or MAIL; and the hack's RESTORE after POKéDEX), its field moves' (each
-// move, then CANCEL back to the Pokémon's menu) and its item's (GIVE and TAKE, or for mail READ, then CANCEL back)
+// SUMMARY, POKéDEX, FIELD MOVES, SWITCH, ITEM or MAIL; and the hack's RESTORE after POKéDEX and RECALL or FOLLOW after
+// SWITCH), its field moves' (each move, then CANCEL back to the Pokémon's menu) and its item's (GIVE and TAKE, or for
+// mail READ, then CANCEL back)
 enum {
     MENU_SUMMARY,
     MENU_POKEDEX,
     MENU_RESTORE,
     MENU_FIELD_MOVES,
     MENU_SWITCH,
+    MENU_RECALL,
+    MENU_FOLLOW,
     MENU_ITEM,
     MENU_MAIL,
     MENU_MOVE,
@@ -289,7 +292,8 @@ enum {
     MENU_READ,
     MENU_ACTION_COUNT,
 };
-// Each one's label in the party screen's text (TEXT_BANK_BTL_MAIN_11); a move's is its name, RESTORE's the page's
+// Each one's label in the party screen's text (TEXT_BANK_BTL_MAIN_11); a move's is its name, RESTORE's, RECALL's and
+// FOLLOW's the page's
 // clang-format off
 static const u16 sMenuLabels[MENU_ACTION_COUNT] = {
     BtlMain11_Text_Summary,
@@ -297,6 +301,8 @@ static const u16 sMenuLabels[MENU_ACTION_COUNT] = {
     Dexnav_Text_CGearPartyRestore,
     BtlMain11_Text_FieldMoves,
     BtlMain11_Text_Switch,
+    Dexnav_Text_CGearPartyRecall,
+    Dexnav_Text_CGearPartyFollow,
     BtlMain11_Text_Item,
     BtlMain11_Text_Mail,
     0,
@@ -1029,13 +1035,14 @@ static void CGearParty_AddFieldMoves(CGearParty *party, PartyPkm *pkm, u32 room)
 
 // The buttons for party->state: the Pokémon's menu as the party screen's in the field (SUMMARY, POKéDEX when the
 // species is in the Pokédex, RESTORE when it lacks HP or has a status condition, FIELD MOVES when it has any, SWITCH,
-// ITEM or MAIL; an egg's SUMMARY and SWITCH), its field
-// moves' or its item's, each of those two with CANCEL last
+// RECALL on the follower or FOLLOW on one that can follow (paperwhite2/following_field.h), ITEM or MAIL; an egg's
+// SUMMARY and SWITCH), its field moves' or its item's, each of those two with CANCEL last
 static void CGearParty_ListButtons(CGearParty *party) {
     CGearPartyMenu *menu = &party->menu;
     PartyPkm *pkm = PokeParty_GetPkm(party->party, party->selected);
     CGearPartyShown *shown = &party->shown[party->selected];
     BOOL mail = PML_ItemIsMail(PokeParty_GetParam(pkm, PKM_PARAM_ITEM, NULL));
+    u32 follower;
 
     menu->count = 0;
     switch (party->state) {
@@ -1064,6 +1071,10 @@ static void CGearParty_ListButtons(CGearParty *party) {
             CGearParty_AddButton(menu, MENU_FIELD_MOVES, 0);
         }
         CGearParty_AddButton(menu, MENU_SWITCH, 0);
+        follower = PaperWhite2_FollowingGetPartyButton(party->context->gameData, party->selected);
+        if (follower != FOLLOWING_PARTY_BUTTON_NONE) {
+            CGearParty_AddButton(menu, follower == FOLLOWING_PARTY_BUTTON_RECALL ? MENU_RECALL : MENU_FOLLOW, 0);
+        }
         if (!shown->egg) {
             CGearParty_AddButton(menu, mail ? MENU_MAIL : MENU_ITEM, 0);
         }
@@ -1091,8 +1102,8 @@ static void CGearParty_DrawButton(CGearParty *party, u32 button, BOOL pressed) {
                  MENU_BUTTON_WIDTH, MENU_BUTTON_HEIGHT);
     if (entry->action == MENU_MOVE) {
         GFL_MsgDataLoadStrbuf(menu->moveNames, entry->move, menu->label);
-    } else if (entry->action == MENU_RESTORE) {
-        GFL_MsgDataLoadStrbuf(context->msgData, sMenuLabels[MENU_RESTORE], menu->label);
+    } else if (entry->action == MENU_RESTORE || entry->action == MENU_RECALL || entry->action == MENU_FOLLOW) {
+        GFL_MsgDataLoadStrbuf(context->msgData, sMenuLabels[entry->action], menu->label);
     } else {
         GFL_MsgDataLoadStrbuf(menu->labels, sMenuLabels[entry->action], menu->label);
     }
@@ -1385,6 +1396,16 @@ static BOOL CGearParty_DoButton(CGearParty *party, CGearPartyButton *entry, CGea
         break;
     case MENU_SWITCH:
         CGearParty_StartChoosing(party, PARTY_STATE_SWITCH);
+        return FALSE;
+    case MENU_RECALL:
+        // Following off, as SELECT turns it off; FOLLOW, this Pokémon follows (on, if it was off), the follower's
+        // update taking either (paperwhite2/following_field.h)
+        PaperWhite2_FollowingRequestRecall();
+        CGearParty_CloseMenu(party);
+        return FALSE;
+    case MENU_FOLLOW:
+        PaperWhite2_FollowingRequestFollow(party->context->gameData, slot);
+        CGearParty_CloseMenu(party);
         return FALSE;
     case MENU_FIELD_MOVES:
         party->menuReturn = MENU_FIELD_MOVES;

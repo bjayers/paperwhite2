@@ -214,6 +214,15 @@ static u8 sCycleOut;
 // Paper White 2: a change of the party's lead (PaperWhite2_FollowingRequestLead) that waits for the switch running to
 // end: any number of them is one switch to the lead then, or none (IsCycleRunning, UpdateBefore)
 static u8 sLeadWanted;
+// Paper White 2: the C-Gear's Party page's FOLLOW (PaperWhite2_FollowingRequestFollow): the party member, by its
+// personality and trainer, that the player chose to follow, until the follower's update takes it: a switch with the
+// recall and send-out while one is out (waiting as sLeadWanted does for a switch running), else the choice of the next
+// follower; with following off it turns following on (ToggleBySelect). And its RECALL
+// (PaperWhite2_FollowingRequestRecall), following turned off as SELECT does, once the update can (2026-12-07)
+static u8 sFollowWanted;
+static u32 sFollowWho;
+static u32 sFollowTrainer;
+static u8 sRecallWanted;
 static FollowingRestore sRestore;
 // TRUE while the next follower should be placed at once, with its send-out, instead of waiting for the player to walk:
 // at boot, when SELECT turns it on, after a menu's application or a battle that closed the field, and after a warp that
@@ -1849,11 +1858,19 @@ static BOOL SelectFollower(GameData *gameData, FollowingPokemon *out, s32 direct
             }
         }
         slot = FollowingParty_CycleSlot(mons, count, current, direction);
-    } else if (sFollower.slot >= 0 && sFollower.hasSelection) {
+    } else if (sFollowWanted || (sFollower.slot >= 0 && sFollower.hasSelection)) {
         s32 manual = -1;
         s32 hint = sFollower.slot;
 
-        if ((u32)hint < count && FollowingPokemon_IsSame(&mons[hint], &sFollower.selected)) {
+        if (sFollowWanted) {
+            // Paper White 2: the Pokémon the C-Gear's FOLLOW chose
+            for (i = 0; i < count; i++) {
+                if (mons[i].personality == sFollowWho && mons[i].trainer == sFollowTrainer) {
+                    manual = (s32)i;
+                    break;
+                }
+            }
+        } else if ((u32)hint < count && FollowingPokemon_IsSame(&mons[hint], &sFollower.selected)) {
             manual = hint;
         } else {
             for (i = 0; i < count; i++) {
@@ -1865,8 +1882,9 @@ static BOOL SelectFollower(GameData *gameData, FollowingPokemon *out, s32 direct
         }
         if (manual >= 0 && !mons[manual].egg && mons[manual].species != 0 &&
             mons[manual].species <= FOLLOWING_MAX_SPECIES && (mons[manual].hp != 0 || mons[slot].hp == 0)) {
+            // Paper White 2: FOLLOW on the lead follows the lead (no pick)
+            sFollower.slot = (s8)(sFollowWanted && manual == slot ? -1 : manual);
             slot = manual;
-            sFollower.slot = (s8)manual;
         } else {
             sFollower.slot = -1;
         }
@@ -1965,8 +1983,10 @@ static void SetVariation(u16 code, const FollowingPokemon *mon) {
 // frame, or drops it
 static s8 sCycleRequest;
 // Paper White 2: sCycleRequest for the switch to the party's new lead (sLeadWanted, PaperWhite2_FollowingRequestLead),
-// the choice a lead's change makes (SelectFollower's direction 0) taken with the switch's recall and send-out
+// the choice a lead's change makes (SelectFollower's direction 0) taken with the switch's recall and send-out; and for
+// the switch to the Pokémon the C-Gear's FOLLOW chose (sFollowWanted), the same choice with the wish
 #define CYCLE_REQUEST_LEAD 2
+#define CYCLE_REQUEST_FOLLOW 3
 
 void PaperWhite2_FollowingRequestCycle(void) {
     sCycleRequest = 1;
@@ -1976,6 +1996,44 @@ void PaperWhite2_FollowingRequestCycle(void) {
 // actor, its send-out) isn't lost: the follower's update takes it once no switch runs (2026-12-07, the user's)
 void PaperWhite2_FollowingRequestLead(void) {
     sLeadWanted = TRUE;
+}
+
+// Paper White 2: the C-Gear's Party page's FOLLOW and RECALL (2026-12-07, the user's)
+u32 PaperWhite2_FollowingGetPartyButton(GameData *gameData, u32 slot) {
+    PartyPkm *pkm = PokeParty_GetPkm(GameData_GetParty(gameData), slot);
+    u32 who = PokeParty_GetParam(pkm, PKM_PARAM_PID, NULL);
+    u32 trainer = PokeParty_GetParam(pkm, PKM_PARAM_ID, NULL);
+    u32 species = PokeParty_GetParam(pkm, PKM_PARAM_SPECIES, NULL);
+
+    // An Egg never follows, nor an added species without a follower (SelectFollower)
+    if (PokeParty_GetParam(pkm, PKM_PARAM_IS_EGG, NULL) ||
+        (PAPERWHITE2_SPECIES_ADDED_COUNT != 0 && !HasFollowerRows(species))) {
+        return FOLLOWING_PARTY_BUTTON_NONE;
+    }
+    // The follower, or the one FOLLOW chose and the update hasn't taken yet
+    if (!IsFollowersOff(gameData) && (sFollowWanted ? sFollowWho == who && sFollowTrainer == trainer
+                                                    : sFollower.hasSelection && sFollower.selected.personality == who &&
+                                                          sFollower.selected.trainer == trainer)) {
+        return FOLLOWING_PARTY_BUTTON_RECALL;
+    }
+    // A fainted Pokémon follows only when every one that can has fainted (FollowingParty_SelectSlot), never in the
+    // field
+    return PokeParty_GetParam(pkm, PKM_PARAM_HP, NULL) != 0 ? FOLLOWING_PARTY_BUTTON_FOLLOW
+                                                            : FOLLOWING_PARTY_BUTTON_NONE;
+}
+
+void PaperWhite2_FollowingRequestFollow(GameData *gameData, u32 slot) {
+    PartyPkm *pkm = PokeParty_GetPkm(GameData_GetParty(gameData), slot);
+
+    sFollowWho = PokeParty_GetParam(pkm, PKM_PARAM_PID, NULL);
+    sFollowTrainer = PokeParty_GetParam(pkm, PKM_PARAM_ID, NULL);
+    sFollowWanted = TRUE;
+    sRecallWanted = FALSE;
+}
+
+void PaperWhite2_FollowingRequestRecall(void) {
+    sRecallWanted = TRUE;
+    sFollowWanted = FALSE;
 }
 
 // Paper White 2: whether a switch's sequence runs, from its recall to the end of the new follower's send-out. Only one
@@ -1997,7 +2055,7 @@ static BOOL IsCGearFocused(Field *field) {
 // follower by the state the event's end gives back
 static void CycleFollower(GameData *gameData, BOOL focused) {
     s32 step = sCycleRequest;
-    s32 direction = step == CYCLE_REQUEST_LEAD ? 0 : step;
+    s32 direction = step >= CYCLE_REQUEST_LEAD ? 0 : step;
     FieldActor *actor;
     FollowingState state;
     BOOL barred;
@@ -2031,6 +2089,7 @@ static void CycleFollower(GameData *gameData, BOOL focused) {
     // its ball can still be switched out. Under a floor, switches are locked while the ball waits on the trail
     barred = IsLargeBarred();
     if (!barred && GetRestBall() != NULL) {
+        sFollowWanted = FALSE;
         FollowingEffects_Cue(&actor->wPos);
         return;
     }
@@ -2042,6 +2101,7 @@ static void CycleFollower(GameData *gameData, BOOL focused) {
     FollowingEffects_Prepare(actor);
     // A switch must have its recall and send-out effects
     if (!FollowingEffects_IsAvailable()) {
+        sFollowWanted = FALSE;
         return;
     }
     oldFlying = sFlying;
@@ -2079,6 +2139,9 @@ static void CycleFollower(GameData *gameData, BOOL focused) {
     sFollower.selected = start;
     sFollower.slot = startSlot;
     sFollower.hasSelection = startHas;
+    // Paper White 2: FOLLOW's wish is judged here, taken or refused; while the follower can't switch yet (above) it
+    // waits
+    sFollowWanted = FALSE;
     // Paper White 2: a lead's change that keeps the follower (the follower button's pick) switches nothing
     if (direction == 0 && startHas && FollowingPokemon_IsSame(&next, &start)) {
         code = 0;
@@ -2115,8 +2178,9 @@ static void CycleFollower(GameData *gameData, BOOL focused) {
     sPlayer = keep;
     sFollower.selected = next;
     sFollower.hasSelection = TRUE;
-    // Paper White 2: the new lead follows as the lead (no pick), so the next change of lead switches it again
-    sFollower.slot = (s8)(direction == 0 ? -1 : slot);
+    // Paper White 2: the new lead follows as the lead (no pick), so the next change of lead switches it again; FOLLOW's
+    // choice stays the pick, but for the lead
+    sFollower.slot = (s8)(step == CYCLE_REQUEST_FOLLOW && slot != sLeadSlot ? slot : direction == 0 ? -1 : slot);
     sCode = code;
     SetVariation(code, &next);
     sCyclePending = TRUE;
@@ -2153,32 +2217,48 @@ static void TrackCycle(void) {
 
 // SELECT turns the Followers setting on or off on the spot, from a free field only: no event, talk, fade, effect, ride
 // or player's step. Off recalls a visible follower, or takes the resting ball, then removes it. On places the new
-// follower beside the player with its send-out (PlaceSummon in Move)
+// follower beside the player with its send-out (PlaceSummon in Move). Paper White 2: the C-Gear's RECALL turns it off
+// and its FOLLOW on (with its choice, sFollowWanted) the same way, also under the C-Gear's X focus, whose event holds
+// the field: a follower recalled there goes as a focused switch's does, and one turned on comes out once the focus
+// ends (2026-12-07)
 static void ToggleBySelect(Field *field, BOOL ownTalk, BOOL paused, u32 *reason) {
-    GameData *gameData;
+    GameData *gameData = field->gameData;
     FieldPlayer *fieldPlayer;
     FieldActor *player;
+    BOOL off;
+    BOOL request;
+    BOOL focused;
 
-    if (!(GCTX_HIDGetPressedKeys() & PAD_BUTTON_SELECT)) {
+    if (gameData == NULL) {
         return;
     }
-    gameData = field->gameData;
+    off = IsFollowersOff(gameData);
+    if (off) {
+        sRecallWanted = FALSE;
+    }
+    request = off ? sFollowWanted : sRecallWanted;
+    if (!(GCTX_HIDGetPressedKeys() & PAD_BUTTON_SELECT) && !request) {
+        return;
+    }
     fieldPlayer = field->player;
+    focused = request && IsCGearFocused(field);
     // No event: the original read the word at 0x18 of the GameData for it, where the game system has its event, which
     // in the GameData is a word of the player's saved state. The game system's event is what its other checks read
-    if (gameData == NULL || fieldPlayer == NULL || ownTalk || paused || FollowingTalk_IsActive() ||
-        FollowingEffects_IsBusy() || GSYS_GetNowEvent(field->gameSystem) != NULL || field->fadeFlag ||
-        Field_IsEventRunning(field) || GameData_CheckPairFlag(gameData)) {
+    if (fieldPlayer == NULL || ownTalk || FollowingTalk_IsActive() || FollowingEffects_IsBusy() || field->fadeFlag ||
+        GameData_CheckPairFlag(gameData) ||
+        (!focused && (paused || GSYS_GetNowEvent(field->gameSystem) != NULL || Field_IsEventRunning(field)))) {
         return;
     }
     player = FieldPlayer_GetActor(fieldPlayer);
     if (player == NULL || !(player->flags & FOLLOWING_ACTOR_FLAG_USE) ||
-        (player->flags & FOLLOWING_ACTOR_FLAG_HIDDEN) || (player->movementFlags & FOLLOWING_ACTOR_MOVEMENT_DISABLED) ||
+        (player->flags & FOLLOWING_ACTOR_FLAG_HIDDEN) ||
+        (!focused && (player->movementFlags & FOLLOWING_ACTOR_MOVEMENT_DISABLED)) ||
         FieldPlayer_GetMoveObserveStatus(fieldPlayer) != PLAYER_OBSERVE_NONE ||
         FieldPlayer_GetExState(fieldPlayer) != 0) {
         return;
     }
-    if (!IsFollowersOff(gameData)) {
+    sRecallWanted = FALSE;
+    if (!off) {
         if (IsOwned()) {
             FieldActor *actor = sFollower.actor;
 
@@ -2193,9 +2273,13 @@ static void ToggleBySelect(Field *field, BOOL ownTalk, BOOL paused, u32 *reason)
         } else {
             GFL_SndSEPlay(SEQ_SE_BOWA2);
         }
+        // Under the C-Gear's focus the scene is told the delete is the follower's own, not the focus's event's
+        FollowingScene_SetSwitching(focused);
         Cleanup();
+        FollowingScene_SetSwitching(FALSE);
         SetFollowersOff(gameData, TRUE);
         sSummon = FALSE;
+        sFollowWanted = FALSE;
         *reason |= REASON_OFF;
     } else {
         SetFollowersOff(gameData, FALSE);
@@ -2270,7 +2354,7 @@ static void UpdateBefore(MMSys *system) {
         sOwner = system;
         sSummonSeen = FALSE;
         sSummon = sReturnSummon = sReturnHold = sMenuSession = FALSE;
-        sLeadWanted = FALSE;
+        sLeadWanted = sFollowWanted = sRecallWanted = FALSE;
         if (PaperWhite2_FollowingTokenConsume(FOLLOWING_TOKEN_SUMMON, &request, sizeof(request))) {
             BOOL here = request.source != FOLLOWING_SUMMON_BOOT && IsSummonOrigin(system->field, &request);
 
@@ -2394,10 +2478,13 @@ static void UpdateBefore(MMSys *system) {
         if (reason == 0 && !ownTalk &&
             (!paused || sRestore.magic == FOLLOWING_RESTORE_MAGIC || (sSummon && sReturnSummon)) &&
             (sFollower.actor == NULL || sTick % 30 == 0 || (eventState & FOLLOWING_SCENE_REFRESH)) &&
-            !(sLeadWanted && sFollower.actor != NULL) && !IsCycleRunning()) {
+            !((sLeadWanted || sFollowWanted) && sFollower.actor != NULL) && !IsCycleRunning()) {
             FollowingPokemon selected;
+            BOOL chosen = SelectFollower(gameData, &selected, 0, NULL, NULL);
 
-            if (!SelectFollower(gameData, &selected, 0, NULL, NULL)) {
+            // Paper White 2: with no follower out, FOLLOW's wish is simply the choice
+            sFollowWanted = FALSE;
+            if (!chosen) {
                 reason |= REASON_SELECTION;
             } else if (!sFollower.hasSelection || !FollowingPokemon_IsSame(&selected, &sFollower.selected)) {
                 u16 code = GetFollowerCode(system, &selected);
@@ -2423,7 +2510,13 @@ static void UpdateBefore(MMSys *system) {
             // Paper White 2: the lead's changes remembered are one switch, once no switch runs: CycleFollower compares
             // the follower with the party's lead then, and switches nothing when it is the follower already (or the
             // follower button's pick stays). A request it can't take is dropped, as before, for the 30-frame check
-            if (sLeadWanted && !IsCycleRunning()) {
+            if (sFollowWanted && !IsCycleRunning()) {
+                // Paper White 2: FOLLOW's wish, a switch with the recall and send-out (CycleFollower forgets it once
+                // it is judged)
+                if (sCycleRequest == 0) {
+                    sCycleRequest = CYCLE_REQUEST_FOLLOW;
+                }
+            } else if (sLeadWanted && !IsCycleRunning()) {
                 sLeadWanted = FALSE;
                 if (sCycleRequest == 0) {
                     sCycleRequest = CYCLE_REQUEST_LEAD;
@@ -2434,8 +2527,12 @@ static void UpdateBefore(MMSys *system) {
     }
     sReason = reason;
     if (reason != 0) {
-        // Paper White 2: the follower is chosen again once it can be, by the lead
-        sLeadWanted = FALSE;
+        // Paper White 2: the follower is chosen again once it can be, by the lead; RECALL is forgotten, and FOLLOW but for
+        // following off, which it turns on (ToggleBySelect)
+        sLeadWanted = sRecallWanted = FALSE;
+        if (reason & ~REASON_OFF) {
+            sFollowWanted = FALSE;
+        }
         // The restore that a fade keeps lasts through it
         if (sEventsReady && !(reason & REASON_FADE)) {
             FollowingEvents_Discard();

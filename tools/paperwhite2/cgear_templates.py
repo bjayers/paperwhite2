@@ -87,7 +87,7 @@ STATUS_ICONS = [
 # (number, x, y, what); a button's circle is 19 across, its touch area radius 10, and its icon 16 by 16 centred on it
 SIDE_BUTTONS = [
     (13, 236, 70, "edit button"), (14, 240, 96, "help (pictures) button"), (15, 19, 121, "save button"),
-    (17, 19, 70, "trainer card button"), (18, 15, 96, "follower button (switches the follower, as R did)"),
+    (17, 19, 70, "trainer card button"), (18, 15, 96, "Xtransceiver button (opens the Xtransceiver)"),
     (19, 236, 121, "options button"),
 ]
 # The status bar's touch areas in the edit mode only (c_gear_sw.c's *_TOUCH_*), inside the bezel

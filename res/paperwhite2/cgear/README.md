@@ -167,14 +167,15 @@ pixels never shows.
 16. In the edit mode only, the status icons' part of the status bar (x 79-176, y 0-23) changes the markers' shapes,
     as the C-Gear's title strip did.
 17-18. Up the left side, mirroring the right ones on the same circle: the **trainer card** at (19, 70) and the
-    **follower** button at (15, 96) (switches the follower to the next party member, as R did; L and R now change
-    the tabs).
+    **Xtransceiver** button at (15, 96) (opens the Xtransceiver as its registered use in the Y menu does, dimmed while
+    the player hasn't it or can't use it here; the follower's switch until 2026-12-07, which the Party page's FOLLOW
+    and RECALL replace).
 19. The **options** button, at the right side's bottom, (236, 121) (on the left until 2026-12-02).
     Every button is a **16×16 icon** centred on the buttons' circle (its top left at the button's x - 8, y - 8: the
-    trainer card (11, 62), the follower (7, 88), the options (228, 113)), in the buttons' sprite colours (row 0 of
+    trainer card (11, 62), the Xtransceiver (7, 88), the options (228, 113)), in the buttons' sprite colours (row 0 of
     `res/graphics/c_gear/14.pal`, the girl's `15.pal`: draw with 1-15, 0 clear); pressed, the game shows the same icon
-    in the pressed row (darker), so there is nothing more to draw. Yours are in (`TrainerID.png`, `Follower.png`,
-    `Settings.png`); the editor's **Graphics & Palettes → C-Gear** imports any of the six (below).
+    in the pressed row (darker), so there is nothing more to draw. Yours are in (`TrainerID.png`, `Xtransceiver.png`
+    (2026-12-07; `Follower.png` before), `Settings.png`); the editor's **Graphics & Palettes → C-Gear** imports any of the six (below).
 20. In the edit mode only, the time's part of the status bar (x 24-78, y 0-23) switches the time between 24 and 12
     hours, on every page; saved.
 21. In the edit mode only, the date's part (x 177-231, y 0-23) switches the time's and the date's letters between
@@ -243,7 +244,8 @@ markers can't be dragged under the bars' rows.
     56-119: a cell nearer the selected Pokémon than the other column's slots' centres, since 2026-12-06), centred down
     on the slots (16 rows a button from y 96 less 8 a button; 8 buttons, the most, y 32-159), with no panel: their
     clear pixels show the faded slots under them. In the party screen's order: SUMMARY, POKéDEX (when the species is
-    in the Pokédex), FIELD MOVES (when it has a field move), SWITCH, ITEM (MAIL for mail); an egg's SUMMARY and SWITCH.
+    in the Pokédex), RESTORE (when it needs it), FIELD MOVES (when it has a field move), SWITCH, RECALL on the follower
+    or FOLLOW on another that can follow (2026-12-07), ITEM (MAIL for mail); an egg's SUMMARY and SWITCH.
     FIELD MOVES swaps the column for the field moves by name and CANCEL (back), ITEM for GIVE, TAKE and CANCEL (mail's
     READ and CANCEL). The selected Pokémon's icon is 2 right and 3 down and jumps 6 up every 10 frames, as on the party
     screen (not with a status condition). Touching another Pokémon beside the buttons selects it (the column moves to

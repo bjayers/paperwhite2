@@ -2,6 +2,25 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-07: C-Gear final touches from the user's 3DS test (ROM session helper)
+
+- **Pocket:** the user's `pocket_marks.png` of 18:32 (stray pixel fixed, bag icon cropped; no split index now); the
+  focused item's hexagon starts at the hover look and fades out and back as Home's side buttons.
+- **Party:** touches the same under the X focus (press white, drag to switch, tap opens the menu on release, the
+  cursor following); the drag threshold 6 pixels here and on the real party screen.
+- **Saving from the focus:** the top screen stays dimmed through the save and back (proven: the focus's end undimmed
+  it for the button's 26-frame animation, and No undimmed it for 5 frames before the focus dimmed it again).
+- **Home's Xtransceiver button** in the follower button's place (the user's icon; dimmed without the item or where it
+  can't be used). **Party's FOLLOW and RECALL** (after SWITCH): FOLLOW makes that Pokémon follow (recall and send-out,
+  focused too; turns following on when off), kept through lead changes; RECALL = SELECT's off. The choice resets when
+  the field closes (any menu app incl. the C-Gear's SUMMARY, a battle) and on warps, as the old button's pick did.
+- **Room:** the arena 0x2e60 → 0x2b00 (overlay 36 +0x220, 12 +0xa0, 85 +0xa0; 79 +0xc0 under 85's end). Party's heap
+  least 13,376 free.
+- Proof (py-desmume, booted fresh, a copy of the save): `final_*.png` in c-gear-templates/screenshots. **To test in
+  RetroArch / on the 3DS:** drag with a finger focused and not; save from Home focused (Yes, No); the Xtransceiver
+  button; FOLLOW/RECALL focused and not, FOLLOW with following off. **Decide:** should a FOLLOW pick survive menus and
+  battles (today it resets like the old button's)?
+
 ## 2026-12-07: C-Gear Pocket's hover and tap looks (ROM session helper)
 
 - **The user's `pocket_marks.png`** (two more rows: the hexagons' hover look and tap look) installed, cut to 120 by 96;

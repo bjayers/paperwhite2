@@ -2373,6 +2373,32 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       focus and undims once, as the save from the C-Gear unfocused (the bar cleared, the brightness 11 frames
       later, as before). `final_save_focused_no_*_frames.png` (before and after),
       `final_save_focused_yes_after_frames.png`.
+    - **Home's left middle button opens the Xtransceiver** (the follower's switch before, which the Party page's
+      FOLLOW and RECALL replace): `ACTION_XTRANSCEIVER` opens `FIELD_APP_XTRANSCEIVER` through
+      `PaperWhite2_CGearEvent_Create`, as its registered use in the Y menu does (`ShortcutMenu_SetKeyItemID`), with the
+      button's pressed animation; B out of it comes back to the field, or to the focus when it opened focused.
+      `PaperWhite2_CGearEvent_CanOpen` allows it with either Xtransceiver in the bag, not while the season syncs, and
+      where its field action (10, the Y menu's) isn't blocked; otherwise the button shows dimmed (OBJ row 15, which each
+      VBlank fills with Home's faded normal row at 8/16 towards black, so it follows Home's fades) and a touch or A
+      gets the refused sound. The icon is the user's `Xtransceiver.png` (16×16), installed with `cgear_sprites.py button
+      xtransceiver` into the follower's tiles (16.png's 388-391): both colours exact in the buttons' row (#108bb4 → 2,
+      #005273 → 3), no approximation. The button's name in the tools and the editor's import is `xtransceiver`
+      (`Xtransceiver.png` or `x-transceiver` in a file's name). The old button's code is gone from Home (its touch case
+      and the include); `PaperWhite2_FollowingRequestCycle` stays in the follower's runtime, with no caller now.
+    - **The Party page's FOLLOW and RECALL**, after SWITCH (before ITEM): RECALL on the follower turns following off
+      exactly as SELECT does; FOLLOW on another party member makes it the follower with the recall and send-out (under
+      the X focus too), as the follower button's switch did, the choice kept through lead changes until the field
+      closes (a menu's app, a battle, a warp) or it can't follow; with following off it turns following on with that
+      Pokémon (focused, it comes out when the focus ends). No button on an Egg or a fainted Pokémon (a fainted one
+      follows only when every one has fainted). following-pokemon.md, "FOLLOW and RECALL", has the runtime's side and
+      the results. Labels in the page's text (`Dexnav_Text_CGearPartyRecall`, `_Follow`).
+    - **Cost:** overlay 12 +0xa0 (the Xtransceiver's check and the save's dimming), 36 +0x220 (FOLLOW, RECALL and the
+      party button), 79 +0xc0 (the Xtransceiver's button, under overlay 85's end), 84 −0x40, 85 +0xa0 (the touches
+      under the focus and the two buttons; 0x4520): the arena 0x2e60 → 0x2b00 (864 bytes). Party's heap
+      (`heap.py`: X, Down, A on Keldeo, Down to FOLLOW, A): at rest 19,280 bytes free, a menu open 13,988, the least
+      13,376. py-desmume after a fresh boot: the Xtransceiver opened by a touch and by the focus's A, B back (focused
+      again), dimmed and refused with the item taken in RAM (`final_xtransceiver_*.png`); FOLLOW and RECALL unfocused
+      and focused (`final_follow_*.png`).
   - **Party's blended slot frames (2026-12-01; one piece a slot the same day):** the frames are `party_slot.png`
     (104 by 40, the user's hexagon), put at each slot that has a Pokémon (`CGearParty_PutFrames`; an empty slot has
     none; before, `party_panels.png` was a whole layer with all six), on BG1 (free on Party) under the
