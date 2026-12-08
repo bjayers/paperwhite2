@@ -2,6 +2,31 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-07: the follower's lag on a switch, a recall and a send-out (ROM session helper)
+
+- **Proven in py-desmume** (a fresh boot, a save copy; walking up a Castelia street with the Party page open; every
+  field frame's VBlanks and the scanlines of each suspect, entry to return, with every ROM read and its caller): the
+  stutter was the follower's own work, not the sprite loading. (1) `WaitVramWindow` spun until scanline 193 before
+  each VRAM upload: two spins on every send-out (the silhouette's sheet and the ball's art, 350 lines, 1.3 VBlanks)
+  and two on every bubble (468 lines). (2) `SelectFollower` loaded 8 personal records from the ROM (each member's sex,
+  which the game derives from the species, and the types) and decrypted the Pokémon for every read: 400 lines, on a
+  switch's request, on SELECT on and every 30 updates while walking. (3) The send-out read the new sheet twice in one
+  update. (4) The C-Gear Party page's 30-frame refresh worked out each level twice from the growth tables (12 file
+  loads, a 900-1,100 line field frame), also right after each FOLLOW and lead change.
+- **Fixed** with nothing changed in the effects' look, timing in updates, locks or choices: the uploads are done by the
+  field's VBlank task (`FollowingEffects_VBlank` from `FldActSys_AsyncMatLoadTCBFunc`, an `#ifdef PAPERWHITE2` line in
+  `fieldmap.c`), `SelectFollower` decrypts once and keeps the derived sex and types by PID, species and form, the next
+  follower's silhouette is read while the recall's ball closes (`FollowingEffects_PrepareNext`), and Party's slots
+  keep their level. Worst follower update: FOLLOW 709 -> 310 lines, a lead change 624 -> 287, SELECT on 554 -> 137;
+  frames of 5+ VBlanks in a 310-VBlank run: FOLLOW 11 -> 2, lead change 8 -> 2, RECALL 8 -> 2, SELECT on 8 -> 1,
+  walking with the Party page 8 -> 1 (what is left: the Party menu's opening and a drag's reorder on the page).
+  following-pokemon.md, "Performance", has the table and the real-hardware note.
+- **Room:** overlay 36 +0x320, overlay 85 +0x80: the arena 0x2980 -> 0x25e0 (9.5 KB). Plain `modules.ok` matches.
+- Proof: c-gear-templates/screenshots/follower/`follower_lag_*.png`. **To test on the 3DS:** walk and FOLLOW, drag a new
+  lead, RECALL, SELECT off and on, and watch an ambient bubble: the same effects, without the hitch.
+- **Next, if wanted:** the ambient's per-step context (`FollowingDialogue_FillContext`, 80-115 lines every tile step)
+  and the Party menu's opening (1,000+ lines) are the biggest costs left while walking.
+
 ## 2026-12-07: FOLLOW's pick until an area change; Party's SWITCH look and its white flash (ROM session helper)
 
 - **FOLLOW's pick** (the user's decision) now survives menus (the C-Gear's SUMMARY and POKéDEX, the bag...), battles

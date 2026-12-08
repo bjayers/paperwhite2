@@ -146,6 +146,12 @@ typedef struct {
     u32 snapshotClock;
     // The sheet of the follower that the send-out brings out
     u16 outResource;
+    // Whether the white sheet, read and recolored, waits for the field's VBlank task to bind it
+    // (FollowingEffects_VBlank)
+    u8 whitePending;
+    // The object code that FollowingEffects_PrepareNext last read a sheet for, and that sheet
+    u16 whiteCode;
+    u16 whiteCodeId;
     // The rows of each frame of the white sheet whose top and bottom pixels are opaque, for the bubble's height
     u8 outlineTop[OUTLINE_FRAMES_MAX];
     u8 outlineBottom[OUTLINE_FRAMES_MAX];
@@ -172,6 +178,8 @@ typedef struct {
     u8 bottomInset[2];
     // The bind and the first submit mustn't be in the same scan: the first draw after the bind is skipped
     u8 hold;
+    // Whether its two frames wait for the field's VBlank task to bind them (FollowingEffects_VBlank)
+    u8 pending;
 } FollowingEmote;
 
 static FollowingEffects sFx;
@@ -189,6 +197,8 @@ static BOOL sDrop;
 // The ball ID in the ball's texture, 0 while HeartGold's art is still there and can't be swapped; and the follower's
 static u8 sBallShown;
 static u8 sBallWant = BALL_POKE;
+// Whether the ball's art, rewritten, waits for the field's VBlank task to send it (FollowingEffects_VBlank)
+static BOOL sBallUpload;
 static FollowingRestBall sRest;
 static FollowingEmote sEmote;
 
@@ -203,7 +213,10 @@ static void DrawEmote(G3DCamera *camera, G3DLight *lights);
 // the copy: a line across the screen on a follower's first draw and on a bubble. The game binds the sheets of the
 // NPCs that appear in a map from a VBlank task (FldActSys_AsyncMatLoadTCBFunc). Emulators render the frame at once and
 // never show it. Each upload starts after the VBlank interrupt has run and well before line 214. The bound is more
-// than a frame, and only matters if the line never moves
+// than a frame, and only matters if the line never moves. Paper White 2 (2026-12-07): the wait cost the field update up
+// to a frame for each upload (the send-out's sheet and ball, each bubble's two frames: the walking player's stutter),
+// so those wait for the field's VBlank task instead (FollowingEffects_VBlank), which runs at those lines without
+// spinning. Only the effects' first load, under the map's fade, and a recall's sheet still unbound wait here
 #define VRAM_WINDOW_FIRST_LINE 193
 #define VRAM_WINDOW_LAST_LINE 204
 #define VRAM_WINDOW_SPINS 0x100000
@@ -368,6 +381,7 @@ static FollowingEffectsHeld *OpenHeld(void) {
 }
 
 static void ClearWhiteKeys(void) {
+    sFx.whitePending = FALSE;
     sFx.snapshot = FALSE;
     sFx.outlineFrames = 0;
     sFx.whiteMaterial.texKey = 0;
@@ -447,6 +461,7 @@ void FollowingEffects_Destroy(void) {
     PumpHeld();
     sDrop = FALSE;
     sFx.ready = 0;
+    sBallUpload = FALSE;
     sArc = NULL;
     sSystem = NULL;
 }
@@ -528,8 +543,8 @@ static void ApplyBall(void) {
         return;
     }
     PutBall(sBallWant);
-    WaitVramWindow();
-    GFL_G3DResUploadTexDataCore(sFx.resources[0]);
+    // Sent by the field's VBlank task, before the GPU draws this frame's ball
+    sBallUpload = TRUE;
 }
 
 void FollowingEffects_SetBall(u32 ball) {
@@ -609,8 +624,8 @@ static u32 GetLightness(u32 color) {
     return 3u * (color & 31u) + 6u * ((color >> 5) & 31u) + ((color >> 10) & 31u);
 }
 
-void FollowingEffects_Prepare(FieldActor *actor) {
-    MMSys *system = actor->actorSystem;
+// The white sheet of an actor's config, unless it is the one loaded
+static void PrepareSheet(MMSys *system, const FieldActorConfig *config) {
     u16 id;
     NNSG3dResTex *tex;
     u32 length;
@@ -621,10 +636,10 @@ void FollowingEffects_Prepare(FieldActor *actor) {
     u32 middle;
     u32 i;
 
-    if (sFx.mode != EFFECT_NONE || GFL_HeapGetFreeSize(system->fieldHeapId) < HEAP_KEPT_EFFECTS || !Init(system)) {
+    if (GFL_HeapGetFreeSize(system->fieldHeapId) < HEAP_KEPT_EFFECTS || !Init(system)) {
         return;
     }
-    id = actor->config.rscIndices.res1;
+    id = config->rscIndices.res1;
     if (sFx.white != NULL && sFx.whiteId == id) {
         return;
     }
@@ -643,7 +658,7 @@ void FollowingEffects_Prepare(FieldActor *actor) {
         FreeWhite();
         return;
     }
-    sFx.outlineSize = actor->config.billboardSize == ACTOR_BILLBOARD_SIZE_64 ? 64 : 32;
+    sFx.outlineSize = config->billboardSize == ACTOR_BILLBOARD_SIZE_64 ? 64 : 32;
     sFx.outlineFrames = (u8)MeasureOutline(tex, sFx.outlineSize, sFx.outlineTop, sFx.outlineBottom);
     length = NNS_G3dPlttGetRequiredSize(tex);
     palette = GFL_G3DResGetTexPaletteData(sFx.white);
@@ -672,7 +687,35 @@ void FollowingEffects_Prepare(FieldActor *actor) {
 
         palette[i] = i != 0 && white ? SILHOUETTE_WHITE : SILHOUETTE_LIGHT_CYAN;
     }
-    WaitVramWindow();
+    // Bound by the field's VBlank task: the send-out's silhouette shows four frames later, and a recall that starts
+    // first binds it then (FollowingEffects_Recall)
+    sFx.whitePending = TRUE;
+}
+
+void FollowingEffects_Prepare(FieldActor *actor) {
+    if (sFx.mode == EFFECT_NONE) {
+        PrepareSheet(actor->actorSystem, &actor->config);
+    }
+}
+
+void FollowingEffects_PrepareNext(MMSys *system, u16 objCode) {
+    FieldActorConfig config;
+
+    // Once the recall's silhouette has gone into the ball, its sheet is free. The config is read from the ROM, so only
+    // until this code's sheet is loaded
+    if (sFx.mode != EFFECT_RECALL || sFx.age < RECALL_SPRITE_TICKS ||
+        (sFx.white != NULL && sFx.whiteCode == objCode && sFx.whiteId == sFx.whiteCodeId)) {
+        return;
+    }
+    GetNPCMdlInfoForOBJCODE(system, objCode, &config);
+    PrepareSheet(system, &config);
+    sFx.whiteCode = objCode;
+    sFx.whiteCodeId = config.rscIndices.res1;
+}
+
+// The white sheet's keys in VRAM, or none, and the silhouette isn't drawn
+static void BindWhite(void) {
+    sFx.whitePending = FALSE;
     PaperWhite2_BillboardActorMaterialBindTexture(&sFx.whiteMaterial, sFx.white);
     if (sFx.whiteMaterial.texKey == 0 || sFx.whiteMaterial.plttKey == 0) {
         FreeWhite();
@@ -715,7 +758,7 @@ void FollowingEffects_Snapshot(FieldActor *actor) {
         return;
     }
     // Another follower's sheet isn't this one's silhouette: without its own, the recall shows the ball throughout
-    if (sFx.white == NULL || sFx.whiteId != actor->config.rscIndices.res1) {
+    if (sFx.white == NULL || sFx.whiteId != actor->config.rscIndices.res1 || sFx.whitePending) {
         sFx.snapshot = FALSE;
         return;
     }
@@ -774,6 +817,13 @@ void FollowingEffects_Out(FieldActor *actor) {
 void FollowingEffects_Recall(FieldActor *actor) {
     if (sFx.ready != 1 || sFx.mode == EFFECT_RECALL) {
         return;
+    }
+    // A recall in the update that read the follower's sheet binds it now, as every bind once did, and takes the
+    // silhouette that the wait for the VBlank kept from the snapshot
+    if (sFx.whitePending && sFx.whiteId == actor->config.rscIndices.res1) {
+        WaitVramWindow();
+        BindWhite();
+        FollowingEffects_Snapshot(actor);
     }
     SetBallAt(&actor->wPos);
     sFx.mode = EFFECT_RECALL;
@@ -860,7 +910,8 @@ BOOL FollowingEffects_HidesActor(void) {
 }
 
 BOOL FollowingEffects_CoversBody(void) {
-    return sFx.mode == EFFECT_OUT && sFx.age >= OUT_BALL_TICKS && sFx.white != NULL && sFx.whiteId == sFx.outResource;
+    return sFx.mode == EFFECT_OUT && sFx.age >= OUT_BALL_TICKS && sFx.white != NULL && !sFx.whitePending &&
+           sFx.whiteId == sFx.outResource;
 }
 
 void FollowingEffects_Tick(void) {
@@ -1096,6 +1147,7 @@ void FollowingEffects_EmoteEnd(void) {
     sEmote.active = FALSE;
     sEmote.actor = NULL;
     sEmote.hold = FALSE;
+    sEmote.pending = FALSE;
     if (sEmote.resources[0] == NULL && sEmote.resources[1] == NULL) {
         return;
     }
@@ -1157,15 +1209,9 @@ BOOL FollowingEffects_EmoteBegin(FieldActor *actor, u32 emote) {
         }
         PaperWhite2_BillboardActorMaterialSet(&sEmote.material[i], EMOTE_FORMAT_PLTT16, EMOTE_TEX_SIZE, EMOTE_SIZE,
                                               EMOTE_SIZE);
-        // This is the material the private scene holds: binding another and copying its words doesn't keep the
-        // allocation
-        WaitVramWindow();
-        PaperWhite2_BillboardActorMaterialBindTexture(&sEmote.material[i], sEmote.resources[i]);
-        if (sEmote.material[i].texKey == 0 || sEmote.material[i].plttKey == 0) {
-            FollowingEffects_EmoteEnd();
-            return FALSE;
-        }
     }
+    // Both frames are bound by the field's VBlank task (BindEmote), into the materials the private scene holds
+    sEmote.pending = TRUE;
     // The bind and the first submit mustn't be in the same scan: the next draw submits this material
     sEmote.hold = TRUE;
     sEmote.active = TRUE;
@@ -1199,7 +1245,7 @@ static void DrawEmote(G3DCamera *camera, G3DLight *lights) {
     VecFx32 playerPoint;
     const VecFx32 *playerNear;
 
-    if (!sEmote.active || sEmote.actor == NULL || camera == NULL) {
+    if (!sEmote.active || sEmote.actor == NULL || camera == NULL || sEmote.pending) {
         return;
     }
     if (sEmote.hold) {
@@ -1257,4 +1303,37 @@ static void DrawEmote(G3DCamera *camera, G3DLight *lights) {
     }
     sEmote.billboard.pos = head;
     BillboardActorScene_Draw(&sEmote.scene, camera, lights);
+}
+
+// The bubble's two frames bound, as they were in FollowingEffects_EmoteBegin: this is the material the private scene
+// holds, as binding another and copying its words doesn't keep the allocation. A frame that VRAM has no room for ends
+// the bubble
+static void BindEmote(void) {
+    u32 i;
+
+    sEmote.pending = FALSE;
+    for (i = 0; i < 2; i++) {
+        PaperWhite2_BillboardActorMaterialBindTexture(&sEmote.material[i], sEmote.resources[i]);
+        if (sEmote.material[i].texKey == 0 || sEmote.material[i].plttKey == 0) {
+            FollowingEffects_EmoteEnd();
+            return;
+        }
+    }
+    // Bound before this frame's submit: the next draw shows it, as the draw after a bind in the update did
+    sEmote.hold = FALSE;
+}
+
+void FollowingEffects_VBlank(void) {
+    if (sFx.whitePending && sFx.white != NULL) {
+        BindWhite();
+    }
+    if (sBallUpload) {
+        sBallUpload = FALSE;
+        if (sFx.ready == 1 && sFx.resources[0] != NULL) {
+            GFL_G3DResUploadTexDataCore(sFx.resources[0]);
+        }
+    }
+    if (sEmote.pending && sEmote.active) {
+        BindEmote();
+    }
 }

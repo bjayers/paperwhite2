@@ -217,8 +217,8 @@ static u8 sCyclePending;
 // Paper White 2: TRUE while the switch pending was taken under the C-Gear's X focus (IsCGearFocused), whose new
 // follower is built under the focus's event too
 static u8 sCycleFocused;
-// Paper White 2: TRUE while a switch's new follower is still being sent out (its ball's effect), the end of the switch's
-// sequence that began with its recall (sCyclePending until the new actor is built)
+// Paper White 2: TRUE while a switch's new follower is still being sent out (its ball's effect), the end of the
+// switch's sequence that began with its recall (sCyclePending until the new actor is built)
 static u8 sCycleOut;
 // Paper White 2: a change of the party's lead (PaperWhite2_FollowingRequestLead) that waits for the switch running to
 // end: any number of them is one switch to the lead then, or none (IsCycleRunning, UpdateBefore)
@@ -262,6 +262,23 @@ static u8 sReturnHold;
 static u8 sBallOff;
 // The party slot a fresh map would bring out. Indoors, a switch still offers it as its ball when it is large
 static s32 sLeadSlot = -1;
+
+// Paper White 2 (2026-12-07): what SelectFollower reads of a party member through its species' personal record (its
+// sex, from the species' ratio and its PID; its types), kept for the PID, species and form it was read for, whatever
+// the slot. Each such read loads the record from the ROM: eight a call took a frame and a half of the field's update,
+// on a switch's first frame and every 30 updates while the player walks
+typedef struct {
+    u32 personality;
+    u16 species;
+    u8 form;
+    u8 valid;
+    u8 gender;
+    u8 hasTypes;
+    u8 type1;
+    u8 type2;
+} FollowingDerived;
+
+static FollowingDerived sDerived[FOLLOWING_PARTY_CAPACITY];
 static u8 sPage[FOLLOWING_REGISTRY_PAGE];
 // The best registry row FindFollowerRow found: its bytes, as many as a row has at most
 // (paperwhite2_following_registry.c)
@@ -1818,7 +1835,11 @@ static BOOL SelectFollower(GameData *gameData, FollowingPokemon *out, s32 direct
     PartyPkm *selected;
     u32 type1;
     u32 type2;
+    // Paper White 2: each member's entry of sDerived, and the entries this call has taken
+    u8 derived[FOLLOWING_PARTY_CAPACITY];
+    u32 taken;
     u32 i;
+    u32 j;
 
     if (party == NULL) {
         return FALSE;
@@ -1827,26 +1848,58 @@ static BOOL SelectFollower(GameData *gameData, FollowingPokemon *out, s32 direct
     if (count > FOLLOWING_PARTY_CAPACITY) {
         return FALSE;
     }
+    taken = 0;
     for (i = 0; i < count; i++) {
         PartyPkm *pkm = PokeParty_GetPkm(party, i);
+        BOOL wasEncrypted;
 
         if (pkm == NULL) {
             return FALSE;
         }
+        // Paper White 2: decrypted once for its reads, not once a read
+        wasEncrypted = PokeParty_DecryptPkm(pkm);
         mons[i].species = PokeParty_GetParam(pkm, PKM_PARAM_SPECIES, NULL);
         mons[i].form = PokeParty_GetParam(pkm, PKM_PARAM_FORM, NULL);
-        mons[i].gender = PokeParty_GetParam(pkm, PKM_PARAM_SEX, NULL);
+        mons[i].personality = PokeParty_GetParam(pkm, PKM_PARAM_PID, NULL);
+        derived[i] = FOLLOWING_PARTY_CAPACITY;
+        for (j = 0; j < FOLLOWING_PARTY_CAPACITY; j++) {
+            if (!(taken & 1u << j) && sDerived[j].valid && sDerived[j].personality == mons[i].personality &&
+                sDerived[j].species == mons[i].species && sDerived[j].form == mons[i].form) {
+                derived[i] = (u8)j;
+                taken |= 1u << j;
+                break;
+            }
+        }
         mons[i].egg = PokeParty_GetParam(pkm, PKM_PARAM_IS_EGG, NULL);
         mons[i].hp = PokeParty_GetParam(pkm, PKM_PARAM_HP, NULL);
         mons[i].maxHp = PokeParty_GetParam(pkm, PKM_PARAM_MAX_HP, NULL);
-        mons[i].personality = PokeParty_GetParam(pkm, PKM_PARAM_PID, NULL);
         mons[i].trainer = PokeParty_GetParam(pkm, PKM_PARAM_ID, NULL);
         mons[i].shiny = PokeParty_IsRare(pkm);
+        PokeParty_EncryptPkm(pkm, wasEncrypted);
         // An added species without a follower is passed over as an Egg is: the next party member follows, and a switch
         // steps past it. Its code would be 0, which stops every follower as a registry that can't be read does
         if (PAPERWHITE2_SPECIES_ADDED_COUNT != 0 && !HasFollowerRows(mons[i].species)) {
             mons[i].egg = TRUE;
         }
+    }
+    // Paper White 2: the sex of a Pokémon not kept is read, into an entry no member of the party took
+    for (i = 0; i < count; i++) {
+        if (derived[i] == FOLLOWING_PARTY_CAPACITY) {
+            // (as many entries as members: one is free)
+            j = 0;
+            while (taken & 1u << j) {
+                j++;
+            }
+            derived[i] = (u8)j;
+            taken |= 1u << j;
+            sDerived[j].personality = mons[i].personality;
+            sDerived[j].species = (u16)mons[i].species;
+            sDerived[j].form = (u8)mons[i].form;
+            sDerived[j].gender = (u8)PokeParty_GetParam(PokeParty_GetPkm(party, i), PKM_PARAM_SEX, NULL);
+            sDerived[j].hasTypes = FALSE;
+            sDerived[j].valid = TRUE;
+        }
+        mons[i].gender = sDerived[derived[i]].gender;
     }
     slot = FollowingParty_SelectSlot(mons, count);
     if (slot < 0) {
@@ -1913,8 +1966,15 @@ static BOOL SelectFollower(GameData *gameData, FollowingPokemon *out, s32 direct
     if (selected == NULL) {
         return FALSE;
     }
-    type1 = PokeParty_GetParam(selected, PKM_PARAM_TYPE1, NULL);
-    type2 = PokeParty_GetParam(selected, PKM_PARAM_TYPE2, NULL);
+    // Paper White 2: the types are kept as the sex is
+    j = derived[slot];
+    if (!sDerived[j].hasTypes) {
+        sDerived[j].type1 = (u8)PokeParty_GetParam(selected, PKM_PARAM_TYPE1, NULL);
+        sDerived[j].type2 = (u8)PokeParty_GetParam(selected, PKM_PARAM_TYPE2, NULL);
+        sDerived[j].hasTypes = TRUE;
+    }
+    type1 = sDerived[j].type1;
+    type2 = sDerived[j].type2;
     sFlying = type1 == TYPE_FLYING || type2 == TYPE_FLYING;
     if (snapshot != NULL) {
         PlayerInfo *info;
@@ -2564,8 +2624,8 @@ static void UpdateBefore(MMSys *system) {
     }
     sReason = reason;
     if (reason != 0) {
-        // Paper White 2: the follower is chosen again once it can be, by the lead; RECALL is forgotten, and FOLLOW but for
-        // following off, which it turns on (ToggleBySelect)
+        // Paper White 2: the follower is chosen again once it can be, by the lead; RECALL is forgotten, and FOLLOW but
+        // for following off, which it turns on (ToggleBySelect)
         sLeadWanted = sRecallWanted = FALSE;
         if (reason & ~REASON_OFF) {
             sFollowWanted = FALSE;
@@ -2615,6 +2675,11 @@ static void UpdateBefore(MMSys *system) {
 
         if (FollowingEffects_IsBusy()) {
             TrackCycle();
+            // Paper White 2: a switch's next follower has its silhouette's sheet read while the recall's ball closes,
+            // not in its send-out's update with its own sheet (2026-12-07)
+            if (sCyclePending) {
+                FollowingEffects_PrepareNext(system, sCode);
+            }
             return;
         }
         freeActors = 0;
@@ -2844,6 +2909,10 @@ void PaperWhite2_FollowingUpdate(MMSys *system) {
             !(sFollower.actor->flags & FOLLOWING_ACTOR_FLAG_HIDDEN));
     FollowingEffects_RestAt(GetRestBall());
     GapRamp();
+}
+
+void PaperWhite2_FollowingVBlank(void) {
+    FollowingEffects_VBlank();
 }
 
 BOOL FollowingField_IsFirstBody(void) {

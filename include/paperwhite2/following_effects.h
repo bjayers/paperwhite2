@@ -33,6 +33,9 @@ void FollowingEffects_SetResourceCount(u32 count);
 // Loads the effects through system's open model table, unless its field heap is low, and the actor's sheet as the
 // recall's silhouette: two colors from its palette's light and dark halves
 void FollowingEffects_Prepare(FieldActor *actor);
+// The silhouette's sheet of the follower that a switch sends out next, by its object code, once the recall's
+// silhouette has gone into the ball; nothing at any other time
+void FollowingEffects_PrepareNext(MMSys *system, u16 objCode);
 // Copies the follower's quad as the field drew it, for the silhouette of the recall and the send-out
 void FollowingEffects_Snapshot(FieldActor *actor);
 // The send-out: the ball for four frames, then the ball's flash while the silhouette grows out of it to the standing
@@ -42,6 +45,9 @@ void FollowingEffects_Out(FieldActor *actor);
 void FollowingEffects_Recall(FieldActor *actor);
 // The effects' frame, from the field's update
 void FollowingEffects_Tick(void);
+// The effects' VRAM uploads that the update left (the send-out's white sheet, the ball's art, a bubble's frames), from
+// the field's VBlank task: before the GPU draws the frame, without the update waiting for those lines
+void FollowingEffects_VBlank(void);
 // The follower's ball ID, 1 to FOLLOWING_BALL_COUNT; any other shows the Poké Ball
 void FollowingEffects_SetBall(u32 ball);
 void FollowingEffects_Cancel(void);

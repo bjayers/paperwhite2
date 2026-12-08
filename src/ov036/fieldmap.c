@@ -1103,6 +1103,11 @@ void FldActSys_AsyncMatLoadTCBFunc(TCB *tcb, void *data) {
     if (!GFL_IRQCartDataTransferIsEnabled()) {
         if (field->actorSystem != NULL) {
             FldActSys_FinishAsyncMatLoadSafe(field->actorSystem);
+#ifdef PAPERWHITE2
+            // Paper White 2: the follower's effects' uploads, here rather than waiting in the field's update for
+            // these lines (paperwhite2_following_effects.c)
+            PaperWhite2_FollowingVBlank();
+#endif
         }
         if (field->g3DObjSystem != NULL) {
             FieldG3DObjSystem_SetupResources(field->g3DObjSystem);

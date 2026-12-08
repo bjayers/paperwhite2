@@ -45,6 +45,8 @@ void PaperWhite2_FollowingUpdate(MMSys *system);
 void PaperWhite2_FollowingPreloadFollower(Field *field, MMSys *system);
 // Frees the follower before the field's actors, at FieldRoutine_MapUnload's start (field-unload)
 void PaperWhite2_FollowingUnload(GameSystem *gsys, Field *field);
+// The follower's VRAM uploads, in the field's VBlank task (FldActSys_AsyncMatLoadTCBFunc) with the actors' sheets
+void PaperWhite2_FollowingVBlank(void);
 // FieldRenderPhase2_Fieldmap's draws of the actors, the wild effects (the grass) and the effects (the shadows)
 // (field-actor-billboard-draw, field-terrain-billboard-draw, field-billboard-draw)
 void PaperWhite2_FollowingDraw(BillboardActorSys *system, G3DCamera *camera, G3DLight *lights);

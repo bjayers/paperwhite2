@@ -354,6 +354,19 @@ typedef struct {
     u16 item;
 } CGearPartyShown;
 
+// The level a slot shows and whether it is a prestige level, kept for the Exp., prestige value, species and form they
+// were worked out for: each working out reads the species' growth rate and table from the ROM, twice a slot, which made
+// the refresh three and a half frames of the field's (2026-12-07)
+typedef struct {
+    u32 exp;
+    u32 prestigeValue;
+    u16 species;
+    u8 form;
+    u8 valid;
+    u16 level;
+    u8 prestige;
+} CGearPartyLevel;
+
 typedef struct {
     u8 action;
     u16 move;
@@ -396,6 +409,7 @@ struct CGearParty {
     CGearCanvas hpBars[SLOT_COUNT];
     CGearCanvas prestige[SLOT_COUNT];
     CGearPartyShown shown[SLOT_COUNT];
+    CGearPartyLevel levels[SLOT_COUNT];
     ClActor *icons[SLOT_COUNT];
     ClActor *itemMarks[SLOT_COUNT];
     u32 iconChars;
@@ -751,18 +765,39 @@ static void CGearParty_DrawSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
 // Reads what a slot shows; TRUE if it changed since it was drawn
 static BOOL CGearParty_ReadSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
     CGearPartyShown now;
+    CGearPartyLevel *level = &party->levels[slot];
+    BOOL wasEncrypted;
+    u32 exp;
+    u32 prestigeValue;
+    u32 form;
 
     // Cleared first, the padding too, since a slot is compared with what it showed byte by byte
     MI_CpuFill8(&now, 0, sizeof(CGearPartyShown));
+    // Decrypted once for its reads, not once a read; its level worked out again only when it can have changed
+    wasEncrypted = PokeParty_DecryptPkm(pkm);
     now.species = PokeParty_GetParam(pkm, PKM_PARAM_SPECIES, NULL);
     now.hp = PokeParty_GetParam(pkm, PKM_PARAM_HP, NULL);
     now.maxHp = PokeParty_GetParam(pkm, PKM_PARAM_MAX_HP, NULL);
-    now.level = PaperWhite2_GetShownLevel(PokeParty_ToBoxPkm(pkm));
-    now.prestige = PaperWhite2_HasPrestige(PokeParty_ToBoxPkm(pkm));
+    exp = PokeParty_GetParam(pkm, PKM_PARAM_EXP, NULL);
+    prestigeValue = PokeParty_GetParam(pkm, PKM_PARAM_PRESTIGE, NULL);
+    form = PokeParty_GetParam(pkm, PKM_PARAM_FORM, NULL);
+    if (!level->valid || level->exp != exp || level->prestigeValue != prestigeValue || level->species != now.species ||
+        level->form != form) {
+        level->exp = exp;
+        level->prestigeValue = prestigeValue;
+        level->species = now.species;
+        level->form = (u8)form;
+        level->level = (u16)PaperWhite2_GetShownLevel(PokeParty_ToBoxPkm(pkm));
+        level->prestige = (u8)PaperWhite2_HasPrestige(PokeParty_ToBoxPkm(pkm));
+        level->valid = TRUE;
+    }
+    now.level = level->level;
+    now.prestige = level->prestige;
     now.egg = PokeParty_GetParam(pkm, PKM_PARAM_IS_EGG, NULL);
     now.condition = AppMenuCommon_GetStatusIcon(pkm);
     now.personality = PokeParty_GetParam(pkm, PKM_PARAM_PID, NULL);
     now.item = PokeParty_GetParam(pkm, PKM_PARAM_ITEM, NULL);
+    PokeParty_EncryptPkm(pkm, wasEncrypted);
     if (MI_CpuComp8(&now, &party->shown[slot], sizeof(CGearPartyShown)) == 0) {
         return FALSE;
     }

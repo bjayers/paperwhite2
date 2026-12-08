@@ -2113,7 +2113,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     the nickname and the line (level, HP) printed into the art, the HP bar and a prestige level on the bezel's BG in
     the game's colours; a slot whose Pokémon changed hides its icon and loads the new one in the next update; touching
     one opened its summary until 2026-12-05 (`FIELD_APP_POKESTATUS` with `CGEAR_SUMMARY_SLOT_PARAM` plus the slot,
-    `FieldAppCall_CreatePStatusParam`); now it selects the Pokémon and opens its menu ("Party's menu", below; since 2026-12-07 on release, and a drag switches two Pokémon: "Party, round 4"). The slots check the party every 30 frames (poison while walking). The real party
+    `FieldAppCall_CreatePStatusParam`); now it selects the Pokémon and opens its menu ("Party's menu", below; since 2026-12-07 on release, and a drag switches two Pokémon: "Party, round 4"). The slots check the party every 30 frames (poison while walking); since 2026-12-07 each slot keeps its level by Exp., prestige value, species and form and decrypts once, so a check reads nothing from the ROM unless a level can have changed (it read 12 growth files, a 3.5-VBlank field frame: following-pokemon.md, "Performance"). The real party
     screen's and the bag's Medicine buttons are left out: the party screen is the blue marker on Home already (the bag
     can now open on a pocket or an item, Pocket below, if the button is wanted). The level is the party list's (`PaperWhite2_GetShownLevel`): a
     prestige level in the plates' gold and black (`game_colours.png`'s 5 and 6, `CGEAR_GAME_PRESTIGE_LETTER` and

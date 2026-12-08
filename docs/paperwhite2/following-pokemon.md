@@ -80,6 +80,7 @@ of the original where `.s` has a continuation); `THUMB_BRANCH_LINK` replaces one
 | field-actor-update | ov036 `0x02180078` | `FieldRoutine_Run` +0xd4 (`src/ov036/fieldmap.c`) | `FldActSys_Update` | `FollowingUpdate` | the follower's frame: creates, moves, recalls it, then updates the actors. Ported: `PaperWhite2_FollowingUpdate` wraps `FldActSys_Update` (step 3) |
 | field-follower-matcache | ov036 `0x0217fe88` | `FieldRoutine_MapSpawnFinish` +0x58 (same) | `FieldG3D_Update` | `FollowingPreloadFollower`, then the original | binds the follower's sprite while the map is spawned. Ported: `PaperWhite2_FollowingPreloadFollower(field, field->actorSystem)` before `FieldG3D_Update` (step 3) |
 | field-unload | ov036 `0x021801e4` | `FieldRoutine_MapUnload` (same) | whole function | `FollowingUnload`, then the original | frees the follower before the field's actors. Ported: `PaperWhite2_FollowingUnload` at the function's start (step 3) |
+| field-vblank (Paper White 2 only, 2026-12-07) | ov036 `FldActSys_AsyncMatLoadTCBFunc` | `FldActSys_AsyncMatLoadTCBFunc` (same), the field's VBlank task | after `FldActSys_FinishAsyncMatLoadSafe` | `PaperWhite2_FollowingVBlank` | the effects' VRAM uploads (the send-out's white sheet, the ball's art, a bubble's frames) at the lines the actors' sheets are bound at, instead of the update spinning for them (Performance, below) |
 | field-actor-billboard-draw | ov036 `0x0218119a` | `FieldRenderPhase2_Fieldmap` +0xaa (same) | `BillboardActorSys_Draw` (the actors) | `FollowingDraw` | the actors' pass with the follower's and player's depth corrections and map light. Ported: `PaperWhite2_FollowingDraw` in place of the call (step 3) |
 | field-terrain-billboard-draw | ov036 `0x021811b0` | `FieldRenderPhase2_Fieldmap` +0xc0 (same) | `BillboardActorSys_Draw` (the grass at `field + 0xc8`) | `FollowingTerrainDraw` | grass over the follower's feet. Ported: `PaperWhite2_FollowingTerrainDraw` in place of the call (step 3) |
 | field-billboard-draw | ov036 `0x0218122e` | `FieldRenderPhase2_Fieldmap` +0x13e (same) | `BillboardActorSys_Draw` (the effects) | `FollowingEffectsDraw` | the recall flash, ball and emote bubbles. Ported: `PaperWhite2_FollowingEffectsDraw` in place of the call: the engine's own submit (the follower's oval is the engine's, as every actor's), the silhouette's snapshot of the body, then `FollowingEffects_Draw` (step 4) |
@@ -1328,6 +1329,71 @@ differs; otherwise the male's row is both sexes'.
   female Pikachu and Frillish their own and the males theirs, female Deerling form 2 and Sawsbuck form 3 their form's;
   a female Snivy sheet added with the tool built and showed `OBJ_CODE_FOLLOWER_SNIVY_FEMALE`, then was removed again.
   Editor: add then remove on a scratch copy left `res/` and `obj_codes.txt` byte for byte as before.
+
+## Performance: the lag on a switch, a recall and a send-out (2026-12-07)
+
+The user's report: the walking player always stuttered when the follower was switched, recalled or sent out. Measured
+in py-desmume after a fresh boot (a copy of the save; a Castelia street, Oinkums the lead, the C-Gear's Party page
+open), the player holding up from frame 10 and the case triggered at frame 40, 310 VBlanks a run: each field frame's
+VBlanks (the field runs at 30 fps: 2 is on budget), the player's position, and the scanlines (263 a VBlank, from the
+emulator's VCOUNT) of each suspect function, entry to return, with every `FS_ReadFile` and its caller. Scripts:
+scratchpad `lag/` (`case.py`, `meas.py`, `cmp.py`).
+
+**The causes, proven** (scanlines of the field update in which each ran):
+
+| Cause | Where | Before | After |
+| --- | --- | --- | --- |
+| `WaitVramWindow` spun until line 193 before each VRAM upload: the send-out's white sheet and the ball's art (two spins, 223 + 125), and each bubble's two frames (234 + 234) | `FollowingEffects_Out`, `FollowingEffects_EmoteBegin` | send-out 466, bubble 496-533 | 36, 60 |
+| `SelectFollower` read each member's sex (`PKM_PARAM_SEX` derives it from the species' personal record) and the follower's types: 8 personal-record loads from the ROM, and a decrypt for every read | a switch's request (`CycleFollower`), SELECT on, and every 30 updates while walking | 395-431 (the request 483-518) | 21; 64 on a switch (the request 151) |
+| The send-out read the new follower's sheet for its silhouette in the same update as the actor's own read of it | `FollowingEffects_Out` | 62-68 of the 466 | read during the recall's ball frames (94 lines there) |
+| The C-Gear Party page's 30-frame refresh worked out each slot's level twice (`PaperWhite2_GetShownLevel` and `_HasPrestige`, each reading the growth rate and table: 12 file loads, about 6 KB), also right after each FOLLOW and lead change | `CGearParty_ReadSlot` (overlay 85) | a 900-1,120 line field frame | 0 bytes read while nothing changes |
+
+**The fix.** The effects' uploads wait for the field's VBlank task (`FollowingEffects_VBlank`, from
+`FldActSys_AsyncMatLoadTCBFunc`, where the game binds the NPCs' sheets): the update leaves the white sheet
+(`whitePending`), the ball's art (`sBallUpload`) and a bubble's frames (`sEmote.pending`), and the task binds or sends
+them at line 192 on, before the GPU draws the frame. Nothing waits on them sooner than before: the silhouette shows
+four updates after the send-out begins (`CoversBody` and `Snapshot` also need it bound), a bubble's first draw is the
+update after its begin as before (`hold` is cleared by the bind), and the ball's art is in VRAM before the frame that
+draws it. A recall in the very update that read a new sheet binds it at once with the old wait (`FollowingEffects_Recall`),
+so its silhouette is never lost. `SelectFollower` decrypts each member once (`PokeParty_DecryptPkm`) and keeps the sex
+and types it derived by PID, species and form (`sDerived`, any slot, so a reorder costs nothing), pure functions of
+those. A switch's next follower has its silhouette read once the recall's silhouette has gone into the ball
+(`FollowingEffects_PrepareNext`, from the update's wait for the recall). Overlay 85's slots keep their level by Exp.,
+prestige value, species and form (`CGearPartyLevel`) and decrypt once. Every lock, choice, timing in updates and
+look is unchanged: the frame sheets (below) show the same recall, ball, flash, silhouette and body, and the same
+bubble, only reached in fewer VBlanks.
+
+**Before and after** (one run each; frames of 5 or more VBlanks are the visible hitches):
+
+| Case | Worst follower update | Field frames in 310 VBlanks | Frames of 5+ VBlanks |
+| --- | --- | --- | --- |
+| FOLLOW, walking | 709 -> 310 | 112 -> 118 | 11 -> 2 (the Party menu's opening, 1,068 lines; one 455-line field frame) |
+| Lead change (drag), walking | 624 -> 287 | 114 -> 118 | 8 -> 2 (the drag's reorder on the page, 1,064 lines, no follower code) |
+| RECALL (taken when the player stops) | 753 -> 318 | 110 -> 122 | 8 -> 2 |
+| SELECT on, standing | 554 -> 137 | 116 -> 128 | 8 -> 1 |
+| SELECT off, standing | 91 -> 90 | 123 -> 128 | 6 -> 1 |
+| Walking only, Party page open | 457 -> 287 | 114 -> 121 | 8 -> 1 |
+
+Around the switch itself (FOLLOW): before, 5-VBlank frames at the request, at the Party page's refresh 13 frames later,
+at the send-out and a 4 after it; after, one 4-VBlank frame at the send-out (its update about 280 lines: the actor's
+creation and its own sheet read, the engine's). The player moves 2 units every field frame in both; what changed is
+how many VBlanks those frames take. Sheets: c-gear-templates/screenshots/follower/`follower_lag_*.png` (the timeline,
+the FOLLOW and lead frames before and after, the bubble before and after).
+
+**Left as they are** (measured, not the switch's): the ambient's per-step work (`FollowingDialogue_FillContext`
+78-115 lines each tile step, `FollowingDialogue_Load` 82 on a new species' first step, `ActorPalettes_Bind` 61 on a
+new body's first frame); the city's own load (a third of the field frames take 3 VBlanks with or without a follower,
+and following off gives 87 of 121 frames on budget against 53 of 114 on); the Party page's menu opening and a drag's
+reorder (1,000+ lines each, overlay 85).
+
+**Real hardware.** The emulator's card reads cost about 10-14 lines for a small read and 65 for the 4.5 KB sheet;
+DeSmuME's ARM9 timing has no cache model. A real cartridge pays a command latency on every read, so the 8 small
+personal reads a call that are gone, and the duplicate sheet read moved off the send-out (16 KB each for a 64-pixel
+follower), count for more there. The spins were real on both: they waited for a scanline, whatever the CPU.
+
+**Memory.** Overlay 36 +0x320 (the VBlank task, the cache, `PrepareNext`; 0x48 of it `sDerived`), overlay 85 +0x80:
+the DS arena 0x2980 -> 0x25e0. No heap or VRAM change: the white sheet, the ball and a bubble take the same VRAM, bound
+a few lines later; the white sheet is read up to 4 updates earlier on a switch, while the old one is already freed.
 
 ## What remains
 
