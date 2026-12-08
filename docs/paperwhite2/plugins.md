@@ -477,8 +477,9 @@ the functions only they call (`Roamers_Debug*`, `EntralinkRanks_DebugRaise` and 
 `FollowingRender_ApplyCamera`, the follower's `FollowingDebug_*`). The save's layout is the same in both (the Entralink
 progress keeps `debugMilestones`, which a release build only reads). `python3 configure.py w2_us --hack --release`
 makes a release build whatever the file says, and keeps `--release` when ninja configures again. configure prints
-`Paper White 2: debug build` or `Paper White 2: release build (no debug menu)`. A change to the file configures again
-at the next `ninja`; a file created after the last configure needs `python3 configure.py w2_us --hack` once. The
+`Paper White 2: debug build` or `Paper White 2: release build (no debug menu)`. A hack configure writes the file with
+`"debugBuild": true` when it is missing, so that the build depends on it: a change to it configures again at the next
+`ninja`. The
 Version Key (`ITEM_GALACTIC_KEY`) is given only by the debug menu (Give key items, Give item), so a release build's
 player can't get it.
 

@@ -643,8 +643,9 @@ PLUGIN_PATHS = ("src/paperwhite2/", "include/paperwhite2/")
 # The user's own dump of a DS's ARM7 BIOS, which the hack's ROM needs once ARM9 main changes, never committed
 ARM7_BIOS = "orig/bios7.bin"
 # Paper White 2: the hack build's options, a JSON object the user (or the editor's ROM Options page) keeps at the root,
-# never committed. "debugBuild" (true when the file or the key is missing) builds the debug menu and the crash report
-# (PAPERWHITE2_DEBUG_MENU); false makes a release build without them (docs/paperwhite2/plugins.md, Release builds)
+# never committed, which a hack configure writes with its defaults when it is missing. "debugBuild" (true when the file
+# or the key is missing) builds the debug menu and the crash report (PAPERWHITE2_DEBUG_MENU); false makes a release
+# build without them (docs/paperwhite2/plugins.md, Release builds)
 HACK_OPTIONS = "paperwhite2.options.json"
 
 
@@ -1073,6 +1074,10 @@ def main():
                         help=f"Paper White 2: with --hack, a release build without the debug tools, whatever "
                              f"{HACK_OPTIONS} says")
     args = parser.parse_args()
+    if args.hack and not (ROOT / HACK_OPTIONS).exists():
+        # Paper White 2: the options file with its defaults, so that the build configures again when it changes (the
+        # editor's ROM Options page writes it)
+        (ROOT / HACK_OPTIONS).write_text('{\n  "debugBuild": true\n}\n', encoding="utf-8")
     debug = hack_debug_build(args.release)
 
     versions = args.versions or [v for v in VERSIONS if (ROOT / "orig" / f"baserom_{v}.nds").exists()]
@@ -1474,8 +1479,8 @@ def main():
         source_dirs.append(PLUGIN_DIR.relative_to(ROOT).as_posix())
     data_dirs = sorted({str(p.relative_to(ROOT)) for d in source_dirs for p in [ROOT / d, *(ROOT / d).rglob("*")]
                         if p.is_dir()})
-    # Paper White 2: a change to the options file configures again (one created after this run needs a configure)
-    options = [HACK_OPTIONS] if args.hack and (ROOT / HACK_OPTIONS).exists() else []
+    # Paper White 2: a change to the options file configures again
+    options = [HACK_OPTIONS] if args.hack else []
     n.build(["build.ninja"], "configure", ["configure.py"],
             implicit=[*configs, *options, "config/compiler_flags.toml", "config/deadstrip.toml",
                       *(str(p.relative_to(ROOT)) for p in sorted(LIB_DIR.glob("*/library.toml"))), *data_dirs])

@@ -18,7 +18,10 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   `EntralinkRecords_Clear`, `Spawns_GetGroupInfo`, `PaperWhite2_WanderersGetInfo`, `PaperWhite2_AddPrestigeLevel`,
   `FollowingRender_ApplyCamera`); the save's layout is the same (`debugMilestones` stays and is read). The Version Key
   comes only from the debug menu's Give key items or Give item, so a release player can't get it. The editor's ROM
-  Options page (editor/, another helper) writes the file. plugins.md, Release builds.
+  Options page writes the file; a hack configure writes it with `"debugBuild": true` when it is missing, so that ninja
+  configures again whenever it changes (checked: flipped to false, a plain `ninja` reconfigured and built the release
+  ROM). The debug tools' measured cost is 15,712 bytes (0x81c0 - 0x4460), for the editor's `DEBUG_MEMORY_COST`
+  ("about 15 KB" now). plugins.md, Release builds.
 - **Arena left** (`build/w2_us/memory.txt`): 0x22e0 (8,928 bytes) before; the debug build 0x4460 (17,504, +8,576:
   ARM9 main −6,784, overlay 12 −1,792); the release build 0x81c0 (33,216, +24,288: ARM9 main −11,424, overlay 12
   −11,296, overlay 36 −1,568). Both build without warnings and pass `verify_dsi_rom.py`. design/memory.md's table.
@@ -26,6 +29,17 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   Pokédex..., Player... > Entralink records... with Reset records (its message) and the Entree entries but no Show
   records, Info and Money still working; the release build's START does nothing, walking, the C-Gear's X focus and its
   Party button (`c-gear-templates/screenshots/debug_trim_*.png`).
+
+## 2026-12-08: the editor's ROM Options page (editor helper)
+
+New tool page "ROM Options" (Tools section, `editor/src/modules/romoptions/`): a Debug build / Release build choice,
+saved at once to `paperwhite2.options.json` at the repository root (`{"debugBuild": bool}`; missing file or key means
+debug; other keys kept; written atomically by `editor/server/romOptions.ts`). Endpoints `GET` and `PUT /api/rom-options`
+(PUT refuses a body whose `debugBuild` isn't a boolean). The page lists what a debug build adds, what a release build
+is, when the last ROM was built, and says "Changed since the last build" when the file is newer than
+`build/paperwhite2.nds`. The memory cost shown ("about 15 KB") is the placeholder constant `DEBUG_MEMORY_COST` in the
+module: update it once measured. configure.py reads the file (the ROM session's side); the file should be git-ignored
+there. Test: `editor/tests/rom-options.test.ts`. Screenshot: `c-gear-templates/screenshots/rom_options.png`.
 
 ## 2026-12-08: the C-Gear Party page's menu opening and a drag's reorder (ROM session helper)
 

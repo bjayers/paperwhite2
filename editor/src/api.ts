@@ -3,6 +3,7 @@
 import { WRITE_HEADER, type BuildState, type DataFile, type Entry, type ScanMatch, type FileContent, type GitState, type ProjectInfo, type PushResult,
   type SaveRequest, type SaveResult, type ServerEvent } from "../shared/api.ts";
 import { schemaPart, splitSchemaId, type Schema } from "../shared/schema.ts";
+import type { RomOptions } from "../server/romOptions.ts";
 import type { Usage, UsageKind } from "../server/usage.ts";
 import type { SpriteMark, SpriteMarkResult, SpriteSave, SpriteSaveResult } from "../server/spriteEditor.ts";
 import type { ArtReport, CGearArtCheck, CGearArtTarget, ItemIconCheck, ItemIcons, SpriteSheet, SpriteSheetCheck, TypeIconCheck, TypeIcons } from "../shared/api.ts";
@@ -548,6 +549,9 @@ export const api = {
   /** How many zones the weather calendar holds, and where that limit was read. */
   weatherCalendarLimit: () => request<{ max: number; source: string }>("GET", "/api/weather-calendar/limit"),
   removeFile: (path: string) => request<{ removed: boolean }>("DELETE", `/api/file?path=${encodeURIComponent(path)}`),
+  /** The ROM Options file's choice (a debug build or a release build) and when it and the last ROM were written. */
+  romOptions: () => request<RomOptions>("GET", "/api/rom-options"),
+  setRomOptions: (debugBuild: boolean) => request<RomOptions>("PUT", "/api/rom-options", { debugBuild }),
   build: () => request<BuildState>("GET", "/api/build"),
   startBuild: () => request<{ started: boolean }>("POST", "/api/build"),
   stopBuild: () => request("POST", "/api/build/stop"),
