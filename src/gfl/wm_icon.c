@@ -7,6 +7,39 @@
 #include "nitro/gx.h"
 #include "nitro/hw.h"
 
+// Paper White 2: the network's signal icon is never made: only GFL_NetInit made it (design/wireless-shells.md, the
+// final pass, round 2). The stubs do what the original does with no icon
+#ifdef PAPERWHITE2
+void WmIcon_Create(u32 x, u32 y, u32 type, HeapID heapId) {
+}
+
+void WmIcon_Delete(void) {
+}
+
+u32 WmIcon_GetEngine(void) {
+    return 1;
+}
+
+void WmIcon_Hide(void) {
+}
+
+void WmIcon_SetPos(u16 x, u16 y) {
+}
+
+void WmIcon_SetScreen(BOOL top, HeapID heapId) {
+}
+
+void WmIcon_SetStrength(int level) {
+}
+
+void WmIcon_Show(void) {
+}
+
+void WmIcon_Update(void) {
+}
+
+#else
+
 #define WM_ICON_PLTT_OFFSET (14 * 0x20)
 
 // The icon's OBJ, and the one behind it as an OBJ window
@@ -79,26 +112,6 @@ static WmIcon *loadWifiStrengthIcons(u32 unused, u32 heapId, u32 x, u32 y, u32 t
     return icon;
 }
 
-#ifdef PAPERWHITE2
-// Paper White 2: the icon is never shown, nor the OBJ window under it, which screens set up only to keep the icon clear
-// of their dimming; its two OBJ stay hidden wherever it would be
-static void WmIcon_WriteOam(WmIcon *icon) {
-    GXOamAttr *oam;
-
-    if (WmIcon_GetEngineOfIcon(icon) == 1) {
-        oam = (GXOamAttr *)HW_OAM;
-    } else {
-        oam = (GXOamAttr *)HW_DB_OAM;
-    }
-    HideOam(oam);
-    HideOam(oam + 1);
-    if (oam != icon->oam) {
-        HideOam(icon->oam);
-        HideOam(icon->oam + 1);
-        icon->oam = oam;
-    }
-}
-#else
 static void WmIcon_WriteOam(WmIcon *icon) {
     u32 engine = WmIcon_GetEngineOfIcon(icon);
     u32 charNo = WmIcon_GetCharNo(engine, icon->level);
@@ -124,7 +137,6 @@ static void WmIcon_WriteOam(WmIcon *icon) {
         icon->oam = oam;
     }
 }
-#endif
 
 static u32 WmIcon_GetEngineOfIcon(WmIcon *icon) {
     switch (icon->screen) {
@@ -301,3 +313,5 @@ u32 WmIcon_GetEngine(void) {
     }
     return 1;
 }
+
+#endif // PAPERWHITE2

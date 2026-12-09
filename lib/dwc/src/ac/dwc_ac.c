@@ -10,6 +10,39 @@
 #include "nitro/mi.h"
 #include "nitro/os.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifdef PAPERWHITE2
+BOOL DWC_AC_Create(DWCACConfig *param) {
+    return FALSE;
+}
+
+BOOL DWC_AC_Destroy(void) {
+    return FALSE;
+}
+
+BOOL DWC_AC_GetApSpotInfo(u8 *spotInfo) {
+    return FALSE;
+}
+
+u8 DWC_AC_GetApType(void) {
+    return 0;
+}
+
+s32 DWC_AC_GetStatus(void) {
+    return 0;
+}
+
+s32 DWC_AC_Process(void) {
+    return 0;
+}
+
+void DWCi_AC_InsertApInfo(u32 index, const void *setting) {
+}
+
+#else
+
 // The pointers to the five blocks of memory, which DWCi_AC_GetMemPtr gives out by their flags
 typedef struct DWCAcBlocks {
     void *wcm;                  // DWC_AC_WORK_WCM
@@ -566,3 +599,5 @@ static BOOL DWCAc_CheckWirelessAllowed(void) {
     }
     return TRUE;
 }
+
+#endif // PAPERWHITE2

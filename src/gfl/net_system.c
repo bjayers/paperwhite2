@@ -8,6 +8,28 @@
 #include "gfl/std.h"
 #include "gfl/wm_icon.h"
 
+// Paper White 2: the network never starts: GFL_NetInit is reached only from wireless screens
+// (design/wireless-shells.md, the final pass, round 2). Only stubs are left for what other code still links to, each
+// returning what the original does with no network
+#ifdef PAPERWHITE2
+int NetSystem_CountConnected(void) {
+    return 0;
+}
+
+u16 NetSystem_GetNetId(void) {
+    return 0;
+}
+
+BOOL NetSystem_HasError(void) {
+    return FALSE;
+}
+
+BOOL NetSystem_HasQueuedCommand(u16 command, int dest) {
+    return FALSE;
+}
+
+#else
+
 // Packets between the machines: a header with a CRC, the size, the connected machines, flags and a sequence number,
 // then commands from the send queue. Each machine's received commands go through a ring buffer to their handlers
 
@@ -1194,3 +1216,5 @@ int NetSystem_ClampNetId(int netId) {
     }
     return netId;
 }
+
+#endif // PAPERWHITE2

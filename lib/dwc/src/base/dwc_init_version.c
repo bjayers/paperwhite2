@@ -5,9 +5,16 @@
 // the ROM has it, as syscall_twl_ltd.c is the part of syscall_twl.o in another module. The file name is descriptive.
 #include "dwc/init.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifndef PAPERWHITE2
+
 #pragma define_section version ".text"                                                                                 \
                                ".text"                                                                                 \
                                ".text" abs32 RX
 
 __declspec(section "version") const char DWCi_Signature[] =
     "[SDK+NINTENDO:DWC5.3.30054.20100706.1000_TWLDWC_5_3_PATCH1_SSLGDB4]";
+
+#endif // PAPERWHITE2

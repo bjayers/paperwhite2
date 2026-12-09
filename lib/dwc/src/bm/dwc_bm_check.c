@@ -9,6 +9,11 @@
 #include "nitro/math.h"
 #include "nitro/mi.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifndef PAPERWHITE2
+
 // The NTR settings are four pages, the first three of which each hold a connection, and the TWL's three pages each hold
 // one too. The TWL pages are there from version 0x20 of the NVRAM on
 #define NTR_PAGE_COUNT 4
@@ -463,3 +468,5 @@ static BOOL NCFGi_CheckAddress(const u8 *address) {
     }
     return first <= 223;
 }
+
+#endif // PAPERWHITE2

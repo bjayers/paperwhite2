@@ -504,6 +504,9 @@ static void FestMissionRecord_Clear(FestMissionRecord *record) {
     record->header.index = FEST_MISSION_NONE;
 }
 
+// Paper White 2: only GameBeaconSys_Receive's mission check called these, from the beacon search, which never runs
+// (design/wireless-shells.md, the final pass, round 2)
+#ifndef PAPERWHITE2
 void FestMissionEntry_Clear(FestMissionEntry *entry) {
     MI_CpuFill8(entry, 0, sizeof(FestMissionEntry));
     ClearFesMissionCfg(&entry->config);
@@ -546,3 +549,4 @@ int LinkFestival_UpdateMember(LinkFestival *festival, FestMissionEntry *entry, u
     festival->recordCount++;
     return 1;
 }
+#endif

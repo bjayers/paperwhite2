@@ -51,31 +51,9 @@ typedef enum {
     FOLLOWING_STATE_WAITING,
     FOLLOWING_STATE_FOLLOWING,
     FOLLOWING_STATE_INTERACTING,
-    FOLLOWING_STATE_SUPPRESSED,
     FOLLOWING_STATE_DESTROYING,
     FOLLOWING_STATE_EVENT_PAUSED,
 } FollowingState;
-
-// Why the follower is kept away: each reason counts how many times it was entered
-typedef enum {
-    FOLLOWING_REASON_MENU,
-    FOLLOWING_REASON_DIALOGUE,
-    FOLLOWING_REASON_SCRIPT,
-    FOLLOWING_REASON_WARP,
-    FOLLOWING_REASON_BATTLE,
-    FOLLOWING_REASON_BLACKOUT,
-    FOLLOWING_REASON_PARTNER,
-    FOLLOWING_REASON_BIKE,
-    FOLLOWING_REASON_SURF,
-    FOLLOWING_REASON_DIVE,
-    FOLLOWING_REASON_FISHING,
-    FOLLOWING_REASON_FIELD_MOVE,
-    FOLLOWING_REASON_COMMUNICATION,
-    FOLLOWING_REASON_ACTIVITY,
-    FOLLOWING_REASON_RESOURCE_FAILURE,
-    FOLLOWING_REASON_DISABLED,
-    FOLLOWING_REASON_COUNT,
-} FollowingReason;
 
 // How a sample was walked: a sample's kind
 typedef enum {
@@ -123,7 +101,6 @@ typedef struct {
 
 typedef struct {
     FollowingState state;
-    u8 suppression[FOLLOWING_REASON_COUNT];
     u32 generation;
     FieldActor *actor;
     FollowingPokemon selected;
@@ -140,27 +117,19 @@ typedef struct {
 
 // The party member that follows: the first healthy one that isn't an Egg, or the first that isn't an Egg, or -1
 s32 FollowingParty_SelectSlot(const FollowingPokemon *party, u32 count);
-// The next party member for L and R, wrapping over those that aren't Eggs and preferring the healthy ones as
-// FollowingParty_SelectSlot does, or -1. The party's order stays
-s32 FollowingParty_CycleSlot(const FollowingPokemon *party, u32 count, s32 current, s32 direction);
 BOOL FollowingPokemon_IsSame(const FollowingPokemon *a, const FollowingPokemon *b);
-// At a quarter of its HP or less
-BOOL FollowingPokemon_IsTired(const FollowingPokemon *mon);
 // The billboard plays its own walking loop: this keeps its last pose while an interaction, a scene or an effect has
 // the follower
 BOOL Following_IsIdleAnimationEnabled(FollowingState state, BOOL visible, BOOL effectBusy);
 void Following_Init(Follower *follower, u32 generation);
-void Following_Enter(Follower *follower, FollowingReason reason);
-void Following_Leave(Follower *follower, FollowingReason reason);
-BOOL Following_IsSuppressed(const Follower *follower);
 BOOL Following_StartInteraction(Follower *follower);
 void Following_EndInteraction(Follower *follower);
 
 void FollowingTrail_Clear(FollowingTrail *trail);
 // -1 on a break in the trail or when it is full (the caller recalls the follower), 0 while it is seeded, 1 when the
 // follower's pose on the trail is ready in follower. That pose is one tile of the trail's metric behind the player, so
-// a long run step doesn't leave it farther back than a walk, and it is always on the walked route
-s32 FollowingTrail_Push(FollowingTrail *trail, const FollowingSample *sample, FollowingSample *follower, u32 sideGap);
+// a long run step doesn't leave it farther back than a walk, and it is always on the walked route. gaps are the side
+// gaps for the player facing up, down, left and right (the follower's directionalGap)
 s32 FollowingTrail_PushDirectional(FollowingTrail *trail, const FollowingSample *sample, FollowingSample *follower,
                                    const u8 *gaps);
 // Sums the trail's distance again under new gaps

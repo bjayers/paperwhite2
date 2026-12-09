@@ -45,7 +45,7 @@
 // Paper White 2: the Following Pokémon's follower in the field, ported from Pokeweb's field.c (its base package). The
 // follower is a field actor of the party member's follower code that doesn't run a move of its own: each frame it
 // walks the player's trail (paperwhite2_following_trail.c), with the swap when the player steps back onto it, the stand
-// beside the player, the ball that a large follower stays in under a floor or indoors, the C-Gear's follower button to
+// beside the player, the ball that a large follower stays in under a floor or indoors, the C-Gear's Party page to
 // switch it, and A in front of it to talk to it (paperwhite2_following_interaction.c), from the field's event checks.
 // Its state lives here and goes with overlay 36; what must outlive the field is a resident token. The scene
 // (paperwhite2_following_scene.c) keeps the follower waiting through events and recalls it when one needs its place;
@@ -95,9 +95,6 @@
 #define TILE_FLAG_SHADE 0x100
 // A terrain layer whose class is this has no tile
 #define TILE_CLASS_NONE 0xff
-
-// The steps of a switch that cover the party
-#define FOLLOWER_SELECT_STEPS FOLLOWING_PARTY_CAPACITY
 
 // A 64-pixel body is 56 world units tall. A walkable layer over its feet lower than that (a bridge, an upper walkway)
 // has the sprite coming up through it. Layers within a tile and a half are stairs and ledges. The trail's point is
@@ -1823,10 +1820,9 @@ static u16 GetFollowerCode(MMSys *system, const FollowingPokemon *mon) {
     return first < end ? fallback : 0;
 }
 
-// The party member that follows: the lead, or for direction (1 the next, -1 the one before) the next from the current
-// one, or the one a switch chose while it can still follow. With snapshot, also what the talk's reactions read of it
-// and of the player, but for the zone, which the talk adds
-static BOOL SelectFollower(GameData *gameData, FollowingPokemon *out, s32 direction, s32 *chosenSlot,
+// The party member that follows: the lead, or the one a switch chose while it can still follow. With snapshot, also
+// what the talk's reactions read of it and of the player, but for the zone, which the talk adds
+static BOOL SelectFollower(GameData *gameData, FollowingPokemon *out, s32 *chosenSlot,
                            FollowingReactionSnapshot *snapshot) {
     PokeParty *party = GameData_GetParty(gameData);
     u32 count;
@@ -1906,25 +1902,7 @@ static BOOL SelectFollower(GameData *gameData, FollowingPokemon *out, s32 direct
         return FALSE;
     }
     sLeadSlot = slot;
-    if (direction != 0) {
-        s32 current = -1;
-
-        if (sFollower.hasSelection) {
-            s32 hint = sFollower.slot;
-
-            if (hint >= 0 && (u32)hint < count && FollowingPokemon_IsSame(&mons[hint], &sFollower.selected)) {
-                current = hint;
-            } else {
-                for (i = 0; i < count; i++) {
-                    if (FollowingPokemon_IsSame(&mons[i], &sFollower.selected)) {
-                        current = (s32)i;
-                        break;
-                    }
-                }
-            }
-        }
-        slot = FollowingParty_CycleSlot(mons, count, current, direction);
-    } else if (sFollowWanted || (sFollower.slot >= 0 && sFollower.hasSelection)) {
+    if (sFollowWanted || (sFollower.slot >= 0 && sFollower.hasSelection)) {
         s32 manual = -1;
         s32 hint = sFollower.slot;
 
@@ -2050,7 +2028,7 @@ void PaperWhite2_FollowingPreloadFollower(Field *field, MMSys *system) {
     // Paper White 2: the pick that lasts until an area change, so the sheet bound is its Pokémon's
     ApplyPick(field);
     slot = -1;
-    if (!SelectFollower(gameData, &selected, 0, &slot, NULL)) {
+    if (!SelectFollower(gameData, &selected, &slot, NULL)) {
         return;
     }
     code = GetFollowerCode(system, &selected);
@@ -2067,19 +2045,13 @@ static void SetVariation(u16 code, const FollowingPokemon *mon) {
     PaperWhite2_ActorPalettes_Set(ACTOR_PALETTE_FOLLOWER, code, mon->species, mon->personality, mon->shiny);
 }
 
-// Paper White 2: a switch the C-Gear's follower button asked for (PaperWhite2_FollowingRequestCycle), the next party
-// member as R did before L and R changed the C-Gear's pages (2026-12-01); the follower's update takes it in its next
-// frame, or drops it
+// Paper White 2: a switch asked for, which the follower's update takes in its next frame, or drops: CYCLE_REQUEST_LEAD
+// for the switch to the party's new lead (sLeadWanted, PaperWhite2_FollowingRequestLead), the choice a lead's change
+// makes taken with the switch's recall and send-out; CYCLE_REQUEST_FOLLOW for the switch to the Pokémon the C-Gear's
+// FOLLOW chose (sFollowWanted), the same choice with the wish; 0 for none
 static s8 sCycleRequest;
-// Paper White 2: sCycleRequest for the switch to the party's new lead (sLeadWanted, PaperWhite2_FollowingRequestLead),
-// the choice a lead's change makes (SelectFollower's direction 0) taken with the switch's recall and send-out; and for
-// the switch to the Pokémon the C-Gear's FOLLOW chose (sFollowWanted), the same choice with the wish
 #define CYCLE_REQUEST_LEAD 2
 #define CYCLE_REQUEST_FOLLOW 3
-
-void PaperWhite2_FollowingRequestCycle(void) {
-    sCycleRequest = 1;
-}
 
 // Paper White 2: remembered, not taken at once, so that a change during a switch (its recall, the wait for the new
 // actor, its send-out) isn't lost: the follower's update takes it once no switch runs (2026-12-07, the user's)
@@ -2144,7 +2116,6 @@ static BOOL IsCGearFocused(Field *field) {
 // follower by the state the event's end gives back
 static void CycleFollower(GameData *gameData, BOOL focused) {
     s32 step = sCycleRequest;
-    s32 direction = step >= CYCLE_REQUEST_LEAD ? 0 : step;
     FieldActor *actor;
     FollowingState state;
     BOOL barred;
@@ -2205,25 +2176,13 @@ static void CycleFollower(GameData *gameData, BOOL focused) {
     slot = -1;
     refused = FALSE;
     code = 0;
-    // SelectFollower steps from the current pick; a large one skipped becomes the pick for the next step. Six steps
-    // cover the party
-    for (i = 0; i < FOLLOWER_SELECT_STEPS; i++) {
-        if (!SelectFollower(gameData, &next, direction, &slot, NULL)) {
-            code = 0;
-            break;
-        }
+    // Where a large follower is barred, a large one chosen is refused, but for the lead
+    if (SelectFollower(gameData, &next, &slot, NULL)) {
         code = GetFollowerCode(sOwner, &next);
-        if (code == 0 || !barred || slot == sLeadSlot || !IsCodeLarge(sOwner, code)) {
-            break;
+        if (code != 0 && barred && slot != sLeadSlot && IsCodeLarge(sOwner, code)) {
+            code = 0;
+            refused = TRUE;
         }
-        code = 0;
-        refused = TRUE;
-        if (startHas && FollowingPokemon_IsSame(&next, &start)) {
-            break;
-        }
-        sFollower.selected = next;
-        sFollower.slot = (s8)slot;
-        sFollower.hasSelection = TRUE;
     }
     sFollower.selected = start;
     sFollower.slot = startSlot;
@@ -2231,8 +2190,8 @@ static void CycleFollower(GameData *gameData, BOOL focused) {
     // Paper White 2: FOLLOW's wish is judged here, taken or refused; while the follower can't switch yet (above) it
     // waits
     sFollowWanted = FALSE;
-    // Paper White 2: a lead's change that keeps the follower (the follower button's pick) switches nothing
-    if (direction == 0 && startHas && FollowingPokemon_IsSame(&next, &start)) {
+    // Paper White 2: a lead's change that keeps the follower (FOLLOW's pick) switches nothing
+    if (startHas && FollowingPokemon_IsSame(&next, &start)) {
         code = 0;
     }
     if (code == 0) {
@@ -2269,7 +2228,7 @@ static void CycleFollower(GameData *gameData, BOOL focused) {
     sFollower.hasSelection = TRUE;
     // Paper White 2: the new lead follows as the lead (no pick), so the next change of lead switches it again; FOLLOW's
     // choice stays the pick, but for the lead
-    sFollower.slot = (s8)(step == CYCLE_REQUEST_FOLLOW && slot != sLeadSlot ? slot : direction == 0 ? -1 : slot);
+    sFollower.slot = (s8)(step == CYCLE_REQUEST_FOLLOW && slot != sLeadSlot ? slot : -1);
     sCode = code;
     SetVariation(code, &next);
     sCyclePending = TRUE;
@@ -2574,7 +2533,7 @@ static void UpdateBefore(MMSys *system) {
             (sFollower.actor == NULL || sTick % 30 == 0 || (eventState & FOLLOWING_SCENE_REFRESH)) &&
             !((sLeadWanted || sFollowWanted) && sFollower.actor != NULL) && !IsCycleRunning()) {
             FollowingPokemon selected;
-            BOOL chosen = SelectFollower(gameData, &selected, 0, NULL, NULL);
+            BOOL chosen = SelectFollower(gameData, &selected, NULL, NULL);
 
             // Paper White 2: with no follower out, FOLLOW's wish is simply the choice
             sFollowWanted = FALSE;
@@ -2605,8 +2564,8 @@ static void UpdateBefore(MMSys *system) {
         // (IsCGearFocused)
         if (reason == 0 && !ownTalk && (!paused || IsCGearFocused(field)) && !FollowingTalk_IsActive()) {
             // Paper White 2: the lead's changes remembered are one switch, once no switch runs: CycleFollower compares
-            // the follower with the party's lead then, and switches nothing when it is the follower already (or the
-            // follower button's pick stays). A request it can't take is dropped, as before, for the 30-frame check
+            // the follower with the party's lead then, and switches nothing when it is the follower already (or
+            // FOLLOW's pick stays). A request it can't take is dropped, as before, for the 30-frame check
             if (sFollowWanted && !IsCycleRunning()) {
                 // Paper White 2: FOLLOW's wish, a switch with the recall and send-out (CycleFollower forgets it once
                 // it is judged)
@@ -3075,7 +3034,7 @@ static GameEvent *TryTalk(GameSystem *gsys, Field *field) {
     if (FieldPlayer_GetExState(fieldPlayer) != 0) {
         return NULL;
     }
-    if (!SelectFollower(field->gameData, &selected, 0, NULL, &snapshot) ||
+    if (!SelectFollower(field->gameData, &selected, NULL, &snapshot) ||
         !FollowingPokemon_IsSame(&selected, &sFollower.selected)) {
         return NULL;
     }

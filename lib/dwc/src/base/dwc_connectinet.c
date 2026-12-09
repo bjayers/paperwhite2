@@ -11,6 +11,44 @@
 #include "nitrowifi/cps.h"
 #include "nitrowifi/wcm.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifdef PAPERWHITE2
+BOOL DWC_CheckInet(void) {
+    return FALSE;
+}
+
+void DWC_CleanupInet(void) {
+}
+
+void DWC_ConnectInetAsync(void) {
+}
+
+BOOL DWC_GetApInfo(DWCApInfo *apInfo) {
+    return FALSE;
+}
+
+DWCInetResult DWC_GetInetStatus(void) {
+    return 0;
+}
+
+WMLinkLevel DWC_GetLinkLevel(void) {
+    return 0;
+}
+
+void DWC_InitInetEx(DWCInetControl *control, u16 dmaNo, u16 powerMode, u16 sslPriority) {
+}
+
+void DWC_ProcessInet(void) {
+}
+
+BOOL DWC_UpdateConnection(void) {
+    return FALSE;
+}
+
+#else
+
 // DWC's connection to the internet (TWL-DWC 5.3's dwc_connectinet.c, a guessed name; the ROM names none of it, and the
 // file is ARM code in ARM9 main like the rest of the library's base): the control that the game gives the library, the
 // connection through the auto connect (AC) and the WDS scan, and the access point information that goes with it. The
@@ -439,3 +477,5 @@ BOOL DWC_UpdateConnection(void) {
     }
     return FALSE;
 }
+
+#endif // PAPERWHITE2

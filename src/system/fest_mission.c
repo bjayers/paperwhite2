@@ -203,6 +203,9 @@ static BOOL FestMissionConfig_AnyTarget(const FestMissionConfig *config, u32 val
     return TRUE;
 }
 
+// Paper White 2: only the received beacons' mission checks called this, and the beacon search never runs
+// (design/wireless-shells.md, the final pass, round 2)
+#ifndef PAPERWHITE2
 BOOL FestMissionConfig_FromBeacon(FestMissionConfig *config, const GameBeacon *beacon) {
     ClearFesMissionCfg(config);
     if (GameBeacon_IsMissionType(beacon)) {
@@ -214,3 +217,4 @@ BOOL FestMissionConfig_FromBeacon(FestMissionConfig *config, const GameBeacon *b
     }
     return FALSE;
 }
+#endif

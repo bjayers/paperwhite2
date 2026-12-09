@@ -11,6 +11,11 @@
 // out of its loop, as the ROM does
 #include <string.h>
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifndef PAPERWHITE2
+
 // A candidate's place that nothing has been put in is all zeroes
 #define IS_EMPTY(info) ((info).state + (info).type + (info).rssi + (info).channel + (info).find == 0)
 
@@ -307,3 +312,5 @@ void DWCi_AC_CallBackWCM(WCMNotice *notice) {
         DWCi_AC_GetBeacon(notice->parameter[0].p);
     }
 }
+
+#endif // PAPERWHITE2

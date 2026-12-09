@@ -6,6 +6,23 @@
 #include "nitro/os.h"
 #include "nitro/wm.h"
 
+// Paper White 2: the DS wireless never starts: only the wireless overlays call WM_Init and the rest of the WM API
+// (design/wireless-shells.md, the final pass, round 2). Only stubs for what they still link to are left
+#ifdef PAPERWHITE2
+WMErrCode WM_EndDCF(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_SetDCFData(WMCallbackFunc callback, const u8 *dst, const u16 *buffer, u16 byteLength) {
+    return 0;
+}
+
+WMErrCode WM_StartDCF(WMCallbackFunc callback, WMDcfRecvBuf *recvBuf, u16 recvBufSize) {
+    return 0;
+}
+
+#else
+
 // Starts the mode with the buffer that the frames are received into
 WMErrCode WM_StartDCF(WMCallbackFunc callback, WMDcfRecvBuf *recvBuf, u16 recvBufSize) {
     WMArm9Buf *w9b = WMi_GetSystemWork();
@@ -78,3 +95,5 @@ WMErrCode WM_EndDCF(WMCallbackFunc callback) {
     }
     return WM_ERRCODE_OPERATING;
 }
+
+#endif // PAPERWHITE2

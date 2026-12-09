@@ -1682,7 +1682,7 @@ static void CGearParty_Swap(CGearParty *party, u32 slot, u32 other) {
     CGearParty_SwapHalfwords(&party->levels[slot], &party->levels[other], sizeof(CGearPartyLevel) / sizeof(u16));
     GFL_SndSEPlay(SEQ_SE_SYS_03);
     party->refreshWait = REFRESH_FRAMES;
-    // A new lead: the follower is recalled and the new lead's sent out, as by the follower button
+    // A new lead: the follower is recalled and the new lead's sent out
     if (slot == 0 || other == 0) {
         PaperWhite2_FollowingRequestLead();
     }

@@ -8,6 +8,34 @@
 #include "nitro/os.h"
 #include "nitro/rtc.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifdef PAPERWHITE2
+void DWC_Auth_GetId(DWCAuthWiFiId *out) {
+    out->uId = 0;
+    out->notAttestedId = 0;
+    out->flag = FALSE;
+}
+
+BOOL DWCi_AUTH_GetNewWiFiInfo(DWCWiFiInfo *info) {
+    return FALSE;
+}
+
+BOOL DWCi_AUTH_MakeWiFiID(void *work) {
+    return FALSE;
+}
+
+BOOL DWCi_AUTH_RemakeWiFiID(DWCWiFiInfo *info) {
+    return FALSE;
+}
+
+BOOL DWCi_AUTH_UpDateWiFiID(DWCWiFiInfo *info, void *work) {
+    return FALSE;
+}
+
+#else
+
 #define NINTENDO_OUI 0x0009BF
 
 // Where each of the first five bytes of the scrambled ID goes
@@ -197,3 +225,5 @@ BOOL DWC_Auth_CheckWiFiIDNeedCreate(void) {
     }
     return FALSE;
 }
+
+#endif // PAPERWHITE2

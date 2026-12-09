@@ -6,6 +6,43 @@
 #include "gfl/net_system.h"
 #include "gfl/std.h"
 
+// Paper White 2: the network never starts: GFL_NetInit is reached only from wireless screens
+// (design/wireless-shells.md, the final pass, round 2). Only stubs are left for what other code still links to, each
+// returning what the original does with no network
+#ifdef PAPERWHITE2
+void NetLdata_Exit(void) {
+}
+
+void NetLdata_FreeRecvBuffer(int netId) {
+}
+
+void *NetLdata_GetRecvBuffer(int netId) {
+    return NULL;
+}
+
+u32 NetLdata_GetRecvSize(int netId) {
+    return 0;
+}
+
+void NetLdata_Init(HeapID heapId, BOOL a1) {
+}
+
+BOOL NetLdata_IsRecvDone(int netId) {
+    return FALSE;
+}
+
+BOOL NetLdata_IsSendDone(void) {
+    return FALSE;
+}
+
+void NetLdata_SetRecvBuffer(u32 bufferSize, int netId, HeapID heapId, void *buffer) {
+}
+
+void NetLdata_StartSend(void *data, u32 size, int dest, BOOL fromServer) {
+}
+
+#else
+
 enum {
     NET_LDATA_HEADER_START,
     NET_LDATA_HEADER_END,
@@ -288,3 +325,5 @@ void NetLdata_RecvHeader(int netId, int size, const void *data, void *work, NetH
         break;
     }
 }
+
+#endif // PAPERWHITE2

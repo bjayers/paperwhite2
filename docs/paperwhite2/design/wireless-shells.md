@@ -129,3 +129,66 @@ and goes back to the title; Continue to the field (Route 4), walking, the C-Gear
 the C-Gear (the contacts list), the C-Gear's Save (saved), Options, the Party page and its menu, the Join Avenue
 with its visitors (the same as the main build's), the debug menu's warp to the Entralink (the hub as the main
 build's, then walked north into the forest), a wild battle on Route 5 (Gothita).
+
+## The final pass, round 2 (2026-12-08)
+
+The wireless libraries linked into ARM9 main, the Battle Subway's and the musical's wireless choices, and the beacon
+receiving left in main. As in round 1, every cut is `#ifdef PAPERWHITE2` with the original in `#else` (the plain build's
+modules still match), and a file whose code nothing local reaches keeps only stubs for the symbols that other objects
+(mostly the wireless overlays 11, 30, 31, 181, 182, 189 and 260, whose wireless code never runs on a local path:
+overlay 11 is loaded while the Wi-Fi list is made, `initWifi`, for its user data through `dwc_account.c`, and 189
+for an in-game trade, but neither reaches these) still link to. The link keeps everything (`-nodead`), so only
+emptied definitions free bytes. The symbols each file still had to give were listed from the hack link's objects (each
+object's undefined symbols against what the cut files define).
+**To restore** one, delete its `#ifdef PAPERWHITE2` branch (or `#ifndef` guards); for the two scripts, their `#ifdef`.
+
+### What was cut
+
+| Group | Files | What the hack build has | Why it is wireless-only | Arena (debug build) |
+| --- | --- | --- | --- | --- |
+| 1, the wireless libraries in ARM9 main | DWC's Wi-Fi setup and backup (`lib/dwc/src/ac/*`, `bm/*`, `wds/wds.c`, `base/dwc_base64.c`, `dwc_connectinet.c`, `dwc_error.c`, `dwc_init.c`, `dwc_init_version.c`, `dwc_memfunc.c`, `dwc_wdsscan.c`), NitroSDK's NVRAM (`lib/nitro/src/nvram/nvram.c`) and WM (`lib/nitro/src/wm/wm_system.c`, `wm_sync.c`, `wm_standard.c`, `wm_mp.c`, `wm_dcf.c`, `wm_ds.c`, `wm_ks.c`, `wm_etc.c`) | stubs for what the wireless overlays link to, each returning 0, FALSE or NULL; `WMi_CheckInitialized` says not initialized (`WM_ERRCODE_ILLEGAL_STATE`, for `WM_CheckInitialized`, which the DSi's wireless setup in the LTD module calls); `DWC_Auth_GetId` gives zero IDs and `DWCi_GetGameCode` 0, as the originals do with DWC never started (the save's Wi-Fi user data, `wifilist.c`, still makes its profile through overlay 11's `DWCRapCommon_ResetUserData` and `dwc_account.c`, which is kept) | only `DWC_InitForProduction` (overlay 11, the Wi-Fi device's start) read the console's Wi-Fi settings from the NVRAM, and only the wireless overlays call `WM_Init` and the rest of WM; nothing else references the NVRAM functions (the owner's name, birthday and language come from the OS's copy, `OS_GetOwnerInfo`) | 0xc120 → 0x1d240, +69,920 (ARM9 main 0x155d60 → 0x144c40) |
+| | the game's network (`src/gfl/net.c`, `net_system.c`, `net_state.c`, `net_handle.c`, `net_command.c`, `net_lower_data.c`, `net_queue.c`, `net_ring_buff.c`, `net_irc_wireless.c`), its signal icon (`wm_icon.c`) and the Wi-Fi beacon scan (`src/system/wih_dwc.c`) | each function returns what the original does with no network (`sNet.pNet` NULL): `GFL_NetIsInitialized` FALSE, `GFL_NetIsEnded`, `GFL_NetIsNotInitialized`, `GFL_NetMainWhileWaiting` and `GFL_NetIsParent` TRUE, `NetHandle_GetOwn` NULL, `NetHandle_IsTimingPairRecv` TRUE (its NULL handle's answer), `NetHandle_GetState` 8, `NetSystem_GetNetId` 0, `WmIcon_GetEngine` 1, `WihDwc_FindFriendInvite` -1; BG 1's offset (the error screen restores it) and the aligned allocations (the camera, the drawing, the party's demo) are kept as they were. `GFL_NetInit` does nothing | `GFL_NetInit` is reached only from wireless screens (the Union Room, the IR and wireless battles and trades, the wireless Xtransceiver, the musical's and the Subway's link, Mystery Gift, the Key System's sharing); round 1 already took `GFL_NetBoot` out of the boot. The hack's own hiding of the icon (`WmIcon_WriteOam`) is gone with it: the icon is never made | |
+| 2, the Battle Subway's and the musical's wireless choices | `res/field/scripts/global_10330.s` (`L_09D6`), `src/ov012/bsubway_comm.c` | the Multi and Super Multi Trains no longer ask "Would you like to communicate with a friend...?": they go on with a Trainer partner, as a No did. `BSubwayComm_*` are stubs (a wait finishes at once) for `scrcmd_bsubway.c`'s `Tool 400-406` | the friend's choice led only to `GameCommCheckDSiWiFi`, the IR or DS Wireless menu and `Tool 400` (`BSubwayComm_InitNet`) | 0x1d240 → 0x1db80, +2,368 (overlay 12 0x2a040 → 0x29700) |
+| | `res/field/scripts/global_10450.s` (`Script_2`), `src/ov012/scrcmd_musical.c` | the musical theatre's desk for friends (script 10451) runs the solo desk's script (10450, `MusicalCall`); `MusicalComm` 10-20 and the waits only they set are gone | the desk only offered IR or DS Wireless (`MusicalComm 12/13`, the group menu); the solo musical uses `MusicalComm` 0, 21 and 22, which stay | |
+| 3, the beacons' receiving in ARM9 main | `src/system/game_beacon.c` (`GameBeaconSys_Receive` and the helpers only it used: the survey count, the log, the mission check, the notices), `fest_mission_beacon.c` (a beacon's mission check, its offers and Pass Powers), `link_festival.c` (`LinkFestival_UpdateMember`, `FestMissionEntry_Clear`), `fest_mission.c` (`FestMissionConfig_FromBeacon`) | nothing | `GameBeaconSys_Receive` was called only by the beacon search (`ov012/game_beacon_search.c`), a stub since round 1, so the receive log stays empty | 0x1db80 → 0x1e6c0, +2,880 (ARM9 main 0x144c40 → 0x144100) |
+
+**In all:** the debug build's arena 0xc120 (49,440 bytes) → 0x1e6c0 (124,608), +75,168; the release build's 0xfe80
+(65,152) → 0x22400 (140,288), +75,136. `HEAPID_USER` free is unchanged (title menu 1,013,544, field 151,288): the
+heaps are fixed sizes, and the gain is the arena's margin after them.
+
+### Kept, with the evidence (the hack check)
+
+No cut file had a hack change (`git diff w2-original`: renames only) except `wm_icon.c`, whose hook hid the icon that
+can no longer be made; nothing in `src/paperwhite2/`, `include/paperwhite2/` or the hack's tools calls them. Kept:
+
+- **`dwc_account.c`** (2.8 KB): the save's Wi-Fi list (`wifilist.c`: its user data, made by `initWifi` through
+  overlay 11's `DWCRapCommon_ResetUserData`, the friend checks), the Pal Pad (`ov204/wifi_note.c`, reachable from
+  the bag) and `wifi_friend.c` use its friend keys and profile checks, all local. **`wifi_friend.c`** too (the Pal Pad's
+  `WifiList_FindFriendKey`).
+- **The library version strings** (`cps_version.c`, `socl_startup_version.c`, `ssl_version.c`, `vct_version.c`, 112
+  bytes) that the overlays' libraries refer to, and `card_backup_version.c` (the save's card library).
+- **`wm_common.c`**: `WM_CheckInitialized` and `NWM_CheckInitialized`, which the DSi's wireless setup (`nwm_setup.c`,
+  LTD module) calls; the first now always says not initialized, as it did. `verify_dsi_rom.py` passes.
+- **`net_err.c`** whole: the error screen (`AssertFailErrorDisp`, `GFL_NetErrShow`, its shutdown and restore) and the
+  per-frame `GFL_NetErrUpdate` (which returns at once, `GFL_NetIsInitialized` being FALSE) share its code.
+- **`game_comm.c`, `net_define.c`, `game_beacon.c`'s other functions, `game_beacon_accessor.c`, `link_festival.c`'s
+  other functions, `fest_mission.c`'s other functions:** the Entralink's warp, the Funfest levels (overlay 130, with
+  hack hooks), the Join Avenue (`GameBeaconSys_SetAvenuePeople`, `_SetEnabled`, `GameBeaconSys_AddAvenueVisitor` kept
+  though only the receiving used it) and the field's per-frame checks use them; the accessors are read by the medal
+  box's and the C-Gear log's screens, which show what was received (nothing).
+- **The script commands `GameCommTryBoot`, `GameCommCheckDSiWiFi`, `GameCommDisconnect`, `WifiListOperation`:** local
+  scripts use them (`global_2000.s`, the save; `global_2100.s`, the Pokémon Centers; the Battle Institute, Poké Transfer
+  and the Battle Subway's rooms), each a no-op with no connection.
+- **The Union Room's code** (overlays 28 and 34) and the Battle Subway's Wi-Fi Train: their overlays don't set the
+  arena, so cutting them frees nothing; the Wi-Fi Train's desk is unchanged.
+
+**Tested** (py-desmume, a copy of the user's save; `c-gear-templates/screenshots/wireless2_*.png`): the debug build
+boots to the title menu (Continue, New Game, Mic Test; the player's name, Riku, and the save's summary), Mic Test,
+Continue to the field (Route 4), walking, the C-Gear's X focus, the Xtransceiver's contacts, Options, the Party page and
+its menu, the C-Gear's Save, a save then a reset and Continue, the Join Avenue with the same visitors as the main
+build's, the debug warp to the Entralink and its hub, a wild battle (Trubbish on Route 5); the release build boots to
+the field and walks. Built and checked, not played: the musical's desk for friends (the built script's `Script_2` jumps
+to `Script_1`) and the Multi Train's desk (py-desmume's debug warp leaves the player stuck on the platforms); DSi mode
+(py-desmume runs DS mode only; `verify_dsi_rom.py` passes); the error screen (no cheap way to fail an assertion; its
+path, `AssertFailErrorDisp` → `GFL_NetErrShow` → `GFL_NetErrShutdown`, only asks `GFL_NetIsInitialized`, FALSE as
+before).

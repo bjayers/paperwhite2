@@ -8,6 +8,62 @@
 #include "nitro/rtc.h"
 #include "nitro/wm.h"
 
+// Paper White 2: the DS wireless never starts: only the wireless overlays call WM_Init and the rest of the WM API
+// (design/wireless-shells.md, the final pass, round 2). Only stubs for what they still link to are left
+#ifdef PAPERWHITE2
+u16 WM_GetAllowedChannel(void) {
+    return 0;
+}
+
+u16 WM_GetDispersionBeaconPeriod(void) {
+    return 0;
+}
+
+u16 WM_GetDispersionScanPeriod(void) {
+    return 0;
+}
+
+WMLinkLevel WM_GetLinkLevel(void) {
+    return 0;
+}
+
+int WM_GetMPReceiveBufferSize(void) {
+    return 0;
+}
+
+int WM_GetMPSendBufferSize(void) {
+    return 0;
+}
+
+u16 WM_GetNextTgid(void) {
+    return 0;
+}
+
+WMOtherElements WM_GetOtherElements(const WMBssDesc *bssDesc) {
+    WMOtherElements elems;
+
+    elems.count = 0;
+    return elems;
+}
+
+WMMpRecvData *WM_ReadMPData(const WMMpRecvHeader *header, u16 aid) {
+    return NULL;
+}
+
+WMErrCode WM_ReadStatus(WMStatus *statusBuf) {
+    return 0;
+}
+
+WMErrCode WM_SetIndCallback(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_SetPortCallback(u16 port, WMCallbackFunc callback, void *arg) {
+    return 0;
+}
+
+#else
+
 WMErrCode WM_SetIndCallback(WMCallbackFunc callback) {
     OSIntrMode irq = OS_DisableInterrupts();
     int result = WMi_CheckInitialized();
@@ -272,3 +328,5 @@ u16 WM_GetNextTgid(void) {
     tgid_bak = (u16)(tgid_bak + 1);
     return tgid_bak;
 }
+
+#endif // PAPERWHITE2

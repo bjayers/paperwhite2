@@ -897,10 +897,6 @@ BOOL FollowingEffects_IsBusy(void) {
     return sFx.mode != EFFECT_NONE;
 }
 
-BOOL FollowingEffects_IsRecalling(void) {
-    return sFx.mode == EFFECT_RECALL;
-}
-
 BOOL FollowingEffects_IsAvailable(void) {
     return sFx.ready == 1;
 }

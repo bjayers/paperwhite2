@@ -32,51 +32,9 @@ s32 FollowingParty_SelectSlot(const FollowingPokemon *party, u32 count) {
     return fallback;
 }
 
-s32 FollowingParty_CycleSlot(const FollowingPokemon *party, u32 count, s32 current, s32 direction) {
-    s32 baseline;
-    BOOL healthy;
-    s32 slot;
-    u32 i;
-    u32 step;
-
-    if (party == NULL || count == 0 || count > FOLLOWING_PARTY_CAPACITY || (direction != -1 && direction != 1)) {
-        return -1;
-    }
-    baseline = FollowingParty_SelectSlot(party, count);
-    if (baseline < 0) {
-        return -1;
-    }
-    if (current < 0 || (u32)current >= count) {
-        current = baseline;
-    }
-    healthy = FALSE;
-    for (i = 0; i < count; i++) {
-        if (CanFollow(&party[i]) && party[i].hp != 0) {
-            healthy = TRUE;
-        }
-    }
-    slot = current;
-    for (step = 1; step <= count; step++) {
-        slot += direction;
-        if (slot < 0) {
-            slot = count - 1;
-        } else if ((u32)slot >= count) {
-            slot = 0;
-        }
-        if (CanFollow(&party[slot]) && (!healthy || party[slot].hp != 0)) {
-            return slot == current ? -1 : slot;
-        }
-    }
-    return -1;
-}
-
 BOOL FollowingPokemon_IsSame(const FollowingPokemon *a, const FollowingPokemon *b) {
     return a->personality == b->personality && a->trainer == b->trainer && a->species == b->species &&
            a->form == b->form && a->gender == b->gender && a->shiny == b->shiny;
-}
-
-BOOL FollowingPokemon_IsTired(const FollowingPokemon *mon) {
-    return mon->maxHp != 0 && (u32)mon->hp * 4 <= mon->maxHp;
 }
 
 BOOL Following_IsIdleAnimationEnabled(FollowingState state, BOOL visible, BOOL effectBusy) {
@@ -89,57 +47,17 @@ void FollowingTrail_Clear(FollowingTrail *trail) {
 }
 
 void Following_Init(Follower *follower, u32 generation) {
-    u32 i;
-
     follower->state = FOLLOWING_STATE_ABSENT;
     follower->actor = NULL;
     follower->generation = generation;
     follower->slot = -1;
     follower->hasSelection = FALSE;
     follower->sideGap = 0;
-    for (i = 0; i < FOLLOWING_REASON_COUNT; i++) {
-        follower->suppression[i] = 0;
-    }
     FollowingTrail_Clear(&follower->trail);
-}
-
-BOOL Following_IsSuppressed(const Follower *follower) {
-    u32 i;
-
-    for (i = 0; i < FOLLOWING_REASON_COUNT; i++) {
-        if (follower->suppression[i] != 0) {
-            return TRUE;
-        }
-    }
-    return FALSE;
-}
-
-void Following_Enter(Follower *follower, FollowingReason reason) {
-    if ((u32)reason >= FOLLOWING_REASON_COUNT) {
-        return;
-    }
-    // A count at 255 stays there, rather than wrapping round to a release that isn't safe
-    if (follower->suppression[reason] < 255) {
-        follower->suppression[reason]++;
-    }
-    follower->state = FOLLOWING_STATE_SUPPRESSED;
-    FollowingTrail_Clear(&follower->trail);
-}
-
-void Following_Leave(Follower *follower, FollowingReason reason) {
-    if ((u32)reason >= FOLLOWING_REASON_COUNT) {
-        return;
-    }
-    if (follower->suppression[reason] != 0 && follower->suppression[reason] != 255) {
-        follower->suppression[reason]--;
-    }
-    if (!Following_IsSuppressed(follower) && follower->state == FOLLOWING_STATE_SUPPRESSED) {
-        follower->state = FOLLOWING_STATE_WAITING;
-    }
 }
 
 BOOL Following_StartInteraction(Follower *follower) {
-    if (follower->state != FOLLOWING_STATE_FOLLOWING || Following_IsSuppressed(follower) || follower->actor == NULL) {
+    if (follower->state != FOLLOWING_STATE_FOLLOWING || follower->actor == NULL) {
         return FALSE;
     }
     follower->state = FOLLOWING_STATE_INTERACTING;
@@ -148,7 +66,7 @@ BOOL Following_StartInteraction(Follower *follower) {
 
 void Following_EndInteraction(Follower *follower) {
     if (follower->state == FOLLOWING_STATE_INTERACTING) {
-        follower->state = Following_IsSuppressed(follower) ? FOLLOWING_STATE_SUPPRESSED : FOLLOWING_STATE_FOLLOWING;
+        follower->state = FOLLOWING_STATE_FOLLOWING;
     }
 }
 
@@ -460,20 +378,6 @@ s32 FollowingTrail_PushDirectional(FollowingTrail *trail, const FollowingSample 
         }
     }
     return 1;
-}
-
-s32 FollowingTrail_Push(FollowingTrail *trail, const FollowingSample *sample, FollowingSample *follower, u32 sideGap) {
-    u8 gaps[4];
-
-    if (sideGap > FOLLOWING_MAX_SIDE_GAP) {
-        FollowingTrail_Clear(trail);
-        return -1;
-    }
-    gaps[0] = 0;
-    gaps[1] = 0;
-    gaps[2] = sideGap;
-    gaps[3] = sideGap;
-    return FollowingTrail_PushDirectional(trail, sample, follower, gaps);
 }
 
 s32 Following_Tile(fx32 coord) {

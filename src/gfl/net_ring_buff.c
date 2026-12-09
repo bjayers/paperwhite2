@@ -3,6 +3,11 @@
 #include "gfl/net_system.h"
 #include "gfl/std.h"
 
+// Paper White 2: the network never starts: GFL_NetInit is reached only from wireless screens
+// (design/wireless-shells.md, the final pass, round 2). Only stubs are left for what other code still links to, each
+// returning what the original does with no network
+#ifndef PAPERWHITE2
+
 static int NetRingBuff_Peek(NetRingBuff *ring, u8 *dest, int size, int max);
 static int NetRingBuff_WrapPos(NetRingBuff *ring, int pos);
 static int NetRingBuff_CalcFreeSize(NetRingBuff *ring);
@@ -98,3 +103,5 @@ static int NetRingBuff_CalcFreeSize(NetRingBuff *ring) {
 
 void NetRingBuff_Commit(NetRingBuff *ring) {
 }
+
+#endif // PAPERWHITE2

@@ -78,6 +78,11 @@ L_0114:
     VMHalt
 
 Script_2:
+#ifdef PAPERWHITE2
+    // Paper White 2: the desk for a musical with friends (DS wireless or infrared) runs the musical alone, as the desk
+    // beside it does (design/wireless-shells.md, the final pass, round 2)
+    VMJump Script_1
+#else
     ActorsPauseAll
     WorkSetConst 0x8022, 0
     MusicalComm 0, 0, 0, 0
@@ -87,6 +92,7 @@ Script_2:
     FinishAllEvents
     ActorsUnpauseAll
     VMHalt
+#endif
 
 Script_3:
     ActorsPauseAll

@@ -9,6 +9,22 @@
 #include "gfl/net_system.h"
 #include "gfl/std.h"
 
+// Paper White 2: the network never starts: GFL_NetInit is reached only from wireless screens
+// (design/wireless-shells.md, the final pass, round 2). Only stubs are left for what other code still links to, each
+// returning what the original does with no network
+#ifdef PAPERWHITE2
+void NetCommand_AddTable(int base, const void *list, int listNum, void *work) {
+}
+
+void NetCommand_RemoveTable(int base) {
+}
+
+int NetCommand_SendHuge(NetHandle *handle, u8 netIds, u16 command, u32 size, void *data) {
+    return 0;
+}
+
+#else
+
 #define COMMAND_TABLE_MAX 4
 #define HUGE_SEND_MAX 5
 // The packet header and the command's header, which a chunk leaves room for
@@ -402,3 +418,5 @@ void NetCommand_UpdateHugeSend(void) {
     }
     NetCommand_SendHugeHeader();
 }
+
+#endif // PAPERWHITE2

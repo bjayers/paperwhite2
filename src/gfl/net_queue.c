@@ -4,6 +4,11 @@
 #include "gfl/net_ring_buff.h"
 #include "gfl/std.h"
 
+// Paper White 2: the network never starts: GFL_NetInit is reached only from wireless screens
+// (design/wireless-shells.md, the final pass, round 2). Only stubs are left for what other code still links to, each
+// returning what the original does with no network
+#ifndef PAPERWHITE2
+
 static NetQueueEntry *NetQueue_FindFreeEntry(NetQueue *queue);
 static int NetQueue_CountEntries(NetQueue *queue);
 static BOOL NetQueueList_PopHead(NetQueueList *list);
@@ -224,3 +229,5 @@ BOOL NetQueue_HasCommand(NetQueue *queue, u16 command) {
     }
     return FALSE;
 }
+
+#endif // PAPERWHITE2

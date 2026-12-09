@@ -4,6 +4,11 @@
 #include "nitro/mi.h"
 #include "nitro/os.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifndef PAPERWHITE2
+
 // DWC's WDS scan (TWL-DWC 5.3's dwc_wdsscan.c, a guessed name; the ROM names none of it, and the file is ARM code in
 // ARM9 main like the rest of the library's base): after the auto connect failed, the connection listens for the
 // beacons of Nintendo Zones with the scanner of wds.c for three seconds, and keeps the access point whose signal was
@@ -205,3 +210,5 @@ static void WDS_End_CB(void *arg) {
 static void WDS_Error_End_CB(void *arg) {
     sWdsScan.state = APP_STATE_ERROREND;
 }
+
+#endif // PAPERWHITE2

@@ -156,31 +156,6 @@ BOOL FollowingRender_HeadPosition(const VecFx32 *base, const FollowingCamera *ca
     return TRUE;
 }
 
-BOOL FollowingRender_AboveShadow(const FollowingPose *native, const VecFx32 *ground, const FollowingCamera *camera,
-                                 FollowingPose *output) {
-    VecFx32 direction;
-    VecFx32 relative;
-    s32 current;
-    s32 target;
-
-    *output = *native;
-    if (camera->projection > G3DCAM_PROJECTION_ORTHO || !IsScaleValid(native)) {
-        return FALSE;
-    }
-    if (!Delta(&camera->eye, &camera->target, &direction, 1 << 27) || !Axis(direction, &direction) ||
-        !Delta(&native->position, ground, &relative, 8 * FOLLOWING_TILE)) {
-        return FALSE;
-    }
-    // The shadow is a unit above the ground and covers several of its pixels. A continuous clamp of the depth clears
-    // all of it through the bobbing frames, so the order of the player and the follower can't flip at a threshold
-    current = Dot(&relative, &direction);
-    target = 6 * FX32_ONE;
-    if (current >= target) {
-        return FALSE;
-    }
-    return ShiftDepth(native, camera, &direction, target - current + 16, output);
-}
-
 static u32 ViewSpan(const FollowingCamera *camera) {
     s64 dx = (s64)camera->eye.x - camera->target.x;
     s64 dy = (s64)camera->eye.y - camera->target.y;
@@ -237,13 +212,6 @@ static s32 ScaleMargin(s32 base, u32 zoom) {
     return (s32)v;
 }
 
-u32 FollowingRender_ViewDistance(const FollowingCamera *camera) {
-    if (camera == NULL) {
-        return 0;
-    }
-    return ViewSpan(camera);
-}
-
 s32 FollowingRender_SortMargin(const FollowingCamera *camera, u32 easeS) {
     u32 zoom = ZoomSquared(camera != NULL ? ViewSpan(camera) : 0);
     s32 base = ScaleMargin(FOLLOWING_RENDER_SORT_BEHIND, zoom);
@@ -265,30 +233,8 @@ s32 FollowingRender_SortMargin(const FollowingCamera *camera, u32 easeS) {
     return margin < base ? base : margin;
 }
 
-s32 FollowingRender_ClearFront(const FollowingCamera *camera) {
-    u32 zoom = ZoomSquared(camera != NULL ? ViewSpan(camera) : 0);
-    s32 clear = ScaleMargin(FOLLOWING_RENDER_CLEAR_FRONT, zoom);
-
-    // A whole tile toward the camera stays in front on a zoomed view
-    if (clear > FOLLOWING_TILE / 2) {
-        clear = FOLLOWING_TILE / 2;
-    }
-    return clear;
-}
-
 static BOOL ViewAxis(const FollowingCamera *camera, VecFx32 *view) {
     return camera != NULL && Delta(&camera->eye, &camera->target, view, 1 << 27) && Axis(*view, view);
-}
-
-s32 FollowingRender_ViewGap(const VecFx32 *point, const VecFx32 *origin, const FollowingCamera *camera) {
-    VecFx32 view;
-    VecFx32 relative;
-
-    if (point == NULL || origin == NULL || !ViewAxis(camera, &view) ||
-        !Delta(point, origin, &relative, 8 * FOLLOWING_TILE)) {
-        return 0;
-    }
-    return Dot(&relative, &view);
 }
 
 BOOL FollowingRender_KeepBehind(const FollowingPose *follower, const FollowingPose *player,
@@ -456,22 +402,6 @@ BOOL FollowingRender_ShadowTuck(const FollowingPose *shadow, const VecFx32 *spri
     return moved;
 }
 
-BOOL FollowingRender_ShadowMatch(const FollowingPose *shadow, const VecFx32 *feet, const VecFx32 *sprite,
-                                 const FollowingCamera *camera, s32 keep, FollowingPose *output) {
-    VecFx32 relative;
-
-    *output = *shadow;
-    if (camera->projection > G3DCAM_PROJECTION_ORTHO || !IsScaleValid(shadow)) {
-        return FALSE;
-    }
-    if (!Delta(&shadow->position, feet, &relative, 4 * FOLLOWING_TILE)) {
-        return FALSE;
-    }
-    // The sprite's own position keeps the depth offsets the game gave it, such as the north tuck of
-    // FOLLOWING_RENDER_NORTH_ART_Y, so a wide sprite pushes the shadow far enough back to clear its quad
-    return FollowingRender_ShadowTuck(shadow, sprite, camera, keep, output);
-}
-
 void FollowingRender_PrivateScene(BillboardActorScene *scene, const BillboardActorScene *live, BillboardActor *actors,
                                   BillboardActorMaterial *materials, u16 actorCount, u16 materialCount) {
     if (scene == NULL) {
@@ -494,54 +424,6 @@ void FollowingRender_PrivateScene(BillboardActorScene *scene, const BillboardAct
     // The field scene's polygon ID with the copied tail is what the 3DS's edge buffer draws as black lines, so the
     // follower's scene keeps off the live one
     scene->setup.basePolygonId = live->setup.basePolygonId == 1 ? 2 : 1;
-}
-
-BOOL FollowingRender_PlaneKeep(const VecFx32 *feet, const FollowingCamera *camera, s32 viewKeep, VecFx32 *output) {
-    VecFx32 view;
-    s64 vx;
-    s64 vz;
-    u32 horizontal;
-    s32 slide;
-    s32 mx;
-    s32 mz;
-    s64 x;
-    s64 z;
-
-    if (feet == NULL || camera == NULL || output == NULL) {
-        return FALSE;
-    }
-    *output = *feet;
-    if (camera->projection > G3DCAM_PROJECTION_ORTHO || viewKeep < FOLLOWING_RENDER_TIE_MARGIN ||
-        viewKeep > FOLLOWING_TILE) {
-        return FALSE;
-    }
-    if (!Delta(&camera->eye, &camera->target, &view, 1 << 27) || !Axis(view, &view)) {
-        return FALSE;
-    }
-    vx = view.x;
-    vz = view.z;
-    horizontal = SquareRoot((u64)(vx * vx) + (u64)(vz * vz));
-    if (horizontal < 256) {
-        return TRUE;
-    }
-    slide = Divide((s64)viewKeep * FX32_ONE, horizontal);
-    if (slide < FOLLOWING_RENDER_SHADOW_KEEP) {
-        slide = FOLLOWING_RENDER_SHADOW_KEEP;
-    }
-    if (slide > FOLLOWING_RENDER_PLANE_CAP) {
-        slide = FOLLOWING_RENDER_PLANE_CAP;
-    }
-    mx = Divide((s64)view.x * slide, horizontal);
-    mz = Divide((s64)view.z * slide, horizontal);
-    x = (s64)feet->x - mx;
-    z = (s64)feet->z - mz;
-    if (x < LONG_MIN || x > LONG_MAX || z < LONG_MIN || z > LONG_MAX) {
-        return TRUE;
-    }
-    output->x = (fx32)x;
-    output->y = feet->y;
-    output->z = (fx32)z;
-    return TRUE;
 }
 
 BOOL FollowingRender_CoverFeet(const FollowingPose *grass, const FollowingPose *body, const FollowingPose *other,
@@ -588,106 +470,6 @@ BOOL FollowingRender_CoverFeet(const FollowingPose *grass, const FollowingPose *
         change = Divide((s64)change * FX32_ONE, Dot(&direction, &direction));
     }
     return ShiftDepth(grass, camera, &direction, change, output);
-}
-
-BOOL FollowingRender_Correct(const VecFx32 *world, const VecFx32 *playerWorld, const FollowingPose *native,
-                             const VecFx32 *playerDraw, const FollowingCamera *camera, u32 flags, FollowingPose *output,
-                             FollowingDepthResult *result) {
-    VecFx32 direction;
-    VecFx32 relative;
-    VecFx32 base;
-    VecFx32 horizontal;
-    VecFx32 lost;
-    s32 horizontalLength;
-    s32 h;
-    s32 target;
-    BOOL front;
-    BOOL unequal;
-    BOOL lower;
-    BOOL capBack;
-    s32 previousDepth;
-    s32 current;
-    s32 change;
-
-    *output = *native;
-    MI_CpuClear32(result, sizeof(*result));
-    if (camera->projection > G3DCAM_PROJECTION_ORTHO || !IsScaleValid(native) ||
-        !Delta(&camera->eye, &camera->target, &direction, 1 << 27) || !Axis(direction, &direction) ||
-        !Delta(world, playerWorld, &base, 4 * FOLLOWING_TILE) ||
-        !Delta(&native->position, playerDraw, &relative, 8 * FOLLOWING_TILE)) {
-        return FALSE;
-    }
-    result->axis = direction;
-    result->before = result->after = Dot(&relative, &direction);
-    // The positions on the ground choose the order, so a bob never changes it. A difference of height keeps the stair
-    // rules, tested apart, for large art
-    horizontal = direction;
-    horizontal.y = 0;
-    horizontalLength = SquareRoot32(horizontal.x * horizontal.x + horizontal.z * horizontal.z);
-    if (horizontalLength < 256) {
-        return FALSE;
-    }
-    h = Divide((s64)Dot(&base, &horizontal) * FX32_ONE, horizontalLength);
-    target = -FOLLOWING_RENDER_TIE_MARGIN;
-    front = h > FOLLOWING_TILE / 2;
-    unequal = base.y > 2 * FX32_ONE || base.y < -2 * FX32_ONE;
-    lower = FALSE;
-    capBack = FALSE;
-    if (flags & (FOLLOWING_RENDER_FORCE_FRONT | FOLLOWING_RENDER_FORCE_BACK)) {
-        front = (flags & FOLLOWING_RENDER_FORCE_FRONT) != 0;
-        // Surf's seated rider and mount have quads that overlap, and a gap of depth the size of a tie can round away
-        // as the rider bobs and swap the order they are seen in
-        target = front ? 4 * FX32_ONE : -4 * FX32_ONE;
-    } else if (unequal) {
-        // A follower higher than the player and north of them (stairs and ledges down to the south) kept the
-        // game's order and then drew in front: its quad is held behind. Large sprites already in front, and large
-        // sprites below and behind, keep their earlier stair targets
-        if (front) {
-            if (!(flags & FOLLOWING_RENDER_LARGE)) {
-                return FALSE;
-            }
-            target = 8 * FX32_ONE;
-        } else if ((flags & FOLLOWING_RENDER_LARGE) && base.y <= 0) {
-            lower = TRUE;
-            target = -4 * FX32_ONE;
-        } else {
-            target = -FOLLOWING_RENDER_SORT_BEHIND;
-            capBack = TRUE;
-        }
-    } else if (front) {
-        target = FOLLOWING_RENDER_TIE_MARGIN;
-        if ((flags & FOLLOWING_RENDER_NORTH) && h <= 3 * FOLLOWING_TILE / 2) {
-            // The north-facing art is drawn two units down and shares the shadow's ground plane: this gives back the
-            // depth that costs
-            VEC_Set(&lost, 0, FOLLOWING_RENDER_NORTH_ART_Y * FX32_ONE, 0);
-            previousDepth = result->before + Dot(&lost, &direction);
-            if (previousDepth > target) {
-                target = previousDepth;
-            }
-        }
-    }
-    result->policy = lower ? -2 : (front ? 1 : -1);
-    current = result->before;
-    if (lower ? current >= target : (front ? current >= target : current <= target)) {
-        return FALSE;
-    }
-    change = target - current;
-    // A pose already far in front isn't driven through a nearby wall
-    if (capBack && change < -FOLLOWING_RENDER_BEHIND_CAP) {
-        change = -FOLLOWING_RENDER_BEHIND_CAP;
-    }
-    // Covers the rounding of fixed-point normalization and of the translation at submission
-    change += change < 0 ? -16 : 16;
-    // A corrupt pose, or one from a break in the trail, never makes the sprite jump far
-    if (!ShiftDepth(native, camera, &direction, change, output)) {
-        return FALSE;
-    }
-    if (!Delta(&output->position, playerDraw, &relative, 8 * FOLLOWING_TILE)) {
-        *output = *native;
-        return FALSE;
-    }
-    result->after = Dot(&relative, &direction);
-    return TRUE;
 }
 
 // The last camera FollowingRender_Basis was given and what it gave: a draw asks for the same camera several times, and

@@ -108,6 +108,14 @@ still in the ROM, and overlay 165's copy still decrypts itself when that overlay
   ones dsd's script names, so two overlays apart in the original stay apart however much one grows. Without it the
   field overlay (ov036) grew into the battle menus' memory (ov285-ov290), and melonDS DS's JIT with literal
   optimisations froze after battles while hardware didn't (STATUS.md, 2026-11-05). It cost about 9 KB of the budget.
+  Since 2026-12-08 the user targets hardware and emulators with that JIT setting off, and one exception is made:
+  `PLACED_AS` places the C-Gear's Pocket (84) and Party (85) pages as Home (79) is, at the slot's start, rather than
+  after overlay 83 (the beacon view's common code, 0x600 bytes), which they were loaded with in the original. The
+  hack loads each page's overlay alone (`src/ov036/field_subscreen.c`, `sCGearPagesCode`, where Home would be) and
+  the two modes that load 83 with 84 or 85, the beacon view and the Funfest mission view, can't be reached
+  (`design/wireless-shells.md`); `GFL_OvlLoad` would refuse the overlap and assert if one ever were. Overlays placed
+  after 84 and 85 (89-137 but 121, and 210) get 79-88 in their `AFTER`, so they still never overlap what they didn't in the
+  original. The arena gained 0x600 (the chain 85 → 94 → 285 → 287 → 290 ends at it).
 
 - **Never hand VRAM or palette loads a stack buffer.** The stack is in DTCM, which DMA can't read, and the GX loads
   (`GX_LoadBGPltt`, `GFL_BGSysUploadStdPalette`, character and screen loads) copy by DMA: from a local array they
@@ -2395,7 +2403,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       xtransceiver` into the follower's tiles (16.png's 388-391): both colours exact in the buttons' row (#108bb4 → 2,
       #005273 → 3), no approximation. The button's name in the tools and the editor's import is `xtransceiver`
       (`Xtransceiver.png` or `x-transceiver` in a file's name). The old button's code is gone from Home (its touch case
-      and the include); `PaperWhite2_FollowingRequestCycle` stays in the follower's runtime, with no caller now.
+      and the include); `PaperWhite2_FollowingRequestCycle`, left in the follower's runtime with no caller, was removed
+      on 2026-12-08 with the cycle's code (`SelectFollower`'s direction, `FollowingParty_CycleSlot`).
     - **The Party page's FOLLOW and RECALL**, after SWITCH (before ITEM): RECALL on the follower turns following off
       exactly as SELECT does; FOLLOW on another party member makes it the follower with the recall and send-out (under
       the X focus too), as the follower button's switch did, the choice kept through lead changes, menus and battles
@@ -2794,7 +2803,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       through `PaperWhite2_CGearEvent_Create` (`FIELD_APP_TRAINER_CARD`, `FIELD_APP_CONFIG`, always openable), with the
       save button's press; the **follower** button (15, 96) switches the follower to the next party member as R did
       (`PaperWhite2_FollowingRequestCycle`, which the follower's next update takes where a switch can happen, else
-      drops). Their art is the user's icons since 2026-12-02 (below, "The left buttons' icons"). Marker places
+      drops; the button went on 2026-12-07 and the function on 2026-12-08). Their art is the user's icons since 2026-12-02 (below, "The left buttons' icons"). Marker places
       left of x 24 can't be taken now (the (16, 96) one). Overlay 79 grew 0x100 (0x4320), the arena 0xe0 smaller
       (0x3c60).
     - **L and R change tabs:** L the tab to the left, R to the right (Map, DexNav, Home, Party, Pocket), **wrapping
@@ -2989,6 +2998,14 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   title menu's Mystery Gift, Game Sync Settings and Nintendo WFC Settings are gone or stubs; the boot no longer starts
   the Wi-Fi library or makes its 40 KB heap (`src/system/main.c`). What was cut, the keep-list with its evidence and how
   to restore: `design/wireless-shells.md`, "The final pass, round 1".
+- **The final wireless pass, round 2 (2026-12-08):** the wireless libraries in ARM9 main (DWC's Wi-Fi setup and
+  backup, the NVRAM, WM, the game's network `src/gfl/net*.c` and its icon `wm_icon.c`, `src/system/wih_dwc.c`) are
+  stubs that return what the originals do with no network (`GFL_NetIsInitialized` FALSE and so on), kept only for
+  what the wireless overlays link to; the hack's hiding of the wireless icon in `WmIcon_WriteOam` is gone with it (the
+  icon is never made). The Multi Train no longer asks about a friend (`global_10330.s`), the musical's desk for
+  friends runs the solo musical (`global_10450.s`), and their link code (`ov012/bsubway_comm.c`,
+  `scrcmd_musical.c`'s `MusicalComm` 10-20) and the beacons' receiving in main are gone. What was cut, the keep-list
+  and how to restore: `design/wireless-shells.md`, "The final pass, round 2".
 - **The info bar without wireless (2026-12-06):** the bar along the top of the field menu's touch screen (the vanilla X
   menu; X opens it with or without the C-Gear) had the clock, three wireless lamps (IR,
   ONLINE for Wi-Fi, WIRELESS for DS wireless and the C-Gear's beacons) and the battery. It is `InfoWin`
@@ -3060,7 +3077,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   the clock circle's empty 16 by 8 slot under the digits (the US clock has no AM/PM there). Its cells (31-37 of
   `res/graphics/c_gear/17.ncer`, used by nothing else) keep only the icon: their second object, the circle, is cut
   (count 1, bounds -8..7 by 5..12). The right-hand circle stays as a new actor, `ACTOR_RIGHT_CIRCLE`, showing the clock's
-  colonless frame, which is the bare circle; the DS's wireless icon still shows there (`GFL_NetMoveIcon(200, 10)`).
+  colonless frame, which is the bare circle (the DS's wireless icon would show there, `GFL_NetMoveIcon(200, 10)`;
+  since the final wireless pass's round 2 it is never made).
   Since the pages (2026-11-30) the clock, the date and the battery actors are off the screen, and since 2026-12-06
   `CGearSw_UpdateClock` does nothing in hack builds (no battery read for them); the battery is the status bar's dots
   (Pages, "The battery").
