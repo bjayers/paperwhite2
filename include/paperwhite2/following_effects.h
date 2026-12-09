@@ -70,8 +70,7 @@ void FollowingEffects_RestRecall(void);
 // One bounce of the resting ball once it is up: a switch to it
 void FollowingEffects_RestBounce(void);
 BOOL FollowingEffects_IsBusy(void);
-BOOL FollowingEffects_IsRecalling(void);
-// Whether the effects are loaded: L and R switch the follower only then
+// Whether the effects are loaded: the follower switches only then
 BOOL FollowingEffects_IsAvailable(void);
 // The player, only to keep a bubble behind them when they stand in front of it; NULL for none
 void FollowingEffects_SetPlayer(FieldActor *player);

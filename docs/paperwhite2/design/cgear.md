@@ -1162,6 +1162,16 @@ bar frames changed).
 - **SWITCH's look:** choosing the second Pokémon reads as a drag: the first held in white, the target pulsing. Each has
   its own palette row, since a shared row let the cursor's flash show on the first (the white-flash bug).
 
+### The pages at the slot's start (2026-12-08)
+
+- **Party (85) and Pocket (84) start where Home (79) does:** the build kept them after overlay 83 (the beacon view's
+  common code, 0x600 bytes), as in the original, where 84 and 85 were loaded with it. The hack loads each page's
+  overlay alone and never shows the beacon view or the Funfest mission view, the only modes that load 83 with them
+  (plugins.md, Memory, "The original's layout is kept": `PLACED_AS` in `tools/build/plugin_lcf.py`), so they now
+  overlap 80, 81 and 83 as Home does, and the arena gained 0x600. The slot's pages now all start at 0x02218460: 79
+  and 85 are 0x4820 (both the slot's top, so either one's growth moves the arena), 82 0x4340, 84 0x3e40 (0x9e0 under
+  the top).
+
 ## To decide
 
 - **The buttons:** what each one starts (our apps, scripts, menus), and how many markers there should be.
