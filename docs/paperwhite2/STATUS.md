@@ -25,7 +25,8 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   `src/paperwhite2/` calls them. The owner's name and settings come from `OS_GetOwnerInfo`, not the NVRAM code.
 - **Arena left:** debug 0xc120 (49,440) → 0x1e6c0 (124,608), +75,168; release 0xfe80 (65,152) → 0x22400 (140,288).
   ARM9 main 0x155d60 → 0x144100, overlay 12 0x2a040 → 0x29700. `HEAPID_USER` free unchanged. Both builds without
-  warnings, `verify_dsi_rom.py` intact, clang-format clean.
+  warnings, `verify_dsi_rom.py` intact, clang-format clean. With the follower cleanup merged (below, +0xe20): debug
+  **0x1f4e0** (128,224 bytes), release **0x23200** (143,872).
 - **Tested** (py-desmume, a copy of the user's save; `c-gear-templates/screenshots/wireless2_*.png`): the title menu
   (three items, the save's summary with the player's name), Mic Test, Continue, walking, the C-Gear's X focus, the
   Xtransceiver's contacts, Options, Party and its menu, Save then a reset and Continue (the save kept), the Join Avenue
@@ -34,6 +35,36 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   `Script_1`; py-desmume's debug warp leaves the player stuck on the Subway's platforms, and the musical's first visit
   runs its intro), DSi mode (py-desmume is DS only) and the error screen (its path only asks `GFL_NetIsInitialized`).
 - **Next:** the user's playtest of the two desks and a DSi-mode boot (TWiLight Menu++ or a DSi).
+
+## 2026-12-08: unused follower code removed, and the C-Gear's Party and Pocket at the slot's start (ROM session helper)
+
+- **Removed from overlay 36** (no caller in src, include, lib, tools or the editor): the render math's
+  `FollowingRender_Correct` (with `FollowingDepthResult` and its flags), `_AboveShadow`, `_ViewDistance`,
+  `_ClearFront`, `_ViewGap`, `_ShadowMatch` and `_PlaneKeep` (with `FOLLOWING_RENDER_NORTH_ART_Y`, `_CLEAR_FRONT`,
+  `_SHADOW_KEEP`, `_PLANE_CAP`); the trail's `Following_Enter`, `Following_Leave`, `FollowingTrail_Push` and
+  `FollowingPokemon_IsTired`, and with them the suppression counts nothing else set (`FollowingReason`, the
+  `suppression` field, `Following_IsSuppressed`, `FOLLOWING_STATE_SUPPRESSED`: the later states are one lower);
+  `FollowingEffects_IsRecalling`; `PaperWhite2_FollowingRequestCycle`, the old Home follower button's request, and
+  the party cycle only it reached (`sCycleRequest`'s 1, `SelectFollower`'s direction, `FollowingParty_CycleSlot`,
+  `CycleFollower`'s six-step loop, which repeats one choice when the direction is 0). `sCycleRequest` stays for the
+  lead's change (SWITCH, drag) and FOLLOW. Overlay 36 0x7de20 → 0x7d600 (−0x820, 2,080 bytes).
+- **Overlays 84 (Pocket) and 85 (Party) placed as Home (79) is**, at the slot's start, by `PLACED_AS` in
+  `tools/build/plugin_lcf.py`: the one exception to keeping the original's layout, since the user stopped targeting
+  melonDS's JIT with literal optimisations (plugins.md, Memory). They sat after overlay 83 (the beacon view's common
+  code, 0x600), which only the beacon view (`FLD_SUBSCREEN_ID_ENTRALINK`) and the Funfest mission view load with 84
+  or 85; neither can be reached (the C-Gear's log is gone, so `GameData_SetCGearPowerRequest(1)` never runs; no
+  mission can start), and the hack loads each page's overlay alone where Home would be. Overlays placed after 84/85
+  (89-137 but 121, and 210) now list 79-88 themselves, so they keep the original's separations. Now 79, 82, 84 and
+  85 all start at 0x02218460; overlay 85 ends with 79 at 0x0221cc80.
+- **Arena:** 0xc120 → **0xcf40** (53,056 bytes, +0xe20: 0x820 from overlay 36, 0x600 from the chain
+  85 → 94 → 285 → 287 → 290 that ends at it). No warnings; `verify_dsi_rom.py` passes.
+- **py-desmume** (a copy of the user's save, Castelia; every overlay load and failed `GFL_ASSERT` logged, none
+  failed): walking with Pignite out; Party's drag (Keldeo to the lead: the follower switched with its recall and
+  send-out), SWITCH twice from the menu, FOLLOW (Oinkums), RECALL and FOLLOW again, FOLLOW on the lead (Zekrom) and a
+  drag to a new lead (Keldeo follows); every page by touch (84, 82, 82, 79, 85 loaded alone) and with L and R, with
+  and without the X focus; RECALL from Party's menu under the focus; Pocket's Medicine button (the Bag at Medicine);
+  into a gate building and back out (the follower came out both times). Screenshots
+  `c-gear-templates/screenshots/cleanup_*.png`.
 
 ## 2026-12-08: the final wireless pass, round 1 (ROM session helper)
 

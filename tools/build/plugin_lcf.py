@@ -16,7 +16,7 @@ the original ROM (--original-overlays, the extract's overlays.yaml), not only af
 overlays that don't overlap in the original never do here, however much one grows. The game loads overlays that share
 memory one after another, and some emulators (melonDS's JIT with literal optimisations) keep what they read of the code
 that was there; an overlap that the original doesn't have can then run stale code, which hardware never does
-(docs/paperwhite2/plugins.md, Memory).
+(docs/paperwhite2/plugins.md, Memory). The exceptions are PLACED_AS's overlays, placed as another one is.
 
 It also defines SDK_MAIN_ARENA_LO, the SDK's symbol for where the main arena begins on a DS: the end of the highest
 overlay in main memory. dsd's script has no such symbol, and NitroSDK's OS_GetInitArenaLo reads OV290_BSS_END, the end
@@ -104,6 +104,15 @@ def place_objects(lines: list[str], objects: list[tuple[str, Path]]) -> list[str
 
 MAIN_MEMORY = (0x02000000, 0x02400000)
 
+# Overlays placed as another one is, at the slot's start, rather than after every overlay wholly below them in the
+# original: the C-Gear's Pocket (84) and Party (85) pages, as Home (79) is. In the original they sit after overlay 83,
+# the beacon view's common code, which they were loaded with; the hack's pages load alone (src/ov036/field_subscreen.c,
+# sCGearPagesCode), and the two modes that load 83 with 84 or 85 (the beacon view and the Funfest mission view) can't
+# be reached (docs/paperwhite2/design/wireless-shells.md). The new overlap with overlays 80, 81 and 83 is one that only
+# melonDS's JIT with literal optimisations could mind, which the user stopped targeting on 2026-12-08
+# (docs/paperwhite2/plugins.md, Memory)
+PLACED_AS = {"OV084": "OV079", "OV085": "OV079"}
+
 
 def read_overlays(path: Path) -> dict[str, tuple[int, int]]:
     """Each overlay of an overlays.yaml in main memory: its name in the linker script and its start and end with .bss."""
@@ -119,14 +128,21 @@ def read_overlays(path: Path) -> dict[str, tuple[int, int]]:
 
 def keep_original_order(lines: list[str], original: dict[str, tuple[int, int]]) -> list[str]:
     """Adds to each overlay's AFTER the overlays wholly below it in the original that nothing else already puts it
-    after, so that every pair that is apart in the original stays apart."""
+    after, so that every pair that is apart in the original stays apart, but for PLACED_AS's overlays, which take
+    another overlay's place: its AFTER and what lies below it."""
     below = {name: {other for other, (start, end) in original.items()
                     if start < original[name][0] and end <= original[name][0]} for name in original}
+    for name, model in PLACED_AS.items():
+        below[name] = set(below[model])
+    lcf_parents = {match.group(1): match.group(2) for match in
+                   (re.fullmatch(r"\s+(OV\d{3}) : ORIGIN = AFTER\(([^)]*)\).*", line) for line in lines) if match}
     out = []
     for line in lines:
         match = re.fullmatch(r"(\s+)(OV\d{3}) : ORIGIN = AFTER\(([^)]*)\)(.*)", line)
         if match and match.group(2) in below:
             indent, name, parents, rest = match.groups()
+            if name in PLACED_AS:
+                parents = lcf_parents[PLACED_AS[name]]
             listed = [parent.strip() for parent in parents.split(",")]
             # Only the nearest ones: an overlay below another one that is below is reached through it
             implied = set().union(*(below.get(other, set()) for other in below[name]))
