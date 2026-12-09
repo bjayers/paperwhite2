@@ -5,6 +5,11 @@
 
 #include "dwc/ac.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifndef PAPERWHITE2
+
 static s32 GetProgramaError(s32 error);
 static s32 GetIrregularError(void);
 static s32 GetNotFoundAP(const ACHOLD *main);
@@ -115,3 +120,5 @@ static s32 GetNotFoundInet(const ACHOLD *main) {
     }
     return code;
 }
+
+#endif // PAPERWHITE2

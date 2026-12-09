@@ -8,6 +8,20 @@
 // <string.h> declares it, as the ROM's copies of the host names are
 #include <string.h>
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifdef PAPERWHITE2
+int DWC_InitForProduction(const char *gameName, u32 gameCode, DWCAllocEx alloc, DWCFreeEx free) {
+    return 0;
+}
+
+u32 DWCi_GetGameCode(void) {
+    return 0;
+}
+
+#else
+
 // DWC's start (TWL-DWC 5.3's dwc_init.c, a guessed name; the ROM names none of it, and the file is ARM code in ARM9
 // main like the rest of the library's base): starts the timer, the alarms and the clock, makes the Wi-Fi ID if the
 // console has none, and gives GameSpy its memory functions and the host name of the stats server.
@@ -83,3 +97,5 @@ u32 DWCi_GetGameCode(void) {
 static void DWCi_SetStarted(int started) {
     sStarted = started;
 }
+
+#endif // PAPERWHITE2

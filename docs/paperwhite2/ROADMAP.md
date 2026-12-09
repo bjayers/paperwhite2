@@ -32,7 +32,7 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
 | Entralink roguelike (the Entree) | Built and playtested; screens' art, C-Gear run display and reaching it in play left |
 | Roaming legendaries | Phase 1 built (roaming, encounters, weather, debug menu), with harsh sun and the dry thunderstorm; DexNav page, gate board, editor, story left |
 | Harsh sun and the dry thunderstorm (new field weathers) | Built 2026-11-27, night embers made motes of light 2026-11-28; the user's look check and the 3DS shimmer check left |
-| Final wireless removal | Started: 9 wireless-only screens are shells; the final pass's round 1 done 2026-12-08 (the field overlays' wireless code, the boot's Wi-Fi start and heap, the title's Mystery Gift, Game Sync and WFC Settings); round 2: the wireless libraries in ARM9 main |
+| Final wireless removal | Done 2026-12-08: 9 wireless-only screens are shells; the final pass's round 1 (the field overlays' wireless code, the boot's Wi-Fi start and heap, the title's Mystery Gift, Game Sync and WFC Settings) and round 2 (the wireless libraries in ARM9 main, the Subway's and the musical's wireless choices, the beacons' receiving); the arena 0x4460 → 0x1e6c0 |
 | Move and ability effect designer | Later |
 
 ## Order, with what became of each step
@@ -223,8 +223,12 @@ open problem"). The Map Editor and the Overworld Editor stay separate editors on
   and players, the beacons' sending and search, the IR and beacon deliveries, the Colosseum's battle event and the
   field's Wi-Fi script commands cut from overlays 12 and 36 (+31.5 KB of arena); the boot's Wi-Fi start and its 40 KB
   heap gone (`HEAPID_USER` +40.6 KB); the title menu without Mystery Gift, Game Sync Settings and Nintendo WFC Settings
-  (their processes shells). Round 2: the wireless libraries in ARM9 main (about 70 KB), the Battle Subway's link and
-  the musical's and Subway's wireless choices.
+  (their processes shells). Round 2 (2026-12-08, "The final pass, round 2"): DWC's Wi-Fi setup and backup, the
+  NVRAM, WM, the game's network and its icon and the Wi-Fi beacon scan in ARM9 main are stubs for the wireless
+  overlays, the Multi Train no longer offers a friend, the musical's desk for friends runs the solo musical, and the
+  Subway's and the musical's link code and the beacons' receiving are gone (+75.2 KB of arena: debug 0xc120 →
+  0x1e6c0, release 0xfe80 → 0x22400). Done: what is left is local or shared with local code (the keep-lists in
+  `design/wireless-shells.md`), or in overlays that don't set the arena (the Union Room's, the Wi-Fi Train's).
 - **The berry picker and the wild-Pokémon interaction menu:** wanted, not designed.
 - **Icons and followers:** the loose ends under Shiny palettes, above.
 - **The move and ability effect designer:** later. The pieces for it are in `paperwhite2_battle.c` (small rules kept

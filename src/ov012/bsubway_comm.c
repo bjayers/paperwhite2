@@ -14,6 +14,42 @@
 #include "save/player_info.h"
 #include "system/game_data.h"
 
+// Paper White 2: the Multi Train with a friend is gone: global_10330.s no longer asks to take the challenge with a
+// friend, so the link's commands (Tool 400-406) are never reached (design/wireless-shells.md, the final pass, round 2).
+// Kept for scrcmd_bsubway.c (overlay 50), each does nothing, and a wait finishes at once
+#ifdef PAPERWHITE2
+void BSubwayComm_InitNet(BSubwayScrWork *bsw) {
+}
+
+void BSubwayComm_AddCommands(BSubwayScrWork *bsw) {
+}
+
+void BSubwayComm_RemoveCommands(BSubwayScrWork *bsw) {
+}
+
+void BSubwayComm_SendTiming(u8 timing) {
+}
+
+BOOL BSubwayComm_IsTimingRecv(u8 timing) {
+    return TRUE;
+}
+
+void BSubwayComm_SetSendData(BSubwayScrWork *bsw, u16 mode, u16 value) {
+}
+
+BOOL BSubwayComm_Send(BSubwayScrWork *bsw) {
+    return TRUE;
+}
+
+void BSubwayComm_SetRecvMode(BSubwayScrWork *bsw, u8 mode) {
+}
+
+BOOL BSubwayComm_CheckRecv(BSubwayScrWork *bsw, u16 *var) {
+    return TRUE;
+}
+
+#else
+
 static void *BSubwayComm_GetBeacon(void *work);
 static int BSubwayComm_GetBeaconSize(void *work);
 static BOOL BSubwayComm_IsMatchingBeacon(int a, int b);
@@ -353,3 +389,5 @@ static void BSubwayComm_RecvCommand7(int netId, int size, const void *data, void
     }
     bsw->recvResult = recv[0];
 }
+
+#endif // PAPERWHITE2

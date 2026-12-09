@@ -12,6 +12,51 @@
 #include "gfl/wm_icon.h"
 #include "nitro/math.h"
 
+// Paper White 2: the network never starts: GFL_NetInit is reached only from wireless screens
+// (design/wireless-shells.md, the final pass, round 2). Only stubs are left for what other code still links to, each
+// returning what the original does with no network
+#ifdef PAPERWHITE2
+void NetState_ClearError(void) {
+}
+
+void NetState_ClearWifiError(void) {
+}
+
+u8 NetState_GetError(void) {
+    return 0;
+}
+
+GFLNetErrorInfo *NetState_GetErrorInfo(void) {
+    return NULL;
+}
+
+int NetState_GetWifiStatus(void) {
+    return 0;
+}
+
+BOOL NetState_IsWifiConnecting(void) {
+    return FALSE;
+}
+
+void NetState_RecordError(int code, u32 errorType, u32 error, int type) {
+}
+
+void NetState_StartWifiLogin(void) {
+}
+
+BOOL NetState_WaitGtsMatch(void) {
+    return FALSE;
+}
+
+BOOL NetState_WaitWifiMatch(void) {
+    return FALSE;
+}
+
+void NetState_WifiDisconnect(BOOL a0) {
+}
+
+#else
+
 typedef struct NetState NetState;
 typedef void (*NetStateFunc)(NetState *state);
 
@@ -973,3 +1018,5 @@ BOOL NetState_IsWifiBattleError(void) {
     }
     return FALSE;
 }
+
+#endif // PAPERWHITE2

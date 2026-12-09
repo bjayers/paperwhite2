@@ -7,6 +7,52 @@
 #include "gfl/std.h"
 #include "nitro/os.h"
 
+// Paper White 2: the network never starts: GFL_NetInit is reached only from wireless screens
+// (design/wireless-shells.md, the final pass, round 2). Only stubs are left for what other code still links to, each
+// returning what the original does with no network
+#ifdef PAPERWHITE2
+int NetHandle_CountNegotiated(void) {
+    return 0;
+}
+
+void NetHandle_Forget(int netID) {
+}
+
+NetHandle *NetHandle_Get(int netId) {
+    return NULL;
+}
+
+NetHandle *NetHandle_GetOwn(void) {
+    return NULL;
+}
+
+u8 NetHandle_GetState(NetHandle *handle) {
+    return 8;
+}
+
+BOOL NetHandle_IsNegotiated(NetHandle *handle) {
+    return FALSE;
+}
+
+BOOL NetHandle_IsTimingPairRecv(NetHandle *handle, u32 a1, u32 a2) {
+    return TRUE;
+}
+
+void NetHandle_RequestReply(int netId) {
+}
+
+BOOL NetHandle_SendNegotiation(void) {
+    return FALSE;
+}
+
+void NetHandle_SendTimingPair(NetHandle *handle, u32 a1, u32 a2) {
+}
+
+void NetHandle_SendTimingPairToMachines(NetHandle *handle, int a1, int a2, int a3) {
+}
+
+#else
+
 // The timing numbers the server relays
 typedef struct {
     u16 timings[GFL_NET_MACHINE_MAX];
@@ -555,3 +601,5 @@ void NetHandle_SetNegotiationCommandBase(NetHandle *handle, int value) {
         }
     }
 }
+
+#endif // PAPERWHITE2

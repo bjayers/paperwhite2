@@ -12,6 +12,262 @@
 #include "gfl/ui.h"
 #include "gfl/wm_icon.h"
 
+// Paper White 2: the network never starts: GFL_NetInit is reached only from wireless screens, and the boot no longer
+// runs GFL_NetBoot (design/wireless-shells.md, the final pass, round 2). Each function returns what the original does
+// with no network (sNet.pNet NULL); one that the original reads the network's state in without checking it, which
+// nothing calls without a network, does nothing. Kept as they are: BG 1's offset, which the error screen restores, and
+// the aligned allocations, which the camera, the drawing and the party's demo use
+#ifdef PAPERWHITE2
+static struct {
+    int bg1Y;
+    int bg1X;
+} sNet;
+
+void GFL_NetInit(const GFLNetInitData *pNetInit, void (*callback)(void *work), void *work) {
+}
+
+BOOL GFL_NetIsInitialized(void) {
+    return FALSE;
+}
+
+BOOL GFL_NetIsEnded(void) {
+    return TRUE;
+}
+
+BOOL GFL_NetExit(void (*callback)(void *work)) {
+    return FALSE;
+}
+
+void GFL_NetCancelEnd(void) {
+}
+
+void *GFL_NetGetBeaconData(int index) {
+    return NULL;
+}
+
+u8 *GFL_NetGetBeaconMac(int index) {
+    return NULL;
+}
+
+BOOL GFL_NetMainWhileWaiting(void) {
+    return TRUE;
+}
+
+void GFL_NetUpdateDevice(void) {
+}
+
+void GFL_NetStartAsParent(const u8 *mac) {
+}
+
+void GFL_NetStartScan(void) {
+}
+
+void GFL_NetStartServer(void) {
+}
+
+void GFL_NetIwChangeoverConnect(void (*callback)(void *work), void (*a1)(void *work, BOOL a1), void (*a2)(void *work)) {
+}
+
+void GFL_NetIwSetGameCommandBase(int a0) {
+}
+
+void GFL_NetIwGetCollectedMac(u8 *mac, int index) {
+}
+
+void GFL_NetIwSetPeerFilter(GFLNetPeerFilter filter) {
+}
+
+void GFL_NetIwFree(void) {
+}
+
+void GFL_NetChangeoverConnect(void (*callback)(void *work)) {
+}
+
+void GFL_NetStartSearch(int unused) {
+}
+
+void GFL_NetHoldScan(int a0) {
+}
+
+void GFL_NetSetChangeoverMode(int mode, int a1, const u8 *mac) {
+}
+
+BOOL GFL_NetIwFinishCollecting(void) {
+    return FALSE;
+}
+
+void GFL_NetIwOverrideNetId(int a0) {
+}
+
+u8 GFL_NetIwGetLinkedCount(void) {
+    return 0;
+}
+
+// With no network there are no handles, and the original finds the only one given, NULL, as the server's
+u8 GFL_NetGetHandleNetId(NetHandle *handle) {
+    return GFL_NET_NETID_SERVER;
+}
+
+int GFL_NetGetNegotiatedCount(void) {
+    return 0;
+}
+
+BOOL GFL_NetIsNegotiated(u8 netId) {
+    return FALSE;
+}
+
+void GFL_NetSetAcceptConnect(NetHandle *handle, int a1) {
+}
+
+BOOL GFL_NetIsNotInitialized(void) {
+    return TRUE;
+}
+
+BOOL GFL_NetIsInfrared(void) {
+    return FALSE;
+}
+
+BOOL GFL_NetIsWifi(void) {
+    return FALSE;
+}
+
+void GFL_NetSetIconScreen(BOOL top, HeapID heapId) {
+}
+
+// This machine's ID is 0 with no network
+BOOL GFL_NetIsParent(void) {
+    return TRUE;
+}
+
+BOOL GFL_NetIsHandleNegotiated(NetHandle *handle) {
+    if (handle->state == NET_HANDLE_STATE_NEGOTIATED) {
+        return TRUE;
+    }
+    return FALSE;
+}
+
+BOOL GFL_NetSendCommand(NetHandle *handle, int command, u16 size, const void *data) {
+    return FALSE;
+}
+
+BOOL GFL_NetSendCommandToMachine(NetHandle *handle, u8 sendID, u16 command, u32 size, const void *data, u32 a5, BOOL a6,
+                                 BOOL noCopy) {
+    return FALSE;
+}
+
+BOOL GFL_NetSendCommandToBits(NetHandle *handle, int dest, u16 command, int size, const void *data, u32 a5, BOOL a6,
+                              BOOL noCopy) {
+    return FALSE;
+}
+
+BOOL GFL_NetIsSendQueueEmpty(NetHandle *handle) {
+    return TRUE;
+}
+
+void GFL_NetSendTiming(NetHandle *handle, u16 timing) {
+}
+
+BOOL GFL_NetIsTimingRecv(NetHandle *handle, u16 timing) {
+    return FALSE;
+}
+
+void GFL_NetSetGameCommandBase(u8 gameCommandBase, u8 unused) {
+}
+
+u8 GFL_NetGetGameCommandBase(void) {
+    return 0;
+}
+
+int GFL_NetGetUserData(void) {
+    return 0;
+}
+
+int GFL_NetGetFriendData(void) {
+    return 0;
+}
+
+u8 GflNet_GetFriendListNum(void) {
+    return 0;
+}
+
+void GFL_NetSetMPSendEnabled(BOOL a0) {
+}
+
+void *GFL_NetGetWork(void) {
+    return NULL;
+}
+
+int GFL_NetGetMaxConnectNum(void) {
+    return 0;
+}
+
+int GFL_NetGetMaxSendSize(void) {
+    return 0;
+}
+
+u16 GFL_NetGetParentPacketSize(void) {
+    return 0;
+}
+
+void GflNet_CallErrorStateFunc(int a0) {
+}
+
+void GFL_NetNotifyError(int a0) {
+}
+
+GFLNetInitData *GFL_NetGetInitData(void) {
+    return NULL;
+}
+
+void GflNet_SetAutoExit(u8 a0) {
+}
+
+void GFL_NetSetDisconnectError(BOOL a0) {
+}
+
+// Allocates 32-byte aligned memory, keeping the allocation just before it for GFL_NetFreeAligned32
+void *allocConfigDSSoftwareFeature(HeapID heapId, u32 size, const char *file, u16 line) {
+    void *mem = GFL_HeapAllocate(heapId, ((size + sizeof(void *) + 32) & ~31) + 32, TRUE, file, line);
+    void **aligned = (void **)(((u32)mem + 32) & ~31);
+
+    aligned[-1] = mem;
+    return aligned;
+}
+
+void GFL_NetFreeAligned32(void *ptr) {
+    if (ptr != NULL) {
+        GFL_HeapFree(((void **)ptr)[-1]);
+    }
+}
+
+void GFL_NetSetBG1Offset(int x, int y) {
+    sNet.bg1X = x;
+    sNet.bg1Y = y;
+}
+
+void GFL_NetGetBG1Offset(int *x, int *y) {
+    *x = sNet.bg1X;
+    *y = sNet.bg1Y;
+}
+
+void GFL_NetClearCallbacks(void) {
+}
+
+BOOL GFL_NetHasError(void) {
+    return FALSE;
+}
+
+void GFL_NetMoveIcon(int x, int y) {
+}
+
+void GFL_NetResetIconPos(void) {
+}
+
+void GFL_NetSetRejectNegotiated(BOOL a0) {
+}
+
+#else
+
 // The infrared packets' size limit
 #define GFL_NET_IRC_SEND_MAX 0x80
 
@@ -651,3 +907,5 @@ void GFL_NetSetRejectNegotiated(BOOL a0) {
         }
     }
 }
+
+#endif // PAPERWHITE2

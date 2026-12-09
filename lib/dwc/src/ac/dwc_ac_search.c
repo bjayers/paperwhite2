@@ -10,6 +10,11 @@
 #include "dwc/ac.h"
 #include "nitro/os.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifndef PAPERWHITE2
+
 // The options that a scan on one channel takes, by the index of the channel: the bit that says that the channel list
 // is given, and the bit of the channel. A scan for any access point adds 0x200000 to it (WCM_UpdateOption's scan
 // type), and one that asks for a given SSID or access point 0x300000
@@ -442,3 +447,5 @@ static s8 DWCAc_NextHiddenChannel(void) {
     }
     return -1;
 }
+
+#endif // PAPERWHITE2

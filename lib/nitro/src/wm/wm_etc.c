@@ -6,6 +6,36 @@
 #include "nitro/os.h"
 #include "nitro/wm.h"
 
+// Paper White 2: the DS wireless never starts: only the wireless overlays call WM_Init and the rest of the WM API
+// (design/wireless-shells.md, the final pass, round 2). Only stubs for what they still link to are left
+#ifdef PAPERWHITE2
+WMErrCode WM_MeasureChannel(WMCallbackFunc callback, u16 ccaMode, u16 edThreshold, u16 channel, u16 measureTime) {
+    return 0;
+}
+
+WMErrCode WM_SetBeaconIndication(WMCallbackFunc callback, u16 enable) {
+    return 0;
+}
+
+WMErrCode WM_SetGameInfo(WMCallbackFunc callback, const u16 *userGameInfo, u16 gameInfoSize, u32 ggid, u16 tgid,
+                         u8 attr) {
+    return 0;
+}
+
+WMErrCode WM_SetLifeTime(WMCallbackFunc callback, u16 tableNumber, u16 camLifeTime, u16 frameLifeTime, u16 mpLifeTime) {
+    return 0;
+}
+
+WMErrCode WM_SetWEPKey(WMCallbackFunc callback, u16 wepMode, const u16 *wepKey) {
+    return 0;
+}
+
+WMErrCode WM_SetWEPKeyEx(WMCallbackFunc callback, u16 wepMode, u16 wepKeyId, const u8 *wepKey) {
+    return 0;
+}
+
+#else
+
 // What it sends the ARM7 to measure a channel. Its size is 10
 typedef struct {
     u16 apiid;
@@ -143,3 +173,5 @@ WMErrCode WM_MeasureChannel(WMCallbackFunc callback, u16 ccaMode, u16 edThreshol
     }
     return WM_ERRCODE_OPERATING;
 }
+
+#endif // PAPERWHITE2

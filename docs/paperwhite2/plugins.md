@@ -2989,6 +2989,14 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   title menu's Mystery Gift, Game Sync Settings and Nintendo WFC Settings are gone or stubs; the boot no longer starts
   the Wi-Fi library or makes its 40 KB heap (`src/system/main.c`). What was cut, the keep-list with its evidence and how
   to restore: `design/wireless-shells.md`, "The final pass, round 1".
+- **The final wireless pass, round 2 (2026-12-08):** the wireless libraries in ARM9 main (DWC's Wi-Fi setup and
+  backup, the NVRAM, WM, the game's network `src/gfl/net*.c` and its icon `wm_icon.c`, `src/system/wih_dwc.c`) are
+  stubs that return what the originals do with no network (`GFL_NetIsInitialized` FALSE and so on), kept only for
+  what the wireless overlays link to; the hack's hiding of the wireless icon in `WmIcon_WriteOam` is gone with it (the
+  icon is never made). The Multi Train no longer asks about a friend (`global_10330.s`), the musical's desk for
+  friends runs the solo musical (`global_10450.s`), and their link code (`ov012/bsubway_comm.c`,
+  `scrcmd_musical.c`'s `MusicalComm` 10-20) and the beacons' receiving in main are gone. What was cut, the keep-list
+  and how to restore: `design/wireless-shells.md`, "The final pass, round 2".
 - **The info bar without wireless (2026-12-06):** the bar along the top of the field menu's touch screen (the vanilla X
   menu; X opens it with or without the C-Gear) had the clock, three wireless lamps (IR,
   ONLINE for Wi-Fi, WIRELESS for DS wireless and the C-Gear's beacons) and the battery. It is `InfoWin`
@@ -3060,7 +3068,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   the clock circle's empty 16 by 8 slot under the digits (the US clock has no AM/PM there). Its cells (31-37 of
   `res/graphics/c_gear/17.ncer`, used by nothing else) keep only the icon: their second object, the circle, is cut
   (count 1, bounds -8..7 by 5..12). The right-hand circle stays as a new actor, `ACTOR_RIGHT_CIRCLE`, showing the clock's
-  colonless frame, which is the bare circle; the DS's wireless icon still shows there (`GFL_NetMoveIcon(200, 10)`).
+  colonless frame, which is the bare circle (the DS's wireless icon would show there, `GFL_NetMoveIcon(200, 10)`;
+  since the final wireless pass's round 2 it is never made).
   Since the pages (2026-11-30) the clock, the date and the battery actors are off the screen, and since 2026-12-06
   `CGearSw_UpdateClock` does nothing in hack builds (no battery read for them); the battery is the status bar's dots
   (Pages, "The battery").

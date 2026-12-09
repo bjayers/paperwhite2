@@ -34,21 +34,28 @@ typedef BOOL (*FestMissionCheckFunc)(const FestMissionInfo *info);
 
 static int FestMissionLog_Add(FestMissionLog *log, const FestMissionLogEntry *entry);
 static void FestMissionOffer_Clear(FestMissionOffer *offer);
+// Paper White 2: only GameBeaconSys_Receive's mission check called these (with what they reach), from the beacon
+// search, which never runs (design/wireless-shells.md, the final pass, round 2)
+#ifndef PAPERWHITE2
 static BOOL FestMission_IsKind1TargetInvalid(const FestMissionInfo *info);
 static BOOL FestMission_IsKind2TargetInvalid(const FestMissionInfo *info);
 static BOOL FestMission_IsKind3TargetInvalid(const FestMissionInfo *info);
 static BOOL FestMission_IsKind4TargetInvalid(const FestMissionInfo *info);
 static BOOL FestMission_IsKind5TargetInvalid(const FestMissionInfo *info);
+#endif
 static u8 FestMissionLog_GetKind(const GameBeacon *beacon, u32 mode);
 static BOOL FestMissionLogEntry_FromBeacon(LinkFestival *festival, FestMissionLogEntry *entry, const GameBeacon *beacon,
                                            u32 score, u32 mode, u32 own);
+#ifndef PAPERWHITE2
 static int FestMissionOffers_Find(LinkFestival *festival, const GameBeacon *beacon);
 
 // What unk0_20 has to be below for each target of a mission of kind 5, or 0 when it can be anything
 static const u16 FestMission_Kind5Max[10] = { 0, 0, 3, 5, 0, 0, 3, 2, 20, 0 };
+#endif
 
 // Whether a mission's target is not valid, by the mission's kind
 // clang-format off
+#ifndef PAPERWHITE2
 static const FestMissionCheckFunc FestMission_CheckFuncs[6] = {
     NULL,
     FestMission_IsKind1TargetInvalid,
@@ -57,6 +64,7 @@ static const FestMissionCheckFunc FestMission_CheckFuncs[6] = {
     FestMission_IsKind4TargetInvalid,
     FestMission_IsKind5TargetInvalid,
 };
+#endif
 
 // clang-format on
 
@@ -142,6 +150,7 @@ void FestMissionPassPowers_Clear(FestMissionPassPowers *passPowers) {
     passPowers->count = 0;
 }
 
+#ifndef PAPERWHITE2
 BOOL FestMissionPassPowers_AddBeacon(FestMissionPassPowers *passPowers, const GameBeacon *beacon) {
     FestMissionPassPower passPower;
     u16 id;
@@ -169,6 +178,7 @@ BOOL FestMissionPassPowers_AddBeacon(FestMissionPassPowers *passPowers, const Ga
     passPowers->others[passPowers->count++] = passPower;
     return TRUE;
 }
+#endif
 
 u16 FestMissionPassPower_FromLogEntry(FestMissionPassPower *passPower, const FestMissionLogEntry *entry) {
     FestMissionPassPower_Clear(passPower);
@@ -184,6 +194,7 @@ static void FestMissionOffer_Clear(FestMissionOffer *offer) {
     MIi_CpuClear16(GFL_StrBufGetTerminator(), offer->name, sizeof(offer->name));
 }
 
+#ifndef PAPERWHITE2
 void FestMissionOffers_AddBeacon(LinkFestival *festival, const GameBeacon *beacon) {
     FestMissionOffers *offers = &festival->offers;
     FestMissionOffer offer;
@@ -208,6 +219,7 @@ void FestMissionOffers_AddBeacon(LinkFestival *festival, const GameBeacon *beaco
     }
     GameBeaconSys_SetNotice(GAME_BEACON_NOTICE_MISSION);
 }
+#endif
 
 void FestMissionOffers_DropExpired(LinkFestival *festival) {
     int i;
@@ -262,6 +274,7 @@ u8 FestMission_GetLogCategory(u32 kind) {
     return FestMission_LogCategories[kind];
 }
 
+#ifndef PAPERWHITE2
 BOOL FestMission_IsBeaconInvalid(LinkFestival *festival, const GameBeacon *beacon) {
     FestMissionConfig config;
     FestMissionInfo *info = &config.info;
@@ -379,6 +392,7 @@ static BOOL FestMission_IsKind5TargetInvalid(const FestMissionInfo *info) {
     }
     return FALSE;
 }
+#endif
 
 // The kind of a log entry: mode 0 is a player who joined the mission, 1 a player met, and 2 what the beacon's type says
 static u8 FestMissionLog_GetKind(const GameBeacon *beacon, u32 mode) {
@@ -431,6 +445,7 @@ static BOOL FestMissionLogEntry_FromBeacon(LinkFestival *festival, FestMissionLo
     return TRUE;
 }
 
+#ifndef PAPERWHITE2
 // Where the mission of a beacon goes in the offers: the index of its offer when the beacon is newer,
 // FEST_MISSION_OFFER_NEW, or FEST_MISSION_OFFER_REJECT
 static int FestMissionOffers_Find(LinkFestival *festival, const GameBeacon *beacon) {
@@ -458,3 +473,4 @@ static int FestMissionOffers_Find(LinkFestival *festival, const GameBeacon *beac
     }
     return FEST_MISSION_OFFER_NEW;
 }
+#endif

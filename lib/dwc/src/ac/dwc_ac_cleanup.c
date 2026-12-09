@@ -4,6 +4,11 @@
 
 #include "dwc/ac.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifndef PAPERWHITE2
+
 static int DisConnectAP(void);
 static BOOL CloseSocket(void);
 
@@ -74,3 +79,5 @@ static BOOL CloseSocket(void) {
     result = SOC_Cleanup();
     return result == 0 || result == SOCL_ENETRESET;
 }
+
+#endif // PAPERWHITE2

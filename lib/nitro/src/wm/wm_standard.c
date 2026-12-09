@@ -7,6 +7,76 @@
 #include "nitro/os.h"
 #include "nitro/wm.h"
 
+// Paper White 2: the DS wireless never starts: only the wireless overlays call WM_Init and the rest of the WM API
+// (design/wireless-shells.md, the final pass, round 2). Only stubs for what they still link to are left
+#ifdef PAPERWHITE2
+WMErrCode WM_Disable(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_Disconnect(WMCallbackFunc callback, u16 aid) {
+    return 0;
+}
+
+WMErrCode WM_Enable(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_End(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_EndParent(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_EndScan(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_Initialize(void *wmSysBuf, WMCallbackFunc callback, u16 dmaNo) {
+    return 0;
+}
+
+WMErrCode WM_InitializeForListening(void *wmSysBuf, WMCallbackFunc callback, u16 dmaNo, BOOL extra) {
+    return 0;
+}
+
+WMErrCode WM_PowerOff(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_PowerOn(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_Reset(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_SetParentParameter(WMCallbackFunc callback, const WMParentParam *param) {
+    return 0;
+}
+
+WMErrCode WM_StartConnectEx(WMCallbackFunc callback, const WMBssDesc *bssDesc, const u8 *ssid, BOOL powerSave,
+                            u16 authMode) {
+    return 0;
+}
+
+WMErrCode WM_StartParent(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_StartScanEx(WMCallbackFunc callback, const WMScanExParam *param) {
+    return 0;
+}
+
+WMErrCode WMi_StartParentEx(WMCallbackFunc callback, BOOL enable) {
+    return 0;
+}
+
+#else
+
 // What the manager sends the ARM7 to start a scan: the fields of WMScanExParam in other places. Its size is 0x3c; the
 // last four bytes are not set
 typedef struct {
@@ -384,3 +454,5 @@ WMErrCode WM_Disconnect(WMCallbackFunc callback, u16 aid) {
     }
     return WM_ERRCODE_OPERATING;
 }
+
+#endif // PAPERWHITE2

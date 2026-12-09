@@ -10,6 +10,11 @@
 #include "nitro/os.h"
 #include "nitro/pxi.h"
 
+// Paper White 2: only DWC's backup read the Wi-Fi settings from the NVRAM, and it never starts
+// (design/wireless-shells.md, the final pass, round 2); the owner's name and settings come from the OS
+// (OS_GetOwnerInfo), not from here
+#ifndef PAPERWHITE2
+
 // A command is a series of words with the NVRAM's tag: the first has SPI_PXI_START_BIT, the command in bits 8 to 14 and
 // 8 bits of data, the last has SPI_PXI_END_BIT, and each of the others carries its index in bits 16 to 22 and 16 bits
 // of data
@@ -689,3 +694,5 @@ static BOOL SPI_NvramSoftwareReset(void) {
     }
     return TRUE;
 }
+
+#endif // PAPERWHITE2

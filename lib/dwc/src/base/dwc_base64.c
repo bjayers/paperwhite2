@@ -1,6 +1,20 @@
 #include "dwc/base64.h"
 #include "nitro/mi.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifdef PAPERWHITE2
+int DWC_Base64Decode(const char *src, int srcLen, char *dst, const u32 dstLen) {
+    return 0;
+}
+
+int DWC_Base64Encode(const char *src, const u32 srcLen, char *dst, const u32 dstLen) {
+    return 0;
+}
+
+#else
+
 // DWC's Base64 coding (TWL-DWC 5.3's dwc_base64.c; the file is ARM code in ARM9 main like the rest of the library's
 // base), with '.' and '-' as the last two characters and
 // '*' to pad. The download of files (overlay 189) and overlay 11 call it. The ROM names none of DWC's files; Black 1's
@@ -113,3 +127,5 @@ int DWC_Base64Decode(const char *src, int srcLen, char *dst, const u32 dstLen) {
     } while (size < outLen);
     return size;
 }
+
+#endif // PAPERWHITE2

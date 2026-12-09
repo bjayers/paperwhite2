@@ -1,6 +1,26 @@
 #include "dwc/memfunc.h"
 #include "nitro/mi.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifdef PAPERWHITE2
+void *DWC_Alloc(DWCAllocType name, u32 size) {
+    return NULL;
+}
+
+void *DWC_AllocEx(DWCAllocType name, u32 size, int align) {
+    return NULL;
+}
+
+void DWC_Free(DWCAllocType name, void *ptr, u32 size) {
+}
+
+void DWCi_GsFree(void *ptr) {
+}
+
+#else
+
 // DWC's memory functions (TWL-DWC 5.3's dwc_memfunc.c, a guessed name; the ROM names none of it, and the file is ARM
 // code in ARM9 main like the rest of the library's base): the library's allocation on top of the game's allocator and
 // deallocator, with a header before every block that keeps its size, and the four functions that it gives GameSpy.
@@ -109,3 +129,5 @@ void DWCi_GsFree(void *ptr) {
 void *DWCi_GsMemalign(size_t align, size_t size) {
     return DWC_AllocEx(DWC_ALLOCTYPE_GS, size, align);
 }
+
+#endif // PAPERWHITE2

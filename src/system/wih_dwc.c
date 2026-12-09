@@ -12,6 +12,49 @@
 #include "system/ctvt_beacon.h"
 #include "system/wih_dwc.h"
 
+// Paper White 2: the Wi-Fi beacon scan is never made: only Mystery Gift's receiving (a shell) made it, and the boot no
+// longer makes the download play's config (design/wireless-shells.md, the final pass, round 2). The stubs return what
+// the original does with neither
+#ifdef PAPERWHITE2
+WihDwcWork *WihDwc_Create(int num, HeapID heapId) {
+    return NULL;
+}
+
+void WihDwc_Destroy(WihDwcWork *wk) {
+}
+
+int WihDwc_FindFriendInvite(WifiList *wifiList) {
+    return -1;
+}
+
+u16 WihDwc_GetLinkLevel(void) {
+    return 0;
+}
+
+u32 WihDwc_GetStatus(WifiList *wifiList) {
+    return 0;
+}
+
+void WihDwc_OnParentNotFound(void) {
+}
+
+void WihDwc_Pause(void) {
+}
+
+void WihDwc_Resume(void) {
+}
+
+void WihDwc_SetBestLinkLevel(u8 linkLevel) {
+}
+
+void WihDwc_TickTimers(void) {
+}
+
+void downloadPlayConfigForWifi(void) {
+}
+
+#else
+
 // What the wireless scan sees around the player, for the icons of the C-Gear and the other screens that show the
 // state of the wireless: the access points the console is set up for, the hotspots, the other access points with and
 // without a key, the games that can be joined and the signal of the DS Download Play. The name is the ROM's string.
@@ -319,3 +362,5 @@ void WihDwc_SetBestLinkLevel(u8 linkLevel) {
 
 void WihDwc_OnParentNotFound(void) {
 }
+
+#endif // PAPERWHITE2

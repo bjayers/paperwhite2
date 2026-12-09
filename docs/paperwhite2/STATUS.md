@@ -2,6 +2,39 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-08: the final wireless pass, round 2 (ROM session helper)
+
+- **Cut** (design/wireless-shells.md, "The final pass, round 2", with the table of what, why and how to restore; all
+  `#ifdef PAPERWHITE2`, the plain build's `modules.ok` still matches):
+  1. The wireless libraries in ARM9 main: DWC's Wi-Fi setup and backup (`lib/dwc/src/ac/`, `bm/`, `wds/`, and
+     `base/`'s base64, connect, error, init, memory and WDS scan), NitroSDK's NVRAM and WM (but `wm_common.c`), the
+     game's network (`src/gfl/net.c` and its eight internal files), its signal icon (`wm_icon.c`) and the Wi-Fi beacon
+     scan (`src/system/wih_dwc.c`) are stubs for what the wireless overlays still link to, each returning what the
+     original does with no network (`GFL_NetIsInitialized` FALSE, `GFL_NetIsEnded` TRUE, `NetHandle_GetOwn` NULL,
+     `NetHandle_IsTimingPairRecv` TRUE...). ARM9 main −69,920 bytes.
+  2. The Multi and Super Multi Trains no longer ask about a friend (`global_10330.s`, as a No did: a Trainer
+     partner); the musical's desk for friends (script 10451) runs the solo desk's script; `ov012/bsubway_comm.c` is
+     stubs and `scrcmd_musical.c`'s `MusicalComm` 10-20 with their waits are gone. Overlay 12 −2,368.
+  3. The beacons' receiving left in main (`GameBeaconSys_Receive` and what only it used in `game_beacon.c`,
+     `fest_mission_beacon.c`, `link_festival.c`, `fest_mission.c`), dead since round 1's search stub. ARM9 main −2,880.
+- **Kept, with evidence:** `dwc_account.c` and `wifi_friend.c` (the save's Wi-Fi list makes its user data through
+  overlay 11 and `dwc_account.c`; the Pal Pad, reachable from the bag), `wm_common.c` (the DSi wireless setup's check
+  in the LTD module), `net_err.c` (the error screen), the game comm system, the festival, the Join Avenue's beacon
+  functions and the accessors, the four GameComm/WifiList script commands (local scripts use them), the library
+  version strings. No cut file had a hack change but `wm_icon.c` (its icon hiding, moot now); nothing in
+  `src/paperwhite2/` calls them. The owner's name and settings come from `OS_GetOwnerInfo`, not the NVRAM code.
+- **Arena left:** debug 0xc120 (49,440) → 0x1e6c0 (124,608), +75,168; release 0xfe80 (65,152) → 0x22400 (140,288).
+  ARM9 main 0x155d60 → 0x144100, overlay 12 0x2a040 → 0x29700. `HEAPID_USER` free unchanged. Both builds without
+  warnings, `verify_dsi_rom.py` intact, clang-format clean.
+- **Tested** (py-desmume, a copy of the user's save; `c-gear-templates/screenshots/wireless2_*.png`): the title menu
+  (three items, the save's summary with the player's name), Mic Test, Continue, walking, the C-Gear's X focus, the
+  Xtransceiver's contacts, Options, Party and its menu, Save then a reset and Continue (the save kept), the Join Avenue
+  (the same visitors as the main build's), the Entralink's hub by the debug warp, a wild battle on Route 5; the release
+  build to the field. **Not played:** the two desks (checked in the built scripts: 10451's `Script_2` jumps to
+  `Script_1`; py-desmume's debug warp leaves the player stuck on the Subway's platforms, and the musical's first visit
+  runs its intro), DSi mode (py-desmume is DS only) and the error screen (its path only asks `GFL_NetIsInitialized`).
+- **Next:** the user's playtest of the two desks and a DSi-mode boot (TWiLight Menu++ or a DSi).
+
 ## 2026-12-08: the final wireless pass, round 1 (ROM session helper)
 
 - **Cut** (design/wireless-shells.md, "The final pass, round 1", with the table of what, why and how to restore; all

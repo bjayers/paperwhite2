@@ -12,6 +12,11 @@
 #include "nitro/os.h"
 #include "nitrowifi/wcm.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifndef PAPERWHITE2
+
 static u8 ConnectTestStart(ACWORK *work);
 static u8 GetIPAddress(ACWORK *work);
 static u8 ConnectTestCreate(void);
@@ -343,3 +348,5 @@ static void CheckSetDNS(ACWORK *work) {
     dns2.addr = ConvAddress(setting->ap.dns[1]);
     SOC_SetResolver(&dns1, &dns2);
 }
+
+#endif // PAPERWHITE2

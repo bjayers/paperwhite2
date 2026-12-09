@@ -9,6 +9,46 @@
 #include "nitro/mi.h"
 #include "nitro/os.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifdef PAPERWHITE2
+BOOL DWCBm_ReadAllNtrPages(void *buf) {
+    return FALSE;
+}
+
+BOOL DWCBm_WriteNtrPages(void *buf, const BOOL flags[4], void *scratch) {
+    return FALSE;
+}
+
+BOOL DWC_BACKUPlCheckAddress(const u8 *address) {
+    return FALSE;
+}
+
+BOOL DWC_BACKUPlCheckIp(const u8 *address, const u8 *mask) {
+    return FALSE;
+}
+
+void DWCi_BACKUPlConvMaskAddr(int bits, u8 *mask) {
+}
+
+u8 DWCi_BACKUPlConvMaskCidr(const u8 *mask) {
+    return 0;
+}
+
+const u8 *DWCi_BACKUPlConvWifiInfo(const DWCWiFiInfo *info) {
+    return NULL;
+}
+
+const void *DWCi_BACKUPlGetWifi(void) {
+    return NULL;
+}
+
+void DWCi_BM_GetWiFiInfo(DWCWiFiInfo *info) {
+}
+
+#else
+
 #define WIFI_ID_BITS 43
 #define WIFI_ID_MASK ((1ULL << WIFI_ID_BITS) - 1)
 
@@ -188,3 +228,5 @@ const u8 *DWCi_BACKUPlConvWifiInfo(const DWCWiFiInfo *info) {
 const void *DWCi_BACKUPlGetWifi(void) {
     return Wifi.packed;
 }
+
+#endif // PAPERWHITE2

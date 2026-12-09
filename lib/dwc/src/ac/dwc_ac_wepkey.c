@@ -12,6 +12,11 @@
 #include "nitro/math.h"
 #include "nitro/mi.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifndef PAPERWHITE2
+
 // The masks that an NDWCSHAP's decoded SSID is XORed with, the first right after the decoding and the last at the end
 static char *SHMASKkey0 = "952uybjnpmu903bia@bk5m[-";
 static char *SHMASKkey1 = "38g6zxjk20gvmv]6^=j&%vY1";
@@ -229,3 +234,5 @@ static int db64(const u8 *src, u8 *dest, u32 length, u32 capacity) {
     }
     return size;
 }
+
+#endif // PAPERWHITE2

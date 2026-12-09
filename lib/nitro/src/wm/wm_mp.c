@@ -6,6 +6,31 @@
 #include "nitro/os.h"
 #include "nitro/wm.h"
 
+// Paper White 2: the DS wireless never starts: only the wireless overlays call WM_Init and the rest of the WM API
+// (design/wireless-shells.md, the final pass, round 2). Only stubs for what they still link to are left
+#ifdef PAPERWHITE2
+WMErrCode WM_EndMP(WMCallbackFunc callback) {
+    return 0;
+}
+
+WMErrCode WM_SetMPDataToPortEx(WMCallbackFunc callback, void *arg, const u16 *sendData, u16 sendDataSize,
+                               u16 destBitmap, u16 port, u16 prio) {
+    return 0;
+}
+
+WMErrCode WM_StartMP(WMCallbackFunc callback, u16 *recvBuf, u16 recvBufSize, u16 *sendBuf, u16 sendBufSize,
+                     u16 mpFreq) {
+    return 0;
+}
+
+WMErrCode WM_StartMPEx(WMCallbackFunc callback, u16 *recvBuf, u16 recvBufSize, u16 *sendBuf, u16 sendBufSize,
+                       u16 mpFreq, u16 defaultRetryCount, BOOL minPollBmpMode, BOOL singlePacketMode, BOOL fixFreqMode,
+                       BOOL ignoreFatalError) {
+    return 0;
+}
+
+#else
+
 // What the ARM7 takes of the multi-point mode's parameters: the bits of the mask say which ones. Its size is 0x10
 typedef struct {
     u32 mask;
@@ -183,3 +208,5 @@ WMErrCode WM_EndMP(WMCallbackFunc callback) {
     }
     return WM_ERRCODE_OPERATING;
 }
+
+#endif // PAPERWHITE2

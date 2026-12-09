@@ -1,5 +1,29 @@
 #include "dwc/error.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifdef PAPERWHITE2
+void DWC_ClearError(void) {
+}
+
+DWCError DWC_GetLastError(int *code) {
+    return 0;
+}
+
+DWCError DWC_GetLastErrorEx(int *code, DWCErrorType *type) {
+    return 0;
+}
+
+BOOL DWCi_IsError(void) {
+    return FALSE;
+}
+
+void DWCi_SetError(DWCError error, int code) {
+}
+
+#else
+
 // DWC's error (TWL-DWC 5.3's dwc_error.c, a guessed name; the ROM names none of it, and the file is ARM code in ARM9
 // main like the rest of the library's base): the one error that the library keeps, with its code and the type that
 // says what to do about it. The numbers of the errors are the callers', who set them with DWCi_SetError.
@@ -92,3 +116,5 @@ void DWCi_SetError(DWCError error, int code) {
         sErrorInfo.code = code;
     }
 }
+
+#endif // PAPERWHITE2

@@ -13,6 +13,27 @@
 #include "twl/nwm.h"
 #include <stdarg.h>
 
+// Paper White 2: the DS wireless never starts: only the wireless overlays call WM_Init and the rest of the WM API
+// (design/wireless-shells.md, the final pass, round 2). Only stubs for what they still link to are left
+#ifdef PAPERWHITE2
+WMErrCode WM_Finish(void) {
+    return 0;
+}
+
+WMErrCode WM_Init(void *wmSysBuf, u16 dmaNo) {
+    return 0;
+}
+
+WMErrCode WMi_CheckInitialized(void) {
+    return WM_ERRCODE_ILLEGAL_STATE;
+}
+
+const WMStatus *WMi_GetStatusAddress(void) {
+    return NULL;
+}
+
+#else
+
 // The buffers for commands and callbacks, and the queue that hands them out: a free buffer is in it
 static WMCommandBuf fifoBuf[WM_BUF_MSG_NUM] ATTRIBUTE_ALIGN(8);
 static WMPortRecvCallback cb_Port;
@@ -461,3 +482,5 @@ BOOL WMi_IsWirelessAvailable(void) {
     }
     return FALSE;
 }
+
+#endif // PAPERWHITE2

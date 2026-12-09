@@ -8,6 +8,11 @@
 #include "nitro/mi.h"
 #include "nitro/os.h"
 
+// Paper White 2: Wi-Fi Connection never starts: only the wireless overlays call DWC_InitForProduction, and the boot no
+// longer starts the Wi-Fi library (design/wireless-shells.md, the final pass, round 2). Only stubs for what the
+// wireless overlays still link to are left, returning what the original does with DWC never started
+#ifndef PAPERWHITE2
+
 // The SSIDs of the special access points: those of FREESPOT (a prefix, without a zero), of NINTENDOWFC, and the
 // prefix of an NWCUSBAP's
 static const char FREESPOT_SSID[8] = "FREESPOT";
@@ -227,3 +232,5 @@ static u8 CheckDifferChannelStart(ACWORK *work) {
     }
     return first;
 }
+
+#endif // PAPERWHITE2

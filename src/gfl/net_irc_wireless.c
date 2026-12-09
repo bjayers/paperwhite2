@@ -9,6 +9,16 @@
 #include "gfl/ui.h"
 #include "nitro/os.h"
 
+// Paper White 2: the network never starts: GFL_NetInit is reached only from wireless screens
+// (design/wireless-shells.md, the final pass, round 2). Only stubs are left for what other code still links to, each
+// returning what the original does with no network
+#ifdef PAPERWHITE2
+BOOL NetIw_IsRunning(void) {
+    return FALSE;
+}
+
+#else
+
 // How many MAC addresses are collected over infrared
 #define _COLLECTMAC_NUM 4
 
@@ -479,3 +489,5 @@ void NetIw_SetGameCommandBase(int gameCommandBase) {
         NetIwSys->gameCommandBase = gameCommandBase;
     }
 }
+
+#endif // PAPERWHITE2

@@ -633,6 +633,10 @@ L_09A5:
     VMReturn
 
 L_09D6:
+#ifdef PAPERWHITE2
+    // Paper White 2: the Multi Train no longer asks whether to take the challenge with a friend (DS wireless or
+    // infrared): it goes on with a Trainer partner, as a No did (design/wireless-shells.md, the final pass, round 2)
+#else
     WorkSetConst 0x8008, 56
     VMCall L_3151
     YesNoWin 0x8010
@@ -663,6 +667,7 @@ L_0A3D:
 
 L_0A43:
     Tool 325, 0, 0, 0
+#endif
 
 L_0A4D:
     VMCall L_2A28

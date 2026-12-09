@@ -560,6 +560,9 @@ BOOL Scrcmd_Musical_MusicalComm(VM *vm, FieldScriptEnv *env) {
     case 1:
         MusicalCommWork_Free(commWork, gameData);
         break;
+    // Paper White 2: the musical with friends is gone: global_10450.s's desk for it runs the musical alone, so the
+    // link's commands (10-20) are never reached (design/wireless-shells.md, the final pass, round 2)
+#ifndef PAPERWHITE2
     case 10:
         MusicalCommWork_BootComm(commWork, gsys, GSYS_GetGameCommSystem(gsys), arg);
         break;
@@ -647,6 +650,7 @@ BOOL Scrcmd_Musical_MusicalComm(VM *vm, FieldScriptEnv *env) {
             *result = FALSE;
         }
         break;
+#endif
     case 21:
     case 22:
         if (GFL_NetErrCheck()) {
@@ -699,9 +703,11 @@ void MusicalCommWork_Free(MusicalCommWork *work, GameData *gameData) {
     GameData_SetMusicalCommWork(gameData, NULL);
 }
 
+#ifndef PAPERWHITE2
 void MusicalCommWork_BootComm(MusicalCommWork *work, GameSystem *gsys, GameCommSys *comm, u16 value) {
     MusComm_Boot(HEAPID_GAMEEVENT, gsys, comm, value);
 }
+#endif
 
 void MusicalCommWork_QuitComm(MusicalCommWork *work) {
     if (work->comm != NULL) {
@@ -789,6 +795,8 @@ void MusicalShotHolder_Free(void *arg) {
     GFL_HeapFree(holder->param);
 }
 
+#ifndef PAPERWHITE2
+// Paper White 2: only the link's commands of Scrcmd_Musical_MusicalComm (10-20) used these, and they are gone
 void MusicalIrcMatch_OnReturn(void *arg) {
     MusicalIrcMatchHolder *holder = arg;
     GameSystem *gsys = FieldScriptEnv_GetGameSystem(holder->env);
@@ -960,6 +968,8 @@ BOOL ScriptNative_MusicalPokesRecvWait(VM *vm, void *arg) {
 }
 
 // The items sent from the Dream World
+#endif // PAPERWHITE2
+
 BOOL Scrcmd_Musical_DreamWorldItems(VM *vm, FieldScriptEnv *env) {
     u16 kind = ScriptReadAny(vm, env);
     u16 *result = ScriptReadVar(vm, env);

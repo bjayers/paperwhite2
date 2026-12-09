@@ -48,13 +48,19 @@ typedef struct {
 } GameBeaconTypeInfo;
 
 static BOOL GameBeaconSendSlot_UpdateTimer(GameBeaconSendSlot *slot);
+// Paper White 2: the beacons are never received: only the beacon search (ov012/game_beacon_search.c), which never runs,
+// called GameBeaconSys_Receive, so its log stays empty (design/wireless-shells.md, the final pass, round 2)
+#ifndef PAPERWHITE2
 static BOOL GameBeaconSys_CountSurveyAnswers(GameBeaconSystem *sys, const GameBeacon *beacon);
 static void GameBeaconSys_AddLog(GameBeaconSystem *sys, const GameBeacon *beacon);
+#endif
 static BOOL GameBeacon_IsBW1Incompatible(const GameBeacon *beacon, BOOL b2w2Only);
 static void GameBeacon_PrepareSend(GameBeacon *beacon, BOOL b2w2Only);
 static void GameBeacon_FilterRecent(GameBeacon *beacon, BOOL received);
+#ifndef PAPERWHITE2
 static void GameBeaconSys_CheckMission(GameBeaconSystem *sys, const GameBeacon *beacon);
 static void GameBeaconSys_UpdateNotices(GameBeaconSystem *sys, const GameBeacon *beacon, BOOL isNew);
+#endif
 static GameBeacon *GameBeaconSys_GetLogEntry(GameBeaconSystem *sys, int index, GameBeaconTime *time);
 static GameBeacon *GameBeaconSys_GetRecentEntry(GameBeaconSystem *sys, u32 n);
 static void GameBeacon_Init(GameBeacon *beacon, GameData *gameData);
@@ -335,6 +341,7 @@ static BOOL GameBeaconSendSlot_UpdateTimer(GameBeaconSendSlot *slot) {
     return FALSE;
 }
 
+#ifndef PAPERWHITE2
 static BOOL GameBeaconSys_CountSurveyAnswers(GameBeaconSystem *sys, const GameBeacon *beacon) {
     SaveControl *save = GameData_GetSaveControl(sys->gameData);
     void *survey = SurveySave_Get(save);
@@ -416,6 +423,7 @@ static void GameBeaconSys_AddLog(GameBeaconSystem *sys, const GameBeacon *beacon
         sys->logCount++;
     }
 }
+#endif
 
 static BOOL GameBeacon_IsBW1Incompatible(const GameBeacon *beacon, BOOL b2w2Only) {
     if (b2w2Only == TRUE || beacon->targetVersions == 0xfc) {
@@ -456,6 +464,7 @@ static void GameBeacon_FilterRecent(GameBeacon *beacon, BOOL received) {
     }
 }
 
+#ifndef PAPERWHITE2
 static void GameBeaconSys_CheckMission(GameBeaconSystem *sys, const GameBeacon *beacon) {
     LinkFestival *festival;
     u32 status;
@@ -619,6 +628,7 @@ BOOL GameBeaconSys_Receive(const GameBeacon *beacon) {
     }
     return TRUE;
 }
+#endif
 
 static GameBeacon *GameBeaconSys_GetLogEntry(GameBeaconSystem *sys, int index, GameBeaconTime *time) {
     if (sys->logCount == 0 || sys->logCount - index <= 0) {

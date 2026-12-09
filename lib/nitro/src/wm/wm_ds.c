@@ -8,6 +8,27 @@
 #include "nitro/os.h"
 #include "nitro/wm.h"
 
+// Paper White 2: the DS wireless never starts: only the wireless overlays call WM_Init and the rest of the WM API
+// (design/wireless-shells.md, the final pass, round 2). Only stubs for what they still link to are left
+#ifdef PAPERWHITE2
+WMErrCode WM_EndDataSharing(WMDataSharingInfo *dsi) {
+    return 0;
+}
+
+u16 *WM_GetSharedDataAddress(WMDataSharingInfo *dsi, WMDataSet *dataSet, u16 aid) {
+    return NULL;
+}
+
+WMErrCode WM_StartDataSharing(WMDataSharingInfo *dsi, u16 port, u16 aidBitmap, u16 dataLength, BOOL doubleMode) {
+    return 0;
+}
+
+WMErrCode WM_StepDataSharing(WMDataSharingInfo *dsi, const u16 *data, WMDataSet *dataSet) {
+    return 0;
+}
+
+#else
+
 static void WmDataSharingSetDataCallback(void *arg);
 static void WmDataSharingReceiveCallback_Parent(void *arg);
 static void WmDataSharingReceiveCallback_Child(void *arg);
@@ -416,3 +437,5 @@ u16 *WM_GetSharedDataAddress(WMDataSharingInfo *dsi, WMDataSet *dataSet, u16 aid
 static u16 *WmGetSharedDataAddress(WMDataSharingInfo *dsi, u32 aidBitmap, u16 *data, u32 aid) {
     return (u16 *)((u8 *)data + MATH_CountPopulation(aidBitmap & ((1 << aid) - 1)) * dsi->dataLength);
 }
+
+#endif // PAPERWHITE2
