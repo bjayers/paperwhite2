@@ -2,6 +2,33 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-08: the follower's silhouette is the same colour everywhere (ROM session helper)
+
+- **The bug (the user's):** the recall's and the send-out's silhouette was grey in the west of Castelia's waterfront
+  ring and bluish in the east, for every party member.
+- **The cause, proven** (py-desmume on a copy of the user's save, `BillboardActorScene_Draw` hooked: the scene's
+  material colors, normal and the four lights it loads; the silhouette's pixels measured in the frames): the
+  silhouette's private scene (`FollowingEffects_Snapshot`) keeps the follower quad's light 0 with white diffuse and
+  ambient, and has no custom normal (`FollowingRender_PrivateScene` leaves it out), so its normal is the camera's
+  direction. The waterfront's camera circles the ring's middle (target 768, 3, 860): at the west end (294.7, 630.3)
+  its direction is (-0.91, 0.19, -0.36), cosine 0 with light 0 (-0.47, -0.88, -0.07); at the east end (1238.3,
+  668.1) (0.89, 0.35, -0.31), cosine 0.70. So the white texels took light 0 × (1 + cosine): by day (light 0 (18,
+  18, 21)) predicted (18, 18, 21) west and (30, 30, 31) east, and the palette's light cyan (19, 28, 31) measured
+  (11, 16, 20), a slate grey, west and (18, 27, 31) east; at night (light 0 (9, 10, 20)) (5, 9, 19) and (9, 14, 31).
+  The lights and the materials were the same at both ends; only the camera's direction differed, and every measured
+  colour is the prediction times the palette, so nothing else (fog, tints) adds to it. The field's actors use the
+  area's custom normal (0, 0.77, 0.64), cosine 0.72 all round the ring.
+- **The fix:** the silhouette's quad is drawn unlit (`sFx.billboard.lights = 0`), so `BillboardActorScene_Draw`
+  gives it a white vertex color and it is exactly its palette. The old comment's "clearing both left a loaded
+  silhouette invisible" was Pokeweb's 0xf200 mask, which cleared the visible bit with the lights; the visible bit stays
+  set. The body, the ball (`LightBall`) and the flash are unchanged.
+- **Tested** (py-desmume, before and after the fix, recall and send-out): both ends of the waterfront by day and night
+  and Route 4 by night and day: after the fix the silhouette is (19, 28, 31) and (31, 31, 31) everywhere, in the early
+  frames that reuse the body's quad too; no frame lost it, no failed assertion. Sheets in
+  `c-gear-templates/screenshots/silhouette_*.png`. No warnings, `verify_dsi_rom.py` intact.
+- **Not checked:** the emote bubbles' private scene is lit the same way (white diffuse and ambient, no custom normal),
+  so its brightness likely changes on the waterfront too; not measured.
+
 ## 2026-12-08: the final wireless pass, round 2 (ROM session helper)
 
 - **Cut** (design/wireless-shells.md, "The final pass, round 2", with the table of what, why and how to restore; all

@@ -523,6 +523,18 @@ billboard.c's material wrappers. `CheckActorNewPosOtherActorCollision`'s origina
 (0x1e700), overlay 36 0x0217fe80-0x021f8aa0 (0x78c20), main 0xa0 bytes more, the arena 0x28c00 (163 KB). Nothing of
 the hack's is in the IRDO range.
 
+**The silhouette is unlit (2026-12-08).** The recall's and the send-out's silhouette (`FollowingEffects_Snapshot`)
+is drawn with no lights, so `BillboardActorScene_Draw` gives it a white vertex color and it shows its palette's own
+white and light cyan everywhere. Lit, it was grey in the west of Castelia's waterfront and light cyan in the east: its
+private scene has no custom normal (`FollowingRender_PrivateScene` leaves it out), so the camera's direction was its
+normal, and with white diffuse and ambient colors it took light 0's color times one plus their cosine. The waterfront's
+camera circles the ring's middle (target 768, 3, 860), so that cosine runs from 0 at the west end to 0.70 at the east
+end: by day (light 0 (18, 18, 21)) the light cyan drew (11, 16, 20) in the west and (18, 27, 31) in the east, at
+night (light 0 (9, 10, 20)) (5, 9, 19) and (9, 14, 31). The field's own actors have the area's custom normal (0, 0.77,
+0.64), the same cosine (0.72) all round the ring. Pokeweb's mask that cleared the lights also cleared the visible
+bit, which left a loaded silhouette invisible; the visible bit stays set. The emote bubbles' private scene is lit the
+same way and wasn't checked.
+
 **To test** (melonDS, `build/paperwhite2.nds`), besides step 3's list:
 
 - A switch (the C-Gear Party page's FOLLOW; Home's follower button from 2026-12-01 to 2026-12-07, R before): the follower goes back into its own ball type with the

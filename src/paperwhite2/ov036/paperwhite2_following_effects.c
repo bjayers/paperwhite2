@@ -779,7 +779,14 @@ void FollowingEffects_Snapshot(FieldActor *actor) {
     sFx.scene.setup.specular = 0;
     sFx.scene.setup.emission = 0;
     sFx.billboard.material = 0;
-    // The field's lights stay, and the quad is drawn: clearing both left a loaded silhouette invisible
+    // The quad is drawn unlit, in its palette's own white and light cyan everywhere: BillboardActorScene_Draw gives an
+    // unlit quad a white vertex color. Lit, the private scene has no custom normal (FollowingRender_PrivateScene leaves
+    // it out), so the camera's direction was the normal, and the white materials took light 0's color times one plus
+    // its cosine: on Castelia's waterfront, whose camera circles the ring's middle, a slate (11, 16, 20) at the
+    // ring's west end (cosine 0) and the palette's light cyan (18, 27, 31) at its east end (0.70) by day. The quad
+    // stays visible: Pokeweb's mask that cleared the lights also cleared the visible bit, which left a loaded
+    // silhouette invisible
+    sFx.billboard.lights = 0;
     sFx.billboard.visible = TRUE;
     if (FollowingRender_EffectPose(actor, &sFx.billboard.pos, &submitted)) {
         sFx.billboard.pos = submitted.position;
