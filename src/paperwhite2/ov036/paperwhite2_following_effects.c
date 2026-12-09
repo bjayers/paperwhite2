@@ -1187,7 +1187,10 @@ BOOL FollowingEffects_EmoteBegin(FieldActor *actor, u32 emote) {
     sEmote.scene.setup.specular = 0;
     sEmote.scene.setup.emission = 0;
     sEmote.billboard.material = 0;
-    // The follower's lights stay, and the private quad is drawn, unflipped: clearing both left loaded bubbles invisible
+    // Unlit, in the bubble's own colors everywhere, as the recall's silhouette (FollowingEffects_Snapshot): lit, the
+    // camera's direction was its normal, so on Castelia's waterfront it went from grey to bright around the ring. The
+    // private quad is drawn, unflipped
+    sEmote.billboard.lights = 0;
     sEmote.billboard.visible = TRUE;
     sEmote.billboard.flipS = FALSE;
     sEmote.billboard.flipT = FALSE;
