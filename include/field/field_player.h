@@ -18,6 +18,10 @@ u32 FieldPlayer_GetExState(FieldPlayer *player);
 u32 FieldPlayer_DeriveExState(FieldPlayer *player);
 void FieldPlayer_SetSpecialState(FieldPlayer *player, u32 state);
 void FieldPlayer_SetSpecialSeq(FieldPlayer *player, u32 seq);
+#ifdef PAPERWHITE2_DEBUG_MENU
+// Paper White 2: the debug menu's sprite preview: the sex of the player's sprites, its model changed at once
+void FieldPlayer_DebugSetSex(FieldPlayer *player, u32 sex);
+#endif
 BOOL FieldPlayer_StepFormChange(FieldPlayer *player);
 u32 FieldPlayer_CheckFormModel(FieldPlayer *player);
 BOOL FieldPlayer_CheckNotWaterForm(FieldPlayer *player);

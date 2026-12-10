@@ -118,6 +118,13 @@ GameEvent *FieldPlayer_CheckObjContactEvent(FieldPlayer *player, u32 pressedKeys
     return event;
 }
 
+#ifdef PAPERWHITE2_DEBUG_MENU
+// Paper White 2: the debug menu's sprite preview (FieldPlayerCore_DebugSetSex)
+void FieldPlayer_DebugSetSex(FieldPlayer *player, u32 sex) {
+    FieldPlayerCore_DebugSetSex(player->core, sex);
+}
+#endif
+
 void FieldPlayer_SetSpecialSeq(FieldPlayer *player, u32 seq) {
     FieldPlayerCore_SetSpecialSeq(player->core, seq);
 }

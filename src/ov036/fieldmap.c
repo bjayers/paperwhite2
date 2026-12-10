@@ -407,8 +407,15 @@ u32 FieldRoutine_MapLoad(GameSystem *gsys, Field *field) {
             !GetZoneFlagsEnableCycling(field->zoneId)) {
             SetPlayerSpecialState(playerState, 0);
         }
+#ifdef PAPERWHITE2_DEBUG_MENU
+        // Paper White 2: the debug menu's preview of the other sex's sprites (PaperWhite2_Debug_GetPlayerSpriteSex)
+        field->player = FieldPlayer_Create(
+            playerState, field, pos,
+            PaperWhite2_Debug_GetPlayerSpriteSex(getTrainerGender(GetGameDataPlayerInfo(gameData))), field->heapId);
+#else
         field->player = FieldPlayer_Create(playerState, field, pos, getTrainerGender(GetGameDataPlayerInfo(gameData)),
                                            field->heapId);
+#endif
         field->playerPos = *pos;
         field->ctrlVTable->create(field, &field->playerPos, dir);
         FieldG3DMapper_SetPlayerPos(field->g3DMapper, &field->playerPos);

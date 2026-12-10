@@ -10,6 +10,7 @@
 #include "field/field_environment.h"
 #include "field/field_event.h"
 #include "field/field_internal.h"
+#include "field/field_player.h"
 #include "field/field_script.h"
 #include "field/field_weather.h"
 #include "field/player_state.h"
@@ -49,6 +50,7 @@
 #include "pml/poke_party.h"
 #include "save/bag.h"
 #include "save/event_work.h"
+#include "save/player_info.h"
 #include "save/save_control.h"
 #include "system/game_data.h"
 #include "system/game_event.h"
@@ -532,6 +534,13 @@ static u32 DebugCommands_Run(FieldScriptEnv *env, u16 action, u16 arg1, u16 arg2
         }
         PaperWhite2_EncounterChain_Set(value, arg1 == 0 ? 0 : PaperWhite2_EncounterChain_GetCount() + arg1);
         return TRUE;
+    case DEBUG_ACTION_PLAYER_SWAP_SPRITE:
+        value = PaperWhite2_Debug_GetPlayerSpriteSex(getTrainerGender(GetGameDataPlayerInfo(gameData))) == GENDER_MALE
+                    ? GENDER_FEMALE
+                    : GENDER_MALE;
+        PaperWhite2_Debug_SetOverride(DEBUG_OVERRIDE_PLAYER_SEX, value);
+        FieldPlayer_DebugSetSex(Field_GetPlayer(GSYS_GetField(gsys)), value);
+        return value;
     case DEBUG_ACTION_SET_WILD_LEVEL:
         PaperWhite2_Debug_SetOverride(DEBUG_OVERRIDE_WILD_LEVEL,
                                       sDebugNumber.value == 0 ? DEBUG_OVERRIDE_OFF : sDebugNumber.value);

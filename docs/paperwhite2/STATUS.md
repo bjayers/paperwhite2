@@ -2,6 +2,21 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-10: two debug options for the interaction menu's art (ROM session)
+
+- **Player > Player poses...** plays each of the player's four special forms as the original's scripts do and holds it
+  until A: Item received (form 4, facing down), Saving (form 5), Center counter (form 6, facing up only) and Ball
+  throw (form 9). None has all four directions, so a pet or feed pose facing the Pokémon needs new frames
+  (design/pokemon-interaction.md, to come). The forms set the player's extra state, which recalls the follower
+  until the next step, as the original's item and Center poses already do: a pose for the interaction menu should
+  not, or the follower would vanish beside the Pokémon being petted.
+- **Player > Swap boy/girl sprite** changes the player's field sprites to the other sex's at once and keeps them
+  through map loads until a reset (`DEBUG_OVERRIDE_PLAYER_SEX`, `FieldPlayer_DebugSetSex`, the field's
+  `MAP_LOAD_PLAYER`); the save's sex and everything that reads it are unchanged. Debug builds only.
+- **Tested** (py-desmume on a copy of the user's save, Castelia): each pose shown and held, the follower back after a
+  step; the swap at once, walking, and after a warp to the Pokémon Center. Builds without warnings, passes
+  `verify_dsi_rom.py`.
+
 ## 2026-12-08: the follower's silhouette is the same colour everywhere (ROM session helper)
 
 - **The bug (the user's):** the recall's and the send-out's silhouette was grey in the west of Castelia's waterfront

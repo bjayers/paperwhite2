@@ -291,6 +291,14 @@ DEBUG                           L_DebugMenu
     Money...                        Set money... (number, 0-9999999) / +100000
     Entralink buffs...              a buff set to a level (entralink-roguelike-prototype.md)
     Entralink records...            Reset records; Entree White / Black Lv +1; Entree ranks: reset
+    Player poses...                 the player's special forms as the original's scripts play them, held until A:
+                                    Item received (sequence 16, form 4), Saving (32, form 5), Center counter (64,
+                                    form 6, facing up, its only direction), Ball throw (128, form 9); then sequence 8.
+                                    The forms set the player's extra state, so the follower is recalled and comes back
+                                    on the next step, as after the original's item and Center poses
+    Swap boy/girl sprite            the player's field sprites only (DEBUG_OVERRIDE_PLAYER_SEX, until a reset): the
+                                    model changes at once (FieldPlayer_DebugSetSex) and the field's next load keeps it
+                                    (MAP_LOAD_PLAYER); the save's sex, the C-Gear and everything else stay
   Info                            zone and place, x/y/z (or the rail's line, front and side), season and mode,
                                   time of day, weather, follower
   Conditions                      All pages, or one: World and tiles / Party and seeds / Sample rules (each debug

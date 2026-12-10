@@ -205,6 +205,10 @@
 // (or none) in word 8 and its count in word 9
 #define DEBUG_ACTION_CHAIN_ADD 74
 
+// The player's field sprites changed to the other sex's at once, until a reset (DEBUG_OVERRIDE_PLAYER_SEX): the save's
+// sex stays. Returns the sprites' sex (GENDER_MALE or GENDER_FEMALE)
+#define DEBUG_ACTION_PLAYER_SWAP_SPRITE 75
+
 // The kinds of number entry: their ranges and messages are sDebugNumberKinds (paperwhite2_debug_commands.c)
 #define DEBUG_NUMBER_LEVEL 0
 #define DEBUG_NUMBER_NATURE 1

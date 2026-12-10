@@ -298,6 +298,15 @@ void FieldPlayerCore_InitModel(FieldPlayerCore *core) {
     FieldPlayerCore_InitModelCore(core, FieldPlayerCore_GetExState(core));
 }
 
+#ifdef PAPERWHITE2_DEBUG_MENU
+// Paper White 2: the debug menu's sprite preview, the player's sex for its sprites changed and the model of its form
+// changed to that sex's at once
+void FieldPlayerCore_DebugSetSex(FieldPlayerCore *core, u32 sex) {
+    core->sex = sex;
+    FieldPlayerCore_InitModelCore(core, FieldPlayerCore_GetExState(core));
+}
+#endif
+
 void FieldPlayerCore_SetFormSlotModel(FieldPlayerCore *core, u32 forme) {
     u32 sex = FieldPlayerCore_GetSex(core);
     FieldActor *actor = FieldPlayerCore_GetActor(core);

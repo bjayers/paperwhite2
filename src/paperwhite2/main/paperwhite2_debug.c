@@ -16,7 +16,7 @@
 
 static u16 sOverrides[DEBUG_OVERRIDE_COUNT] = {
     DEBUG_OVERRIDE_OFF, DEBUG_OVERRIDE_OFF, DEBUG_OVERRIDE_OFF, DEBUG_OVERRIDE_OFF,
-    DEBUG_OVERRIDE_OFF, DEBUG_OVERRIDE_OFF, DEBUG_OVERRIDE_OFF,
+    DEBUG_OVERRIDE_OFF, DEBUG_OVERRIDE_OFF, DEBUG_OVERRIDE_OFF, DEBUG_OVERRIDE_OFF,
 };
 
 u16 PaperWhite2_Debug_GetOverride(u32 override) {
@@ -25,6 +25,13 @@ u16 PaperWhite2_Debug_GetOverride(u32 override) {
 
 void PaperWhite2_Debug_SetOverride(u32 override, u16 value) {
     sOverrides[override] = value;
+}
+
+u32 PaperWhite2_Debug_GetPlayerSpriteSex(u32 sex) {
+    if (sOverrides[DEBUG_OVERRIDE_PLAYER_SEX] != DEBUG_OVERRIDE_OFF) {
+        return sOverrides[DEBUG_OVERRIDE_PLAYER_SEX];
+    }
+    return sex;
 }
 
 u16 PaperWhite2_Debug_GetDayPeriod(u16 period) {

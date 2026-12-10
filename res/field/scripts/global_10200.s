@@ -879,8 +879,14 @@ L_DebugPlayer:
     ListMenuAdd Global10200_Text_DebugMoney, 65535, 3
     ListMenuAdd Global10200_Text_DebugBuffs, 65535, 5
     ListMenuAdd Global10200_Text_DebugRecords, 65535, 6
+    ListMenuAdd Global10200_Text_DebugPoses, 65535, 7
+    ListMenuAdd Global10200_Text_DebugSwapSprite, 65535, 8
     ListMenuAdd Global10200_Text_DebugBack, 65535, DEBUG_LIST_BACK
     ListMenuShow
+    WorkCmpConst 0x8020, 7
+    VMJumpIf CMP_EQ, L_DebugPoses
+    WorkCmpConst 0x8020, 8
+    VMJumpIf CMP_EQ, L_DebugSwapSprite
     WorkCmpConst 0x8020, 5
     VMJumpIf CMP_EQ, L_DebugBuffs
     WorkCmpConst 0x8020, 6
@@ -1019,6 +1025,69 @@ L_DebugRecordsReset:
     SystemMsg Global10200_Text_DebugRecordsResetDone, 2
     LastKeyWait
     VMJump L_DebugRecords
+
+// Player poses...: the player's special forms (the sequences of PlayerSetSpecialSequence, each a form's bit:
+// field_player_core.c's PLAYER_EXSTATE_CHANGE_VTABLES) with the action command the original's scripts play them with,
+// held until a key, then the normal form again (8, the model restored)
+L_DebugPoses:
+    SystemMsg Global10200_Text_DebugPosesTitle, 2
+    ListMenuAnchorTopRight 31, 1, 0, 1, 0x8020
+    ListMenuAdd Global10200_Text_DebugPoseItem, 65535, 0
+    ListMenuAdd Global10200_Text_DebugPoseSave, 65535, 1
+    ListMenuAdd Global10200_Text_DebugPoseCenter, 65535, 2
+    ListMenuAdd Global10200_Text_DebugPoseBall, 65535, 3
+    ListMenuAdd Global10200_Text_DebugBack, 65535, DEBUG_LIST_BACK
+    ListMenuShow
+    SystemMsgClose
+    WorkCmpConst 0x8020, 0
+    VMJumpIf CMP_EQ, L_DebugPoseItem
+    WorkCmpConst 0x8020, 1
+    VMJumpIf CMP_EQ, L_DebugPoseSave
+    WorkCmpConst 0x8020, 2
+    VMJumpIf CMP_EQ, L_DebugPoseCenter
+    WorkCmpConst 0x8020, 3
+    VMJumpIf CMP_EQ, L_DebugPoseBall
+    VMJump L_DebugPlayer
+
+// An item received (global_2800.s): form 4
+L_DebugPoseItem:
+    PlayerSetSpecialSequence 16
+    ActorCmdExec 255, Movement_DebugPoseItem
+    VMJump L_DebugPoseHold
+
+// Saving (report_event.c, with no action command): form 5
+L_DebugPoseSave:
+    PlayerSetSpecialSequence 32
+    ActorCmdExec 255, Movement_DebugPoseWait
+    VMJump L_DebugPoseHold
+
+// The Pokémon Center's counter (the Centers' nurse scripts): form 6, facing up as at the counter (its only direction
+// but the first frame's), the hand-over and then the take-back
+L_DebugPoseCenter:
+    PlayerSetSpecialSequence 64
+    ActorCmdExec 255, Movement_DebugPoseCenter
+    VMJump L_DebugPoseHold
+
+// A Poké Ball thrown (global_10000.s): form 9
+L_DebugPoseBall:
+    PlayerSetSpecialSequence 128
+    ActorCmdExec 255, Movement_DebugPoseBall
+    VMJump L_DebugPoseHold
+
+// (each pose's commands end with a wait, so that the A that picked it is let go before the message's key wait)
+L_DebugPoseHold:
+    ActorCmdWait
+    SystemMsg Global10200_Text_DebugPoseHeld, 2
+    LastKeyWait
+    SystemMsgClose
+    PlayerSetSpecialSequence 8
+    VMJump L_DebugPoses
+
+// Swap boy/girl sprite: the player's field sprites only, until a reset
+L_DebugSwapSprite:
+    Debug DEBUG_ACTION_PLAYER_SWAP_SPRITE, 0, 0, 0x8025
+    SEPlay SEQ_SE_SELECT1
+    VMJump L_DebugPlayer
 
 L_DebugToggleWalls:
     Debug DEBUG_ACTION_FLAG_TOGGLE, EVENT_FLAG_DEBUG_WALK_THROUGH_WALLS, 0, 0x8025
@@ -1291,4 +1360,26 @@ L_DebugFollowerShadow:
     SEPlay SEQ_SE_SELECT1
     WorkSetConst 0x8027, 5
     VMJump L_DebugFollowerList
+
+    .balign 4, 0
+Movement_DebugPoseItem:
+    Move 154, 1
+    Move 162, 3
+    MoveEnd
+
+Movement_DebugPoseCenter:
+    Move 0, 1
+    Move 102, 1
+    Move 104, 1
+    Move 162, 3
+    MoveEnd
+
+// 162: the actor stays 8 frames
+Movement_DebugPoseBall:
+    Move 162, 4
+    MoveEnd
+
+Movement_DebugPoseWait:
+    Move 162, 4
+    MoveEnd
 #endif

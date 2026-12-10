@@ -28,6 +28,9 @@ enum {
     // The follower's oval and body variant (a FOLLOWING_SHADOW_*, paperwhite2/following_render.h), for comparing the
     // candidate fixes of the oval over its feet
     DEBUG_OVERRIDE_FOLLOWER_SHADOW,
+    // The sex (GENDER_MALE or GENDER_FEMALE) of the player's field sprites only, to preview the other's: the save's
+    // sex and everything that reads it stay as they are
+    DEBUG_OVERRIDE_PLAYER_SEX,
     DEBUG_OVERRIDE_COUNT,
 };
 
@@ -40,6 +43,8 @@ u16 PaperWhite2_Debug_GetOverride(u32 override);
 void PaperWhite2_Debug_SetOverride(u32 override, u16 value);
 // The time of day: the period the game computed, or the override's (GetRealTimeDayPeriod, system/rtc.c)
 u16 PaperWhite2_Debug_GetDayPeriod(u16 period);
+// The sex of the player's field sprites: the save's, or the override's (the field's MAP_LOAD_PLAYER, ov036/fieldmap.c)
+u32 PaperWhite2_Debug_GetPlayerSpriteSex(u32 sex);
 // The seconds of the day that the field's lights follow: the game's, or with a time of day override half an hour into
 // that period's first hour in the season (Field_Create and Field_Draw3D's FieldLight_Update, ov036/fieldmap.c)
 s32 PaperWhite2_Debug_GetDaySeconds(u32 season, s32 seconds);

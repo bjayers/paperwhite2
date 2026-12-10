@@ -40,6 +40,10 @@ BOOL FieldPlayerCore_StepFormChange(FieldPlayerCore *core);
 void FieldPlayerCore_FinishFormChange(FieldPlayerCore *core);
 void FieldPlayerCore_SetMoveStatus(FieldPlayerCore *core, u32 status);
 void FieldPlayerCore_InitModel(FieldPlayerCore *core);
+#ifdef PAPERWHITE2_DEBUG_MENU
+// Paper White 2: the debug menu's sprite preview: the sex of the player's sprites, its model changed at once
+void FieldPlayerCore_DebugSetSex(FieldPlayerCore *core, u32 sex);
+#endif
 // Changes the player's model to a form's
 void FieldPlayerCore_SetFormSlotModel(FieldPlayerCore *core, u32 forme);
 BOOL FieldPlayerCore_IsAcmdFinished(FieldPlayerCore *core);
