@@ -2,6 +2,19 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-11: the Pokémon interaction menu's design (ROM session)
+
+- `design/pokemon-interaction.md`, for the user to mark up; nothing built. From the user's mockups (2026-12-10): a
+  plus of four 32×32 buttons around the player and the Pokémon (Battle, Feed, Pet, Talk; B to run), the berry picker
+  inside the Feed button, the menu kept open until the script closes it, a mood and marks per NPC in RAM until the
+  area changes (no flags), each species' liked and disliked flavours (not natures), one flavour per berry for this
+  feature only, the catch bonus (an exception to vanilla battles, the user's wish), docile wanderers with a note
+  bubble, the berry supply (berry trees the round after), the art list and the open questions.
+- The berries' mainline flavour strengths are in it (PokeAPI's `berry_flavors.csv`, Generation IV values), beside the
+  single flavour the user's old binary-hack script gave each (global script 10855).
+- ROADMAP.md: the DexNav is the C-Gear's page (the item screen's new UI dropped, the user 2026-12-09), and the
+  interaction menu's rows say "being designed".
+
 ## 2026-12-10: two debug options for the interaction menu's art (ROM session)
 
 - **Player > Player poses...** plays each of the player's four special forms as the original's scripts do and holds it
