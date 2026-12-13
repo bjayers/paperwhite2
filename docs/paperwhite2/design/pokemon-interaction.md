@@ -1,6 +1,6 @@
 # Pokémon interaction menu (design, not built)
 
-Status: **being designed** (2026-12-11). Nothing is built until the user signs this off. The user's mockups
+Status: **being designed** (2026-12-11; revised 2026-12-13: flavour strengths, tiers, the bag chart, the C-Gear berry page). Nothing is built until the user signs this off. The user's mockups
 (2026-12-10) set the look; the open questions are in section 11.
 
 A script on an overworld Pokémon (an NPC the user placed, and rarely a docile wanderer) opens a plus-shaped menu
@@ -48,7 +48,8 @@ From the user's mockups: four 32×32 buttons around the player and the Pokémon,
 
 The user's mockup: A on Feed opens a panel out of the Feed button, about 96×32, without leaving the menu.
 
-- **The row:** the berry's icon, name, its flavour (section 6.2) and how many the bag holds (×999 at most). The
+- **The row:** the berry's icon, name and how many the bag holds (×999 at most), without its flavour (the user's
+  second mockup, 2026-12-11: the bag's chart and the C-Gear's berry page show the flavours, section 6.4-6.5). The
   berries above and below by name, with arrows. A drop shadow behind the panel so the names above and below read
   over the map (blended if it works over the 3D, else solid).
 - **Up/Down** go through the Berries pocket in its order, **A** feeds the shown berry, **B** goes back to the plus.
@@ -65,7 +66,7 @@ All in overlay 12 with the hack's other commands (plugins.md, script commands), 
 | `InteractMenuOpen ACTOR, MASK` | Puts the menu up around the player and actor ACTOR (an NPC's ID on the map). MASK: which of Battle, Feed, Pet and Talk are offered (the others greyed, or hidden: to choose) |
 | `InteractMenuChoose RESULT` | Waits for a choice: `INTERACT_BATTLE`, `INTERACT_TALK`, `INTERACT_FEED`, `INTERACT_PET`, or `INTERACT_RUN` for B. For Feed, the berry is chosen in the panel first and its item ID goes in 0x8004 (or the result is `INTERACT_NONE` when the player backed out of the panel and then pressed B) |
 | `InteractMenuClose` | Takes the menu down |
-| `InteractBerryReaction SPECIES, ITEM, RESULT` | `REACTION_FAVOURITE`, `REACTION_LIKED`, `REACTION_NEUTRAL` or `REACTION_DISLIKED`, from section 6 |
+| `InteractBerryReaction SPECIES, ITEM, RESULT` | The tier (section 6.3): `REACTION_FAVOURITE`, `REACTION_LOVES`, `REACTION_LIKES`, `REACTION_NEUTRAL`, `REACTION_DISLIKES` or `REACTION_HATES`; the score in 0x8005 |
 | `InteractGetMood ACTOR, RESULT` / `InteractAddMood ACTOR, AMOUNT` | The actor's mood (section 5), and changing it (negative to lower it), clamped |
 | `InteractGetMarks ACTOR, RESULT` / `InteractSetMark ACTOR, MARK` | The actor's marks (section 5): fed, fed a liked berry, petted, angered, talked, and a few free ones for the script |
 | `InteractEmote ACTOR, EMOTE` | An emote bubble over the actor (section 8.2), as the follower's, waited on |
@@ -103,12 +104,9 @@ What follows is the proposed default of the shared routines. Any NPC's script ca
 
 ### 4.3 Feed
 
-- **Default by reaction:**
-  - **Favourite** (the species' one berry, if it has one): heart, mood up a lot, a gift more likely.
-  - **Liked** flavour: happy or heart, mood up; the berry is eaten.
-  - **Neutral:** eaten, a small mood rise or none (ellipsis).
-  - **Disliked:** refused, angry, mood down; the berry is kept (the user, 2026-12-10). A bad-tempered NPC may attack
-    (a battle without the catch bonus).
+- **Default by the berry's score for the species** (section 6.3): the tier's emote, message and mood change. An
+  eaten berry is used up; a refused one is kept (the user, 2026-12-10). A bad-tempered NPC may attack when it hates
+  the berry (a battle without the catch bonus).
 - **Gifts:** a fed Pokémon may give something: its wild held item from the species data (it was holding it),
   a berry it likes or one of the area's, or the NPC's own gift.
 - **Worth it?** It feeds every other reward: the catch bonus, Pet's success, joining.
@@ -142,25 +140,30 @@ in RAM instead:
 
 ### 6.1 Each species' likes
 
-A table of ours (`res/paperwhite2/`, one entry per species and form, with an editor column; the Pokédex's flavour row
-reads it, design/pokedex.md):
+A table of ours (`res/paperwhite2/`, one entry per species and form, with an editor column; the Pokédex reads it,
+design/pokedex.md):
 
 - **Liked:** one or two flavours.
 - **Disliked:** none or one.
 - **Favourite berry:** none or one, for a special reaction.
-- **The Pokédex row** shows "???" until the player has fed the species a liked berry (or always: to decide). It
-  needs a bit per species in the save (about 90 bytes; where: to decide when built).
 
 The user is to pick each species' flavours.
 
-### 6.2 Each berry's flavour
+**The Pokédex's info page** has one flavour row now (Data, "Favorite flavor", with nothing behind it yet). Proposed:
+two rows, **Likes** and **Dislikes**, with the data rows' pitch from 16 to 15 pixels (eight rows end at y 154, inside
+the panel's 164). If two rows look cramped, the one row toggles between them on a tap. Each shows "???" until the
+player has seen that species react to it: a Likes or Loves reaction reveals its liked flavours, a Dislikes or Hates
+reaction its disliked one (two bits per species in the save, about 180 bytes; where: to decide when built).
 
-Mainline berries have five strengths each, and many have several equal ones, so this feature needs **one flavour per
-berry** (or "Neutral"), in a table of ours. Battle stays the same: the confusion berries (Figy to Iapapa) keep the
-natures' likes. The user's old binary hack already chose one per berry (its global script 10855, below). The berries
-whose strongest flavour ties: Leppa, Oran, Persim, Lum, Sitrus, Razz to Grepa, Liechi to Starf.
+### 6.2 Each berry's flavours: the strengths
 
-Mainline strengths (Generation IV; PokeAPI's `berry_flavors.csv`), the strongest, and the user's old choice:
+The mechanic uses the mainline **strengths** of all five flavours (the user, 2026-12-11), not one flavour per berry:
+what the bag's chart shows is exactly what the Pokémon reacts to. A table of ours (64 berries × 5, 320 bytes, with an
+editor column), from the values below. Battle is unchanged; the chart serves it too, since a confusion berry (Figy to
+Iapapa) hurts a Pokémon whose nature dislikes any of its flavours.
+
+Mainline strengths (Generation IV; PokeAPI's `berry_flavors.csv`), with the single flavour the user's old binary-hack
+script gave each (global script 10855; not needed any more, kept for reference):
 
 | # | Berry | Spicy | Dry | Sweet | Bitter | Sour | Strongest | Your old script |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -231,6 +234,64 @@ Mainline strengths (Generation IV; PokeAPI's `berry_flavors.csv`), the strongest
 
 Note: the old script makes Oran **Sweet**, though Oran has no sweetness in the mainline games.
 
+### 6.3 Scores and tiers (a proposal, to tune)
+
+**The score** of a berry for a species: its strengths in the species' liked flavours, added, minus its strength in the
+disliked flavour. A species that likes Sweet and dislikes Sour scores a berry of 40 Sweet and 30 Sour at 10 (the
+user's example, 2026-12-11). The favourite berry is its own tier whatever its score.
+
+| Score | Tier | Eats it? | Emote | Mood | Message (draft) |
+| --- | --- | --- | --- | --- | --- |
+| favourite berry | Favourite | yes | sparkle, then heart, with its cry | +4 | "It's beside itself with joy!" |
+| 25 or more | Loves | yes | heart | +3 | "It gobbled it up happily!" |
+| 10 to 24 | Likes | yes | happy | +2 | "It munched on it contentedly." |
+| -9 to 9 | Neutral | yes | ellipsis | 0 | "It ate it without much interest." |
+| -10 to -24 | Dislikes | no | sad | -1 | "It sniffed it and turned away." |
+| -25 or less | Hates | no | angry | -3 | "It looks offended!" (a bad-tempered one attacks) |
+
+The basic berries (10 a flavour) reach Likes; the rarer ones (20-40) reach Loves, so rare berries are worth more.
+
+**What the mood does** (-8 to +8, section 5):
+
+| Mood | Pet | Battle | Gifts and joining |
+| --- | --- | --- | --- |
+| -3 or less | it attacks or flees | no bonus | none |
+| -2 to 1 | it backs off | no bonus | none |
+| 2 to 4 | it lets you | catch bonus ×1.5 | a small chance of its held item or a berry |
+| 5 to 7 | it lets you (+1 mood) | ×2 | a good chance |
+| 8 | it lets you (+1 mood) | ×2.5 | the NPC's special gift, or joining where the script allows |
+
+**How the player reads it:**
+- **Each tier has its own emote and message**, so the reaction itself says how good the berry was.
+- **Talk shows the mood:** angry at -3 or less, ellipsis from -2 to 1, note from 2 to 5, heart from 6.
+- **The Pokédex records** what was learned (section 6.1), and the C-Gear's berry page shows it while choosing
+  (section 6.5).
+
+### 6.4 The bag's flavour chart
+
+For berries only, on the bag's top screen (the user's mockup, 2026-12-11; the user moves the item box left in the
+background art):
+
+- **A pentagon chart** right of the item box: Spicy at the top, then clockwise Dry, Sweet, Bitter, Sour (the mainline
+  order). Grey pentagon with its spokes, the berry's shape filled in the theme's light blue.
+- **Scaled to the berry's own highest strength,** with each flavour's number beside its label (the user: the shape
+  shows the proportions, the numbers the scale). Labels and numbers in the small font, 2 px lower (memory).
+- **Drawn** into a bitmap window by the game (pixels for the shape, the font for the labels), using the screen space
+  of the TM info window, which berries never show; 3-4 colours in the window palette.
+- **The descriptions' "Has a … flavor." lines** (Cheri to Aspear) could go, since the chart says more: the user's
+  choice.
+
+### 6.5 The C-Gear's berry page
+
+While the Feed panel is open, the touch screen shows a **berry page**: the C-Gear's loading page art without its
+loading animation (the user, 2026-12-11), with:
+
+- the highlighted berry's chart (as section 6.4, larger), name, count and description;
+- what the player has learned of this Pokémon's likes ("Likes: Dry · Dislikes: ???", from the Pokédex bits).
+
+It is not reachable otherwise. It is another page of the C-Gear's (a sibling overlay in the pages' slot), shown and
+taken away by the interaction menu; it follows the highlighted berry as Up and Down change it.
+
 ## 7. Rewards
 
 ### 7.1 The catch bonus
@@ -239,8 +300,7 @@ Note: the old script makes Oran **Sweet**, though Oran has no sweetness in the m
   what was fed), passed to the battle, applied in the ball's calculation.
 - **A battle change,** so an exception to "vanilla battle mechanics" (the user's rule; memory). The user wants it
   (2026-12-10), for normal NPCs and for special, legendary or mythical ones they choose.
-- Proposed sizes: ×1.5 when fed a liked berry, ×2 with liked and petted, ×2.5 with the favourite berry. To tune in
-  the playtest.
+- Its size follows the mood (section 6.3): ×1.5, ×2 or ×2.5. To tune in the playtest.
 
 ### 7.2 Joining
 
@@ -321,14 +381,15 @@ The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on con
 
 1. Greyed options: greyed, or hidden?
 2. Talk's hints: in the shared routine (from the species' liked flavour), or only where the user writes them?
-3. The Pokédex flavour row: "???" until learned, or always shown?
-4. Mood's range and what each action moves it by.
-5. The catch bonus's sizes.
+3. The Pokédex's Likes and Dislikes: two rows, or one that toggles (section 6.1)?
+4. The tiers' bounds, mood changes and messages, and the mood table (section 6.3).
+5. The catch bonus's sizes (section 6.3).
 6. An angered Pokémon in battle: vanilla, or a small edge for it?
 7. The docile wanderers' chance.
 8. The new emotes.
 9. The pet and feed pose: one or two, and how many directions.
-10. Each berry's single flavour (section 6.2) and each species' likes (section 6.1).
+10. Each species' likes (section 6.1).
+11. The descriptions' flavour lines: keep, or let the chart replace them?
 
 ## 12. Notes for the build
 
