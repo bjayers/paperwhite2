@@ -2,6 +2,20 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-14: the bag's berry flavour chart, a first look (ROM session)
+
+- The Berries pocket's top screen: the icon box moved left (`res/graphics/itemmenu/40.nscr`, from the original's
+  tiles), name above and count beside it, and a pentagon chart of the berry's five flavour strengths with each
+  flavour's name and number (`res/paperwhite2/berry_flavours.json`, the mainline values; plugins.md, The bag's flavour
+  chart). Style to polish; the user draws the panel's art next.
+- The art for the user: the top screen rendered (original and berry layout, boy's and girl's colours, the backdrop
+  alone) in the Windows Paper White folder's `bag-top-screen/`.
+- Tested in py-desmume on a copy of the user's save: Chesto, Oran, Aguav, Pecha, Micle and Rawst, the TMs pocket's
+  info unchanged before it. A first build hung in the line drawing (Bresenham's error tested after its own update),
+  fixed before commit. No warnings; `verify_dsi_rom.py` intact.
+- The scratchpad's emulator venv kept losing files to a temp cleanup; a new one is in `~/.local/share/pw2-emuvenv`.
+- The design doc: the mood numbers stay a proposal; the user is thinking on them.
+
 ## 2026-12-11: the Pokémon interaction menu's design (ROM session)
 
 - `design/pokemon-interaction.md`, for the user to mark up; nothing built. From the user's mockups (2026-12-10): a

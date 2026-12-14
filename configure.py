@@ -1306,6 +1306,17 @@ def main():
                 implicit=["tools/paperwhite2/type_colors.py", *script_imports("tools/paperwhite2/type_colors.py"),
                           "res/paperwhite2/type_colors.schema.json", "tools/data/datajson.py", "generated/types.txt"])
         constant_headers.append(output)
+        # Paper White 2: the berries' flavour strengths, from res/paperwhite2/berry_flavours.json
+        # (docs/paperwhite2/design/pokemon-interaction.md, the bag's flavour chart)
+        n.rule("berry_flavours", "$python tools/paperwhite2/berry_flavours.py $in $out", "Generating $out",
+               restat="1")
+        output = Path(GENERATED_INCLUDE_DIR) / "paperwhite2" / "berry_flavours_config.h"
+        n.build([output], "berry_flavours", ["res/paperwhite2/berry_flavours.json"],
+                implicit=["tools/paperwhite2/berry_flavours.py",
+                          *script_imports("tools/paperwhite2/berry_flavours.py"),
+                          "res/paperwhite2/berry_flavours.schema.json", "tools/data/datajson.py",
+                          "generated/items.txt"])
+        constant_headers.append(output)
         # Paper White 2: palette variation's settings, from res/paperwhite2/palette_variation.json
         # (docs/paperwhite2/design/palette-variation.md)
         n.rule("palette_variation", "$python tools/paperwhite2/palette_variation.py $in $out", "Generating $out",

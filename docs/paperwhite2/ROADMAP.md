@@ -33,7 +33,7 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
 | Roaming legendaries | Phase 1 built (roaming, encounters, weather, debug menu), with harsh sun and the dry thunderstorm; DexNav page, gate board, editor, story left |
 | Harsh sun and the dry thunderstorm (new field weathers) | Built 2026-11-27, night embers made motes of light 2026-11-28; the user's look check and the 3DS shimmer check left |
 | Final wireless removal | Done 2026-12-08: 9 wireless-only screens are shells; the final pass's round 1 (the field overlays' wireless code, the boot's Wi-Fi start and heap, the title's Mystery Gift, Game Sync and WFC Settings) and round 2 (the wireless libraries in ARM9 main, the Subway's and the musical's wireless choices, the beacons' receiving); the arena 0x4460 → 0x1e6c0 |
-| Pokémon interaction menu (Battle, Feed with the berry picker, Pet, Talk) | Being designed (`design/pokemon-interaction.md`, 2026-12-11); berry trees the round after |
+| Pokémon interaction menu (Battle, Feed with the berry picker, Pet, Talk) | Being designed (`design/pokemon-interaction.md`, 2026-12-11); the bag's berry flavour chart built as a first look (2026-12-14); berry trees the round after |
 | Move and ability effect designer | Later |
 
 ## Order, with what became of each step

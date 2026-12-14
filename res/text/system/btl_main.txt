@@ -165,4 +165,10 @@ BtlMain_Text_ExpShareStateOn = \nIt is currently ON.
 BtlMain_Text_ExpShareStateOff = \nIt is currently OFF.
 BtlMain_Text_VersionKeyStateBlack = \nIt's set to Black 2.
 BtlMain_Text_VersionKeyStateWhite = \nIt's set to White 2.
+BtlMain_Text_BerryFlavorSpicy = Spicy {0202:0}
+BtlMain_Text_BerryFlavorDry = {0202:0} Dry
+BtlMain_Text_BerryFlavorSweet = {0202:0} Sweet
+BtlMain_Text_BerryFlavorBitter = Bitter {0202:0}
+BtlMain_Text_BerryFlavorSour = Sour {0202:0}
+BtlMain_Text_BerryName = {0109:0}
 \pad{54}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Berry flavours",
+  "description": "Each berry's strength in the five flavours, the mainline games' values (Generation IV, as PokeAPI's berry_flavors.csv lists them). The bag's flavour chart shows them (src/paperwhite2/ov142/paperwhite2_berry_chart.c), and the interaction menu's feeding will score berries by them (docs/paperwhite2/design/pokemon-interaction.md). tools/paperwhite2/berry_flavours.py checks the file and writes paperwhite2/berry_flavours_config.h. Every berry from ITEM_CHERI_BERRY to ITEM_ROWAP_BERRY, by constant; battle doesn't read these.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [ "berries" ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "berries": {
+      "type": "object",
+      "description": "By the berry's item constant",
+      "propertyNames": { "pattern": "^ITEM_[A-Z]+_BERRY$" },
+      "additionalProperties": { "$ref": "#/$defs/flavours" }
+    }
+  },
+  "$defs": {
+    "strength": { "type": "integer", "minimum": 0, "maximum": 99 },
+    "flavours": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "spicy", "dry", "sweet", "bitter", "sour" ],
+      "properties": {
+        "spicy": { "$ref": "#/$defs/strength" },
+        "dry": { "$ref": "#/$defs/strength" },
+        "sweet": { "$ref": "#/$defs/strength" },
+        "bitter": { "$ref": "#/$defs/strength" },
+        "sour": { "$ref": "#/$defs/strength" }
+      }
+    }
+  }
+}

@@ -39,6 +39,7 @@
 #include "system/printsys.h"
 #include "system/scroll_bar.h"
 #ifdef PAPERWHITE2
+#include "paperwhite2/berry_chart.h"
 #include "paperwhite2/exp_share.h"
 #include "paperwhite2/version_key.h"
 #include "text/system/btl_main.h"
@@ -344,6 +345,12 @@ void ItemMenuDisp_Init(ItemMenuWork *work) {
     work->bg5Chars = GFL_BGSysLoadArcNCGRDynamic(arc, 17, 5, 0, FALSE, work->heapId);
     if (work->pocket == BAG_POCKET_FREE_SPACE) {
         GFL_G2DIOLoadNSCRSync(arc, 24, 5, 0, CHAR_POS(work->bg5Chars), 0, FALSE, work->heapId);
+#ifdef PAPERWHITE2
+        // Paper White 2: the Berries pocket's panel, its icon box left of the flavour chart
+    } else if (work->pocket == BAG_POCKET_BERRIES) {
+        GFL_G2DIOLoadNSCRSync(arc, PAPERWHITE2_ITEMMENU_BERRY_FRAME, 5, 0, CHAR_POS(work->bg5Chars), 0, FALSE,
+                              work->heapId);
+#endif
     } else {
         GFL_G2DIOLoadNSCRSync(arc, 23, 5, 0, CHAR_POS(work->bg5Chars), 0, FALSE, work->heapId);
     }
@@ -475,6 +482,10 @@ void ItemMenuDisp_DrawItemInfo(ItemMenuWork *work) {
     u8 hm;
     u32 x;
 
+#ifdef PAPERWHITE2
+    // Paper White 2: the flavour chart off, before the windows' maps; drawn again below for a berry
+    PaperWhite2_BerryChart_Hide();
+#endif
     for (i = 0; i < NELEMS(work->categoryIcons); i++) {
         ClActor_SetVisible(work->categoryIcons[i], FALSE);
     }
@@ -556,6 +567,10 @@ void ItemMenuDisp_DrawItemInfo(ItemMenuWork *work) {
     ItemMenuDisp_TransferScreen(&work->itemNameWindow);
     ItemMenuDisp_TransferScreen(&work->countWindow);
     ItemMenuDisp_TransferScreen(&work->descWindow);
+#ifdef PAPERWHITE2
+    // Paper White 2: a berry's name, count and flavour chart, over the name and count windows
+    PaperWhite2_BerryChart_Draw(work, slot->item, slot->count);
+#endif
     ItemMenuDisp_ShowSelIcon(work, slot->item);
 }
 
@@ -584,6 +599,9 @@ void ItemMenuDisp_Exit(ItemMenuWork *work) {
     BmpWin_Free(work->quantityWindow.window);
     BmpWin_Free(work->priceWindow.window);
     BmpWin_Free(work->menuTitleWindow.window);
+#ifdef PAPERWHITE2
+    PaperWhite2_BerryChart_Free();
+#endif
     ClActor_Delete(work->scrollBar);
     if (work->selIcon != NULL) {
         ClActor_Delete(work->selIcon);
@@ -628,6 +646,10 @@ void ItemMenuDisp_CreateWindows(ItemMenuWork *work) {
     BmpWin_FlushMap(work->countWindow.window);
     BmpWin_FlushMap(work->descWindow.window);
     BmpWin_FlushMap(work->tmInfoWindow.window);
+#ifdef PAPERWHITE2
+    // Paper White 2: the flavour chart's window and small font
+    PaperWhite2_BerryChart_Create(work);
+#endif
 
     arc = GFL_ArcSysCreateFileHandle(ARCID_ITEMGRA, work->heapId);
     work->selIconCel = ClActSys_LoadCellAnims(arc, 1, 0, work->heapId);
@@ -670,7 +692,12 @@ static void ItemMenuDisp_ShowSelIcon(ItemMenuWork *work, u32 item) {
         ClActSys_LoadPlttRange(arc, GetItemGraphicsDatID(item, ITEM_FILE_ICON_PLTT), 1, 0, 0, 1, work->heapId);
     work->selIconChr = ClActSys_LoadChars(arc, GetItemGraphicsDatID(item, ITEM_FILE_ICON_CHAR), FALSE, 1, work->heapId);
     GFL_ArcToolFree(arc);
+#ifdef PAPERWHITE2
+    // Paper White 2: in the berry layout's icon box, further left
+    setup.x = PaperWhite2_BerryChart_IconX(work, item, 132);
+#else
     setup.x = 132;
+#endif
     setup.y = 80;
     setup.sequence = 0;
     setup.priority = 0;
@@ -1165,6 +1192,12 @@ void ItemMenuDisp_LoadPocketFrame(ItemMenuWork *work, u32 pocket) {
 
     if (pocket == BAG_POCKET_FREE_SPACE) {
         GFL_G2DIOLoadNSCRAsync(arc, 24, 5, 0, CHAR_POS(work->bg5Chars), 0, FALSE, work->heapId);
+#ifdef PAPERWHITE2
+        // Paper White 2: the Berries pocket's panel (PaperWhite2_BerryChart_Draw)
+    } else if (pocket == BAG_POCKET_BERRIES) {
+        GFL_G2DIOLoadNSCRAsync(arc, PAPERWHITE2_ITEMMENU_BERRY_FRAME, 5, 0, CHAR_POS(work->bg5Chars), 0, FALSE,
+                               work->heapId);
+#endif
     } else {
         GFL_G2DIOLoadNSCRAsync(arc, 23, 5, 0, CHAR_POS(work->bg5Chars), 0, FALSE, work->heapId);
     }
@@ -1580,6 +1613,9 @@ void ItemMenuDisp_FlushWindows(ItemMenuWork *work) {
     PrintWindow_Flush(&work->menuTitleWindow, work->printQueue);
     PrintWindow_Flush(&work->msgWindow, work->printQueue);
     PrintWindow_Flush(&work->pocketNameWindow, work->printQueue);
+#ifdef PAPERWHITE2
+    PaperWhite2_BerryChart_Flush(work);
+#endif
 }
 
 // Whether a pocket's items show their count

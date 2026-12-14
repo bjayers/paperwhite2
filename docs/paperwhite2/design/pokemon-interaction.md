@@ -236,6 +236,9 @@ Note: the old script makes Oran **Sweet**, though Oran has no sweetness in the m
 
 ### 6.3 Scores and tiers (a proposal, to tune)
 
+The user is still thinking on the mood and its mechanics (2026-12-14): these numbers are a starting point, not
+decided.
+
 **The score** of a berry for a species: its strengths in the species' liked flavours, added, minus its strength in the
 disliked flavour. A species that likes Sweet and dislikes Sour scores a berry of 40 Sweet and 30 Sour at 10 (the
 user's example, 2026-12-11). The favourite berry is its own tier whatever its score.
@@ -268,6 +271,9 @@ The basic berries (10 a flavour) reach Likes; the rarer ones (20-40) reach Loves
   (section 6.5).
 
 ### 6.4 The bag's flavour chart
+
+**Built as a first look (2026-12-14):** plugins.md, The bag's flavour chart. The style is to polish; the user's art
+of the panel will replace `40.nscr`.
 
 For berries only, on the bag's top screen (the user's mockup, 2026-12-11; the user moves the item box left in the
 background art):
