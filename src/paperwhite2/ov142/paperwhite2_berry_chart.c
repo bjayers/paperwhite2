@@ -6,6 +6,7 @@
 #include "gfl/bmp.h"
 #include "gfl/bmpwin.h"
 #include "gfl/msg.h"
+#include "nitro/hw.h"
 #include "paperwhite2/berry_chart.h"
 #include "paperwhite2/berry_flavours_config.h"
 #include "system/gf_font.h"
@@ -24,25 +25,53 @@
 #define CHART_TILES_HIGH 9
 #define CHART_PALETTE 0
 
-// The berry's name, centred over the icon box (whose middle is x 56 on the screen), and its count beside the box
-#define NAME_CENTRE_X 48
+// The berry's name, centred over the icon box (whose middle is x 64 on the screen), and its count beside the box,
+// with room for "x999" before the chart's left labels
+#define NAME_CENTRE_X 56
 #define NAME_Y 18
-#define COUNT_X 82
+#define COUNT_X 90
 #define COUNT_Y 46
 
-// The pentagon: its centre and the radius a berry's highest strength reaches
-#define CENTRE_X 180
+// The pentagon: its centre and its radius, in pixels
+#define CENTRE_X 174
 #define CENTRE_Y 40
 #define RADIUS 20
-// A flavour of 0 still reaches this far, in doubled pixels, so that a berry of one flavour is a thin kite, not a line
-#define LEAST_LENGTH 5
 
-// The colours, from the window palette: the pentagon's inside and edge, its spokes, and the berry's shape and edge
-#define COLOR_INSIDE 1
-#define COLOR_EDGE 4
-#define COLOR_SPOKE 3
-#define COLOR_SHAPE 12
-#define COLOR_SHAPE_EDGE 13
+// The chart is drawn in eighths of a pixel, two samples a pixel each way, each pixel the blend of what its samples
+// fall on in the nearest colour of the window palette
+#define SUB 8
+#define SAMPLES 2
+// The samples' spacing, in eighths
+#define SAMPLE_STEP (SUB / SAMPLES)
+// The pentagon's border, about a pixel wide (a pixel over cos 36 degrees, in eighths, off its corners' radius), and
+// half a spoke's width
+#define EDGE_INSET 10
+#define SPOKE_HALF_WIDTH 4
+
+// A strength's share of the radius, in thousandths, at each strength of 10: not straight, so a berry's 10 shows and
+// its 40 still reaches further, and a flavour of 0 leaves a small core, so a berry of one flavour isn't a sliver. In
+// between, straight; past the last, the whole radius
+static const u16 sScale[] = { 250, 600, 800, 900, 1000 };
+#define SCALE_STEP 10
+
+// What a sample falls on, each with its colour from the window palette: the panel (its blue), the pentagon's border,
+// its inside, the berry's shape, and the spokes over the inside and over the shape
+enum {
+    PART_PANEL,
+    PART_EDGE,
+    PART_INSIDE,
+    PART_SHAPE,
+    PART_SPOKE,
+    PART_SHAPE_SPOKE,
+    PART_COUNT,
+};
+
+static const u8 sPartColors[PART_COUNT] = { 8, 4, 1, 12, 3, 9 };
+
+// The colours a blend may take: the window palette's two ramps, light to the panel's blue and on to dark (0 is
+// clear, 6 and 7 the panel's dots, 14 and 15 the text's)
+static const u8 sBlendColors[] = { 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13 };
+
 #define TEXT_COLOR PRINT_COLOR(15, 14, 0)
 
 // The small font's archive member
@@ -81,7 +110,7 @@ typedef struct {
 // (the small font sits about 2 pixels high, so each y is 2 lower than the text's top would be)
 // clang-format off
 static const ChartLabel sLabels[FLAVOR_COUNT] = {
-    { BtlMain_Text_BerryFlavorSpicy, 0, -16, ALIGN_CENTRE },
+    { BtlMain_Text_BerryFlavorSpicy, 0, -13, ALIGN_CENTRE },
     { BtlMain_Text_BerryFlavorDry, 4, -5, ALIGN_LEFT },
     { BtlMain_Text_BerryFlavorSweet, -2, 3, ALIGN_LEFT },
     { BtlMain_Text_BerryFlavorBitter, 2, 3, ALIGN_RIGHT },
@@ -134,103 +163,237 @@ static void SetPixel(GFLBitmap *bitmap, s32 x, s32 y, u32 color) {
     *pixel = (*pixel & ~(15 << shift)) | (color << shift);
 }
 
-// A line between two pixels (Bresenham's)
-static void DrawLine(GFLBitmap *bitmap, s32 x0, s32 y0, s32 x1, s32 y1, u32 color) {
-    s32 dx = x1 > x0 ? x1 - x0 : x0 - x1;
-    s32 dy = y1 > y0 ? y0 - y1 : y1 - y0;
-    s32 stepX = x0 < x1 ? 1 : -1;
-    s32 stepY = y0 < y1 ? 1 : -1;
-    s32 error = dx + dy;
-    s32 twice;
+// A strength's distance from the centre, in eighths of a pixel
+static s32 ScaledLength(u32 strength) {
+    u32 step = strength / SCALE_STEP;
+    s32 share;
 
-    while (TRUE) {
-        SetPixel(bitmap, x0, y0, color);
-        if (x0 == x1 && y0 == y1) {
-            break;
-        }
-        // (both steps test the error from before either)
-        twice = error * 2;
-        if (twice >= dy) {
-            error += dy;
-            x0 += stepX;
-        }
-        if (twice <= dx) {
-            error += dx;
-            y0 += stepY;
-        }
+    if (step >= NELEMS(sScale) - 1) {
+        share = sScale[NELEMS(sScale) - 1];
+    } else {
+        share = sScale[step] + (sScale[step + 1] - sScale[step]) * (s32)(strength % SCALE_STEP) / SCALE_STEP;
     }
+    return RADIUS * SUB * share / 1000;
 }
 
-// Which side of the edge from a to b a point is on, in doubled pixels
-static s32 EdgeSide(const s32 *a, const s32 *b, s32 x, s32 y) {
-    return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+// A corner, in eighths of a pixel from the centre: a flavour's axis at a length
+static void GetCorner(s32 *corner, u32 flavor, s32 length) {
+    corner[0] = sAxes[flavor][0] * length / 256;
+    corner[1] = sAxes[flavor][1] * length / 256;
 }
 
-// The pixels whose centres are inside the triangle of the centre and two corners, corners in doubled pixels
-static void FillWedge(GFLBitmap *bitmap, const s32 *a, const s32 *b, u32 color) {
-    s32 centre[2] = { CENTRE_X * 2 + 1, CENTRE_Y * 2 + 1 };
-    s32 x, y, s0, s1, s2;
-
-    if (EdgeSide(centre, a, b[0], b[1]) == 0) {
-        return;
-    }
-    for (y = CENTRE_Y - RADIUS - 1; y <= CENTRE_Y + RADIUS + 1; y++) {
-        for (x = CENTRE_X - RADIUS - 1; x <= CENTRE_X + RADIUS + 1; x++) {
-            s0 = EdgeSide(centre, a, x * 2 + 1, y * 2 + 1);
-            s1 = EdgeSide(a, b, x * 2 + 1, y * 2 + 1);
-            s2 = EdgeSide(b, centre, x * 2 + 1, y * 2 + 1);
-            if ((s0 >= 0 && s1 >= 0 && s2 >= 0) || (s0 <= 0 && s1 <= 0 && s2 <= 0)) {
-                SetPixel(bitmap, x, y, color);
-            }
-        }
-    }
-}
-
-// The corners of a shape, in doubled pixels, each axis's at its share of the radius
-static void GetCorners(s32 corners[FLAVOR_COUNT][2], const u8 *strengths, u32 highest) {
-    s32 i, length;
+// The corners of the pentagon at its full radius, in eighths of a pixel in the window, for the labels
+static void GetCorners(s32 corners[FLAVOR_COUNT][2]) {
+    s32 i;
 
     for (i = 0; i < FLAVOR_COUNT; i++) {
-        if (highest == 0) {
-            length = RADIUS * 2;
-        } else {
-            length = RADIUS * 2 * strengths[i] / highest;
-            if (length < LEAST_LENGTH) {
-                length = LEAST_LENGTH;
-            }
-        }
-        corners[i][0] = CENTRE_X * 2 + 1 + sAxes[i][0] * length / 256;
-        corners[i][1] = CENTRE_Y * 2 + 1 + sAxes[i][1] * length / 256;
+        GetCorner(corners[i], i, RADIUS * SUB);
+        corners[i][0] += CENTRE_X * SUB + SUB / 2;
+        corners[i][1] += CENTRE_Y * SUB + SUB / 2;
     }
 }
 
-static void DrawOutline(GFLBitmap *bitmap, s32 corners[FLAVOR_COUNT][2], u32 color) {
+static s32 SquareRoot(s32 value) {
+    s32 root = 0;
+    s32 bit = 1 << 30;
+
+    while (bit > value) {
+        bit >>= 2;
+    }
+    while (bit != 0) {
+        if (value >= root + bit) {
+            value -= root + bit;
+            root = (root >> 1) + bit;
+        } else {
+            root >>= 1;
+        }
+        bit >>= 2;
+    }
+    return root;
+}
+
+// A line through two points, as a * x + b * y + c, positive on the centre's side of a sector's outer edge, and the
+// value within which a point is nearer than NEAR_DISTANCE to it
+typedef struct {
+    s32 a;
+    s32 b;
+    s32 c;
+    s32 near;
+} ChartLine;
+
+// A pixel nearer than this to an edge or a spoke, in eighths, is sampled; any other takes the colour at its centre
+#define NEAR_DISTANCE 6
+
+static void SetLine(ChartLine *line, const s32 *p, const s32 *q) {
+    line->a = p[1] - q[1];
+    line->b = q[0] - p[0];
+    line->c = -(line->a * p[0] + line->b * p[1]);
+    line->near = NEAR_DISTANCE * SquareRoot(line->a * line->a + line->b * line->b);
+}
+
+static s32 LineValue(const ChartLine *line, s32 x, s32 y) {
+    return line->a * x + line->b * y + line->c;
+}
+
+// Each sector's outer edges (the sector between flavours i and i + 1): the pentagon's, its border's inner edge and
+// the berry's shape's
+typedef struct {
+    ChartLine frame[FLAVOR_COUNT];
+    ChartLine inset[FLAVOR_COUNT];
+    ChartLine shape[FLAVOR_COUNT];
+} ChartLines;
+
+static const u8 sNextFlavor[FLAVOR_COUNT] = { 1, 2, 3, 4, 0 };
+
+static void SetLines(ChartLines *lines, const u8 *strengths) {
+    s32 a[2], b[2];
     s32 i, next;
 
     for (i = 0; i < FLAVOR_COUNT; i++) {
-        next = (i + 1) % FLAVOR_COUNT;
-        DrawLine(bitmap, corners[i][0] / 2, corners[i][1] / 2, corners[next][0] / 2, corners[next][1] / 2, color);
+        next = sNextFlavor[i];
+        GetCorner(a, i, RADIUS * SUB);
+        GetCorner(b, next, RADIUS * SUB);
+        SetLine(&lines->frame[i], a, b);
+        GetCorner(a, i, RADIUS * SUB - EDGE_INSET);
+        GetCorner(b, next, RADIUS * SUB - EDGE_INSET);
+        SetLine(&lines->inset[i], a, b);
+        GetCorner(a, i, ScaledLength(strengths[i]));
+        GetCorner(b, next, ScaledLength(strengths[next]));
+        SetLine(&lines->shape[i], a, b);
     }
 }
 
-static void DrawChart(GFLBitmap *bitmap, const u8 *strengths, u32 highest) {
-    s32 frame[FLAVOR_COUNT][2];
-    s32 shape[FLAVOR_COUNT][2];
+// Each axis's cross product with a point, in eighths of a pixel times 256: its distance from the axis's line, signed
+static void GetCrosses(s32 *crosses, s32 x, s32 y) {
     s32 i;
 
-    GetCorners(frame, strengths, 0);
-    GetCorners(shape, strengths, highest);
     for (i = 0; i < FLAVOR_COUNT; i++) {
-        FillWedge(bitmap, frame[i], frame[(i + 1) % FLAVOR_COUNT], COLOR_INSIDE);
+        crosses[i] = sAxes[i][0] * y - sAxes[i][1] * x;
     }
+}
+
+// The sector a point is in: between the axis it is clockwise of and the next
+static u32 GetSector(const s32 *crosses) {
+    s32 i;
+
     for (i = 0; i < FLAVOR_COUNT; i++) {
-        DrawLine(bitmap, CENTRE_X, CENTRE_Y, frame[i][0] / 2, frame[i][1] / 2, COLOR_SPOKE);
+        if (crosses[i] >= 0 && crosses[sNextFlavor[i]] < 0) {
+            return i;
+        }
     }
-    for (i = 0; i < FLAVOR_COUNT; i++) {
-        FillWedge(bitmap, shape[i], shape[(i + 1) % FLAVOR_COUNT], COLOR_SHAPE);
+    return 0;
+}
+
+static BOOL IsOnSpoke(const s32 *crosses, u32 sector, s32 halfWidth) {
+    s32 here = crosses[sector];
+    s32 next = crosses[sNextFlavor[sector]];
+
+    return (here < halfWidth * 256 && here > -halfWidth * 256) || (next < halfWidth * 256 && next > -halfWidth * 256);
+}
+
+static BOOL IsNear(const ChartLine *line, s32 value) {
+    return value < line->near && value > -line->near;
+}
+
+// What a point falls on, in eighths of a pixel from the centre. A spoke is a sector's own axis or the next one's.
+// With near, also whether anything that changes is within NEAR_DISTANCE of the point (for a pixel's centre: whether
+// the pixel needs its samples)
+static u32 GetPart(const ChartLines *lines, s32 x, s32 y, BOOL *near) {
+    s32 crosses[FLAVOR_COUNT];
+    u32 sector;
+    s32 frame, inset, shape;
+    BOOL inShape, onSpoke;
+
+    GetCrosses(crosses, x, y);
+    sector = GetSector(crosses);
+    frame = LineValue(&lines->frame[sector], x, y);
+    inset = LineValue(&lines->inset[sector], x, y);
+    shape = LineValue(&lines->shape[sector], x, y);
+    if (near != NULL) {
+        *near = IsOnSpoke(crosses, sector, SPOKE_HALF_WIDTH + NEAR_DISTANCE) || IsNear(&lines->frame[sector], frame) ||
+                IsNear(&lines->inset[sector], inset) || IsNear(&lines->shape[sector], shape);
     }
-    DrawOutline(bitmap, shape, COLOR_SHAPE_EDGE);
-    DrawOutline(bitmap, frame, COLOR_EDGE);
+    if (frame < 0) {
+        return PART_PANEL;
+    }
+    inShape = shape >= 0;
+    if (inset < 0) {
+        // (the shape covers the border where it reaches it, so it has no light rim)
+        return inShape ? PART_SHAPE : PART_EDGE;
+    }
+    onSpoke = IsOnSpoke(crosses, sector, SPOKE_HALF_WIDTH);
+    if (inShape) {
+        return onSpoke ? PART_SHAPE_SPOKE : PART_SHAPE;
+    }
+    return onSpoke ? PART_SPOKE : PART_INSIDE;
+}
+
+// The palette colour nearest to a blend of the parts' colours, weighted by how many samples fell on each
+static u32 BlendColor(const u16 *palette, const u8 *counts) {
+    s32 red = 0, green = 0, blue = 0;
+    s32 i, dr, dg, db, distance, best, bestDistance;
+    u16 color;
+
+    for (i = 0; i < PART_COUNT; i++) {
+        color = palette[sPartColors[i]];
+        red += (color & 31) * counts[i];
+        green += (color >> 5 & 31) * counts[i];
+        blue += (color >> 10 & 31) * counts[i];
+    }
+    best = sBlendColors[0];
+    bestDistance = 0x7fffffff;
+    for (i = 0; i < NELEMS(sBlendColors); i++) {
+        color = palette[sBlendColors[i]];
+        dr = red - (color & 31) * SAMPLES * SAMPLES;
+        dg = green - (color >> 5 & 31) * SAMPLES * SAMPLES;
+        db = blue - (color >> 10 & 31) * SAMPLES * SAMPLES;
+        distance = dr * dr + dg * dg + db * db;
+        if (distance < bestDistance) {
+            bestDistance = distance;
+            best = sBlendColors[i];
+        }
+    }
+    return best;
+}
+
+static void DrawChart(GFLBitmap *bitmap, const u8 *strengths) {
+    // The window palette, as the bag loaded it for the player's sex
+    const u16 *palette = (const u16 *)HW_DB_BG_PLTT + CHART_PALETTE * 16;
+    ChartLines lines;
+    u8 counts[PART_COUNT];
+    s32 x, y, i, j, dx, dy, part;
+    BOOL near;
+
+    SetLines(&lines, strengths);
+    for (y = -RADIUS - 1; y <= RADIUS + 1; y++) {
+        for (x = -RADIUS - 1; x <= RADIUS + 1; x++) {
+            if (x * x + y * y > (RADIUS + 2) * (RADIUS + 2)) {
+                continue;
+            }
+            // (the pixel's corner, in eighths from the centre, which is a pixel's middle)
+            dx = x * SUB - SUB / 2;
+            dy = y * SUB - SUB / 2;
+            part = GetPart(&lines, dx + SUB / 2, dy + SUB / 2, &near);
+            if (!near) {
+                if (part != PART_PANEL) {
+                    SetPixel(bitmap, CENTRE_X + x, CENTRE_Y + y, sPartColors[part]);
+                }
+                continue;
+            }
+            for (i = 0; i < PART_COUNT; i++) {
+                counts[i] = 0;
+            }
+            for (i = 0; i < SAMPLES; i++) {
+                for (j = 0; j < SAMPLES; j++) {
+                    counts[GetPart(&lines, dx + j * SAMPLE_STEP + SAMPLE_STEP / 2,
+                                   dy + i * SAMPLE_STEP + SAMPLE_STEP / 2, NULL)]++;
+                }
+            }
+            if (counts[PART_PANEL] != SAMPLES * SAMPLES) {
+                SetPixel(bitmap, CENTRE_X + x, CENTRE_Y + y, BlendColor(palette, counts));
+            }
+        }
+    }
 }
 
 static void Print(ItemMenuWork *work, StrBuf *text, s32 x, s32 y, Font *font) {
@@ -242,40 +405,33 @@ static void PrintLabels(ItemMenuWork *work, const u8 *strengths) {
     s32 corners[FLAVOR_COUNT][2];
     s32 i, x, width;
 
-    GetCorners(corners, strengths, 0);
+    GetCorners(corners);
     for (i = 0; i < FLAVOR_COUNT; i++) {
         GFL_MsgDataLoadStrbuf(work->msgData, sLabels[i].text, work->strbuf);
         WordSetNumber(work->wordSet, 0, strengths[i], 2, 0, TRUE);
         GFL_WordSetFormatStrbuf(work->wordSet, work->expandBuf, work->strbuf);
         width = GFL_FontGetBlockWidth(work->expandBuf, sSmallFont, 0);
-        x = corners[i][0] / 2 + sLabels[i].x;
+        x = corners[i][0] / SUB + sLabels[i].x;
         if (sLabels[i].align == ALIGN_CENTRE) {
             x -= width / 2;
         } else if (sLabels[i].align == ALIGN_RIGHT) {
             x -= width;
         }
-        Print(work, work->expandBuf, x, corners[i][1] / 2 + sLabels[i].y, sSmallFont);
+        Print(work, work->expandBuf, x, corners[i][1] / SUB + sLabels[i].y, sSmallFont);
     }
 }
 
 void PaperWhite2_BerryChart_Draw(ItemMenuWork *work, u32 item, u32 count) {
     const u8 *strengths;
     GFLBitmap *bitmap;
-    u32 i, highest;
 
     if (!PaperWhite2_BerryChart_Shows(work->pocket, item)) {
         return;
     }
     strengths = sStrengths[item - PAPERWHITE2_BERRY_FIRST];
-    highest = 0;
-    for (i = 0; i < FLAVOR_COUNT; i++) {
-        if (strengths[i] > highest) {
-            highest = strengths[i];
-        }
-    }
     bitmap = BmpWin_GetBitmap(sWindow);
     GFL_BitmapFill(bitmap, 0);
-    DrawChart(bitmap, strengths, highest);
+    DrawChart(bitmap, strengths);
 
     // (the bag's own name string centres itself in its window, which this one isn't)
     GFL_MsgDataLoadStrbuf(work->msgData, BtlMain_Text_BerryName, work->strbuf);
@@ -304,5 +460,5 @@ void PaperWhite2_BerryChart_Flush(ItemMenuWork *work) {
 }
 
 s16 PaperWhite2_BerryChart_IconX(ItemMenuWork *work, u32 item, s16 x) {
-    return PaperWhite2_BerryChart_Shows(work->pocket, item) ? x - 72 : x;
+    return PaperWhite2_BerryChart_Shows(work->pocket, item) ? x - 64 : x;
 }

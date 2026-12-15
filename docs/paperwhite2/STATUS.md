@@ -2,6 +2,20 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-15: the berry flavour chart's second pass (ROM session)
+
+- From the user's notes: Spicy's label down onto the panel; the icon box one tile right (columns 4-11) and the chart 6
+  pixels left, the gap closed with room for "x999"; the spokes drawn over the dark shape too; no light rim around the
+  shape (it covers the border); the user's skewed scale, the same for every berry (0 25%, 10 60%, 20 80%, 30 90%, 40
+  100%); anti-aliasing (2×2 samples on pixels near an edge or spoke, the nearest colour of the palette in RAM, so both
+  the boy's and the girl's colours). plugins.md, The bag's flavour chart.
+- **Speed:** the first anti-aliased draw took about 47 frames a berry in py-desmume (16 samples a pixel, each testing
+  every edge with modulo divisions); by sectors, only the edges' pixels sampled and 2×2, it is 3 frames, with 2 for
+  the name and labels, beside the bag's own 5. To feel on hardware; if scrolling drags, the chart could wait until the
+  cursor rests.
+- Tested in py-desmume on a copy of the user's save (Chesto, Oran, Aguav, Pecha, Cheri, Micle). No warnings;
+  `verify_dsi_rom.py` intact.
+
 ## 2026-12-14: the bag's berry flavour chart, a first look (ROM session)
 
 - The Berries pocket's top screen: the icon box moved left (`res/graphics/itemmenu/40.nscr`, from the original's

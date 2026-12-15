@@ -3840,29 +3840,39 @@ The C-Gear's Party page's two additions of round 4 on the real party screen (ove
   before (`party5_plist_drag_*.png`, `party5_plist_field_after.png`, `party5_plist_tm_touch.png`).
 - **Room:** overlay 165 +0xa0 (RESTORE) and +0x380 (the drag), outside the arena's chain.
 
-### The bag's flavour chart (first look, 2026-12-14)
+### The bag's flavour chart (first look 2026-12-14, second pass 2026-12-15)
 
-The Berries pocket's top screen (`design/pokemon-interaction.md`, The bag's flavour chart): the icon box moved left,
-the berry's name over it and its count beside it, and on the right a pentagon of the berry's five flavour strengths
-(Spicy at the top, then clockwise Dry, Sweet, Bitter, Sour), scaled to the berry's highest, each flavour's name and
-strength beside its corner in the small font. A flavour of 0 still reaches a little way (`LEAST_LENGTH`), so a berry
-of one flavour is a thin kite. The style is a first look for the user to change.
+The Berries pocket's top screen (`design/pokemon-interaction.md`, The bag's flavour chart): the icon box on the left,
+the berry's name over it and its count beside it (room for "x999"), and on the right a pentagon of the berry's five
+flavour strengths (Spicy at the top, then clockwise Dry, Sweet, Bitter, Sour), each flavour's name and strength beside
+its corner in the small font.
 
+- **Scale** (the user's, 2026-12-15): the same for every berry, not straight: a strength of 0 reaches 25% of the
+  radius (a small core, so a one-flavour berry isn't a sliver), 10 60%, 20 80%, 30 90%, 40 the whole radius, straight
+  in between (`sScale`).
+- **Look:** the pentagon's inside light with a one-pixel border, the berry's shape dark over it and over the border
+  where it reaches it (no light rim), the spokes over both (light on the inside, mid blue on the shape). Anti-aliased:
+  pixels within about a pixel of an edge or a spoke take 2×2 samples (in eighths of a pixel, by the sample's 72°
+  sector and that sector's three edges), and their blend's nearest colour of the window palette, read from palette
+  RAM, so the boy's blue and the girl's pink ramps both work; every other pixel takes its centre's colour.
+- **Cost** (py-desmume's frames): the bag's own redraw of an item about 5 frames, the chart 3 more and its name and
+  labels 2. Not yet felt on hardware.
 - **Data:** `res/paperwhite2/berry_flavours.json` (its schema beside it), every berry's strengths, the mainline
   values (PokeAPI's `berry_flavors.csv`); `tools/paperwhite2/berry_flavours.py` writes
   `paperwhite2/berry_flavours_config.h` (configure.py's hack rules). The interaction menu will score berries by them.
 - **Art:** `res/graphics/itemmenu/40.nscr` (member 40, `PAPERWHITE2_ITEMMENU_BERRY_FRAME`), the original panel
-  (`23.nscr`) with the icon box's columns moved from 12-19 to 3-10, from the same tiles (`17.png`). Loaded for the
-  Berries pocket where the original loads 23 (`ItemMenuDisp_Init`'s top screen, `ItemMenuDisp_LoadPocketFrame`).
+  (`23.nscr`) with the icon box's columns moved from 12-19 to 4-11, from the same tiles (`17.png`). Loaded for the
+  Berries pocket where the original loads 23 (`ItemMenuDisp_Init`'s top screen, `ItemMenuDisp_LoadPocketFrame`). The
+  user's own art of the panel is to replace it.
 - **Code:** `src/paperwhite2/ov142/paperwhite2_berry_chart.c`, hooked in `src/ov142/itemmenu_disp.c`: one window on
   the top screen's text layer (columns 1-30, rows 3-11, palette 0, so the colours follow the player's sex) with the
   name, count, chart and labels, and the small font, made and freed with the bag's windows. `ItemMenuDisp_DrawItemInfo`
   takes the window off first and draws it last, so its map covers the bag's own name and count windows for a berry
-  (they still print, unseen); the item icon moves 72 pixels left (`ItemMenuDisp_ShowSelIcon`); its text is sent with
+  (they still print, unseen); the item icon moves 64 pixels left (`ItemMenuDisp_ShowSelIcon`); its text is sent with
   the bag's windows (`ItemMenuDisp_FlushWindows`). Only the Berries pocket: a berry in Free Space shows the original
   layout. The labels' text is the bag's bank (`btl_main.txt`, `BtlMain_Text_BerryFlavor*`, `BtlMain_Text_BerryName`).
-- **Colours** (the window palette's indices): the pentagon's inside 1, spokes 3, edge 4, the shape 12 and its edge
-  13, the text the bag's (15, 14).
+- **Colours** (the window palette's indices, `sPartColors`): the panel 8 (to blend into), the border 4, the inside 1,
+  the shape 12, the spokes 3 on the inside and 9 on the shape; blends take 1-5 and 8-13; the text the bag's (15, 14).
 
 ### Pokédex list: no opening, no Unova mode, Unova natives
 
