@@ -395,7 +395,7 @@ The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on con
 8. The new emotes.
 9. The pet and feed pose: one or two, and how many directions.
 10. Each species' likes (section 6.1).
-11. The descriptions' flavour lines: keep, or let the chart replace them?
+11. ~~The descriptions' flavour lines~~: the chart replaces them; vanilla descriptions again (the user, 2026-12-15).
 
 ## 12. Notes for the build
 

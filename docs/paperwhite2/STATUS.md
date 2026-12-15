@@ -4,6 +4,12 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
 ## 2026-12-15: the berry flavour chart's second pass (ROM session)
 
+- **Last** (the user's): the scale at 0 20%, 10 50%, 20 70%, 30 85%, 40 100% (30 a pixel nearer the centre than
+  90%, for a gap from 40). The berry descriptions the user had given a flavour (Cheri, Chesto, Pecha, Rawst, Aspear's
+  "Has a … flavor." and Figy, Wiki, Mago, Aguav, Iapapa's "…hates the … taste") are vanilla again: the chart says it.
+  The Roseli Berry (the hack's Fairy one) gets a chart too (Sweet 25, Bitter 10, from the type-resist berries'
+  pattern; to confirm): it was outside the Cheri-Rowap range and would have kept the original layout on the moved
+  panel. Not seen in game: the save has no Roseli and no berry of 30.
 - **Then** (the user's): Spicy's label 3 pixels lower again, and the scale tried at 0 20%, 10 50%, 20 75%, 30 90%,
   40 100% (perhaps back to the first; the user decides on seeing it). Still legible in py-desmume.
 - From the user's notes: Spicy's label down onto the panel; the icon box one tile right (columns 4-11) and the chart 6

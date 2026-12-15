@@ -3847,9 +3847,10 @@ the berry's name over it and its count beside it (room for "x999"), and on the r
 flavour strengths (Spicy at the top, then clockwise Dry, Sweet, Bitter, Sour), each flavour's name and strength beside
 its corner in the small font.
 
-- **Scale** (the user's, 2026-12-15, on trial): the same for every berry, not straight: a strength of 0 reaches 20%
-  of the radius (a small core, so a one-flavour berry isn't a sliver), 10 50%, 20 75%, 30 90%, 40 the whole radius,
-  straight in between (`sScale`; the first try was 25/60/80/90/100).
+- **Scale** (the user's, 2026-12-15): the same for every berry, not straight: a strength of 0 reaches 20% of the
+  radius (a small core, so a one-flavour berry isn't a sliver), 10 50%, 20 70%, 30 85% (17 of the 20 pixels, so 30 and
+  40 are 3 pixels apart), 40 the whole radius, straight in between (`sScale`; tried before: 25/60/80/90/100 and
+  20/50/75/90/100).
 - **Look:** the pentagon's inside light with a one-pixel border, the berry's shape dark over it and over the border
   where it reaches it (no light rim), the spokes over both (light on the inside, mid blue on the shape). Anti-aliased:
   pixels within about a pixel of an edge or a spoke take 2×2 samples (in eighths of a pixel, by the sample's 72°
@@ -3858,7 +3859,8 @@ its corner in the small font.
 - **Cost** (py-desmume's frames): the bag's own redraw of an item about 5 frames, the chart 3 more and its name and
   labels 2. Not yet felt on hardware.
 - **Data:** `res/paperwhite2/berry_flavours.json` (its schema beside it), every berry's strengths, the mainline
-  values (PokeAPI's `berry_flavors.csv`); `tools/paperwhite2/berry_flavours.py` writes
+  values (PokeAPI's `berry_flavors.csv`), and the hack's Roseli Berry's (Sweet 25, Bitter 10, the type-resist berries'
+  pattern, as PokeAPI has none; outside Cheri to Rowap's item IDs, so the header lists it apart); `tools/paperwhite2/berry_flavours.py` writes
   `paperwhite2/berry_flavours_config.h` (configure.py's hack rules). The interaction menu will score berries by them.
 - **Art:** `res/graphics/itemmenu/40.nscr` (member 40, `PAPERWHITE2_ITEMMENU_BERRY_FRAME`), the original panel
   (`23.nscr`) with the icon box's columns moved from 12-19 to 4-11, from the same tiles (`17.png`). Loaded for the

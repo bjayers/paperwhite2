@@ -51,7 +51,7 @@
 // A strength's share of the radius, in thousandths, at each strength of 10: not straight, so a berry's 10 shows and
 // its 40 still reaches further, and a flavour of 0 leaves a small core, so a berry of one flavour isn't a sliver. In
 // between, straight; past the last, the whole radius
-static const u16 sScale[] = { 200, 500, 750, 900, 1000 };
+static const u16 sScale[] = { 200, 500, 700, 850, 1000 };
 #define SCALE_STEP 10
 
 // What a sample falls on, each with its colour from the window palette: the panel (its blue), the pentagon's border,
@@ -92,6 +92,9 @@ static const s16 sAxes[FLAVOR_COUNT][2] = {
 };
 
 static const u8 sStrengths[PAPERWHITE2_BERRY_COUNT][FLAVOR_COUNT] = PAPERWHITE2_BERRY_FLAVOURS;
+// The berries outside Cheri to Rowap, the hack's own (the Roseli Berry)
+static const u16 sExtraItems[PAPERWHITE2_BERRY_EXTRA_COUNT] = PAPERWHITE2_BERRY_EXTRA_ITEMS;
+static const u8 sExtraStrengths[PAPERWHITE2_BERRY_EXTRA_COUNT][FLAVOR_COUNT] = PAPERWHITE2_BERRY_EXTRA_FLAVOURS;
 
 // Each label: its text, where it sits beside its corner, and how it lines up with that point
 enum {
@@ -138,9 +141,23 @@ void PaperWhite2_BerryChart_Free(void) {
     sSmallFont = NULL;
 }
 
+// A berry's five strengths, or NULL for an item that isn't a berry
+static const u8 *GetStrengths(u32 item) {
+    u32 i;
+
+    if (item >= PAPERWHITE2_BERRY_FIRST && item < PAPERWHITE2_BERRY_FIRST + PAPERWHITE2_BERRY_COUNT) {
+        return sStrengths[item - PAPERWHITE2_BERRY_FIRST];
+    }
+    for (i = 0; i < PAPERWHITE2_BERRY_EXTRA_COUNT; i++) {
+        if (sExtraItems[i] == item) {
+            return sExtraStrengths[i];
+        }
+    }
+    return NULL;
+}
+
 BOOL PaperWhite2_BerryChart_Shows(u32 pocket, u32 item) {
-    return pocket == BAG_POCKET_BERRIES && item >= PAPERWHITE2_BERRY_FIRST &&
-           item < PAPERWHITE2_BERRY_FIRST + PAPERWHITE2_BERRY_COUNT;
+    return pocket == BAG_POCKET_BERRIES && GetStrengths(item) != NULL;
 }
 
 void PaperWhite2_BerryChart_Hide(void) {
@@ -428,7 +445,7 @@ void PaperWhite2_BerryChart_Draw(ItemMenuWork *work, u32 item, u32 count) {
     if (!PaperWhite2_BerryChart_Shows(work->pocket, item)) {
         return;
     }
-    strengths = sStrengths[item - PAPERWHITE2_BERRY_FIRST];
+    strengths = GetStrengths(item);
     bitmap = BmpWin_GetBitmap(sWindow);
     GFL_BitmapFill(bitmap, 0);
     DrawChart(bitmap, strengths);

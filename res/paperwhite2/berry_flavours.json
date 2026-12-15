@@ -64,6 +64,7 @@
         "ITEM_MICLE_BERRY": { "spicy": 0, "dry": 40, "sweet": 10, "bitter": 0, "sour": 0 },
         "ITEM_CUSTAP_BERRY": { "spicy": 0, "dry": 0, "sweet": 40, "bitter": 10, "sour": 0 },
         "ITEM_JABOCA_BERRY": { "spicy": 0, "dry": 0, "sweet": 0, "bitter": 40, "sour": 10 },
-        "ITEM_ROWAP_BERRY": { "spicy": 10, "dry": 0, "sweet": 0, "bitter": 0, "sour": 40 }
+        "ITEM_ROWAP_BERRY": { "spicy": 10, "dry": 0, "sweet": 0, "bitter": 0, "sour": 40 },
+        "ITEM_ROSELI_BERRY": { "spicy": 0, "dry": 0, "sweet": 25, "bitter": 10, "sour": 0 }
     }
 }
