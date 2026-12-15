@@ -3847,9 +3847,9 @@ the berry's name over it and its count beside it (room for "x999"), and on the r
 flavour strengths (Spicy at the top, then clockwise Dry, Sweet, Bitter, Sour), each flavour's name and strength beside
 its corner in the small font.
 
-- **Scale** (the user's, 2026-12-15): the same for every berry, not straight: a strength of 0 reaches 25% of the
-  radius (a small core, so a one-flavour berry isn't a sliver), 10 60%, 20 80%, 30 90%, 40 the whole radius, straight
-  in between (`sScale`).
+- **Scale** (the user's, 2026-12-15, on trial): the same for every berry, not straight: a strength of 0 reaches 20%
+  of the radius (a small core, so a one-flavour berry isn't a sliver), 10 50%, 20 75%, 30 90%, 40 the whole radius,
+  straight in between (`sScale`; the first try was 25/60/80/90/100).
 - **Look:** the pentagon's inside light with a one-pixel border, the berry's shape dark over it and over the border
   where it reaches it (no light rim), the spokes over both (light on the inside, mid blue on the shape). Anti-aliased:
   pixels within about a pixel of an edge or a spoke take 2×2 samples (in eighths of a pixel, by the sample's 72°

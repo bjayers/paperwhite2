@@ -4,6 +4,8 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
 ## 2026-12-15: the berry flavour chart's second pass (ROM session)
 
+- **Then** (the user's): Spicy's label 3 pixels lower again, and the scale tried at 0 20%, 10 50%, 20 75%, 30 90%,
+  40 100% (perhaps back to the first; the user decides on seeing it). Still legible in py-desmume.
 - From the user's notes: Spicy's label down onto the panel; the icon box one tile right (columns 4-11) and the chart 6
   pixels left, the gap closed with room for "x999"; the spokes drawn over the dark shape too; no light rim around the
   shape (it covers the border); the user's skewed scale, the same for every berry (0 25%, 10 60%, 20 80%, 30 90%, 40

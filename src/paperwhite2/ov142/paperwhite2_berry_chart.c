@@ -51,7 +51,7 @@
 // A strength's share of the radius, in thousandths, at each strength of 10: not straight, so a berry's 10 shows and
 // its 40 still reaches further, and a flavour of 0 leaves a small core, so a berry of one flavour isn't a sliver. In
 // between, straight; past the last, the whole radius
-static const u16 sScale[] = { 250, 600, 800, 900, 1000 };
+static const u16 sScale[] = { 200, 500, 750, 900, 1000 };
 #define SCALE_STEP 10
 
 // What a sample falls on, each with its colour from the window palette: the panel (its blue), the pentagon's border,
@@ -110,7 +110,7 @@ typedef struct {
 // (the small font sits about 2 pixels high, so each y is 2 lower than the text's top would be)
 // clang-format off
 static const ChartLabel sLabels[FLAVOR_COUNT] = {
-    { BtlMain_Text_BerryFlavorSpicy, 0, -13, ALIGN_CENTRE },
+    { BtlMain_Text_BerryFlavorSpicy, 0, -10, ALIGN_CENTRE },
     { BtlMain_Text_BerryFlavorDry, 4, -5, ALIGN_LEFT },
     { BtlMain_Text_BerryFlavorSweet, -2, 3, ALIGN_LEFT },
     { BtlMain_Text_BerryFlavorBitter, 2, 3, ALIGN_RIGHT },
