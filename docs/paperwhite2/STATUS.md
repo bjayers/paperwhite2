@@ -2,6 +2,19 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-16: the interaction menu, phase 2 part 1 (ROM session)
+
+- Built (plugins.md, Pokémon interaction menu, Phase 2): the catch bonus in `CheckBallCapture` (a percent a script sets
+  for its battle, or by the mood's steps; cleared as the field opens), global scripts 10857-10859 (gift, joining,
+  battle with the bonus), the berry fed last and a learned-flavours bit a species in the save's Pokédex area, actions
+  MENU_SPECIES, MENU_HIDE/SHOW, SET_CATCH_BONUS, CATCH_BONUS_FROM_MOOD, and the C-Gear berry page's request. The
+  Pokédex's Likes and Dislikes rows moved to phase 3 (the user); their save bits are in.
+- **Tested** (py-desmume, a copy of the user's save): two Oran Berries (Patrat's favourite) to mood 8 with two dropped
+  berries, the list opening on the berry fed last, a pet, the join offer's yes/no (blank at first, under the Pet
+  button's frame: fixed with MENU_HIDE), Patrat to the PC (the party is full) and gone; Battle at mood 8 sets the bonus
+  to 250 during the battle, 0 after. Fixed: the joined message named the player twice (its word slot).
+- In progress (helpers): the C-Gear berry page; the editor's berry flavour and species flavour columns.
+
 ## 2026-12-16: the Pokémon interaction menu, phase 1 (ROM session)
 
 - Built, plain and functional (plugins.md, Pokémon interaction menu; design doc section 13): the four-way menu in the

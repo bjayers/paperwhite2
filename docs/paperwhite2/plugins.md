@@ -3841,6 +3841,30 @@ The C-Gear's Party page's two additions of round 4 on the real party screen (ove
   before (`party5_plist_drag_*.png`, `party5_plist_field_after.png`, `party5_plist_tm_touch.png`).
 - **Room:** overlay 165 +0xa0 (RESTORE) and +0x380 (the drag), outside the arena's chain.
 
+#### Phase 2 (2026-12-16)
+
+- **The catch bonus:** `CheckBallCapture` (src/ov167/btl_server_flow_sub.c, under `PAPERWHITE2`) multiplies the
+  catch rate, after the status's multiplier, by a percent a script sets for the battle it starts
+  (`PaperWhite2_Interact_ApplyCatchBonus`, ARM9 main): `SET_CATCH_BONUS percent`, or `CATCH_BONUS_FROM_MOOD actor`
+  by `interact.json`'s `catch_bonus` steps (150% from mood 2, 200% from 5, 250% at 8, provisional), which returns
+  the percent. It is cleared as every field opens (`PaperWhite2_Interact_OnFieldLoad`, ZoneChange_OnFieldLoad), so it
+  lasts the one battle. An exception to vanilla battles, the user's wish (2026-12-10).
+- **Shared routines** (global scripts in `global_10850.s`, now full; global-scripts.md): **10857** a gift (item 0x8010,
+  or a random berry for 0; "It dropped something..." and script 2805; 0x8012 1 if given); **10858** joining (species
+  0x8010, level 0x8011, ball 0x8013 or 0 for a Poké Ball: yes/no, to the party or the PC when it is full, a nickname;
+  0x8012 1 if it joined); **10859** a battle with the catch bonus of actor 0x8013's mood, then Script_5's wild battle
+  (species 0x8010, its cry, four fifths of the lead's level; 0x8012 as Script_5's). The caller marks the actor gone and
+  deletes it after a join or a battle. Wrap 10858 in `MENU_HIDE`/`MENU_SHOW`: its yes/no would overlap the buttons.
+- **The save** (the Pokédex area, design/save-expansion.md section 8): `lastBerry` (0x00e), the berry list's first
+  row; `flavoursLearned` (0xbf4, a bit a species), set by a reaction that isn't neutral (`BERRY_REACTION`), for the
+  Pokédex's Likes and Dislikes (phase 3). 164 bytes of the area stay free.
+- **More actions:** `MENU_SPECIES species` (the species the menu is for, for the C-Gear's berry page), `MENU_HIDE`,
+  `MENU_SHOW`, `SET_CATCH_BONUS`, `CATCH_BONUS_FROM_MOOD`.
+- **The C-Gear's berry page:** its request is in ARM9 main (`paperwhite2/cgear_berry.h`): the berry list asks for it
+  on opening and every scroll, and hides it on closing.
+- **Patrat** uses them: Battle through 10859; its favourite's and the pet's gifts through 10857; at mood 8 a pet asks
+  it to join (10858).
+
 ### The bag's flavour chart (first look 2026-12-14, second pass 2026-12-15)
 
 The Berries pocket's top screen (`design/pokemon-interaction.md`, The bag's flavour chart): the icon box on the left,

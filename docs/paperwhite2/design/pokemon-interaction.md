@@ -412,7 +412,8 @@ The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on con
 1. **Phase 1, built:** the menu (plain framed windows, four layouts), the berry list in Feed, the `Interact` command,
    the area's memory (mood, marks, gone), the reactions from the strengths, bubbles over any actor, the debug test,
    and Route 19's Patrat as the test. Placeholders: the windows for the art, the test species' flavours, the numbers.
-2. **Phase 2:** the catch bonus in battle; joining and gift helpers as shared routines; the C-Gear berry page; the
-   Pokédex's Likes and Dislikes (bits in the save); the last berry in the save; editor columns.
-3. **Phase 3** (the user's decisions or art): docile wanderers, the pet and feed pose (and the follower's recall during
+2. **Phase 2:** the catch bonus in battle, joining and gift routines, the last berry and the learned-flavour bits in
+   the save: **built** 2026-12-16 (plugins.md, Phase 2). The C-Gear berry page and the editor columns: in progress.
+   The Pokédex's Likes and Dislikes rows moved to phase 3 (the user, 2026-12-16); their save bits are in.
+3. **Phase 3** (the user's decisions or art): the Pokédex's Likes and Dislikes rows, docile wanderers, the pet and feed pose (and the follower's recall during
    it), new bubbles, the real buttons and panel, the final numbers.
