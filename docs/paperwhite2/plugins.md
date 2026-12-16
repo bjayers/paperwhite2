@@ -1880,6 +1880,8 @@ docs/paperwhite2/design/dexnav.md ("As built").
 
 The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so far:
 
+- **The berry page (2026-12-16):** while the interaction menu's berry list is open, any page lends the touch screen to
+  a page of the berry's chart and text and gets it back as it was: "The C-Gear's berry page", below.
 - **Pages (2026-11-30; whole-page art and the loading screen 2026-12-01; Pocket 2026-12-01; the user's art
   2026-12-01; Map, only its art, 2026-12-01):** the touch screen is a
   watch of pages, Home, DexNav, Party, Pocket and Map, each one picture of the whole screen drawn by the user with its own tab lit (the time, the
@@ -3942,6 +3944,62 @@ until the script closes it; it comes down while a bubble shows (Battle's window 
   by mood), B (it runs off, gone).
 - **Debug:** Player... > Interaction test: the menu on the actor in front, each choice shown as a number with a note.
 - **Text:** the buttons and the list in `startmenu.txt` (`Startmenu_Text_Interact*`), Patrat's in `route_19.txt`.
+
+### The C-Gear's berry page (2026-12-16)
+
+`design/pokemon-interaction.md` 6.5, the user's design: while the interaction menu's berry list (Feed) is open, the
+touch screen shows a **berry page**: the C-Gear's loading screen art (`loading.png`) with its grid in the middle and
+no centre animation, its plain tab bar (no tab raised), the page's own status bar (time, date, battery, status icons),
+and over the grid the highlighted berry's flavour chart (the bag's, 1.6 times larger), its name, how many the Berries
+pocket holds, its description, and what the player has learned of the Pokémon's flavours ("Likes: Sweet" and
+"Dislikes: Sour", "???" before the player has seen the species react, "―" for none). It follows Up and Down and goes
+when the list closes (A or B), giving back the page that was showing exactly as it was. Nothing else opens it.
+
+- **The request:** the berry list calls `PaperWhite2_CGearBerry_Show(item, species)` on opening and on every scroll and
+  `_Hide()` on closing (`include/paperwhite2/cgear_berry.h`, ARM9 main); the C-Gear polls it each update.
+- **A mode of the page shown, not a page of its own** (a page change would free the page, losing its state: the
+  DexNav's chosen Pokémon, Pocket's page, Home's edit mode; and two page changes would pause the top screen twice).
+  The hosts (`CGearPages_Update` for DexNav, Map, Party and Pocket, `CGearSw_Update` for Home) hand the update to
+  `CGearBerryPage_Update` (`src/paperwhite2/ov082/paperwhite2_cgear_berry_page.c`, compiled into overlays 79, 82, 84 and
+  85 as the bars are, with the names `CGEAR_BARS_HOME`, `CGEAR_PAGES_POCKET` and `CGEAR_PAGES_PARTY` give it) once the
+  page shows, and while it returns TRUE they do nothing: no touches, keys (L, R, START), tabs, darkening, grid drift
+  or palette fade (Home's VBlank task and Party's and Pocket's VBlank work wait too). Any page, focused or not (the
+  X focus can't be on while a script runs).
+- **How it shows, and gives the page back:** in one VBlank, as the loading screen does: the bezel's BG gets the bezel
+  and the loading screen's cells, the art's BG the page's art with its clock (and the loading screen in the bezel's
+  cells), only BG0 and BG2 shown, the blend off (lit, though an event runs). Before that it keeps everything it will
+  write: the two screens' buffers, the whole BG palette, the BGs shown and `BLDCNT`, the change's characters (status
+  icons 620-661, loading screen 686-767) and, before each first use, the characters it draws in. When the list closes
+  one VBlank puts all of it back, and the bars draw their clock and icons again. py-desmume, sub BG VRAM, palette,
+  OAM and display registers compared before the berry page and after it, on Home, DexNav (a Pokémon chosen), Party,
+  Pocket and Map: byte for byte the same (only animated icons' OAM frames differ, which run on).
+- **Its characters:** only the canvas's cells with more than the grid get characters (216 at most in the tests: Aguav,
+  three lines of description), from the page's own that only BG1 and BG3 show (hidden while it shows): after the art
+  up to the change's on the pages, the merged rings' and the sheet's place (40-306) and the picture's (512-619) on Home,
+  then BG3's and BG1's screens as 128 more. design/cgear.md, "The berry page", has the budgets.
+- **Drawing over several updates:** a whole page took about 10 frames in one update in py-desmume (the chart 7, the text
+  2-3), which held the field's top screen as long at every Up and Down. Now each update does one step: the text's banks,
+  the font (the pages' small font with ' ' to 'z' loaded), the chart without a berry's shape (once per opening, 5 rows
+  an update), the name and count, the likes, each description line, the labels, the berry's shape (only its corners'
+  rectangle, over the chart without one, 6 rows an update), and the packing; a berry shows once whole. Each step is
+  under 0.75 of a frame (OS ticks); scrolling drops no field frame beyond the berry list's own redraw (one 5-VBlank
+  frame a press, the interaction menu's), opening drops three. A new berry shows about 0.6 s after Up or Down, the
+  first about 1.1 s after Feed's A (`BASE_ROWS_PER_UPDATE` and `SHAPE_ROWS_PER_UPDATE` trade that against the drops).
+- **Layout** (screen pixels, constants at the file's top): the chart's centre (80, 82), radius 32, labels as the bag's;
+  the name at x 148, y 42, the count under it ("x10"), Likes and Dislikes at y 74 and 86; the description from (24, 132)
+  in lines 10 pixels apart. All text in the pages' small font.
+- **Colours:** palette row 13, the loading screen's colours with the text in its 1 and 2, and the chart in the indices
+  its grid doesn't use: background 4 (the grid's), border 9, inside 5, spokes 6, the berry's shape in the theme's
+  highlight (13) with the spokes over it in its main tone (14), and 7, 8, 10, 11 and 12 halfway blends for the
+  anti-aliasing; so the shape follows the C-Gear's colour by skin and sex as the bezel does.
+- **Text:** `dexnav.txt`'s `Dexnav_Text_CGearBerry*` and `Dexnav_Text_CGearFlavor*` (the labels as the bag's, the
+  flavour names, the pair "Spicy, Sweet", "???", "―"); the count is Pocket's `Dexnav_Text_CGearPocketCount`. The
+  species' flavours come from `PaperWhite2_Interact_GetSpeciesFlavours` (ARM9 main, `species_flavours.json`).
+- **Renderer:** `RadarChart_DrawArea` (ARM9 main) draws a rectangle of the chart, which the steps use;
+  `RadarChart_Draw` is the whole chart, as before.
+- **Cost:** the DS arena 0x1dfc0 → 0x1cde0 (−4,576 bytes: overlay 79 and 85, the slot's top, +0x11a0; ARM9 main +0x40);
+  `HEAPID_FIELDMAP` 64 KB while it shows (328 KB free before, 264 KB with it), freed when it goes; `HEAPID_FIELD_MENU`
+  untouched.
 
 ### Pokédex list: no opening, no Unova mode, Unova natives
 

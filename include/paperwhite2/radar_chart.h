@@ -5,11 +5,11 @@
 #include "gfl/bmp.h"
 
 // Paper White 2: radar charts drawn into a 16-colour bitmap (src/paperwhite2/main/paperwhite2_radar_chart.c), in ARM9
-// main for every screen that shows one: the bag's berry flavours (5 axes, paperwhite2_berry_chart.c) and later the
-// summary's stats (6) and the C-Gear's berry page. A regular polygon, its first axis straight up and the rest
-// clockwise, with a light inside, a border, a value's shape over them and the spokes over both, anti-aliased: pixels
-// within about a pixel of an edge or a spoke are sampled 2x2 (in eighths of a pixel, by each sample's sector between
-// two axes and that sector's three edges) and take the palette colour nearest their blend
+// main for every screen that shows one: the bag's berry flavours (5 axes, paperwhite2_berry_chart.c), the C-Gear's
+// berry page (paperwhite2_cgear_berry_page.c) and later the summary's stats (6). A regular polygon, its first axis
+// straight up and the rest clockwise, with a light inside, a border, a value's shape over them and the spokes over
+// both, anti-aliased: pixels within about a pixel of an edge or a spoke are sampled 2x2 (in eighths of a pixel, by each
+// sample's sector between two axes and that sector's three edges) and take the palette colour nearest their blend
 
 // The most axes a chart has
 #define RADAR_CHART_MAX_AXES 6
@@ -52,5 +52,10 @@ typedef struct {
 void RadarChart_GetCorner(const RadarChartStyle *style, u32 axis, s32 length, s32 *corner);
 // Draws the chart over the bitmap's pixels, each axis's shape corner at its length (in eighths, the radius's at most)
 void RadarChart_Draw(GFLBitmap *bitmap, const RadarChartStyle *style, const s32 *lengths);
+// The same for the pixels of a rectangle, from left, top to right, bottom (inclusive, from the centre's pixel; the
+// chart is within radius + 1 each way): a chart drawn over several frames, or over a copy of another (the C-Gear's
+// berry page draws each berry's shape over the chart drawn once without one)
+void RadarChart_DrawArea(GFLBitmap *bitmap, const RadarChartStyle *style, const s32 *lengths, s32 left, s32 top,
+                         s32 right, s32 bottom);
 
 #endif // PAPERWHITE2_RADAR_CHART_H

@@ -1,7 +1,9 @@
 # Pokémon interaction menu (design, not built)
 
 Status: **phase 1 built** (2026-12-16; plugins.md, Pokémon interaction menu): the menu, the berry list, the command, the
-memory, the reactions and the test Patrat, plain windows and provisional numbers. Phases 2 and 3 below are to come.
+memory, the reactions and the test Patrat, plain windows and provisional numbers. Phase 2 in part (2026-12-16): the
+catch bonus, the shared routines, the last berry and learned flavours in the save, and the C-Gear berry page (6.5).
+The rest of phase 2 and phase 3 below are to come.
 Designed 2026-12-11, revised 2026-12-13 (flavour strengths, tiers, the bag chart, the C-Gear berry page). Nothing is built until the user signs this off. The user's mockups
 (2026-12-10) set the look; the open questions are in section 11.
 
@@ -291,6 +293,10 @@ background art):
 
 ### 6.5 The C-Gear's berry page
 
+**Built (2026-12-16):** plugins.md, "The C-Gear's berry page"; design/cgear.md, "The berry page". Built as a mode of
+the page shown rather than a sibling overlay, so that the page comes back with its own state; its two lines are
+"Likes: …" and "Dislikes: …" under the name and count, the description under the chart.
+
 While the Feed panel is open, the touch screen shows a **berry page**: the C-Gear's loading page art without its
 loading animation (the user, 2026-12-11), with:
 
@@ -412,8 +418,9 @@ The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on con
 1. **Phase 1, built:** the menu (plain framed windows, four layouts), the berry list in Feed, the `Interact` command,
    the area's memory (mood, marks, gone), the reactions from the strengths, bubbles over any actor, the debug test,
    and Route 19's Patrat as the test. Placeholders: the windows for the art, the test species' flavours, the numbers.
-2. **Phase 2:** the catch bonus in battle, joining and gift routines, the last berry and the learned-flavour bits in
-   the save: **built** 2026-12-16 (plugins.md, Phase 2). The C-Gear berry page and the editor columns: in progress.
-   The Pokédex's Likes and Dislikes rows moved to phase 3 (the user, 2026-12-16); their save bits are in.
-3. **Phase 3** (the user's decisions or art): the Pokédex's Likes and Dislikes rows, docile wanderers, the pet and feed pose (and the follower's recall during
-   it), new bubbles, the real buttons and panel, the final numbers.
+2. **Phase 2, built** 2026-12-16: the catch bonus in battle, joining and gift routines, the last berry and the
+   learned-flavour bits in the save (plugins.md, Phase 2), the C-Gear berry page (plugins.md, "The C-Gear's berry
+   page") and the editor columns. The Pokédex's Likes and Dislikes rows moved to phase 3 (the user, 2026-12-16); their
+   save bits are in.
+3. **Phase 3** (the user's decisions or art): the Pokédex's Likes and Dislikes rows, docile wanderers, the pet and feed
+   pose (and the follower's recall during it), new bubbles, the real buttons and panel, the final numbers.
