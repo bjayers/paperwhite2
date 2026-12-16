@@ -2,6 +2,16 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-15: the radar chart renderer in main; the summary's stats page measured (ROM session)
+
+- The chart drawing moved out of the bag into ARM9 main (`src/paperwhite2/main/paperwhite2_radar_chart.c`, 5 or 6
+  axes, a style per screen), the user's choice: +1,504 bytes, the arena 0x1f440 → 0x1ee60. The bag's charts are
+  pixel-identical to before (py-desmume, compared with the last screenshots).
+- The summary's stats page as a hexagon is **on hold**, the user still designing it. The brainstorm, the advice on the
+  user's first draft and the top screen's measurements (frame 5 has rows 3-23 and ~960 tiles free, frame 4 is full,
+  palette rows 3-12 and 15 empty) are in `design/summary-stats-chart.md`; templates in the Windows folder's
+  `summary-stats/`.
+
 ## 2026-12-15: the berry flavour chart's second pass (ROM session)
 
 - **Last** (the user's): the scale at 0 20%, 10 50%, 20 70%, 30 85%, 40 100% (30 a pixel nearer the centre than

@@ -234,6 +234,8 @@ open problem"). The Map Editor and the Overworld Editor stay separate editors on
 - **The Pokémon interaction menu** (Battle, Feed with the berry picker inside it, Pet, Talk, B to run) for the user's
   overworld Pokémon and rare docile wanderers: being designed (`design/pokemon-interaction.md`); then berry trees.
 - **Icons and followers:** the loose ends under Shiny palettes, above.
+- **The summary's stats page as a hexagon** (final stats, base stats, EVs and IVs on one page, no L/R toggle): on
+  hold for the user's design; measurements and advice in `design/summary-stats-chart.md`.
 - **The move and ability effect designer:** later. The pieces for it are in `paperwhite2_battle.c` (small rules kept
   apart on purpose; `design/moves-and-abilities.md` section 9, step 6), with custom animations.
 - **Rail maps' precision (Castelia's waterfront and other rail maps):** parked 2026-11-19. Vanilla rails place actors

@@ -3866,6 +3866,10 @@ its corner in the small font.
   (`23.nscr`) with the icon box's columns moved from 12-19 to 4-11, from the same tiles (`17.png`). Loaded for the
   Berries pocket where the original loads 23 (`ItemMenuDisp_Init`'s top screen, `ItemMenuDisp_LoadPocketFrame`). The
   user's own art of the panel is to replace it.
+- **Renderer:** `src/paperwhite2/main/paperwhite2_radar_chart.c` (`include/paperwhite2/radar_chart.h`), in ARM9 main
+  since 2026-12-15 (+1,504 bytes) for every chart: 5 or 6 axes, a style of colours, centre, radius and border; the
+  berry chart gives it the lengths. The summary's stats (`design/summary-stats-chart.md`) and the C-Gear's berry page
+  will use it.
 - **Code:** `src/paperwhite2/ov142/paperwhite2_berry_chart.c`, hooked in `src/ov142/itemmenu_disp.c`: one window on
   the top screen's text layer (columns 1-30, rows 3-11, palette 0, so the colours follow the player's sex) with the
   name, count, chart and labels, and the small font, made and freed with the bag's windows. `ItemMenuDisp_DrawItemInfo`
