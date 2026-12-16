@@ -88,5 +88,12 @@
 
 // A signed value's zero: a mood or score of -3 is INTERACT_VALUE_ZERO - 3
 #define INTERACT_VALUE_ZERO 100
+// Moods the scripts compare with, as values (the editor's script language keeps a constant, not a sum): -3 (upset
+// enough to flee), 2 (friendly), 5, 6 and 8 (the most)
+#define INTERACT_MOOD_UPSET 97
+#define INTERACT_MOOD_FRIENDLY 102
+#define INTERACT_MOOD_HAPPY 105
+#define INTERACT_MOOD_FOND 106
+#define INTERACT_MOOD_BEST 108
 
 #endif // PAPERWHITE2_INTERACT_ACTIONS_H

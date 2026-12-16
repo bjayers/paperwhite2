@@ -668,9 +668,9 @@ L_PatratOffended:
 // Pet: welcome at a mood of 2 or more, refused below, and it runs from a mood of -3 or less
 L_PatratPet:
     Interact INTERACT_ACTION_GET_MOOD, 8, 0, 0x8003
-    WorkCmpConst 0x8003, INTERACT_VALUE_ZERO - 3
+    WorkCmpConst 0x8003, INTERACT_MOOD_UPSET
     VMJumpIf CMP_LE, L_PatratFlee
-    WorkCmpConst 0x8003, INTERACT_VALUE_ZERO + 2
+    WorkCmpConst 0x8003, INTERACT_MOOD_FRIENDLY
     VMJumpIf CMP_LT, L_PatratPetWary
     Interact INTERACT_ACTION_ADD_MOOD, 8, 1, 0x800c
     Interact INTERACT_ACTION_GET_MARKS, 8, 0, 0x8004
@@ -681,7 +681,7 @@ L_PatratPet:
     SystemMsgClose
     // At the most mood, it asks to come along (global 10858, at four fifths of the lead's level)
     Interact INTERACT_ACTION_GET_MOOD, 8, 0, 0x8003
-    WorkCmpConst 0x8003, INTERACT_VALUE_ZERO + 8
+    WorkCmpConst 0x8003, INTERACT_MOOD_BEST
     VMJumpIf CMP_GE, L_PatratJoin
     // The first pet after a liked berry: a berry dropped
     WorkAnd 0x8004, INTERACT_MARK_FED_LIKED | INTERACT_MARK_PETTED
@@ -720,11 +720,11 @@ L_PatratTalk:
     Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_TALKED, 0x800c
     PVPlay 504, 0
     Interact INTERACT_ACTION_GET_MOOD, 8, 0, 0x8003
-    WorkCmpConst 0x8003, INTERACT_VALUE_ZERO - 3
+    WorkCmpConst 0x8003, INTERACT_MOOD_UPSET
     VMJumpIf CMP_LE, L_PatratTalkAngry
-    WorkCmpConst 0x8003, INTERACT_VALUE_ZERO + 2
+    WorkCmpConst 0x8003, INTERACT_MOOD_FRIENDLY
     VMJumpIf CMP_LT, L_PatratTalkShy
-    WorkCmpConst 0x8003, INTERACT_VALUE_ZERO + 6
+    WorkCmpConst 0x8003, INTERACT_MOOD_FOND
     VMJumpIf CMP_LT, L_PatratTalkContent
     Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HEART, 0x800c
     VMJump L_PatratMenu

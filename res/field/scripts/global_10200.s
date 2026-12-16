@@ -1078,7 +1078,8 @@ L_DebugPoseBall:
     ActorCmdExec 255, Movement_DebugPoseBall
     VMJump L_DebugPoseHold
 
-// (each pose's commands end with a wait, so that the A that picked it is let go before the message's key wait)
+// (each pose's commands end with a wait, so that the A that picked it is let go before the message's key wait:
+// action command 162, the actor stays 8 frames)
 L_DebugPoseHold:
     ActorCmdWait
     SystemMsg Global10200_Text_DebugPoseHeld, 2
@@ -1409,7 +1410,6 @@ Movement_DebugPoseCenter:
     Move 162, 3
     MoveEnd
 
-// 162: the actor stays 8 frames
 Movement_DebugPoseBall:
     Move 162, 4
     MoveEnd

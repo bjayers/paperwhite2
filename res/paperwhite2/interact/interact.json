@@ -18,8 +18,17 @@
         "hates": -3
     },
     "catch_bonus": [
-        { "mood": 2, "percent": 150 },
-        { "mood": 5, "percent": 200 },
-        { "mood": 8, "percent": 250 }
+        {
+            "mood": 2,
+            "percent": 150
+        },
+        {
+            "mood": 5,
+            "percent": 200
+        },
+        {
+            "mood": 8,
+            "percent": 250
+        }
     ]
 }
