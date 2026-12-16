@@ -31,6 +31,8 @@ import { isOriginalForm, listSpecies, type Listed } from "./forms.ts";
 import { AddedSpeciesArt, AddedSpeciesCard, AddPokemonDialog, CryCard, FollowerCard } from "./AddedSpecies.tsx";
 import { PaletteVariationCard } from "./PaletteVariationCard.tsx";
 import { isRigFile } from "../rig/setupFiles.ts";
+import { BerryFlavoursCard } from "./BerryFlavoursCard.tsx";
+import { SPECIES_FLAVOURS } from "../../../shared/berryFlavours.ts";
 
 const SCHEMA = "res/pokemon/species.schema.json";
 const STATS = [["hp", "HP"], ["attack", "Attack"], ["defense", "Defense"], ["special_attack", "Sp. Atk"],
@@ -244,6 +246,7 @@ function RecordSections({ path, entry, list, constants, onOpen }: {
             "regional_dex_number", "asymmetric", "palette_forms", "cry_volume", "underground", "name_article"].map((k) => field(k))}
         </div>
       </section>
+      {!form && <BerryFlavoursCard species={entry.species} constants={constants} />}
       {!form && <section className="pkm-card">
         <h3>Evolutions</h3>
         {entry.count > 1 && <p className="muted pkm-note">An evolution for one form only: pick it in Only form (an Alolan
@@ -365,7 +368,7 @@ export function PokemonEditor({ constants }: ToolProps) {
   // (a side's rig files are the Rig Editor's: it saves them with their bake and checks, so they are never saved here)
   // (the species' files, and the shared files its cards edit: the Wonder Trade's services, the followers, the palette
   // variation's strengths and settings)
-  const editable = (p: string) => (p.startsWith("res/pokemon/") && !isRigFile(p)) || p === SERVICES || p === VARIATION_PATH
+  const editable = (p: string) => (p.startsWith("res/pokemon/") && !isRigFile(p)) || p === SERVICES || p === VARIATION_PATH || p === SPECIES_FLAVOURS
     || p.startsWith("res/field/actors/followers/");
   const unsaved = [...docs.values()].filter((d) => d.dirty && editable(d.path));
   const save = useCallback(async () => {

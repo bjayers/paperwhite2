@@ -8,6 +8,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { basename, extname, join, resolve, sep } from "node:path";
 import { fileText, parseJson, setIn, JsonSyntaxError } from "../shared/json.ts";
 import { splitSchemaId } from "../shared/schema.ts";
+import { SPECIES_FLAVOURS, speciesFileProblem } from "../shared/berryFlavours.ts";
 import { WRITE_HEADER, type CGearArtCheck, type CGearArtTarget, type DataFile, type ItemIconCheck, type TypeIconCheck,type SpriteSheet, type ProjectInfo, type SaveRequest, type SaveResult, type ServerEvent } from "../shared/api.ts";
 import { Builder } from "./build.ts";
 import { narcMember } from "./narc.ts";
@@ -490,6 +491,11 @@ const routes: Record<string, Handler> = {
         const message = e instanceof JsonSyntaxError ? `Not valid JSON: ${e.message}` : String(e);
         return json(res, { ok: false, reason: "invalid", message } satisfies SaveResult);
       }
+    }
+    // Paper White 2: the rule the species' flavours schema can't say (the disliked flavour is not a liked one)
+    if (path === SPECIES_FLAVOURS) {
+      const problem = speciesFileProblem(parseJson(body.text));
+      if (problem) return json(res, { ok: false, reason: "invalid", message: problem } satisfies SaveResult);
     }
     const schema = path.endsWith(".schema.json") ? null : project.schemaFor(path, body.text);
     const schemaFile = schema ? splitSchemaId(schema).file : null;
