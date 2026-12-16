@@ -2,6 +2,32 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-16: the C-Gear's berry page (ROM session)
+
+- Built (plugins.md, "The C-Gear's berry page"; design/cgear.md, "The berry page"): while Feed's berry list is open,
+  the touch screen shows the loading screen's art (its grid, no spinner, its plain tab bar) with the page's status bar,
+  the berry's chart (the bag's at 1.6 times), name, count and description, and "Likes: …" / "Dislikes: …" ("???"
+  until the species has reacted, "―" for none). It follows Up and Down and goes when the list closes. A mode of the
+  page shown (Home, DexNav, Party, Pocket or Map), not a page change: the page stops, and everything the berry page
+  writes (two screens, the BG palette, the change's and its pool's characters, the BGs shown, the blend) is kept and
+  put back in one VBlank. Drawn a step an update (each under 0.75 of a frame), so scrolling holds the field's top
+  screen no longer than the berry list's own redraw does.
+- **Tested** (py-desmume on a copy of the user's save, Route 19's Patrat): on Home, DexNav (a Pokémon chosen), Party
+  (a slot's menu opened before talking; the talk's event closes it, as before), Pocket and Map: open, Down, Down, Up,
+  B; the sub engine's BG VRAM, palette, OAM and registers before and after compared byte for byte (the same, but for
+  animated icons' frames); touches and R while it shows do nothing; Patrat fed its favourite, then the page showing
+  "Likes: Sweet / Dislikes: Sour". Screenshots in the session's scratchpad (`berry/shots/final_*.png`). Not tested: a
+  girl's save (the shape is the theme's highlight, from the bezel's row, so it follows the skin and sex as the bezel
+  does), a species with two liked flavours (the pair's text) or none, the request arriving during a page change, the
+  Map art past 492 tiles. No warnings; `verify_dsi_rom.py` intact.
+- **Cost:** the arena 0x1dfc0 → 0x1cde0 (−4,576 bytes: overlays 79/85 +0x11a0, main +0x40); `HEAPID_FIELDMAP` 64 KB
+  while it shows (264 KB left). The first berry shows about 1.1 s after Feed's A (the chart without a shape is drawn
+  once per opening, 5 rows an update), a new one about 0.6 s after Up or Down.
+- **For the user:** the layout and colours are first choices in code (constants at the top of
+  `src/paperwhite2/ov082/paperwhite2_cgear_berry_page.c`); no art is needed (the page is `loading.png`'s). A plate of
+  your own behind the chart or the text would be a new piece whose tiles come from the same pool (DexNav at its art
+  budget leaves 436, a berry takes up to about 220).
+
 ## 2026-12-16: the Pokémon interaction menu, phase 1 (ROM session)
 
 - Built, plain and functional (plugins.md, Pokémon interaction menu; design doc section 13): the four-way menu in the

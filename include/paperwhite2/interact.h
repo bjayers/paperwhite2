@@ -23,6 +23,9 @@ enum {
 
 // A berry's five strengths (res/paperwhite2/berry_flavours.json), or NULL for an item that isn't a berry
 const u8 *PaperWhite2_Berry_GetStrengths(u32 item);
+// A species' liked and disliked flavours, bits of INTERACT_FLAVOR_* (res/paperwhite2/interact/species_flavours.json);
+// FALSE, both 0, for a species with no entry
+BOOL PaperWhite2_Interact_GetSpeciesFlavours(u32 species, u32 *liked, u32 *disliked);
 // The tier (INTERACT_REACTION_*) of a berry for a species, and its score
 u32 PaperWhite2_Interact_BerryReaction(u32 species, u32 item, s32 *score);
 // A tier's change of mood (res/paperwhite2/interact/interact.json)

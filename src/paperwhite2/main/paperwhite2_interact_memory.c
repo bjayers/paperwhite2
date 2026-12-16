@@ -77,6 +77,19 @@ static const SpeciesFlavours *GetSpeciesFlavours(u32 species) {
     return NULL;
 }
 
+BOOL PaperWhite2_Interact_GetSpeciesFlavours(u32 species, u32 *liked, u32 *disliked) {
+    const SpeciesFlavours *flavours = GetSpeciesFlavours(species);
+
+    if (flavours == NULL) {
+        *liked = 0;
+        *disliked = 0;
+        return FALSE;
+    }
+    *liked = flavours->liked;
+    *disliked = flavours->disliked;
+    return TRUE;
+}
+
 u32 PaperWhite2_Interact_BerryReaction(u32 species, u32 item, s32 *score) {
     const SpeciesFlavours *flavours = GetSpeciesFlavours(species);
     const u8 *strengths = PaperWhite2_Berry_GetStrengths(item);

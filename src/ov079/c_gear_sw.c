@@ -55,6 +55,7 @@
 #include "gfl/key.h"
 #include "gfl/rtc_cache.h"
 #include "paperwhite2/cgear_bars.h"
+#include "paperwhite2/cgear_berry.h"
 #include "paperwhite2/cgear_event.h"
 #include "paperwhite2/cgear_focus.h"
 #include "paperwhite2/cgear_pages.h"
@@ -96,6 +97,8 @@
 #define HOME_ROW_RINGS 8
 #define HOME_PANEL_COLOUR(panel) ((HOME_ROW_RINGS + (panel)) * 16 + 1)
 #define HOME_RINGS_FIRST_CHAR CGEAR_BEZEL_TILES
+// The background picture's characters, BG1's from 0x4000 (CGearSw_InitBG)
+#define HOME_PICTURE_FIRST_CHAR (0x4000 / CGEAR_TILE_SIZE)
 #endif
 
 // What the player touched, which CGearSw_CheckEvent makes an event of
@@ -318,6 +321,8 @@ struct CGearSw {
     // Paper White 2: whether the Xtransceiver's button opens it now (CGearSw_UpdateUsable)
     u8 xtransceiverUsable;
     u32 focusStart;
+    // Paper White 2: the berry page while it has the touch screen (paperwhite2/cgear_bars.h), else NULL
+    CGearBerryPage *berry;
 #endif
     u8 panels[PANEL_COUNT + 1];
     u8 gender;
@@ -505,6 +510,7 @@ static void CGearSw_CreateBars(CGearSw *work);
 static void CGearSw_LoadArtColours(CGearSw *work);
 static void CGearSw_LoadRings(CGearSw *work);
 static void CGearSw_Show(CGearSw *work);
+static BOOL CGearSw_UpdateBerry(CGearSw *work);
 #endif
 #ifndef PAPERWHITE2
 static void CGearSw_WakeCallback(void *data);
@@ -3175,12 +3181,38 @@ static void CGearSw_WakeCallback(void *data) {
 }
 #endif
 
+#ifdef PAPERWHITE2
+// Paper White 2: the berry page (paperwhite2/cgear_bars.h) while the interaction menu asks for it, once Home shows:
+// Home lends it the characters its hidden BGs show, the merged rings' and the C-Gear's sheet's place before the art and
+// the picture's, and its art's colours as lit (the palette fade darkens them while an event runs). TRUE while it has
+// the touch screen
+static BOOL CGearSw_UpdateBerry(CGearSw *work) {
+    CGearBerryHost host;
+
+    if (work->berry == NULL && (!work->visible || !PaperWhite2_CGearBerry_GetRequest()->shown)) {
+        return FALSE;
+    }
+    host.gsys = work->gsys;
+    host.bars = work->bars;
+    host.arc = work->arc;
+    host.art = work->art;
+    host.artFirstChar = CGEAR_HOME_ART_FIRST_CHAR;
+    host.chars[0][0] = HOME_RINGS_FIRST_CHAR;
+    host.chars[0][1] = CGEAR_HOME_ART_FIRST_CHAR;
+    host.chars[1][0] = HOME_PICTURE_FIRST_CHAR;
+    host.chars[1][1] = CGEAR_SWAP_FIRST_CHAR;
+    host.artColours = PaletteFade_GetUnfadedBuffer(work->fade, PALFADE_BUFFER_SUB_BG) + CGEAR_ROW_ART * 16;
+    return CGearBerryPage_Update(&work->berry, &host);
+}
+#endif
+
 static void CGearSw_VBlankTask(TCB *tcb, void *data) {
     CGearSw *work = data;
 
 #ifdef PAPERWHITE2
-    // Paper White 2: while another page loads, its loading screen's colours stay (CGearSwap)
-    if (work->swap != NULL) {
+    // Paper White 2: while another page loads, its loading screen's colours stay (CGearSwap), and while the berry page
+    // shows its colours (the palette fade's rows) stay until it gives Home's back
+    if (work->swap != NULL || work->berry != NULL) {
         return;
     }
     // Paper White 2: Home shows in the first VBlank after it loaded
@@ -3309,6 +3341,9 @@ static void CGearSw_Exit(CGearSw *work) {
     if (work->swap != NULL) {
         CGearSwap_Free(work->swap);
     }
+    if (work->berry != NULL) {
+        CGearBerryPage_Free(work->berry);
+    }
     CGearBars_Free(work->bars);
     if (work->art != NULL) {
         GFL_HeapFree(work->art);
@@ -3371,6 +3406,11 @@ void CGearSw_Update(CGearSw *work, BOOL active) {
         if (CGearSwap_IsShown(work->swap) && FieldSubscreen_IsReady(work->subscreen)) {
             FieldSubscreen_ChangeCGearPage(work->subscreen);
         }
+        return;
+    }
+    // Paper White 2: the berry page while the interaction menu asks for it: Home stops (no touches, keys, animations or
+    // darkening) until it is given back as it was
+    if (CGearSw_UpdateBerry(work)) {
         return;
     }
 #endif

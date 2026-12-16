@@ -48,6 +48,12 @@
 #define CGearSwap_Create CGearHomeSwap_Create
 #define CGearSwap_IsShown CGearHomeSwap_IsShown
 #define CGearSwap_Free CGearHomeSwap_Free
+#define CGearBars_PutClock CGearHomeBars_PutClock
+#define CGearBars_InitIconCanvas CGearHomeBars_InitIconCanvas
+#define CGearBars_GetIconColours CGearHomeBars_GetIconColours
+#define CGearBars_Redraw CGearHomeBars_Redraw
+#define CGearBerryPage_Update CGearHomeBerryPage_Update
+#define CGearBerryPage_Free CGearHomeBerryPage_Free
 #elif defined(CGEAR_PAGES_POCKET)
 #define CGearArt_Read CGearPocketArt_Read
 #define CGearArt_GetMap CGearPocketArt_GetMap
@@ -80,6 +86,12 @@
 #define CGearSwap_Create CGearPocketSwap_Create
 #define CGearSwap_IsShown CGearPocketSwap_IsShown
 #define CGearSwap_Free CGearPocketSwap_Free
+#define CGearBars_PutClock CGearPocketBars_PutClock
+#define CGearBars_InitIconCanvas CGearPocketBars_InitIconCanvas
+#define CGearBars_GetIconColours CGearPocketBars_GetIconColours
+#define CGearBars_Redraw CGearPocketBars_Redraw
+#define CGearBerryPage_Update CGearPocketBerryPage_Update
+#define CGearBerryPage_Free CGearPocketBerryPage_Free
 #elif defined(CGEAR_PAGES_PARTY)
 #define CGearArt_Read CGearPartyArt_Read
 #define CGearArt_GetMap CGearPartyArt_GetMap
@@ -112,6 +124,12 @@
 #define CGearSwap_Create CGearPartySwap_Create
 #define CGearSwap_IsShown CGearPartySwap_IsShown
 #define CGearSwap_Free CGearPartySwap_Free
+#define CGearBars_PutClock CGearPartyBars_PutClock
+#define CGearBars_InitIconCanvas CGearPartyBars_InitIconCanvas
+#define CGearBars_GetIconColours CGearPartyBars_GetIconColours
+#define CGearBars_Redraw CGearPartyBars_Redraw
+#define CGearBerryPage_Update CGearPartyBerryPage_Update
+#define CGearBerryPage_Free CGearPartyBerryPage_Free
 #endif
 
 // The C-Gear's archive's member with the pages' art, before the background pictures
@@ -442,6 +460,17 @@ int CGearBars_GetKeyedPage(u32 page, BOOL focused);
 // The season, the time of day and the weather group shown now
 void CGearBars_GetConditions(GameData *gameData, u8 *season, u8 *period, u8 *weatherGroup);
 
+// What the berry page (below) shows of the bars: the clock's and the date's cells into the art's BG's screen buffer
+// (their characters are the bars' own, which they keep current), and the status icons shown on a canvas of the
+// bezel's BG in the change's characters (CGEAR_SWAP_ICONS_FIRST_CHAR) with its cells in the bezel's BG's screen buffer,
+// their colours the CGEAR_STATUS_ICON_ROWS rows from CGEAR_ROW_STATUS_ICONS (as the loading screen shows them)
+void CGearBars_PutClock(CGearBars *bars);
+void CGearBars_InitIconCanvas(CGearBars *bars, CGearCanvas *canvas, HeapID heapId);
+const u16 *CGearBars_GetIconColours(CGearBars *bars);
+// Draws the clock, the date and the status icons again at the next update (once the berry page has given their
+// characters back)
+void CGearBars_Redraw(CGearBars *bars);
+
 // Changing pages. The page left shows the loading screen with the next page's art in one VBlank: the bezel and the
 // loading screen on the bezel's BG, the next page's art on the art's BG with the time and the date drawn into it, the
 // status icons on the bezel's BG, and nothing else (no grid, cursor, picture, rings or OBJs). The field's touch screen
@@ -455,5 +484,40 @@ CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours,
 // Whether the VBlank has shown it
 BOOL CGearSwap_IsShown(CGearSwap *swap);
 void CGearSwap_Free(CGearSwap *swap);
+
+// The berry page (paperwhite2/cgear_berry.h; src/paperwhite2/ov082/paperwhite2_cgear_berry_page.c, compiled into every
+// page's overlay as the bars are; docs/paperwhite2/plugins.md, C-Gear, "The berry page"): while the interaction menu's
+// berry list is open, the page shown lends the touch screen to it, in any page and focused or not. The loading
+// screen's art with its grid in the middle (no centre animation), the page's own status bar, and over the grid the
+// berry's name, count, flavour chart and description and what the player has learned of the species' flavours. The page
+// stops while it shows (no touches, keys, animations or VBlank work) and gets its screens, characters, colours and
+// display settings back as they were when the list closes
+typedef struct CGearBerryPage CGearBerryPage;
+
+// The ranges of characters a page lends the berry page, besides the hidden BGs' screens
+#define CGEAR_BERRY_HOST_RANGES 2
+
+// What the page shown gives the berry page
+typedef struct {
+    GameSystem *gsys;
+    CGearBars *bars;
+    ArcTool *arc;
+    // The page's art and its first character: the art's BG shows its status bar (and the art in the bezel's clear
+    // pixels where the loading screen is clear), so its characters stay
+    const CGearArtPiece *art;
+    u16 artFirstChar;
+    // Characters that only BG1 and BG3 show (hidden while the berry page shows): each range's first and its end, an
+    // empty range for none. The berry page takes them first, then the screens of BG3 and BG1, and gives them back
+    u16 chars[CGEAR_BERRY_HOST_RANGES][2];
+    // The art's colours as lit, where the page darkens its palettes while an event runs (Home's palette fade), else
+    // NULL
+    const u16 *artColours;
+} CGearBerryHost;
+
+// Each frame while the page shows (berry NULL until the request shows): shows the berry page, follows the request's
+// berry, and gives the page back. TRUE while the berry page has the touch screen: the page does nothing then
+BOOL CGearBerryPage_Update(CGearBerryPage **berry, const CGearBerryHost *host);
+// When the page ends with the berry page up (the touch screen's mode changing): its memory only
+void CGearBerryPage_Free(CGearBerryPage *berry);
 
 #endif // PAPERWHITE2_CGEAR_BARS_H

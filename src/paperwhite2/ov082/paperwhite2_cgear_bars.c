@@ -740,6 +740,29 @@ int CGearBars_GetKeyedPage(u32 page, BOOL focused) {
     return -1;
 }
 
+// ------------------------------------------------------------------------------------------------ The berry page's
+// bars
+
+void CGearBars_PutClock(CGearBars *bars) {
+    CGearCanvas_PutCells(&bars->time);
+    CGearCanvas_PutCells(&bars->date);
+}
+
+void CGearBars_InitIconCanvas(CGearBars *bars, CGearCanvas *canvas, HeapID heapId) {
+    CGearBars_InitIcons(canvas, CGEAR_SWAP_ICONS_FIRST_CHAR, heapId);
+    CGearBars_DrawIcons(bars, canvas);
+    CGearCanvas_PutCells(canvas);
+}
+
+const u16 *CGearBars_GetIconColours(CGearBars *bars) {
+    return (const u16 *)bars->iconHeader;
+}
+
+void CGearBars_Redraw(CGearBars *bars) {
+    MI_CpuFill8(bars->shownIcons, 0xff, sizeof(bars->shownIcons));
+    bars->shownMinute = 0xff;
+}
+
 // ------------------------------------------------------------------------------------------------ Changing pages
 
 // A canvas's characters, in the VBlank (the canvas's pixels flushed from the cache)
@@ -843,9 +866,7 @@ CGearSwap *CGearSwap_Create(ArcTool *arc, u32 nextPage, const u16 *bezelColours,
     GFL_HeapFree(piece);
 
     // The status icons the page left shows, as the DexNav draws them, over the loading screen
-    CGearBars_InitIcons(&swap->icons, CGEAR_SWAP_ICONS_FIRST_CHAR, heapId);
-    CGearBars_DrawIcons(bars, &swap->icons);
-    CGearCanvas_PutCells(&swap->icons);
+    CGearBars_InitIconCanvas(bars, &swap->icons, heapId);
     MI_CpuCopy16(bars->iconHeader, swap->iconColours, sizeof(swap->iconColours));
     DC_FlushRange(GFL_BitmapGetPixelData(swap->time.bitmap), TIME_CANVAS_WIDTH * CLOCK_CANVAS_HEIGHT * CGEAR_TILE_SIZE);
     DC_FlushRange(GFL_BitmapGetPixelData(swap->date.bitmap), DATE_CANVAS_WIDTH * CLOCK_CANVAS_HEIGHT * CGEAR_TILE_SIZE);

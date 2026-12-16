@@ -1172,6 +1172,47 @@ bar frames changed).
   and 85 are 0x4820 (both the slot's top, so either one's growth moves the arena), 82 0x4340, 84 0x3e40 (0x9e0 under
   the top).
 
+### The berry page (2026-12-16)
+
+The interaction menu's berry page (plugins.md, "The C-Gear's berry page"; design/pokemon-interaction.md 6.5): the
+loading screen's art with the berry's chart, name, count, description and the species' flavours, while the berry list
+is open. Built as a mode of the page shown, not a page of the slot: a page change frees the page (its state with it)
+and pauses the top screen twice, and the mode needs no overlay of its own.
+
+- **What it lends, and keeps:** everything it writes is kept first and put back in one VBlank:
+
+| | Written | Kept |
+| --- | --- | --- |
+| Bezel's BG (BG0) screen | the bezel, the loading screen's cells (its middle's grid tile in every canvas cell, so no spinner), the status icons, the canvas's cells | the GFL buffer, 2 KB |
+| Art's BG (BG2) screen | the page's art and clock (its status bar shows where the loading screen is clear), the loading screen in the bezel's cells | the GFL buffer, 2 KB |
+| BG1, BG3 | hidden (their screens' 128 characters' worth lent as a last range) | the BGs shown (`DISPCNT`) |
+| Characters | status icons 620-661 (42), loading screen 686-767 (82), the canvas's inked cells from the pool | VRAM, 124 + as many as used |
+| BG palette rows | 13 (the berry page's), 14 (the loading screen's), 8-11 (status icons), Home's 4-7 (its art lit) | all 16 rows, 512 bytes |
+| Blend | `BLDCNT` 0 (lit) | `BLDCNT` |
+
+  The page's clock characters (pages 662-685, Home 488-511) and its art's (pages from 40, Home from 307) aren't
+  touched, so the status bar stays the page's and the bars keep it current.
+- **The pool** (characters only BG1 and BG3 show, hidden while it shows), at the budgets:
+
+| Page | Lent | Pool with BG3's and BG1's screens (128) |
+| --- | --- | --- |
+| Home | 40-306 (the merged rings and the sheet's place) and 512-619 (the picture) | 375 + 128 = 503 |
+| DexNav | after its art (272 at most: from 312) to 619 | 308 + 128 = 436 |
+| Party | after its art (85: from 125) to 619 | 495 + 128 = 623 |
+| Pocket | after its art (206: from 246) to 619 | 374 + 128 = 502 |
+| Map | after its art (296 by default: from 336) to 619 | 284 + 128 = 412 |
+
+  A berry used 216 at most in py-desmume (Aguav: three description lines; the canvas has 476 cells). The Map's three
+  pieces share 580 tiles in any split, so a Map art past 492 tiles would leave the berry page fewer than 216: cells past
+  the pool show the grid. With today's Map art (263) the pool is 445.
+- **Heap:** `HEAPID_FIELDMAP` (the field's, `Field_GetHeapID`), not the touch screen's: 64 KB while it shows (the
+  struct with the screens and palette kept 9 KB, the kept characters 19 KB, the canvas 15 KB, the chart without a
+  shape 2.9 KB, the icons' canvas, the loading screen's piece, the banks and 2.5 KB of letters), 328 KB free before
+  and 264 KB with it on Route 19. `HEAPID_FIELD_MENU` (the pages' own, 9.4 KB at its least in a page change) is
+  untouched.
+- **Overlays:** the code is in each page overlay (0x11a0 with Home's hooks): 79 and 85, the slot's top, 0x4820 →
+  0x59c0 and 0x59a0, 82 0x54a0, 84 0x4fc0; the arena 0x1dfc0 → 0x1cde0 with ARM9 main's +0x40.
+
 ## To decide
 
 - **The buttons:** what each one starts (our apps, scripts, menus), and how many markers there should be.

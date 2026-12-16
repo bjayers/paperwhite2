@@ -23,6 +23,7 @@
 #include "nitro/mi.h"
 #include "nitro/os.h"
 #include "nnsys/g2d.h"
+#include "paperwhite2/cgear_berry.h"
 #include "paperwhite2/cgear_event.h"
 #include "paperwhite2/cgear_pages.h"
 #include "save/c_gear_savedata.h"
@@ -103,6 +104,8 @@ struct CGearPages {
     u32 lastVBlank;
     CGearPageRequest request;
     BOOL requested;
+    // The berry page while it has the touch screen (paperwhite2/cgear_bars.h), else NULL
+    CGearBerryPage *berry;
 };
 
 // clang-format off
@@ -357,13 +360,13 @@ static void CGearPages_Show(TCB *tcb, void *data) {
     CGearPages *pages = data;
 
 #if defined(CGEAR_PAGES_PARTY)
-    // Paper White 2: Party's fading, in the VBlanks after the one that shows it
-    if (pages->visible) {
+    // Paper White 2: Party's fading, in the VBlanks after the one that shows it (none while the berry page shows)
+    if (pages->visible && pages->berry == NULL) {
         CGearParty_VBlank(pages->page);
     }
 #elif defined(CGEAR_PAGES_POCKET)
     // Paper White 2: Pocket's lit hexagon, the same
-    if (pages->visible) {
+    if (pages->visible && pages->berry == NULL) {
         CGearPocket_VBlank(pages->page);
     }
 #endif
@@ -454,6 +457,9 @@ void CGearPages_Free(CGearPages *pages) {
     if (pages->swap != NULL) {
         CGearSwap_Free(pages->swap);
     }
+    if (pages->berry != NULL) {
+        CGearBerryPage_Free(pages->berry);
+    }
 #if defined(CGEAR_PAGES_POCKET)
     CGearPocket_Free(pages->page);
 #elif defined(CGEAR_PAGES_PARTY)
@@ -526,6 +532,30 @@ static void CGearPages_SetDark(CGearPages *pages, BOOL dark) {
     }
 }
 
+// The berry page while the interaction menu asks for it, once the page shows: the page lends it the characters after
+// its art up to the change's (its own canvases, grid and layer's, which the berry page's screens hide). TRUE while it
+// has the touch screen
+static BOOL CGearPages_UpdateBerry(CGearPages *pages) {
+    CGearBerryHost host;
+
+    if (pages->berry == NULL && (!pages->visible || !PaperWhite2_CGearBerry_GetRequest()->shown)) {
+        return FALSE;
+    }
+    host.gsys = pages->context.gsys;
+    host.bars = pages->bars;
+    host.arc = pages->context.arc;
+    host.art = pages->art;
+    host.artFirstChar = CGEAR_PAGE_ART_FIRST_CHAR;
+    host.chars[0][0] = CGEAR_PAGE_ART_FIRST_CHAR + pages->art->tileCount - 1;
+    host.chars[0][1] = CGEAR_SWAP_FIRST_CHAR;
+    host.chars[1][0] = 0;
+    host.chars[1][1] = 0;
+    host.artColours = NULL;
+    // The grid drifts on from where it was, not by the time it was hidden
+    pages->lastVBlank = OS_GetVBlankCount();
+    return CGearBerryPage_Update(&pages->berry, &host);
+}
+
 void CGearPages_Update(CGearPages *pages, BOOL active) {
     int touched;
 
@@ -535,6 +565,10 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
         if (CGearSwap_IsShown(pages->swap) && FieldSubscreen_IsReady(pages->subscreen)) {
             FieldSubscreen_ChangeCGearPage(pages->subscreen);
         }
+        return;
+    }
+    // The berry page: the page stops (no touches, keys, darkening or drift) until it is given back as it was
+    if (CGearPages_UpdateBerry(pages)) {
         return;
     }
     if (!pages->ready) {

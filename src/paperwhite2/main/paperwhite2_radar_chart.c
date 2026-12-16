@@ -210,6 +210,13 @@ static void SetPixel(GFLBitmap *bitmap, s32 x, s32 y, u32 color) {
 }
 
 void RadarChart_Draw(GFLBitmap *bitmap, const RadarChartStyle *style, const s32 *lengths) {
+    s32 reach = style->radius + 1;
+
+    RadarChart_DrawArea(bitmap, style, lengths, -reach, -reach, reach, reach);
+}
+
+void RadarChart_DrawArea(GFLBitmap *bitmap, const RadarChartStyle *style, const s32 *lengths, s32 left, s32 top,
+                         s32 right, s32 bottom) {
     ChartLines lines;
     u8 counts[RADAR_PART_COUNT];
     s32 reach = style->radius + 1;
@@ -217,8 +224,8 @@ void RadarChart_Draw(GFLBitmap *bitmap, const RadarChartStyle *style, const s32 
     BOOL near;
 
     SetLines(&lines, style, lengths);
-    for (y = -reach; y <= reach; y++) {
-        for (x = -reach; x <= reach; x++) {
+    for (y = top; y <= bottom; y++) {
+        for (x = left; x <= right; x++) {
             if (x * x + y * y > (reach + 1) * (reach + 1)) {
                 continue;
             }
