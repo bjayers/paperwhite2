@@ -3851,9 +3851,18 @@
     .2byte \a3
     .endm
 
+    // Paper White 2: the Pokémon interaction menu's: runs one of its actions (INTERACT_ACTION_*, paperwhite2/interact_actions.h) with two arguments and puts the result in a variable: the menu around the player and a Pokémon and the choice made in it (the berry list in Feed), a berry's reaction, the area's memory of each Pokémon (its mood and marks), and a bubble over an actor; the choice and the bubble are waited for (include/paperwhite2/interact.h)
+    .macro Interact a0, a1, a2, a3
+    FieldCommand 762
+    .2byte \a0
+    .2byte \a1
+    .2byte \a2
+    .2byte \a3
+    .endm
+
     // Paper White 2: the debug menu's, under PAPERWHITE2_DEBUG_MENU: runs one of its actions (DEBUG_ACTION_*, paperwhite2/debug_actions.h) with two arguments and puts the result in a variable (include/paperwhite2/debug_commands.h)
     .macro Debug a0, a1, a2, a3
-    FieldCommand 762
+    FieldCommand 763
     .2byte \a0
     .2byte \a1
     .2byte \a2

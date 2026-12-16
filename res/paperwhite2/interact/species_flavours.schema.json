@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Species' flavours",
+  "description": "Each species' liked flavours (one or two), disliked flavour (or none) and favourite berry (or none), for the interaction menu's feeding (docs/paperwhite2/design/pokemon-interaction.md, section 6.1). By species constant; a species not listed likes and dislikes nothing. tools/paperwhite2/interact_data.py writes paperwhite2/interact_config.h.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "species"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "_comment": {
+      "type": "string"
+    },
+    "species": {
+      "type": "object",
+      "patternProperties": {
+        "^SPECIES_[A-Z0-9_]+$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "liked"
+          ],
+          "properties": {
+            "liked": {
+              "type": "array",
+              "minItems": 0,
+              "maxItems": 2,
+              "items": {
+                "$ref": "#/$defs/flavour"
+              }
+            },
+            "disliked": {
+              "$ref": "#/$defs/flavour"
+            },
+            "favourite": {
+              "type": "string",
+              "pattern": "^ITEM_[A-Z_]+_BERRY$",
+              "x-constant": "ITEM_"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "flavour": {
+      "enum": [
+        "spicy",
+        "dry",
+        "sweet",
+        "bitter",
+        "sour"
+      ]
+    }
+  }
+}

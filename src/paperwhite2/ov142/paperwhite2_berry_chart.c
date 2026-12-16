@@ -8,7 +8,7 @@
 #include "gfl/msg.h"
 #include "nitro/hw.h"
 #include "paperwhite2/berry_chart.h"
-#include "paperwhite2/berry_flavours_config.h"
+#include "paperwhite2/interact.h"
 #include "paperwhite2/radar_chart.h"
 #include "system/gf_font.h"
 #include "system/printsys.h"
@@ -71,11 +71,6 @@ enum {
     FLAVOR_COUNT,
 };
 
-static const u8 sStrengths[PAPERWHITE2_BERRY_COUNT][FLAVOR_COUNT] = PAPERWHITE2_BERRY_FLAVOURS;
-// The berries outside Cheri to Rowap, the hack's own (the Roseli Berry)
-static const u16 sExtraItems[PAPERWHITE2_BERRY_EXTRA_COUNT] = PAPERWHITE2_BERRY_EXTRA_ITEMS;
-static const u8 sExtraStrengths[PAPERWHITE2_BERRY_EXTRA_COUNT][FLAVOR_COUNT] = PAPERWHITE2_BERRY_EXTRA_FLAVOURS;
-
 // Each label: its text, where it sits beside its corner, and how it lines up with that point
 enum {
     ALIGN_CENTRE,
@@ -121,23 +116,8 @@ void PaperWhite2_BerryChart_Free(void) {
     sSmallFont = NULL;
 }
 
-// A berry's five strengths, or NULL for an item that isn't a berry
-static const u8 *GetStrengths(u32 item) {
-    u32 i;
-
-    if (item >= PAPERWHITE2_BERRY_FIRST && item < PAPERWHITE2_BERRY_FIRST + PAPERWHITE2_BERRY_COUNT) {
-        return sStrengths[item - PAPERWHITE2_BERRY_FIRST];
-    }
-    for (i = 0; i < PAPERWHITE2_BERRY_EXTRA_COUNT; i++) {
-        if (sExtraItems[i] == item) {
-            return sExtraStrengths[i];
-        }
-    }
-    return NULL;
-}
-
 BOOL PaperWhite2_BerryChart_Shows(u32 pocket, u32 item) {
-    return pocket == BAG_POCKET_BERRIES && GetStrengths(item) != NULL;
+    return pocket == BAG_POCKET_BERRIES && PaperWhite2_Berry_GetStrengths(item) != NULL;
 }
 
 void PaperWhite2_BerryChart_Hide(void) {
@@ -212,7 +192,7 @@ void PaperWhite2_BerryChart_Draw(ItemMenuWork *work, u32 item, u32 count) {
     if (!PaperWhite2_BerryChart_Shows(work->pocket, item)) {
         return;
     }
-    strengths = GetStrengths(item);
+    strengths = PaperWhite2_Berry_GetStrengths(item);
     bitmap = BmpWin_GetBitmap(sWindow);
     GFL_BitmapFill(bitmap, 0);
     GetStyle(&style);

@@ -1317,6 +1317,19 @@ def main():
                           "res/paperwhite2/berry_flavours.schema.json", "tools/data/datajson.py",
                           "generated/items.txt"])
         constant_headers.append(output)
+        # Paper White 2: the Pokémon interaction menu's tiers, mood and species' flavours, from
+        # res/paperwhite2/interact/ (docs/paperwhite2/design/pokemon-interaction.md)
+        n.rule("interact_data", "$python tools/paperwhite2/interact_data.py res/paperwhite2/interact $out",
+               "Generating $out", restat="1")
+        output = Path(GENERATED_INCLUDE_DIR) / "paperwhite2" / "interact_config.h"
+        interact_sources = [f"res/paperwhite2/interact/{name}" for name in
+                            ("interact.json", "interact.schema.json", "species_flavours.json",
+                             "species_flavours.schema.json")]
+        n.build([output], "interact_data", interact_sources,
+                implicit=["tools/paperwhite2/interact_data.py",
+                          *script_imports("tools/paperwhite2/interact_data.py"), "tools/data/datajson.py",
+                          "generated/species.txt", "generated/items.txt"])
+        constant_headers.append(output)
         # Paper White 2: palette variation's settings, from res/paperwhite2/palette_variation.json
         # (docs/paperwhite2/design/palette-variation.md)
         n.rule("palette_variation", "$python tools/paperwhite2/palette_variation.py $in $out", "Generating $out",

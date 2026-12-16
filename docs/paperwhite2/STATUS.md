@@ -2,6 +2,22 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-16: the Pokémon interaction menu, phase 1 (ROM session)
+
+- Built, plain and functional (plugins.md, Pokémon interaction menu; design doc section 13): the four-way menu in the
+  field's framed windows (four layouts by where the Pokémon stands), the berry list in Feed's place, the `Interact`
+  script command (0x2fa; `Debug` moved to 0x2fb), each actor's mood and marks in ARM9 main until the area changes
+  (gone keeps it away through a battle's reload, without a flag), reactions by the berry strengths, the follower's
+  bubbles over any actor, and the debug menu's Player > Interaction test.
+- **The test:** Route 19's Patrat (NPC 8): its spawn flag (0x223) removed, script 13 rewritten to the menu (the
+  original kept in `#else`). Test flavours only for Patrat and Watchog in `species_flavours.json`.
+- **Tested** (py-desmume on a copy of the user's save, Route 19 by the debug warp): the menu opens on Patrat, the
+  cursor, the berry list and its scrolling, feeding its favourite (heart, message, a dropped berry), petting after it
+  (welcome, a second berry), Talk (the bubble by mood, the buttons down while it shows), B (it runs off), and Battle,
+  run from, without Patrat made again on the field's reload. Not tested: the left, right and below layouts (Patrat
+  only met from below), a disliked or hated berry, the area change bringing it back. No warnings; `verify_dsi_rom.py`
+  intact. Arena 0x1ee60 → 0x1e160 (−3,328 bytes).
+
 ## 2026-12-15: the radar chart renderer in main; the summary's stats page measured (ROM session)
 
 - The chart drawing moved out of the bag into ARM9 main (`src/paperwhite2/main/paperwhite2_radar_chart.c`, 5 or 6

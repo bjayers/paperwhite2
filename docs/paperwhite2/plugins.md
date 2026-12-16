@@ -296,6 +296,7 @@ DEBUG                           L_DebugMenu
                                     form 6, facing up, its only direction), Ball throw (128, form 9); then sequence 8.
                                     The forms set the player's extra state, so the follower is recalled and comes back
                                     on the next step, as after the original's item and Center poses
+    Interaction test                the Pokémon interaction menu on the actor in front (Pokémon interaction menu)
     Swap boy/girl sprite            the player's field sprites only (DEBUG_OVERRIDE_PLAYER_SEX, until a reset): the
                                     model changes at once (FieldPlayer_DebugSetSex) and the field's next load keeps it
                                     (MAP_LOAD_PLAYER); the save's sex, the C-Gear and everything else stay
@@ -1449,7 +1450,7 @@ under `PAPERWHITE2`, since only the hack's build generates the second:
 The handlers are `src/paperwhite2/ov012/paperwhite2_condition_commands.c`, declared in
 `include/paperwhite2/condition_commands.h`, with rows in `EVCMD_TABLE` and `EVCMD_PERM_TABLE` under `PAPERWHITE2` and
 `"hack"` entries in `tools/script/field_commands.json`; the debug menu's `Debug` moved to 0x2f5 (757), then to 0x2f6
-(758) for `ReloadMapHere`, then to 0x2f7 (759) for `PartyFieldMoveUser`.
+(758) for `ReloadMapHere`, then to 0x2f7 (759) for `PartyFieldMoveUser`, and is 0x2fb (763) since `Interact` (0x2fa, 762, the interaction menu's, 2026-12-16).
 
 **The debug readout:** Conditions in the START menu (Debug menu, above): the world (season, time, weather, zone and
 place, parent zone and place, indoors or outdoors, the terrain groups under the player and under the follower, the
@@ -3879,6 +3880,41 @@ its corner in the small font.
   layout. The labels' text is the bag's bank (`btl_main.txt`, `BtlMain_Text_BerryFlavor*`, `BtlMain_Text_BerryName`).
 - **Colours** (the window palette's indices, `sPartColors`): the panel 8 (to blend into), the border 4, the inside 1,
   the shape 12, the spokes 3 on the inside and 9 on the shape; blends take 1-5 and 8-13; the text the bag's (15, 14).
+
+### Pokémon interaction menu (phase 1, 2026-12-16)
+
+`design/pokemon-interaction.md`. A first, plain version, functional before the art: a script opens a plus of four
+framed windows (the field message BG's, `FieldMsgBG_CreateMoneyWin`) around the player and a Pokémon, **Battle** up,
+**Feed** left, **Pet** right, **Talk** down; the D-pad highlights one (red), A chooses, B is Run; greyed choices are
+the mask's and Feed while the bag has no berries. A on Feed puts a berry list in Feed's place (the berry above, the
+one shown with its count, the berry below; Up and Down, A feeds, B goes back), on the berry fed last. The menu stays up
+until the script closes it; it comes down while a bubble shows (Battle's window would cover it) and back after.
+
+- **The command:** `Interact action, arg1, arg2, result` (0x2fa, 762; the debug menu's `Debug` is 0x2fb, 763), in
+  `src/paperwhite2/ov012/paperwhite2_interact_commands.c`; the actions and values in
+  `include/paperwhite2/interact_actions.h` (MENU_OPEN, MENU_CHOOSE, which waits, MENU_CLOSE, GET_BERRY,
+  BERRY_REACTION, GET_SCORE, GET_MOOD, ADD_MOOD, FEED_MOOD, GET_MARKS, SET_MARK, CLEAR_MARK, EMOTE, which waits,
+  ACTOR_IN_FRONT). Signed values are `INTERACT_VALUE_ZERO` (100) plus the value.
+- **The memory** (`src/paperwhite2/main/paperwhite2_interact_memory.c`, ARM9 main): each actor's mood (-8 to 8) and
+  marks (fed, fed a liked berry, petted, talked, angered, gone, two for the script), 32 at once, cleared when the zone
+  differs from the last (`ZoneChange_OnMapChange`, `ZoneChange_OnFieldLoad`, the field's seamless change); a battle's
+  reload is the same zone, so it keeps them. **Gone** keeps an actor from being made (`SpawnAllZoneNPCs`, field_actor.c)
+  until the area changes, without a flag. The berry fed last is in RAM (not the save, yet).
+- **Reactions:** a berry's score is its strengths (`res/paperwhite2/berry_flavours.json`, now read from main, the bag's
+  chart too) in the species' liked flavours less the disliked one's; the tiers and each tier's mood change are
+  `res/paperwhite2/interact/interact.json` (provisional), the species' flavours `species_flavours.json` (only test
+  entries: Patrat likes sweet, dislikes sour, favourite Oran; Watchog likes sweet and bitter), both written into
+  `paperwhite2/interact_config.h` by `tools/paperwhite2/interact_data.py`.
+- **Bubbles** are the follower's (`FollowingTalk_GetBubble`, `FollowingEffects_EmoteBegin`), over any actor.
+- **Layouts:** four (the Pokémon right, left, above or below the player), assuming the camera keeps the player at the
+  screen's middle (`sButtonPlaces`). The berry list is at the screen's left; with the Pokémon on the left it covers it.
+- **The test Pokémon:** Route 19's Patrat (NPC 8, its spawn flag 0x223 removed so it is always there), script 13
+  rewritten under `PAPERWHITE2` (the original in `#else`): Battle (gone after), Feed (its favourite: a heart and a
+  dropped berry; liked: happy; neutral: ellipsis, eaten; disliked: refused, sad; hated: angry), Pet (welcome at mood
+  2+, a dropped berry the first time after a liked berry; wary below; flees at -3 or less), Talk (its cry and a bubble
+  by mood), B (it runs off, gone).
+- **Debug:** Player... > Interaction test: the menu on the actor in front, each choice shown as a number with a note.
+- **Text:** the buttons and the list in `startmenu.txt` (`Startmenu_Text_Interact*`), Patrat's in `route_19.txt`.
 
 ### Pokédex list: no opening, no Unova mode, Unova natives
 

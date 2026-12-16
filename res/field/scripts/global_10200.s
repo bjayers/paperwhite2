@@ -3,6 +3,7 @@
 #ifdef PAPERWHITE2_DEBUG_MENU
 #include "paperwhite2/debug_actions.h"
 #include "paperwhite2/entralink_run_actions.h"
+#include "paperwhite2/interact_actions.h"
 #include "paperwhite2/roamer_actions.h"
 #include "paperwhite2/roamers_config.h"
 #endif
@@ -881,8 +882,11 @@ L_DebugPlayer:
     ListMenuAdd Global10200_Text_DebugRecords, 65535, 6
     ListMenuAdd Global10200_Text_DebugPoses, 65535, 7
     ListMenuAdd Global10200_Text_DebugSwapSprite, 65535, 8
+    ListMenuAdd Global10200_Text_DebugInteract, 65535, 9
     ListMenuAdd Global10200_Text_DebugBack, 65535, DEBUG_LIST_BACK
     ListMenuShow
+    WorkCmpConst 0x8020, 9
+    VMJumpIf CMP_EQ, L_DebugInteract
     WorkCmpConst 0x8020, 7
     VMJumpIf CMP_EQ, L_DebugPoses
     WorkCmpConst 0x8020, 8
@@ -1082,6 +1086,37 @@ L_DebugPoseHold:
     SystemMsgClose
     PlayerSetSpecialSequence 8
     VMJump L_DebugPoses
+
+// Interaction test: the Pokémon interaction menu (paperwhite2/interact_actions.h) on the actor in front, every choice
+// offered; each choice made shows a note over it and its number (INTERACT_CHOICE_*), B closes it
+L_DebugInteract:
+    SystemMsgClose
+    Interact INTERACT_ACTION_ACTOR_IN_FRONT, 0, 0, 0x8026
+    WorkCmpConst 0x8026, 0xffff
+    VMJumpIf CMP_EQ, L_DebugInteractNone
+    Interact INTERACT_ACTION_MENU_OPEN, 0x8026, INTERACT_MASK_ALL, 0x8025
+
+L_DebugInteractLoop:
+    Interact INTERACT_ACTION_MENU_CHOOSE, 0, 0, 0x8020
+    WorkCmpConst 0x8020, INTERACT_CHOICE_RUN
+    VMJumpIf CMP_EQ, L_DebugInteractEnd
+    Interact INTERACT_ACTION_EMOTE, 0x8026, INTERACT_EMOTE_NOTE, 0x8025
+    Interact INTERACT_ACTION_GET_BERRY, 0, 0, 0x8021
+    WordSetNumber 0, 0x8020, 1
+    WordSetNumber 1, 0x8021, 3
+    SystemMsg Global10200_Text_DebugInteractChoice, 2
+    LastKeyWait
+    SystemMsgClose
+    VMJump L_DebugInteractLoop
+
+L_DebugInteractEnd:
+    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x8025
+    VMJump L_DebugPlayer
+
+L_DebugInteractNone:
+    SystemMsg Global10200_Text_DebugInteractNone, 2
+    LastKeyWait
+    VMJump L_DebugPlayer
 
 // Swap boy/girl sprite: the player's field sprites only, until a reset
 L_DebugSwapSprite:

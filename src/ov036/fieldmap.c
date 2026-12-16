@@ -100,6 +100,7 @@
 #include "paperwhite2/following_field.h"
 #include "paperwhite2/following_render.h"
 #include "paperwhite2/harsh_sun.h"
+#include "paperwhite2/interact.h"
 #include "paperwhite2/roamers.h"
 #include "paperwhite2/sprites.h"
 #include "paperwhite2/wanderers.h"
@@ -1266,6 +1267,8 @@ void Field_SwapZoneByMatrix(Field *field) {
     // Paper White 2: the roaming legendaries move by their clocks as the player changes zone, before the zone's
     // weather is set (paperwhite2/roamers.h)
     PaperWhite2_Roamers_OnZoneChange(gameData, zoneId);
+    // Paper White 2: the interaction menu's memory of the area's Pokémon is cleared (paperwhite2/interact.h)
+    PaperWhite2_Interact_OnZoneChange(zoneId);
 #endif
     ZoneChange_OnSeamless(gameData, field);
     Field_SwapZoneBGM(field, zoneId);

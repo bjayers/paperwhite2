@@ -1,6 +1,8 @@
 # Pokémon interaction menu (design, not built)
 
-Status: **being designed** (2026-12-11; revised 2026-12-13: flavour strengths, tiers, the bag chart, the C-Gear berry page). Nothing is built until the user signs this off. The user's mockups
+Status: **phase 1 built** (2026-12-16; plugins.md, Pokémon interaction menu): the menu, the berry list, the command, the
+memory, the reactions and the test Patrat, plain windows and provisional numbers. Phases 2 and 3 below are to come.
+Designed 2026-12-11, revised 2026-12-13 (flavour strengths, tiers, the bag chart, the C-Gear berry page). Nothing is built until the user signs this off. The user's mockups
 (2026-12-10) set the look; the open questions are in section 11.
 
 A script on an overworld Pokémon (an NPC the user placed, and rarely a docile wanderer) opens a plus-shaped menu
@@ -404,3 +406,13 @@ The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on con
 - **The emotes** reuse the follower's bubble code (`FollowingEffects`), drawn unlit as since 2026-12-08.
 - **Testing:** py-desmume with a copy of the user's save and a test NPC on a route (a fixture, not the user's own
   NPCs), then the user on hardware.
+
+## 13. Build phases (2026-12-16)
+
+1. **Phase 1, built:** the menu (plain framed windows, four layouts), the berry list in Feed, the `Interact` command,
+   the area's memory (mood, marks, gone), the reactions from the strengths, bubbles over any actor, the debug test,
+   and Route 19's Patrat as the test. Placeholders: the windows for the art, the test species' flavours, the numbers.
+2. **Phase 2:** the catch bonus in battle; joining and gift helpers as shared routines; the C-Gear berry page; the
+   Pokédex's Likes and Dislikes (bits in the save); the last berry in the save; editor columns.
+3. **Phase 3** (the user's decisions or art): docile wanderers, the pet and feed pose (and the follower's recall during
+   it), new bubbles, the real buttons and panel, the final numbers.

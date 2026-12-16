@@ -76,6 +76,7 @@
 #include "paperwhite2/debug_commands.h"
 #include "paperwhite2/entralink_run.h"
 #include "paperwhite2/field_moves.h"
+#include "paperwhite2/interact.h"
 #include "paperwhite2/pokemon_center_commands.h"
 #include "paperwhite2/roamers.h"
 #include "paperwhite2/version_key.h"
@@ -864,9 +865,9 @@ const FieldScriptCommand EVCMD_TABLE[] = {
     // EVCMD_PERM_TABLE: the conditions' (include/paperwhite2/condition_commands.h) and the map's reload
     // (include/paperwhite2/version_key.h), the HMs' field move user (include/paperwhite2/field_moves.h), the
     // Pokémon Center attendants' (include/paperwhite2/pokemon_center_commands.h), the Entralink run's
-    // (include/paperwhite2/entralink_run.h) and the roaming legendaries' (include/paperwhite2/roamers.h) in every hack
-    // build, then the debug menu's (include/paperwhite2/debug_commands.h), last so that a build without the menu keeps
-    // the others' IDs
+    // (include/paperwhite2/entralink_run.h), the roaming legendaries' (include/paperwhite2/roamers.h) and the
+    // interaction menu's (include/paperwhite2/interact.h) in every hack build, then the debug menu's
+    // (include/paperwhite2/debug_commands.h), last so that a build without the menu keeps the others' IDs
     Scrcmd_PaperWhite2_GetPartyLevel,      // 0x2f3
     Scrcmd_PaperWhite2_CheckCondition,     // 0x2f4
     Scrcmd_PaperWhite2_ReloadMapHere,      // 0x2f5
@@ -874,9 +875,10 @@ const FieldScriptCommand EVCMD_TABLE[] = {
     Scrcmd_PaperWhite2_PokemonCenter,      // 0x2f7
     Scrcmd_PaperWhite2_EntralinkRun,       // 0x2f8
     Scrcmd_PaperWhite2_Roamers,            // 0x2f9
+    Scrcmd_PaperWhite2_Interact,           // 0x2fa
 #endif
 #ifdef PAPERWHITE2_DEBUG_MENU
-    Scrcmd_PaperWhite2_Debug, // 0x2fa
+    Scrcmd_PaperWhite2_Debug, // 0x2fb
 #endif
 };
 

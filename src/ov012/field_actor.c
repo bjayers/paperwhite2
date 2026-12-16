@@ -14,6 +14,7 @@
 
 #ifdef PAPERWHITE2
 #include "paperwhite2/following_events.h"
+#include "paperwhite2/interact.h"
 #endif
 
 // The field actors (the ROM's fldmmdl.c, by the file name that its allocations pass): the system that holds them, their
@@ -309,9 +310,18 @@ FieldActor *CreateNewActorByParam(MMSys *mmSys, s16 x, s16 z, u16 dir, u16 id, u
 
 void SpawnAllZoneNPCs(MMSys *mmSys, ZoneNPC *npcs, s32 zoneId, u32 count, EventWork *eventWork) {
     do {
+#ifdef PAPERWHITE2
+        // Paper White 2: an actor the interaction menu's script marked gone (caught, beaten or fled) stays away until
+        // the area changes, without a flag (paperwhite2/interact.h)
+        if ((IsNPCSCRID0xFFFF(npcs) == TRUE || CheckNPCSpawnFlag(eventWork, npcs->spawnFlag) == FALSE) &&
+            !PaperWhite2_Interact_IsGone(zoneId, npcs->uid)) {
+            CreateNewActorByEntity(mmSys, npcs, zoneId, eventWork);
+        }
+#else
         if (IsNPCSCRID0xFFFF(npcs) == TRUE || CheckNPCSpawnFlag(eventWork, npcs->spawnFlag) == FALSE) {
             CreateNewActorByEntity(mmSys, npcs, zoneId, eventWork);
         }
+#endif
         npcs++;
     } while (--count);
 }

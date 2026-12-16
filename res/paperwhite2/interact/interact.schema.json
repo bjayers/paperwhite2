@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pokémon interaction settings",
+  "description": "The interaction menu's berry tiers and mood (docs/paperwhite2/design/pokemon-interaction.md, section 6.3). A berry's score for a species is its strengths in the species' liked flavours, added, less its strength in the disliked one (res/paperwhite2/berry_flavours.json, species_flavours.json); the tiers' bounds sort it, from the top: loves at or over 'loves', likes at or over 'likes', hates at or under 'hates', dislikes at or under 'dislikes', else neutral. The species' favourite berry is its own tier. Each tier moves the mood of the Pokémon fed by its number here, kept between 'least' and 'most'. tools/paperwhite2/interact_data.py writes paperwhite2/interact_config.h.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [ "tiers", "mood" ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "_comment": { "type": "string" },
+    "tiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "loves", "likes", "dislikes", "hates" ],
+      "properties": {
+        "loves": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "likes": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "dislikes": { "type": "integer", "minimum": -200, "maximum": -1 },
+        "hates": { "type": "integer", "minimum": -200, "maximum": -1 }
+      }
+    },
+    "mood": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [ "least", "most", "favourite", "loves", "likes", "neutral", "dislikes", "hates" ],
+      "properties": {
+        "least": { "type": "integer", "minimum": -50, "maximum": 0 },
+        "most": { "type": "integer", "minimum": 0, "maximum": 50 },
+        "favourite": { "type": "integer", "minimum": -50, "maximum": 50 },
+        "loves": { "type": "integer", "minimum": -50, "maximum": 50 },
+        "likes": { "type": "integer", "minimum": -50, "maximum": 50 },
+        "neutral": { "type": "integer", "minimum": -50, "maximum": 50 },
+        "dislikes": { "type": "integer", "minimum": -50, "maximum": 50 },
+        "hates": { "type": "integer", "minimum": -50, "maximum": 50 }
+      }
+    }
+  }
+}

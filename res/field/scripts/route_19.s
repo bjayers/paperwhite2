@@ -1,5 +1,8 @@
 #include "asm/field_script.inc"
 #include "text/script/route_19.h"
+#ifdef PAPERWHITE2
+#include "paperwhite2/interact_actions.h"
+#endif
 
     ScriptEntry Script_1
     ScriptEntry Script_2
@@ -571,6 +574,161 @@ Movement_07B8:
     MoveEnd
 
 Script_13:
+#ifdef PAPERWHITE2
+    // Paper White 2: the Patrat that tries the interaction menu (docs/paperwhite2/design/pokemon-interaction.md; its
+    // spawn flag removed so it is always here). Battle; Feed (a liked berry raises its mood, a disliked one is refused,
+    // its favourite, an Oran, gets a heart and a dropped berry); Pet (works once it likes you, a berry dropped the first
+    // time after a liked berry); Talk (its mood as a bubble); B, and it runs off. It remembers until the area changes
+    ActorsPauseAll
+    ActorSetEyeToEye
+    PVPlay 504, 0
+    Interact INTERACT_ACTION_MENU_OPEN, 8, INTERACT_MASK_ALL, 0x800c
+
+L_PatratMenu:
+    Interact INTERACT_ACTION_MENU_CHOOSE, 0, 0, 0x8000
+    WorkCmpConst 0x8000, INTERACT_CHOICE_BATTLE
+    VMJumpIf CMP_EQ, L_PatratBattle
+    WorkCmpConst 0x8000, INTERACT_CHOICE_FEED
+    VMJumpIf CMP_EQ, L_PatratFeed
+    WorkCmpConst 0x8000, INTERACT_CHOICE_PET
+    VMJumpIf CMP_EQ, L_PatratPet
+    WorkCmpConst 0x8000, INTERACT_CHOICE_TALK
+    VMJumpIf CMP_EQ, L_PatratTalk
+    VMJump L_PatratRun
+
+// Battle: gone after it, whatever the result, until the area changes
+L_PatratBattle:
+    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
+    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_GONE, 0x800c
+    VMCall Script_17
+    VMJump L_PatratEnd
+
+L_PatratFeed:
+    Interact INTERACT_ACTION_GET_BERRY, 0, 0, 0x8001
+    Interact INTERACT_ACTION_BERRY_REACTION, 504, 0x8001, 0x8002
+    Interact INTERACT_ACTION_FEED_MOOD, 8, 0x8002, 0x800c
+    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_FED, 0x800c
+    WordSetItemName 0, 0x8001
+    WorkCmpConst 0x8002, INTERACT_REACTION_NEUTRAL
+    VMJumpIf CMP_GT, L_PatratRefuse
+    ItemSub 0x8001, 1, 0x800c
+    WorkCmpConst 0x8002, INTERACT_REACTION_NEUTRAL
+    VMJumpIf CMP_EQ, L_PatratAteNeutral
+    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_FED_LIKED, 0x800c
+    WorkCmpConst 0x8002, INTERACT_REACTION_LIKES
+    VMJumpIf CMP_EQ, L_PatratAteLiked
+    // Its favourite or a berry it loves
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HEART, 0x800c
+    SystemMsg Route19_Text_PatratLovedBerry, 2
+    LastKeyWait
+    SystemMsgClose
+    WorkCmpConst 0x8002, INTERACT_REACTION_FAVOURITE
+    VMJumpIf CMP_NE, L_PatratMenu
+    VMCall Script_15
+    VMJump L_PatratMenu
+
+L_PatratAteLiked:
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HAPPY, 0x800c
+    SystemMsg Route19_Text_PatratAteBerry, 2
+    LastKeyWait
+    SystemMsgClose
+    VMJump L_PatratMenu
+
+L_PatratAteNeutral:
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ELLIPSIS, 0x800c
+    SystemMsg Route19_Text_PatratAteBerry, 2
+    LastKeyWait
+    SystemMsgClose
+    VMJump L_PatratMenu
+
+L_PatratRefuse:
+    WorkCmpConst 0x8002, INTERACT_REACTION_HATES
+    VMJumpIf CMP_EQ, L_PatratOffended
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_SAD, 0x800c
+    SystemMsg Route19_Text_PatratRefusedBerry, 2
+    LastKeyWait
+    SystemMsgClose
+    VMJump L_PatratMenu
+
+L_PatratOffended:
+    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_ANGERED, 0x800c
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ANGRY, 0x800c
+    SystemMsg Route19_Text_PatratAngryBerry, 2
+    LastKeyWait
+    SystemMsgClose
+    VMJump L_PatratMenu
+
+// Pet: welcome at a mood of 2 or more, refused below, and it runs from a mood of -3 or less
+L_PatratPet:
+    Interact INTERACT_ACTION_GET_MOOD, 8, 0, 0x8003
+    WorkCmpConst 0x8003, INTERACT_VALUE_ZERO - 3
+    VMJumpIf CMP_LE, L_PatratFlee
+    WorkCmpConst 0x8003, INTERACT_VALUE_ZERO + 2
+    VMJumpIf CMP_LT, L_PatratPetWary
+    Interact INTERACT_ACTION_ADD_MOOD, 8, 1, 0x800c
+    Interact INTERACT_ACTION_GET_MARKS, 8, 0, 0x8004
+    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_PETTED, 0x800c
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HEART, 0x800c
+    SystemMsg Route19_Text_PatratPetHappy, 2
+    LastKeyWait
+    SystemMsgClose
+    // The first pet after a liked berry: a berry dropped
+    WorkAnd 0x8004, INTERACT_MARK_FED_LIKED | INTERACT_MARK_PETTED
+    WorkCmpConst 0x8004, INTERACT_MARK_FED_LIKED
+    VMJumpIf CMP_NE, L_PatratMenu
+    VMCall Script_15
+    VMJump L_PatratMenu
+
+L_PatratPetWary:
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ELLIPSIS, 0x800c
+    SystemMsg Route19_Text_PatratPetWary, 2
+    LastKeyWait
+    SystemMsgClose
+    VMJump L_PatratMenu
+
+// Talk: the cry and a bubble by its mood
+L_PatratTalk:
+    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_TALKED, 0x800c
+    PVPlay 504, 0
+    Interact INTERACT_ACTION_GET_MOOD, 8, 0, 0x8003
+    WorkCmpConst 0x8003, INTERACT_VALUE_ZERO - 3
+    VMJumpIf CMP_LE, L_PatratTalkAngry
+    WorkCmpConst 0x8003, INTERACT_VALUE_ZERO + 2
+    VMJumpIf CMP_LT, L_PatratTalkShy
+    WorkCmpConst 0x8003, INTERACT_VALUE_ZERO + 6
+    VMJumpIf CMP_LT, L_PatratTalkContent
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HEART, 0x800c
+    VMJump L_PatratMenu
+
+L_PatratTalkContent:
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_NOTE, 0x800c
+    VMJump L_PatratMenu
+
+L_PatratTalkShy:
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ELLIPSIS, 0x800c
+    VMJump L_PatratMenu
+
+L_PatratTalkAngry:
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ANGRY, 0x800c
+    VMJump L_PatratMenu
+
+// B, or petted while angry: it runs off, gone until the area changes
+L_PatratRun:
+L_PatratFlee:
+    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
+    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_GONE, 0x800c
+    ActorCmdExec 8, Movement_08A8
+    ActorCmdWait
+    SystemMsg Route19_Text_PatratRanOff, 2
+    LastKeyWait
+    SystemMsgClose
+    ActorDelete 8
+
+L_PatratEnd:
+    FinishAllEvents
+    ActorsUnpauseAll
+    VMHalt
+#else
     ActorsPauseAll
     PlayerGetDir 0x800a
     ActorSetEyeToEye
@@ -632,6 +790,8 @@ L_08A2:
     FinishAllEvents
     ActorsUnpauseAll
     VMHalt
+
+#endif
 
 Movement_08A8:
     Move 75, 1

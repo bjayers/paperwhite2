@@ -1,0 +1,20 @@
+{
+    "$schema": "interact.schema.json",
+    "_comment": "Provisional (design/pokemon-interaction.md, section 6.3): the user is still deciding the numbers.",
+    "tiers": {
+        "loves": 25,
+        "likes": 10,
+        "dislikes": -10,
+        "hates": -25
+    },
+    "mood": {
+        "least": -8,
+        "most": 8,
+        "favourite": 4,
+        "loves": 3,
+        "likes": 2,
+        "neutral": 0,
+        "dislikes": -1,
+        "hates": -3
+    }
+}

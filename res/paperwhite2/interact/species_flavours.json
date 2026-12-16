@@ -1,0 +1,8 @@
+{
+    "$schema": "species_flavours.schema.json",
+    "_comment": "TEST DATA ONLY (2026-12-16): Patrat's and Watchog's entries are placeholders for trying the interaction menu; the user picks every species' flavours. A species not listed likes and dislikes nothing, so every berry is neutral to it.",
+    "species": {
+        "SPECIES_PATRAT": { "liked": [ "sweet" ], "disliked": "sour", "favourite": "ITEM_ORAN_BERRY" },
+        "SPECIES_WATCHOG": { "liked": [ "sweet", "bitter" ], "disliked": "sour" }
+    }
+}

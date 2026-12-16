@@ -5461,6 +5461,17 @@
    "hack": "the roaming legendaries': runs one of their actions (ROAMERS_ACTION_*, paperwhite2/roamer_actions.h) with two arguments and puts the result in a variable: releasing a roamer, a group or all (ROAMER_*, ROAMER_GROUP_* of paperwhite2/roamers_config.h), or a roamer's state or zone (include/paperwhite2/roamers.h)"
   },
   "762": {
+   "handler": "Scrcmd_PaperWhite2_Interact",
+   "overlay": 12,
+   "args": [
+    "any",
+    "any",
+    "any",
+    "var"
+   ],
+   "hack": "the Pokémon interaction menu's: runs one of its actions (INTERACT_ACTION_*, paperwhite2/interact_actions.h) with two arguments and puts the result in a variable: the menu around the player and a Pokémon and the choice made in it (the berry list in Feed), a berry's reaction, the area's memory of each Pokémon (its mood and marks), and a bubble over an actor; the choice and the bubble are waited for (include/paperwhite2/interact.h)"
+  },
+  "763": {
    "handler": "Scrcmd_PaperWhite2_Debug",
    "overlay": 12,
    "args": [

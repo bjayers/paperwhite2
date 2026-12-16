@@ -11,6 +11,7 @@
 #include "system/game_data.h"
 #ifdef PAPERWHITE2
 #include "paperwhite2/entralink_run.h"
+#include "paperwhite2/interact.h"
 #include "paperwhite2/roamers.h"
 #endif
 
@@ -38,6 +39,8 @@ void ZoneChange_OnMapChange(GameData *gameData, u16 zoneId) {
     // Paper White 2: the roaming legendaries move by their clocks as the player changes zone, before the new zone's
     // weather is set (paperwhite2/roamers.h)
     PaperWhite2_Roamers_OnZoneChange(gameData, zoneId);
+    // Paper White 2: the interaction menu's memory of the area's Pokémon is cleared (paperwhite2/interact.h)
+    PaperWhite2_Interact_OnZoneChange(zoneId);
 #endif
 }
 
@@ -76,6 +79,8 @@ void ZoneChange_OnFieldLoad(GameData *gameData, u16 zoneId) {
     // Paper White 2: the roaming legendaries' clocks are counted as every field opens, which counts the time the game
     // was off when a save is continued, since that opens its field without a zone change (paperwhite2/roamers.h)
     PaperWhite2_Roamers_OnZoneChange(gameData, zoneId);
+    // Paper White 2: the interaction menu's memory follows the zone, kept through a battle's reload of the same one
+    PaperWhite2_Interact_OnZoneChange(zoneId);
 #endif
 }
 
