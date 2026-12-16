@@ -1,5 +1,9 @@
 #include "asm/field_script.inc"
 #include "text/script/aspertia_city_pokemon_center.h"
+#include "text/script/global_10850.h"
+#ifdef PAPERWHITE2
+#include "paperwhite2/interact_actions.h"
+#endif
 
     ScriptEntry Script_1
     ScriptEntry Script_2
@@ -8,6 +12,9 @@
     ScriptEntry Script_5
     ScriptEntry Script_6
     ScriptEntry Script_7
+    ScriptEntry Script_8
+    ScriptEntry Script_9
+    ScriptEntry Script_10
     ScriptEntriesEnd
 
 Script_1:
@@ -733,3 +740,106 @@ L_0C9D:
 L_0CA9:
     RTEndGlobal
     .balign 4, 0
+
+// Paper White 2: the interaction menu's shared routines (docs/paperwhite2/design/pokemon-interaction.md), called with
+// RTCallGlobal. 10857: a gift, item 0x8010 or, for 0, a random berry; 0x8012 is 1 when given, 0 when the bag had no
+// room
+Script_8:
+    WorkCmpConst 0x8010, 0
+    VMJumpIf CMP_NE, L_InteractGiftItem
+    Random 0x8010, 64
+    WorkAdd 0x8010, 149
+
+L_InteractGiftItem:
+    ItemCheckSpace 0x8010, 1, 0x800c
+    WorkCmpConst 0x800c, 0
+    VMJumpIf CMP_EQ, L_InteractGiftNoRoom
+    SystemMsg Global10850_Text_InteractDropped, 0
+    WorkGet 0x8000, 0x8010
+    WorkSetConst 0x8001, 1
+    RTCallGlobal 2805
+    WorkSetConst 0x8012, 1
+    RTEndGlobal
+
+L_InteractGiftNoRoom:
+    WorkSetConst 0x8012, 0
+    RTEndGlobal
+
+// 10858: species 0x8010 at level 0x8011 offers to join, in Poké Ball 0x8013 (0 for a Poké Ball): to the party, or the
+// PC when it is full, with a nickname; 0x8012 is 1 when it joined, 0 when declined or there was no room. The caller
+// marks the actor gone and takes it away
+Script_9:
+    WordSetPokeSpecies 0, 0x8010
+    SystemMsg Global10850_Text_InteractWantsToJoin, 0
+    YesNoWin 0x800c
+    SystemMsgClose
+    WorkCmpConst 0x800c, 0
+    VMJumpIf CMP_NE, L_InteractJoinNo
+    WorkCmpConst 0x8013, 0
+    VMJumpIf CMP_NE, L_InteractJoinBall
+    WorkSetConst 0x8013, 4
+
+L_InteractJoinBall:
+    PokePartyGetCount 0x800c, 0
+    WorkCmpConst 0x800c, 6
+    VMJumpIf CMP_EQ, L_InteractJoinBox
+    PokePartyAddEx 0x800c, 0x8010, 0, 0x8011, 3, 0, 0, 0, 0x8013
+    VMJump L_InteractJoined
+
+L_InteractJoinBox:
+    BoxAddEx 0x800c, 0x8010, 0, 0x8011, 3, 0, 0, 0, 0x8013
+    WorkCmpConst 0x800c, 0
+    VMJumpIf CMP_EQ, L_InteractJoinNoRoom
+    WordSetPlayerName 0
+    WordSetPokeSpecies 1, 0x8010
+    MEPlay SEQ_ME_POKEGET
+    SystemMsg Global10850_Text_InteractJoined, 0
+    MEWait
+    MsgWaitAdvance
+    SystemMsg Global10850_Text_InteractToBox, 0
+    LastKeyWait
+    SystemMsgClose
+    WorkSetConst 0x8012, 1
+    RTEndGlobal
+
+L_InteractJoined:
+    WordSetPlayerName 0
+    WordSetPokeSpecies 1, 0x8010
+    MEPlay SEQ_ME_POKEGET
+    SystemMsg Global10850_Text_InteractJoined, 0
+    MEWait
+    MsgWaitAdvance
+    SystemMsgClose
+    WordSetPokeSpecies 0, 0x8010
+    SystemMsg Global10850_Text_InteractNickname, 0
+    YesNoWin 0x800c
+    SystemMsgClose
+    WorkCmpConst 0x800c, 0
+    VMJumpIf CMP_NE, L_InteractJoinDone
+    PokePartyGetCount 0x800c, 0
+    WorkSub 0x800c, 1
+    WorkSetConst 0x8000, 0
+    CallPokeNameInput 0x8000, 0x800c, 1
+
+L_InteractJoinDone:
+    WorkSetConst 0x8012, 1
+    RTEndGlobal
+
+L_InteractJoinNoRoom:
+    WordSetPokeSpecies 0, 0x8010
+    SystemMsg Global10850_Text_InteractNoRoom, 0
+    LastKeyWait
+    SystemMsgClose
+
+L_InteractJoinNo:
+    WorkSetConst 0x8012, 0
+    RTEndGlobal
+
+// 10859: a scripted wild battle with species 0x8010 (Script_5: its cry, four fifths of the lead's level), its catch
+// bonus by the mood of actor 0x8013 (interact.json's catch_bonus); 0x8012 as Script_5's
+Script_10:
+#ifdef PAPERWHITE2
+    Interact INTERACT_ACTION_CATCH_BONUS_FROM_MOOD, 0x8013, 0, 0x800c
+#endif
+    VMJump Script_5
+

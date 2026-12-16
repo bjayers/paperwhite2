@@ -34,6 +34,7 @@
 #include "paperwhite2/entralink_run_battle.h"
 #include "paperwhite2/entralink_run_state.h"
 #include "paperwhite2/exp_share.h"
+#include "paperwhite2/interact.h"
 #include "paperwhite2/species.h"
 #endif
 
@@ -1025,6 +1026,11 @@ static BOOL CheckBallCapture(BtlServerFlow *flow, BattleMon *mon, BattleMon *tar
         rate = FX_MUL(rate, FX32_CONST(1.5));
         break;
     }
+#ifdef PAPERWHITE2
+    // Paper White 2: the interaction menu's catch bonus, which a script sets for the battle it starts with a Pokémon
+    // it has fed or petted (paperwhite2/interact.h)
+    rate = PaperWhite2_Interact_ApplyCatchBonus(rate);
+#endif
     value = PassPower_ApplyCapture(rate);
     *critical = CheckCriticalCapture(flow, value);
     if (value >= FX32_CONST(255)) {

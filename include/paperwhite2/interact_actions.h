@@ -32,6 +32,17 @@
 #define INTERACT_ACTION_EMOTE 12
 // The ID of the actor in front of the player, or 0xffff (the debug menu's test)
 #define INTERACT_ACTION_ACTOR_IN_FRONT 13
+// The catch bonus of the next battle the script starts: arg1 percent of the catch rate (150 is 1.5 times; 0 or 100
+// for none), or by actor arg1's mood (res/paperwhite2/interact/interact.json's catch_bonus), which returns the
+// percent (0 below its first step). It lasts until the field opens again, so set it just before the battle
+#define INTERACT_ACTION_SET_CATCH_BONUS 14
+#define INTERACT_ACTION_CATCH_BONUS_FROM_MOOD 15
+// The species the open menu is for (arg1), which the C-Gear's berry page shows the learned likes of
+#define INTERACT_ACTION_MENU_SPECIES 16
+// The menu's buttons taken down and put back, around another menu or window where they would overlap it (a yes/no,
+// a list); the menu stays open
+#define INTERACT_ACTION_MENU_HIDE 17
+#define INTERACT_ACTION_MENU_SHOW 18
 
 // The choices of MENU_OPEN's mask
 #define INTERACT_MASK_BATTLE 0x1

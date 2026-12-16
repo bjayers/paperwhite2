@@ -96,7 +96,8 @@ struct PokeDexSave {
     u32 unused8_12 : 20;
     // The species that the Pokédex's list was last on
     u16 lastSpecies;
-    u16 unusedE;
+    // The berry the interaction menu fed last, its berry list's first row next time (paperwhite2/interact.h); 0 for none
+    u16 lastBerry;
     // The personality of the first Spinda seen
     u32 spindaPersonality;
     u8 unused14[12];
@@ -112,8 +113,11 @@ struct PokeDexSave {
     u16 formEntries[POKEDEX_FORM_ENTRY_MAX];
     // The languages a species was caught in, POKEDEX_LANGUAGE_COUNT bits a species
     u8 languages[POKEDEX_LANGUAGE_BYTES];
+    // The species whose liked or disliked flavour the player has seen it react to, a bit a species: for the Pokédex's
+    // Likes and Dislikes (paperwhite2/interact.h)
+    u8 flavoursLearned[POKEDEX_SPECIES_BYTES];
     // Free, zero: the block's size is the Pal Pad's, which an old save has
-    u8 reserved[0x160];
+    u8 reserved[0x160 - POKEDEX_SPECIES_BYTES];
 }; // size: 0xd54
 #else
 struct PokeDexSave {

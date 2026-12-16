@@ -5,7 +5,7 @@
     interact_data.py --check [DIRECTORY]           # only checks the files
 
 DIRECTORY is res/paperwhite2/interact/ (docs/paperwhite2/design/pokemon-interaction.md): interact.json, the tiers'
-bounds and each tier's change of mood with the mood's range, and species_flavours.json, each species' liked flavours,
+bounds, each tier's change of mood with the mood's range and the catch bonus by mood, and species_flavours.json, each species' liked flavours,
 disliked flavour and favourite berry (a species not listed likes and dislikes nothing). The header's
 PAPERWHITE2_INTERACT_* constants and PAPERWHITE2_SPECIES_FLAVOURS, rows of species, liked flavours (a bit each,
 INTERACT_FLAVOR_* of paperwhite2/interact.h), disliked flavour (its bit, or 0) and favourite berry (or 0), in species
@@ -37,6 +37,9 @@ def read(directory: Path) -> tuple[dict, list[tuple[int, int, int, int]]]:
     mood = settings["mood"]
     if not mood["least"] <= 0 <= mood["most"]:
         raise datajson.DataError(f"{datajson.label(directory / 'interact.json')}: the mood's range must hold 0")
+    steps = [step["mood"] for step in settings["catch_bonus"]]
+    if steps != sorted(set(steps)):
+        raise datajson.DataError(f"{datajson.label(directory / 'interact.json')}: the catch bonus's moods must rise")
     path = directory / "species_flavours.json"
     data = datajson.load(path, datajson.load_schema(directory / "species_flavours.schema.json"))
     ids = datajson.constants()
@@ -63,6 +66,10 @@ def header(directory: Path) -> str:
     lines += [f"#define PAPERWHITE2_INTERACT_TIER_{tier.upper()} {settings['tiers'][tier]}" for tier in TIERS]
     lines += ["// The mood's range and each tier's change of it"]
     lines += [f"#define PAPERWHITE2_INTERACT_MOOD_{name.upper()} {settings['mood'][name]}" for name in MOODS]
+    bonus = " ".join(f"{{ {step['mood']}, {step['percent']} }}," for step in settings["catch_bonus"])
+    lines += ["// The catch bonus's steps: the least mood and the percent of the catch rate, by rising mood",
+              f"#define PAPERWHITE2_INTERACT_CATCH_BONUS_COUNT {len(settings['catch_bonus'])}",
+              f"#define PAPERWHITE2_INTERACT_CATCH_BONUSES {{ {bonus} }}"]
     body = " \\\n".join(f"    {{ {species}, 0x{liked:02x}, 0x{disliked:02x}, {favourite} }},"
                         for species, liked, disliked, favourite in rows)
     lines += ["// Each listed species, its liked and disliked flavours' bits and its favourite berry, by species",

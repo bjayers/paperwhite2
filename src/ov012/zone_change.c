@@ -79,8 +79,9 @@ void ZoneChange_OnFieldLoad(GameData *gameData, u16 zoneId) {
     // Paper White 2: the roaming legendaries' clocks are counted as every field opens, which counts the time the game
     // was off when a save is continued, since that opens its field without a zone change (paperwhite2/roamers.h)
     PaperWhite2_Roamers_OnZoneChange(gameData, zoneId);
-    // Paper White 2: the interaction menu's memory follows the zone, kept through a battle's reload of the same one
-    PaperWhite2_Interact_OnZoneChange(zoneId);
+    // Paper White 2: the interaction menu's memory follows the zone, kept through a battle's reload of the same one,
+    // and the catch bonus a script set for its battle ends with it
+    PaperWhite2_Interact_OnFieldLoad(zoneId);
 #endif
 }
 

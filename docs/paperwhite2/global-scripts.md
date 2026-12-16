@@ -27,7 +27,7 @@ and original file names are the user's reference list of Gen 5's global scripts.
 | 10100-10104 | `res/field/scripts/global_10100.s` | 1245 | `wifi_club_scr.ev` | Wi-Fi club/Pal pad actor scripts | 10100 (1) | 10101 | 4 |
 | 10105-10109 | `res/field/scripts/global_10105.s` | 1246 | `global_terminal_scr.ev` | Global Terminal - GTS/online scripts | 10105 (1) | 10106 | 4 |
 | 10110-10119 | `res/field/scripts/global_10110.s` | 1247 | `shop_scr.ev` | Regular and BP shops | 10110 (1) | 10111 | 9 |
-| 10130-10149 | `res/field/scripts/global_10130.s` | 1248 | `field_event.ev` | Basic field events - repel, fishing, entralink warp | 10130-10147 (18) | 10148 | 2 |
+| 10130-10149 | `res/field/scripts/global_10130.s` | 1248 | `field_event.ev` | Basic field events - repel, fishing, entralink warp | 10130-10149 (20) | none | 0 |
 | 10200-10249 | `res/field/scripts/global_10200.s` | 1249 | `dummy.ev` | Dummy script | 10200-10201 (2) | 10202 | 48 |
 | 10250-10259 | `res/field/scripts/global_10250.s` | 1250 | `blank.ev` | Dummy script | 10250 (1) | 10251 | 9 |
 | 10260-10269 | `res/field/scripts/global_10260.s` | 1251 | `competition_check.ev` | Tournament eligibility checking | 10260-10261 (2) | 10262 | 8 |
@@ -64,12 +64,12 @@ and original file names are the user's reference list of Gen 5's global scripts.
 | 10785-10794 | `res/field/scripts/global_10785.s` | 1282 | `field_minigame.ev` | Rock paper scissors, item trades... | 10785-10794 (10) | none | 0 |
 | 10795-10814 | `res/field/scripts/global_10795.s` | 1283 | `hidden_grotto_enter.ev` | Hidden grotto entrance dialog | 10795-10814 (20) | none | 0 |
 | 10815-10834 | `res/field/scripts/global_10815.s` | 1284 | `pokewood_lobby_common.ev` | Pokéstar studios lobby script resource | 10815-10823 (9) | 10824 | 11 |
-| 10850-10859 | `res/field/scripts/global_10850.s` | 1285 | `dummy.ev` | Dummy script | 10850-10856 (7) | 10857 | 3 |
+| 10850-10859 | `res/field/scripts/global_10850.s` | 1285 | `dummy.ev` | Dummy script | 10850-10859 (10) | none | 0 |
 | 10860-10864 | `res/field/scripts/global_10860.s` | 1286 | `field_xtransceiver.ev` | Xtransceiver answer dialog | 10860 (1) | 10861 | 4 |
 | 10865-10884 | `res/field/scripts/global_10865.s` | 1287 | `pokewood_theatre.ev` | Pokéstar studios theatre system | 10865-10869 (5) | 10870 | 15 |
 | 10885-10914 | `res/field/scripts/global_10885.s` | 1288 | `dun2710_common.ev` | Plasma Frigate password hint trainers | 10885-10901 (17) | 10902 | 13 |
 
-2632 IDs used, 4532 free.
+2637 IDs used, 4527 free.
 
 ## Hack scripts
 
@@ -90,6 +90,8 @@ changed without adding entries isn't listed.
 | 9605 | `res/field/scripts/global_9600.s` | Script_6 | The flags and work reset after the Hall of Fame, the original's subroutine of script 9601 given an entry by the hack's data; nothing starts it by its ID |
 | 10146 | `res/field/scripts/global_10130.s` | Script_17 | A Repel used from the C-Gear's Pocket page: the player used the item 0x8000 (`SCRID_CGEAR_REPEL_USED`, include/paperwhite2/cgear_event.h) |
 | 10147 | `res/field/scripts/global_10130.s` | Script_18 | A Repel touched on the C-Gear's Pocket page while one lasts (`SCRID_CGEAR_REPEL_LINGERS`) |
+| 10148 | `res/field/scripts/global_10130.s` | Script_19 | Not identified |
+| 10149 | `res/field/scripts/global_10130.s` | Script_20 | Not identified |
 | 10201 | `res/field/scripts/global_10200.s` | Script_2 | The debug menu that START opens in the field (`SCRID_PAPERWHITE2_DEBUG_MENU`, src/ov036/fieldmap_event.c), with its submenus as labeled blocks, under PAPERWHITE2_DEBUG_MENU |
 | 10498 | `res/field/scripts/global_10490.s` | Script_9 | The Entralink roguelike's room enemy: its cry and the room's battle, then the room cleared, or the run ended at the hub (`SCRID_ENTRALINK_RUN_ENEMY`, src/paperwhite2/ov012/paperwhite2_entralink_run.c) |
 | 10499 | `res/field/scripts/global_10490.s` | Script_10 | Not identified |
@@ -101,3 +103,6 @@ changed without adding entries isn't listed.
 | 10854 | `res/field/scripts/global_10850.s` | Script_5 | The user's: a scripted wild battle with species 0x8010 at four fifths of the lead's level, after its cry; 0x8012 is the result (Virbank Complex, Route 20) |
 | 10855 | `res/field/scripts/global_10850.s` | Script_6 | The user's berry flavor: 0x8010 is a berry's item ID; 0x8012 returns 0 spicy, 1 dry, 2 sweet, 3 bitter, 4 sour, 5 not a berry |
 | 10856 | `res/field/scripts/global_10850.s` | Script_7 | The user's random berry by category: 0x8010 is the category, 1 battle, 2 food (two of each flavor), 3 rare, 4 type resist, 5 EV, 6 forage; 0x8012 returns a random berry's item ID from it |
+| 10857 | `res/field/scripts/global_10850.s` | Script_8 | The interaction menu's gift: "It dropped something..." and item 0x8010 (0 for a random berry) through script 2805; 0x8012 is 1 when given, 0 when the bag had no room (design/pokemon-interaction.md) |
+| 10858 | `res/field/scripts/global_10850.s` | Script_9 | The interaction menu's joining: species 0x8010 at level 0x8011 in ball 0x8013 (0 for a Poké Ball) asks to come along, yes/no, to the party or the PC, a nickname; 0x8012 is 1 when it joined |
+| 10859 | `res/field/scripts/global_10850.s` | Script_10 | The interaction menu's battle: the catch bonus by the mood of actor 0x8013 (Interact's CATCH_BONUS_FROM_MOOD), then Script_5's wild battle with species 0x8010; 0x8012 as Script_5's |

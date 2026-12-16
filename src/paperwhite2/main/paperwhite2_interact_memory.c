@@ -3,6 +3,8 @@
 #include "paperwhite2/interact.h"
 #include "paperwhite2/interact_actions.h"
 #include "paperwhite2/interact_config.h"
+#include "save/pokedex_savedata.h"
+#include "system/game_data.h"
 
 // Paper White 2: the Pokémon interaction menu's data and the area's memory (include/paperwhite2/interact.h)
 
@@ -36,11 +38,19 @@ static const s8 sTierMoods[] = {
     PAPERWHITE2_INTERACT_MOOD_NEUTRAL,   PAPERWHITE2_INTERACT_MOOD_DISLIKES, PAPERWHITE2_INTERACT_MOOD_HATES,
 };
 
+typedef struct {
+    s8 mood;
+    u16 percent;
+} CatchBonusStep;
+
+static const CatchBonusStep sCatchBonuses[PAPERWHITE2_INTERACT_CATCH_BONUS_COUNT] = PAPERWHITE2_INTERACT_CATCH_BONUSES;
+
 static InteractMemory sMemory[MEMORY_COUNT];
 static u32 sMemoryCount;
 static u32 sMemoryNext;
 static u16 sZone = NO_ZONE;
-static u16 sLastBerry;
+// The catch bonus of the next battle, a percent of the catch rate; 0 for none
+static u16 sCatchBonus;
 
 const u8 *PaperWhite2_Berry_GetStrengths(u32 item) {
     u32 i;
@@ -184,10 +194,54 @@ BOOL PaperWhite2_Interact_IsGone(u32 zoneId, u32 actorId) {
     return memory != NULL && (memory->marks & INTERACT_MARK_GONE);
 }
 
-u32 PaperWhite2_Interact_GetLastBerry(void) {
-    return sLastBerry;
+u32 PaperWhite2_Interact_GetLastBerry(GameData *gameData) {
+    return GameData_GetPokedex(gameData)->lastBerry;
 }
 
-void PaperWhite2_Interact_SetLastBerry(u32 item) {
-    sLastBerry = item;
+void PaperWhite2_Interact_SetLastBerry(GameData *gameData, u32 item) {
+    GameData_GetPokedex(gameData)->lastBerry = item;
+}
+
+BOOL PaperWhite2_Interact_AreFlavoursLearned(GameData *gameData, u32 species) {
+    const u8 *bits = GameData_GetPokedex(gameData)->flavoursLearned;
+
+    if (species == 0 || species > POKEDEX_SPECIES_CAPACITY) {
+        return FALSE;
+    }
+    return (bits[(species - 1) >> 3] >> ((species - 1) & 7)) & 1;
+}
+
+void PaperWhite2_Interact_LearnFlavours(GameData *gameData, u32 species) {
+    u8 *bits = GameData_GetPokedex(gameData)->flavoursLearned;
+
+    if (species != 0 && species <= POKEDEX_SPECIES_CAPACITY) {
+        bits[(species - 1) >> 3] |= 1 << ((species - 1) & 7);
+    }
+}
+
+void PaperWhite2_Interact_SetCatchBonus(u32 percent) {
+    sCatchBonus = percent;
+}
+
+u32 PaperWhite2_Interact_CatchBonusFromMood(u32 actorId) {
+    s32 mood = PaperWhite2_Interact_GetMood(actorId);
+    u32 percent = 0;
+    u32 i;
+
+    for (i = 0; i < PAPERWHITE2_INTERACT_CATCH_BONUS_COUNT; i++) {
+        if (mood >= sCatchBonuses[i].mood) {
+            percent = sCatchBonuses[i].percent;
+        }
+    }
+    sCatchBonus = percent;
+    return percent;
+}
+
+u32 PaperWhite2_Interact_ApplyCatchBonus(u32 rate) {
+    return sCatchBonus > 100 ? rate * sCatchBonus / 100 : rate;
+}
+
+void PaperWhite2_Interact_OnFieldLoad(u32 zoneId) {
+    sCatchBonus = 0;
+    PaperWhite2_Interact_OnZoneChange(zoneId);
 }

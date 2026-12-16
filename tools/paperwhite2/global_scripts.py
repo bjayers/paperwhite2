@@ -130,6 +130,12 @@ HACK_SCRIPTS = {
            "sour, 5 not a berry",
     10856: "The user's random berry by category: 0x8010 is the category, 1 battle, 2 food (two of each flavor), 3 rare, "
            "4 type resist, 5 EV, 6 forage; 0x8012 returns a random berry's item ID from it",
+    10857: "The interaction menu's gift: \"It dropped something...\" and item 0x8010 (0 for a random berry) through "
+           "script 2805; 0x8012 is 1 when given, 0 when the bag had no room (design/pokemon-interaction.md)",
+    10858: "The interaction menu's joining: species 0x8010 at level 0x8011 in ball 0x8013 (0 for a Poké Ball) asks to "
+           "come along, yes/no, to the party or the PC, a nickname; 0x8012 is 1 when it joined",
+    10859: "The interaction menu's battle: the catch bonus by the mood of actor 0x8013 (Interact's "
+           "CATCH_BONUS_FROM_MOOD), then Script_5's wild battle with species 0x8010; 0x8012 as Script_5's",
 }
 
 ROW = re.compile(r"\{\s*(\d+),\s*(\d+),\s*SCRIPTS_GLOBAL_(\d+),\s*\w+,\s*SCRIPT_TEXT_GLOBAL_(\d+)\s*\}")

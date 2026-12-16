@@ -39,9 +39,24 @@ u32 PaperWhite2_Interact_GetMarks(u32 actorId);
 void PaperWhite2_Interact_SetMarks(u32 actorId, u32 marks);
 // Whether a zone's actor is marked gone, so that it isn't made again (SpawnAllZoneNPCs)
 BOOL PaperWhite2_Interact_IsGone(u32 zoneId, u32 actorId);
-// The berry fed last, the berry list's first row next time (0 for none)
-u32 PaperWhite2_Interact_GetLastBerry(void);
-void PaperWhite2_Interact_SetLastBerry(u32 item);
+// The berry fed last, the berry list's first row next time (0 for none), kept in the save (the Pokédex area's
+// lastBerry)
+u32 PaperWhite2_Interact_GetLastBerry(GameData *gameData);
+void PaperWhite2_Interact_SetLastBerry(GameData *gameData, u32 item);
+// Whether the player has seen a species react to a berry it likes or dislikes (the Pokédex area's flavoursLearned),
+// which the Pokédex's Likes and Dislikes will show; set by a reaction that isn't neutral (BERRY_REACTION)
+BOOL PaperWhite2_Interact_AreFlavoursLearned(GameData *gameData, u32 species);
+void PaperWhite2_Interact_LearnFlavours(GameData *gameData, u32 species);
+
+// The catch bonus of the battle a script starts next: a percent of the catch rate (CheckBallCapture), set by the
+// script directly or from an actor's mood (interact.json's catch_bonus, which returns the percent, 0 below its first
+// step), cleared as every field opens, so it lasts the one battle
+void PaperWhite2_Interact_SetCatchBonus(u32 percent);
+u32 PaperWhite2_Interact_CatchBonusFromMood(u32 actorId);
+// The catch rate (FX32) with the bonus
+u32 PaperWhite2_Interact_ApplyCatchBonus(u32 rate);
+// As every field opens (ZoneChange_OnFieldLoad): the bonus cleared, and the memory kept unless the zone differs
+void PaperWhite2_Interact_OnFieldLoad(u32 zoneId);
 
 // The script command, Interact action, arg1, arg2, result (src/paperwhite2/ov012/paperwhite2_interact_commands.c)
 BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env);

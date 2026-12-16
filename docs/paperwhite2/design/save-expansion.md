@@ -358,7 +358,7 @@ above, outside the Pokédex, or `POKEDEX_SPECIES_MAX`'s check must keep excludin
 | 0x006 | 2 | `formEntryCount`: the directory's entries in use |
 | 0x008 | 4 | `nationalObtained : 1`, `habitatListEnabled : 1`, `given : 8`, `mode : 2`, 20 bits free |
 | 0x00c | 2 | `lastSpecies` |
-| 0x00e | 2 | free |
+| 0x00e | 2 | `lastBerry`: the interaction menu's berry fed last (2026-12-16) |
 | 0x010 | 4 | `spindaPersonality` |
 | 0x014 | 12 | free |
 | 0x020 | 0xbc | `caught` (species 1-1504) |
@@ -368,7 +368,8 @@ above, outside the Pokédex, or `POKEDEX_SPECIES_MAX`'s check must keep excludin
 | 0x7bc | 2 × 0x80 | `shownForms`: normal, then shiny |
 | 0x8bc | 128 × 2 | `formEntries`: species (bits 0-10), count - 1 (bits 11-15) |
 | 0x9bc | 0x238 | `languages`: 7 bits a species, species 1-649 |
-| 0xbf4 | 0x160 | free (352 bytes), zero |
+| 0xbf4 | 0xbc | `flavoursLearned`: a bit a species, its flavours seen in a reaction (the interaction menu, 2026-12-16) |
+| 0xcb0 | 0xa4 | free (164 bytes), zero |
 | 0xd54 | | end; the block's footer follows (the save's own) |
 
 ## 9. Risks and the test plan

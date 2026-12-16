@@ -13,6 +13,7 @@
 #include "gfl/msg.h"
 #include "gfl/sound.h"
 #include "gfl/str.h"
+#include "paperwhite2/cgear_berry.h"
 #include "paperwhite2/following_effects.h"
 #include "paperwhite2/following_interaction.h"
 #include "paperwhite2/interact.h"
@@ -96,9 +97,12 @@ typedef struct {
     StrBuf *strbuf;
     StrBuf *expandBuf;
     BagSave *bag;
+    GameData *gameData;
     MoneyWin *buttons[BUTTON_COUNT];
     MoneyWin *panel;
     u16 *result;
+    // The species the menu is for (MENU_SPECIES), for the C-Gear's berry page
+    u16 species;
     u8 side;
     u8 mask;
     u8 cursor;
@@ -212,7 +216,8 @@ static void OpenMenu(FieldScriptEnv *env, u32 actorId, u32 mask) {
     menu->wordSet = GFL_WordSetSystemCreateDefault(heapId);
     menu->strbuf = GFL_StrBufCreate(64, heapId);
     menu->expandBuf = GFL_StrBufCreate(64, heapId);
-    menu->bag = GameData_GetBag(FieldScriptEnv_GetGameData(env));
+    menu->gameData = FieldScriptEnv_GetGameData(env);
+    menu->bag = GameData_GetBag(menu->gameData);
     menu->side = GetSide(field, FindFieldActor(GetScrEnvActorSys(env), actorId));
     menu->mask = mask;
     menu->cursor = CURSOR_NONE;
@@ -224,6 +229,7 @@ static void OpenMenu(FieldScriptEnv *env, u32 actorId, u32 mask) {
 
 static void ClosePanel(InteractMenu *menu) {
     if (menu->panel != NULL) {
+        PaperWhite2_CGearBerry_Hide();
         MsgBGPrinter_DeleteMsgWin(menu->panel);
         menu->panel = NULL;
         CreateButton(menu, BUTTON_FEED);
@@ -238,6 +244,7 @@ static void CloseMenu(void) {
         return;
     }
     if (menu->panel != NULL) {
+        PaperWhite2_CGearBerry_Hide();
         MsgBGPrinter_DeleteMsgWin(menu->panel);
     }
     for (i = 0; i < BUTTON_COUNT; i++) {
@@ -270,6 +277,7 @@ static void PrintBerryRow(InteractMenu *menu, u32 index, u32 text, u32 row, u16 
 }
 
 static void DrawPanel(InteractMenu *menu) {
+    PaperWhite2_CGearBerry_Show(GetBerry(menu->bag, menu->berry, NULL), menu->species);
     MsgBGPrinter_ClearMsgWin(menu->panel);
     if (menu->berry > 0) {
         PrintBerryRow(menu, menu->berry - 1, Startmenu_Text_InteractBerryAbove, 0, COLOR_NORMAL);
@@ -281,7 +289,7 @@ static void DrawPanel(InteractMenu *menu) {
 // The berry list in Feed's place, on the berry fed last if the bag still has it
 static void OpenPanel(InteractMenu *menu) {
     const ButtonPlace *place = &sButtonPlaces[menu->side][BUTTON_FEED];
-    u32 last = PaperWhite2_Interact_GetLastBerry();
+    u32 last = PaperWhite2_Interact_GetLastBerry(menu->gameData);
     u32 i, item, y;
 
     menu->berry = 0;
@@ -302,7 +310,7 @@ static void OpenPanel(InteractMenu *menu) {
 static BOOL UpdatePanel(InteractMenu *menu, u32 typed, u32 pressed) {
     if (pressed & PAD_BUTTON_A) {
         sBerryFed = GetBerry(menu->bag, menu->berry, NULL);
-        PaperWhite2_Interact_SetLastBerry(sBerryFed);
+        PaperWhite2_Interact_SetLastBerry(menu->gameData, sBerryFed);
         GFL_SndSEPlay(SEQ_SE_DECIDE1);
         ClosePanel(menu);
         return TRUE;
@@ -482,6 +490,10 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         return FALSE;
     case INTERACT_ACTION_BERRY_REACTION:
         *result = PaperWhite2_Interact_BerryReaction(arg1, arg2, &sScore);
+        // A berry it likes or dislikes tells the player its flavours, for the Pokédex (paperwhite2/interact.h)
+        if (*result != INTERACT_REACTION_NEUTRAL) {
+            PaperWhite2_Interact_LearnFlavours(FieldScriptEnv_GetGameData(env), arg1);
+        }
         return FALSE;
     case INTERACT_ACTION_GET_SCORE:
         *result = ToValue(sScore);
@@ -517,6 +529,27 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         return TRUE;
     case INTERACT_ACTION_ACTOR_IN_FRONT:
         *result = GetActorInFront(env);
+        return FALSE;
+    case INTERACT_ACTION_MENU_SPECIES:
+        if (sMenu != NULL) {
+            sMenu->species = arg1;
+        }
+        *result = arg1;
+        return FALSE;
+    case INTERACT_ACTION_MENU_HIDE:
+        HideButtons();
+        *result = TRUE;
+        return FALSE;
+    case INTERACT_ACTION_MENU_SHOW:
+        ShowButtons();
+        *result = TRUE;
+        return FALSE;
+    case INTERACT_ACTION_SET_CATCH_BONUS:
+        PaperWhite2_Interact_SetCatchBonus(arg1);
+        *result = arg1;
+        return FALSE;
+    case INTERACT_ACTION_CATCH_BONUS_FROM_MOOD:
+        *result = PaperWhite2_Interact_CatchBonusFromMood(arg1);
         return FALSE;
     }
     *result = 0;
