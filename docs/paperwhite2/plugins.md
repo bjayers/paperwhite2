@@ -3904,7 +3904,10 @@ until the script closes it; it comes down while a bubble shows (Battle's window 
   chart too) in the species' liked flavours less the disliked one's; the tiers and each tier's mood change are
   `res/paperwhite2/interact/interact.json` (provisional), the species' flavours `species_flavours.json` (only test
   entries: Patrat likes sweet, dislikes sour, favourite Oran; Watchog likes sweet and bitter), both written into
-  `paperwhite2/interact_config.h` by `tools/paperwhite2/interact_data.py`.
+  `paperwhite2/interact_config.h` by `tools/paperwhite2/interact_data.py`. The editor edits both flavour files: a
+  berry's item page has a Flavours section (five strengths and the chart as a preview, `berry_flavours.json`), and the
+  Pokémon Editor a Berry flavours card per species (liked, disliked, favourite berry, `species_flavours.json`; a
+  species with none has no entry).
 - **Bubbles** are the follower's (`FollowingTalk_GetBubble`, `FollowingEffects_EmoteBegin`), over any actor.
 - **Layouts:** four (the Pokémon right, left, above or below the player), assuming the camera keeps the player at the
   screen's middle (`sButtonPlaces`). The berry list is at the screen's left; with the Pokémon on the left it covers it.

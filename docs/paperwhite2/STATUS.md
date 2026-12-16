@@ -2,6 +2,18 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-16: editor: berry flavours and species' flavours (helper)
+
+- A berry's item page (new Item view, `editor/src/modules/items/`) has a Flavours section: Spicy, Dry, Sweet, Bitter and
+  Sour (0 to 99) in `res/paperwhite2/berry_flavours.json`, with the bag's pentagon chart (20/50/70/85/100% at
+  0/10/20/30/40) as a preview. The Pokémon Editor has a Berry flavours card per species (`BerryFlavoursCard.tsx`): up to
+  two liked flavours, one disliked, a favourite berry, in `interact/species_flavours.json` (the entry is removed when all
+  are empty). Both files are held in the document store (own Save flavours buttons; the Pokémon page's Save takes the
+  species file too); the server's save also refuses a disliked flavour that is a liked one (`shared/berryFlavours.ts`).
+  Tried on a scratch server (Playwright): values saved in the files' layout, `berry_flavours.py --check` and
+  `interact_data.py --check` pass. `npm test` has two failures not from this: `interact/interact.json` is not in a known
+  layout (format.test) and two scripts (`global_10200.s`, `route_19.s`) don't reopen the same (scriptlang.test).
+
 ## 2026-12-16: the Pokémon interaction menu, phase 1 (ROM session)
 
 - Built, plain and functional (plugins.md, Pokémon interaction menu; design doc section 13): the four-way menu in the

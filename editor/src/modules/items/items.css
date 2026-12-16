@@ -1,0 +1,15 @@
+/* The Item page's Flavours section. Colours are the shell's tokens. */
+.berry-flavours { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; background: var(--panel); }
+.berry-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.berry-head h3 { margin: 0; font-size: 14px; }
+.berry-head .spacer { flex: 1; }
+.berry-body { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.berry-fields { display: flex; flex-direction: column; gap: 4px; }
+.berry-field { display: grid; grid-template-columns: 90px 70px auto; align-items: center; gap: 6px; font-size: 13px; }
+.berry-note { font-size: 12px; margin: 6px 0 0; max-width: 360px; }
+.berry-chart .berry-ring { fill: none; stroke: var(--border); stroke-width: 1; }
+.berry-chart .berry-shape { fill: var(--accent); fill-opacity: 0.35; stroke: var(--accent); stroke-width: 1.5; }
+.berry-chart .berry-label { font-size: 10px; fill: currentColor; }
+.berry-species-fields { display: grid; grid-template-columns: 110px 1fr; gap: 6px 8px; align-items: center; font-size: 13px; max-width: 520px; }
+.berry-species-fields .checks { display: flex; gap: 14px; flex-wrap: wrap; }
+.berry-species-fields select { max-width: 200px; }
