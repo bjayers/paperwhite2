@@ -179,6 +179,9 @@ enum {
     CGEAR_ART_PARTY_SLOT_LOOKS,
     // Pocket's hexagons' looks (CGearPocketMarkLooks)
     CGEAR_ART_POCKET_MARK_LOOKS,
+    // The berry page's art (berry_page.png): the user's frame for its text, over the loading screen's grid, clear by
+    // default (paperwhite2_cgear_berry_page.c)
+    CGEAR_ART_BERRY_PAGE,
     CGEAR_ART_COUNT,
 };
 

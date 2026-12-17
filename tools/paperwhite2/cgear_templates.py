@@ -5,7 +5,8 @@ The pages (Home, DexNav, Party, Pocket, Map) and every region the code draws or 
 screen pixels, as the C files have them (src/paperwhite2/ov082/paperwhite2_cgear_*.c, src/paperwhite2/ov084/,
 src/ov079/c_gear_sw.c and include/paperwhite2/cgear_bars.h); res/paperwhite2/cgear/README.md describes each file.
 
-    cgear_templates.py templates      # res/paperwhite2/cgear/templates/: the pages, the loading screen, the bezel
+    cgear_templates.py templates      # res/paperwhite2/cgear/templates/: the pages, the loading screen, the berry
+                                      # page, the bezel
     cgear_templates.py placeholders   # rewrites the placeholder art in res/paperwhite2/cgear/: the grid and the
                                       # game's colours (the pages' art, the loading screen and the marks are the
                                       # user's and stay; a missing marks sheet or map_bg.png gets its placeholder)
@@ -776,6 +777,24 @@ LOADING = [
     (5, TEXT, 184, 8, 48, 16, "the date, the same"),
     (6, GAME, 72, 0, 112, 24, "the status icons' cells, over loading.png (its pixels there don't show)"),
 ]
+# The berry page (src/paperwhite2/ov082/paperwhite2_cgear_berry_page.c): the loading screen with the page's status bar,
+# and the berry's text and chart over berry_page.png (cgear_pages.py's BERRY_PAGE_PIECE) over the loading screen's grid.
+# The text's boxes hold the longest text seen with a margin (py-desmume, 2026-12-16)
+BERRY_PAGE = [
+    (1, FRAME, 0, 0, 256, 24, "the status bar: the page's own (time, date, icons); berry_page.png keeps clear here"),
+    (2, FRAME, 0, 168, 256, 24, "the tab bar: loading.png's; berry_page.png keeps clear here"),
+    (3, FRAME, 16, 32, 224, 136, "berry_page.png's area, over the loading screen's grid (x 16-239, y 32-167)"),
+    (4, GAME, 136, 48, 80, 72, "the chart's cells (x 136-215, y 48-119): keep clear, the chart has colours of its own"),
+    (5, TEXT, 24, 38, 112, 16, "the berry's name, the field's font (x 24-135, y 38-53)"),
+    (6, TEXT, 24, 56, 40, 12, "its count, x1 to x999 (y 56-67)"),
+    (7, TEXT, 24, 84, 112, 26, "Likes and Dislikes, two lines (x 24-135, y 84-109)"),
+    (8, TEXT, 24, 132, 208, 34, "the description, up to three lines (x 24-231, y 132-165)"),
+    (9, TEXT, 150, 38, 52, 12, "Spicy's label, centred on x 176 (y 38-49)"),
+    (10, TEXT, 210, 66, 30, 12, "Dry's label, from x 210 (y 66-77)"),
+    (11, TEXT, 193, 110, 47, 12, "Sweet's label, from x 193 (y 110-121)"),
+    (12, TEXT, 104, 110, 56, 12, "Bitter's label, its right end at x 159 (y 110-121)"),
+    (13, TEXT, 100, 66, 43, 12, "Sour's label, its right end at x 142 (y 66-77)"),
+]
 
 
 def bezel():
@@ -876,6 +895,7 @@ def templates():
     data, width, height = cgear_routes.check_image(found)
     (out / "map_routes_check.png").write_bytes(write_rgba_png(width, height, data))
     template("loading", LOADING, loading=True)
+    template("berry_page", BERRY_PAGE)
     bezel_templates(out)
     folder = install_folder()
     if folder is not None:

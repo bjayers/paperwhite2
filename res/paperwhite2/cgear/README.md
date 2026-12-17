@@ -20,6 +20,7 @@ with a message naming the problem (and where) when one breaks them.
 | `party_slot.png` | 104×160 | One slot's frame (104×40, the top), put at each slot that has a Pokémon, **blended over the grid**; below it its three **selected looks** (the bright flash, the two pulse states: the same shape recoloured, below) | 65 | 1 |
 | `party_menu.png` | 64×32 | Party's menu: the button (64×16) and the button pressed (below it, in the first palette or the second); no panel (below) | 32 | 2 |
 | `loading.png` | 256×192 | Shown while the pages change, over the next page's art; keep it clear over the status bar (below) | 82 | 2 |
+| `berry_page.png` | 256×192 | Optional: the berry page's frame, under its text, over the loading screen's grid; only x 16-239, y 32-167, clear over the chart (below, "The berry page's art") | 96 cells over the grid | 2 |
 | `grid.png` | 256×256 | the scrolling background of DexNav, Party and Pocket (below) | 64 | 1 |
 | `dexnav_marks.png` | 64×32 | DexNav's cursor, arrows and star (below) | 32 | 1 |
 | `pocket_art.png` | 256×192 | Pocket (the bag's Free Space), its tab lit: the bars and the bag's pockets' buttons; transparent where the hexagons and the grid show. At most 2 palettes: the X focus's highlights take the two rows after them; the pockets' icons each in their own cells (Pocket, below) | 206 | 2 |
@@ -509,6 +510,39 @@ symmetric (mirrored quarters are stored once). (The first `C-Gear-Load.png` was 
 
 ## The other pieces
 
+### `berry_page.png`: the berry page's art (2026-12-17)
+
+The berry page is the touch screen while the interaction menu's berry list (Feed) is open
+(`docs/paperwhite2/plugins.md`, "The C-Gear's berry page"): the loading screen with its grid in the middle, the page's
+own status bar, and over the grid the berry's name, count, Likes/Dislikes, chart and description. `berry_page.png` is
+an optional frame for that text, drawn over the grid and under the text; it is transparent as it comes, so the page
+looks as before. `templates/berry_page.png` has the boxes, numbered:
+
+| # | Place (x, y) | What |
+| --- | --- | --- |
+| 1, 2 | y 0-23, y 168-191 | the status bar (the page's own) and the tab bar (`loading.png`'s): keep clear |
+| 3 | 16-239, 32-167 | where the art may draw; everything else clear |
+| 4 | 136-215, 48-119 | the chart's cells: keep clear (the chart has its own colours; its centre (176, 82), radius 32) |
+| 5 | 24-135, 38-53 | the berry's name, the field's font |
+| 6 | 24-63, 56-67 | its count (x1 to x999) |
+| 7 | 24-135, 84-109 | Likes and Dislikes |
+| 8 | 24-231, 132-165 | the description, up to three lines |
+| 9-13 | Spicy 150-201, 38-49; Dry 210-239, 66-77; Sweet 193-239, 110-121; Bitter 104-159, 110-121; Sour 100-142, 66-77 | the chart's labels |
+
+The text's boxes hold the longest text seen, with a margin. The rules, which the build checks:
+
+- **Palettes:** 1 or 2 (the berry page shows them in BG rows 1 and 2). In each, 0 is clear (the grid shows), **1 and 2
+  are the text's** letters and shadow and **3 and 4 the grid's** line and background: the game puts the loading
+  screen's colours there whatever the file has (drawing in 3 and 4 draws in the grid's own colours), so the art's own
+  colours are **5-12**, and 13-15 are the theme's.
+- **Tiles: 96 different cells at most, as the game draws them over the grid** (`BERRY_PAGE_BUDGET` in
+  `tools/paperwhite2/cgear_pages.py`): the same cell twice counts once, so straight edges and flat fills are cheap,
+  but a cell and its mirror image count apart (the grid under them isn't mirrored). They share the characters the page
+  shown lends with the chart (44) and the berry's text and shape (about 240 at most): the Map page at its default
+  budgets leaves 412.
+- **What draws over what:** the grid, your art, then the chart (in its box) and the text in white with a dark shadow
+  (keep the art behind the text dark enough to read it); the bezel over everything at the edges.
+
 ### `map_bg.png`
 
 The Map page's background, 256×192, under the land in the bottom layer: the build mixes the land over it (14/16 of the
@@ -601,6 +635,8 @@ counts and the arrows stay solid.
 `templates/` (from `tools/paperwhite2/cgear_templates.py templates`, which also copies them with this README into
 `c-gear-templates` in the folder the hack's build copies `paperwhite2.nds` to):
 
+- `berry_page.png`: the berry page, its art's area, the chart's box and the text's boxes numbered as above
+  ("`berry_page.png`: the berry page's art").
 - `map_marks_layout.png`, `map_roamers_layout.png` (16×16 cells), `map_roamers_layout_8.png` (8×8 cells),
   `map_buttons_layout.png`: the Map's sprite sheets at 1:1, each sprite's box numbered as in the tables above (the
   roamers' cells 1-9, Articuno to Landorus).
