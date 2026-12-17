@@ -4001,6 +4001,19 @@ when the list closes (A or B), giving back the page that was showing exactly as 
   `HEAPID_FIELDMAP` 64 KB while it shows (328 KB free before, 264 KB with it), freed when it goes; `HEAPID_FIELD_MENU`
   untouched.
 
+### Redrawn font glyphs (2026-12-16)
+
+The hack's build makes the font archive (`ARCID_FONT`, `a/0/2/3`) from the ROM's with the glyphs of
+`res/paperwhite2/fonts/` in place (configure.py's `FONT_ARCHIVE`, `FONT_GLYPHS`; `tools/paperwhite2/font_glyphs.py
+patch`): one PNG a glyph, `font<N>_<hex code>.png`, its cell's size (the small font, font 1: 10x10; the normal font,
+font 0: 12x15) in 4 colours (white background, black letter, grey shadow, light grey third shade). A glyph's cell
+holds its x, width and advance before its 2-bit pixels; a JSON of the same name changes them, and the font's packed
+measured widths (gf_font.c's `GFL_FontGetCharWidthDynamic`: a 2-bit class a glyph, three common widths, then a hash
+table of the rest) get the glyph's class for the new advance, which must be one of the common three (the small font's
+11, 9 and 5). `dump` writes glyphs as a PNG with their widths, `preview` a line of text with the folder's glyphs. With
+no glyphs the archive is the ROM's byte for byte. The first use: the small font's é (drawn like a capital, 6 wide), for
+the user to redraw (templates in the Windows folder's `interaction-ui/font/`).
+
 ### Pokédex list: no opening, no Unova mode, Unova natives
 
 The player has the National Pokédex from Bianca's gift in Aspertia (`PokeDexGiveNational` in `aspertia_city.s`), so:

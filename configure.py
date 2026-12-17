@@ -410,6 +410,10 @@ HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/poke
 # hands it to the members' tool: the Pokédex Info page's Flavour, the other games' Pokédex entries, which
 # tools/paperwhite2/dex_flavour.py takes from the ROMs in orig/ that are there (DEX_FLAVOUR_ROMS) into build/, never
 # into res/ or the repository. A ROM added later needs configure.py to run again
+# Paper White 2: the font archive (ARCID_FONT), which the hack's build makes from the ROM's with the glyphs of
+# FONT_GLYPHS in place (tools/paperwhite2/font_glyphs.py)
+FONT_ARCHIVE = "a/0/2/3"
+FONT_GLYPHS = "res/paperwhite2/fonts"
 HACK_MEMBER_BUILT = {"a/1/5/7": ("--flavour", "dex_flavour.bin")}
 DEX_FLAVOUR_ROMS = ["orig/dex_*.nds", "orig/dex_*.gba", "orig/dex_*.gbc", "orig/dex_*.gb"]
 DEX_FLAVOUR_SOURCES = ["res/pokemon/*/data.json", "res/text/system/pokedex_data.txt",
@@ -862,7 +866,8 @@ def add_version(n: Writer, version: str, dsd: Path, bugfix: bool, shift: int,
     n.build([files_ok], "files_tree", [], implicit=[extract_dir / "config.yaml", "tools/build/files_tree.py"],
             variables={"source": str(extract_dir / "files"), "output": str(files_dir),
                        "built": " ".join([*ARCHIVES, *TEXT_ARCHIVES,
-                                          *(a for _, _, pack, *_ in DATA_PACKS for a in pack)])})
+                                          *(a for _, _, pack, *_ in DATA_PACKS for a in pack),
+                                          *([FONT_ARCHIVE] if hack else [])])})
     archives = []
     checks = []
     for path, source_dir in ARCHIVES.items():
@@ -967,6 +972,17 @@ def add_version(n: Writer, version: str, dsd: Path, bugfix: bool, shift: int,
         checks.append(archive)
         if matching:
             checks.append(archive_ok)
+
+    # Paper White 2: the fonts with the user's redrawn glyphs (res/paperwhite2/fonts/, tools/paperwhite2/font_glyphs.py)
+    if hack:
+        archive = files_dir / FONT_ARCHIVE
+        glyphs = sorted(str(p.relative_to(ROOT)) for p in (ROOT / FONT_GLYPHS).glob("*") if p.is_file())
+        n.build([archive], "font_glyphs", [str(extract_dir / "files" / FONT_ARCHIVE)],
+                implicit=["tools/paperwhite2/font_glyphs.py", *script_imports("tools/paperwhite2/font_glyphs.py"),
+                          *glyphs, source_list(build_dir, "font_glyphs", glyphs)],
+                order_only=[files_ok], variables={"glyphs": FONT_GLYPHS})
+        archives.append(archive)
+        checks.append(archive)
 
     rom_config = build_dir / "build" / "rom_config.yaml"
     rom_variables = {"config": str(arm9_config)}
@@ -1167,6 +1183,7 @@ def main():
     n.rule("text_pack", "$python tools/text/text_data.py pack $dir $out", "Packing $out")
     n.rule("data_pack", "$python $script pack $pack_flags $dir $game $out", "Packing $dir")
     n.rule("hack_members", "$python $tool archive $in $out $member_flags", "Adding the hack's members to $out")
+    n.rule("font_glyphs", "$python tools/paperwhite2/font_glyphs.py patch $in $glyphs $out", "Redrawing glyphs in $out")
     n.rule("dex_flavour", "$python tools/paperwhite2/dex_flavour.py build $out --font $font",
            "Taking the other games' Pokédex entries from their ROMs")
     n.rule("hack_generate", "$python $tool $subcommand $dir && touch $out", "Making $dir")

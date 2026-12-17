@@ -2,6 +2,19 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-16: templates for the interaction menu's art, redrawn font glyphs (ROM session)
+
+- Templates in the Windows folder's `interaction-ui/`: `menu/` (the four 32x32 buttons in three states, the 96x32
+  berry panel, the four layouts' positions on the screen, a README with the limits: sprites, one 16-colour palette;
+  the field leaves sprite palette rows 5-15 and BG rows 6-10 free) and `font/` (the small font's é, a reference strip,
+  a test é from the small font's e, previews). With the Pokémon below the player, Talk runs into the message box: the
+  user decides.
+- Redrawn font glyphs (plugins.md): `res/paperwhite2/fonts/`, `tools/paperwhite2/font_glyphs.py` (dump, preview,
+  patch), a hack build rule for `a/0/2/3`. Proved: no glyphs gives the ROM's archive byte for byte; a test é patched
+  and read back with e's metrics and its measured-width class.
+- In progress (helper): the C-Gear berry page's background dots, swapped sides with the name in the large font, speed,
+  and its template (`interaction-ui/cgear-berry-page/`).
+
 ## 2026-12-16: the C-Gear's berry page (ROM session)
 
 - Built (plugins.md, "The C-Gear's berry page"; design/cgear.md, "The berry page"): while Feed's berry list is open,
