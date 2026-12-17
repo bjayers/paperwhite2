@@ -87,6 +87,10 @@ TARGETS = [
      "the background) under the map's art; every pixel drawn, 13-15 the theme's."),
     ("loading", "Loading", "page", [(256, 192)], ["loading.png"], ["c-gear-loading", "c-gear-load", "loading"],
      "Shown over the next page's art while the pages change; keep it transparent over the status bar."),
+    ("berry_page", "Berry page", "page", [(256, 192)], ["berry_page.png"],
+     ["c-gear-berry", "berry_page", "berry-page"],
+     "The berry page's frame, under its text, over the loading screen's grid: only x 16-239, y 32-167, clear over "
+     "the chart (x 136-215, y 48-119); colours 1-4 show the loading screen's (the text's and the grid's)."),
     ("dexnav_marks", "DexNav marks", "piece", [(64, 32)], ["dexnav_marks.png"], ["dexnav_marks", "dexnav-marks"],
      "The DexNav's cursor, arrows and star."),
     ("pocket_marks", "Pocket marks", "piece", [(120, 96), (128, 96), (160, 96)], ["pocket_marks.png"],
@@ -268,6 +272,26 @@ def page_preview(target, pieces, sheet=None, buttons=None):
         # Over the next page's art (DexNav's, over the grid)
         canvas.draw(*get("grid.png"))
         canvas.draw(*get("dexnav_art.png"))
+    elif target == "berry_page":
+        # The loading screen with its grid's tile in every cell of the middle (no centre animation), the art over it
+        # with the loading screen's colours in its 1-4 (cgear_pages.py's BERRY_PAGE_LOADING_SLOTS)
+        width, height, pixels, colors = get("loading.png")
+        canvas.draw(width, height, pixels, colors)
+        grid = cgear_pages.berry_grid_tile()
+        x0, y0, w, h = cgear_pages.BERRY_CANVAS
+        middle = [grid[(y % 8) * 8 + x % 8] for y in range(h) for x in range(w)]
+        canvas.draw(w, h, middle, colors, x0, y0)
+        width, height, pixels, art_colors = get("berry_page.png")
+        art_colors = list(art_colors)
+        for block in range(0, len(art_colors), 16):
+            for slot in cgear_pages.BERRY_PAGE_LOADING_SLOTS:
+                if block + slot < len(art_colors):
+                    art_colors[block + slot] = colors[slot]
+        canvas.draw(width, height, pixels, art_colors)
+        bezel = ART / "templates" / "bezel.png"
+        if bezel.exists():
+            canvas.draw(*read(bezel))
+        return canvas.png()
     else:
         canvas.draw(*get("grid.png"))
     if target == "party":
@@ -331,6 +355,10 @@ def check_piece(file, path, report, art_path=None):
     elif file in cgear_pages.MAP_PIECES:
         report["checks"].append(f"{file}: {tiles} tiles ({piece[3]} by default, any split of the Map's "
                                 f"{cgear_pages.MAP_BUDGET}), {palettes} of {piece[4]} palettes")
+    elif file == cgear_pages.BERRY_PAGE:
+        cells = len(cgear_pages.berry_page_cells(read(path)[2]))
+        report["checks"].append(f"{file}: {cells} of {piece[3]} cells as drawn over the grid, {palettes} of {piece[4]} "
+                                "palettes")
     else:
         report["checks"].append(f"{file}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes")
     return tiles

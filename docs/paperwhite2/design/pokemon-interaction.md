@@ -295,7 +295,10 @@ background art):
 
 **Built (2026-12-16):** plugins.md, "The C-Gear's berry page"; design/cgear.md, "The berry page". Built as a mode of
 the page shown rather than a sibling overlay, so that the page comes back with its own state; its two lines are
-"Likes: …" and "Dislikes: …" under the name and count, the description under the chart.
+"Likes: …" and "Dislikes: …" under the name and count, the description under the chart. **2026-12-17 (the user's
+follow-ups):** the bag's item screen's sides, the name (in the field's font), count and likes on the left and the chart
+on the right, the description across the bottom; an optional art piece of the user's to frame the text
+(`berry_page.png`); the grid's dots fixed; a new berry about 0.1 s after Up or Down, the old one taken down at once.
 
 While the Feed panel is open, the touch screen shows a **berry page**: the C-Gear's loading page art without its
 loading animation (the user, 2026-12-11), with:

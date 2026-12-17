@@ -2,6 +2,40 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-17: the C-Gear berry page's follow-ups (ROM session helper)
+
+- **The dots and the grid (proven, fixed):** each grid cell showed 4 coloured pixels at its top left. The grid's tile
+  was a `u8[32]` 2 bytes off a word in the page's struct and `MI_CpuCopy32` copies whole words, so every copy put the
+  cell entry's 2 bytes (0xe2af) over its first 4 pixels, and every one of the 476 canvas cells took a character. Seen
+  in py-desmume in RAM and VRAM and against the real loading screen (the 48 differing pixels of the top left cells were
+  exactly the dots); "doesn't align" was the dots, the lines were where the loading screen has them. Now `u32[8]`: the
+  canvas's grid is the loading screen's to the pixel outside the spinner's place.
+- **Layout:** the name (field font), count and Likes/Dislikes on the left, the chart (centre 176, 82) and labels on the
+  right, the description across the bottom. The text's boxes are in plugins.md.
+- **The user's art, optional:** `res/paperwhite2/cgear/berry_page.png` (transparent as committed), the C-Gear art
+  member's last piece (version 19): x 16-239, y 32-167 only, clear over the chart (x 136-215, y 48-119), 2 palettes
+  (BG rows 1-2; 1-4 forced to the loading screen's text and grid colours, 5-12 its own, 13-15 the theme's), 96
+  different cells as drawn over the grid. The build checks it; the editor's C-Gear page imports it ("Berry page") and
+  Sprite sheets lists it. Template, a 3x copy, the starting PNG and a README.txt in
+  `C:\Modding\Pokemon ROM Hack Workspace\Pokemon Paper White\interaction-ui\cgear-berry-page\`; the numbered one in
+  `res/paperwhite2/cgear/templates/berry_page.png`.
+- **Speed:** the chart's renderer keeps a per-pixel cache (`RadarChart_CreateCache` and the rest, ARM9 main; the
+  charts are the old renderer's to the pixel, six berries compared), the text is drawn a glyph row at a time with the
+  small font's glyphs kept, the background (art and chart without a shape) is packed once an opening and each berry
+  only where it differs, and a changed berry blanks to the background in the list's own frame. py-desmume on Home:
+  Up/Down to the new berry 29 frames → 6-8 (the list's redraw is 5 of them), Feed's A to the first berry 61 → 20; a
+  scroll drops 0-1 field frames beyond the list's own, the opening 6 (4 before). All-in-one-update was measured too
+  (5 frames a scroll, a dropped frame each; 15 to open with a 5-frame hold) and not chosen: `DRAW_TICKS` and
+  `OPENING_DRAW_TICKS` at the top of `paperwhite2_cgear_berry_page.c`.
+- **Tested** (py-desmume, a copy of the user's save, Route 19's Patrat): Home, DexNav (a Pokémon chosen), Pocket,
+  Party, Party with a slot's menu and Map: open, Down, Down, Up, B, the sub engine byte for byte the same after (OAM
+  frames of animated icons aside); Home with a test art in both palettes the same. Not tested: a learned species'
+  Likes/Dislikes in the new layout (the boxes allow "Dislikes: Bitter, Sweet"), a girl's save, the Map art past 328
+  tiles (the pool would run short), hardware (py-desmume's timings of main RAM code are pessimistic).
+- **Cost:** the arena 0x1cde0 → 0x1bb40 (−4,768: ARM9 main +0xaa0, overlays 79/85 +0x800); `HEAPID_FIELDMAP` 98 KB
+  while it shows (63 KB before), about 229 KB left on Route 19.
+- **For the user:** test the page on hardware for speed; draw `berry_page.png` from the template if you want a frame.
+
 ## 2026-12-16: the C-Gear's berry page (ROM session)
 
 - Built (plugins.md, "The C-Gear's berry page"; design/cgear.md, "The berry page"): while Feed's berry list is open,

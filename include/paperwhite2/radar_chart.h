@@ -3,6 +3,7 @@
 
 #include "types.h"
 #include "gfl/bmp.h"
+#include "gfl/heap.h"
 
 // Paper White 2: radar charts drawn into a 16-colour bitmap (src/paperwhite2/main/paperwhite2_radar_chart.c), in ARM9
 // main for every screen that shows one: the bag's berry flavours (5 axes, paperwhite2_berry_chart.c), the C-Gear's
@@ -52,10 +53,20 @@ typedef struct {
 void RadarChart_GetCorner(const RadarChartStyle *style, u32 axis, s32 length, s32 *corner);
 // Draws the chart over the bitmap's pixels, each axis's shape corner at its length (in eighths, the radius's at most)
 void RadarChart_Draw(GFLBitmap *bitmap, const RadarChartStyle *style, const s32 *lengths);
-// The same for the pixels of a rectangle, from left, top to right, bottom (inclusive, from the centre's pixel; the
-// chart is within radius + 1 each way): a chart drawn over several frames, or over a copy of another (the C-Gear's
-// berry page draws each berry's shape over the chart drawn once without one)
-void RadarChart_DrawArea(GFLBitmap *bitmap, const RadarChartStyle *style, const s32 *lengths, s32 left, s32 top,
-                         s32 right, s32 bottom);
+
+// A chart drawn again and again with other values (the C-Gear's berry page): what doesn't change with the value, found
+// once (each pixel's sector and part of the polygon, its border or a spoke, and whether one of their edges is near it,
+// with the samples of those that are), so that a value's drawing tests only its shape's edges, and each blend's colour
+// once it is found. About 12 KB at a radius of 32. The style's arrays must outlive it
+typedef struct RadarChartCache RadarChartCache;
+
+RadarChartCache *RadarChart_CreateCache(const RadarChartStyle *style, HeapID heapId);
+void RadarChart_FreeCache(RadarChartCache *cache);
+// Finds the next rows of pixels, from the top, up to rows of them; TRUE once all are found
+BOOL RadarChart_FillCache(RadarChartCache *cache, u32 rows);
+// Draws the pixels of a rectangle of a chart whose cache is filled, from left, top to right, bottom (inclusive, from
+// the centre's pixel; the chart is within radius + 1 each way), as RadarChart_Draw draws them
+void RadarChart_DrawCached(GFLBitmap *bitmap, RadarChartCache *cache, const s32 *lengths, s32 left, s32 top, s32 right,
+                           s32 bottom);
 
 #endif // PAPERWHITE2_RADAR_CHART_H

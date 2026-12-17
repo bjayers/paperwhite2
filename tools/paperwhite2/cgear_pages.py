@@ -32,7 +32,9 @@ selected looks, the same shape recoloured; the slot's frame packs, and each look
 takes, so that the theme's slots follow the bezel in every look), and Pocket's hexagons' looks the same way
 (pocket_mark_looks_blob(): pocket_marks.png's rows after the first are the X focus's hover look and the tap look).
 
-The member: "CGPG", the version (18: Pocket's hexagons' looks last, pocket_marks.png 96 high, the meeting cells in
+The berry page's art (berry_page.png, BERRY_PAGE_PIECE) is the last piece.
+
+The member: "CGPG", the version (19: the berry page's art last; 18: Pocket's hexagons' looks last, pocket_marks.png 96 high, the meeting cells in
 three versions; 17: the Party slot's looks last, party_slot.png's selected palette gone;
 16: the Party page's menu 64 by 32 with no panel, its pressed button's palette second; 15: the Party page's menu last, party_slot.png's selected palette; 12:the Map page's routes after its bottom layer; 11: the Map page's vignette in the land's place, its bottom layer the land mixed over
 the background, the round buttons' frames and palettes in the marks; 10: the Map page's background after its places;
@@ -61,7 +63,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "res" / "paperwhite2" / "cgear"
 TOOL = "tools/paperwhite2/cgear_pages.py"
 MAGIC = b"CGPG"
-VERSION = 18
+VERSION = 19
 # The C-Gear archive's member the art is (CGEAR_ART_MEMBER in include/paperwhite2/cgear_bars.h)
 PAGES_MEMBER = 31
 # The theme slots of every palette of the art, the loading image, the grid and the marks, which the game fills from the
@@ -513,7 +515,31 @@ def party_slot_looks_blob(path=None):
     return bytes(v for look in party_slot_looks(pixels, width, path.name) for v in look)
 # Art for pages not built yet: checked against the rules and listed for the editor, not packed
 FUTURE_PIECES = []
-ALL_PIECES = PIECES + LATE_PIECES + FINAL_PIECES + MAP_SOURCE_PIECES + FUTURE_PIECES
+# The berry page's art, last (CGEAR_ART_BERRY_PAGE, after Pocket's hexagons' looks): the user's frame for the berry
+# page's text (src/paperwhite2/ov082/paperwhite2_cgear_berry_page.c), over the loading screen's grid in the middle of
+# the screen (BERRY_CANVAS); clear by default. Each of its cells is drawn over the grid's tile (loading.png's commonest
+# in the middle) into a character of the characters the page shown lends, which the chart and the berry's text share:
+# BERRY_PAGE_BUDGET different cells at most (as drawn over the grid: flips aren't the same tile). Its palettes are
+# shown in BG rows 1 and 2, with 1 and 2 the text's letters and shadow and the grid's indices (3 and 4 in loading.png)
+# the loading screen's, so that its cells show the grid under it and the text over it
+BERRY_PAGE = "berry_page.png"
+BERRY_PAGE_BUDGET = 96
+BERRY_PAGE_PIECE = (
+    BERRY_PAGE, 256, 192, BERRY_PAGE_BUDGET, 2, "Berry page art",
+    "The berry page's frame (the touch screen while the interaction menu's berry list is open): drawn over the "
+    "loading screen's grid in the middle (x 16-239, y 32-167, clear everywhere else) and under the berry's name, "
+    "count, likes, description and chart's labels; clear over the chart (x 136-215, y 48-119). The text's boxes: the "
+    "name x 24-135, y 38-53 (the field's font); the count y 56-69; Likes and Dislikes x 24-135, y 84-109; the "
+    "description x 24-231, y 132-163; the labels round the chart x 108-239, y 38-125. Colours 1 and 2 of each "
+    "palette are the text's and 3 and 4 the grid's (the loading screen's, whatever the file has), 5-12 yours, 13-15 "
+    "the theme's.")
+# The middle of the screen the art may draw in (the berry page's canvas, CANVAS_* in paperwhite2_cgear_berry_page.c),
+# and the chart's cells in it (its CHART_CELL_*), which it must leave clear: x, y, width, height
+BERRY_CANVAS = (16, 32, 224, 136)
+BERRY_CHART = (136, 48, 80, 72)
+# The indices the game fills in its palettes from the loading screen's: the text's letters and shadow, the grid's
+BERRY_PAGE_LOADING_SLOTS = (1, 2, 3, 4)
+ALL_PIECES = PIECES + LATE_PIECES + FINAL_PIECES + MAP_SOURCE_PIECES + FUTURE_PIECES + [BERRY_PAGE_PIECE]
 # Party's art and slot piece share Party's characters (CGEAR_PARTY_ART_TILES_MAX, 85 since the loading screen took 50
 # of its 135, plus CGEAR_PARTY_SLOT_TILES_MAX; the slot's 65 is all its 13 by 5 cells)
 PARTY_PIECES = ("party_art.png", "party_slot.png")
@@ -566,7 +592,60 @@ def analyse(piece, path=None, art_path=None):
                                "label's letters and shadow (the game fills them): draw the button in others")
     if name in MAP_SOURCES:
         theme_pixels(path, pixels)
+    if name == BERRY_PAGE:
+        berry_page_check(pixels, path.name)
     return analyse_pixels(packed(piece), path, pixels, colors)
+
+
+def berry_grid_tile():
+    """The loading screen's grid tile as the berry page has it: loading.png's commonest cell in the berry page's
+    middle (the game's majority vote, CGearBerryPage_InitScreens), as 64 indices."""
+    width, _, pixels, _ = read_indexed_png(ART / "loading.png")
+    x0, y0, w, h = BERRY_CANVAS
+    counts = {}
+    for ty in range(y0 // 8, (y0 + h) // 8):
+        for tx in range(x0 // 8, (x0 + w) // 8):
+            tile = tuple(pixels[(ty * 8 + y) * width + tx * 8 + x] % 16 for y in range(8) for x in range(8))
+            counts[tile] = counts.get(tile, 0) + 1
+    return max(counts, key=counts.get)
+
+
+def berry_page_cells(pixels, width=256):
+    """The berry page art's cells as the game draws them, over the grid's tile: each different one (the cells it draws
+    nothing in are the grid's own)."""
+    grid = berry_grid_tile()
+    x0, y0, w, h = BERRY_CANVAS
+    cells = {}
+    for ty in range(y0 // 8, (y0 + h) // 8):
+        for tx in range(x0 // 8, (x0 + w) // 8):
+            art = [pixels[(ty * 8 + y) * width + tx * 8 + x] % 16 for y in range(8) for x in range(8)]
+            if any(art):
+                tile = tuple(a or g for a, g in zip(art, grid))
+                cells.setdefault(tile, (tx * 8, ty * 8))
+    return cells
+
+
+def berry_page_check(pixels, name, width=256):
+    """The berry page art's rules: clear outside the middle and over the chart, and its cells over the grid within the
+    budget."""
+    x0, y0, w, h = BERRY_CANVAS
+    cx, cy, cw, ch = BERRY_CHART
+    outside = [(i % width, i // width) for i, v in enumerate(pixels) if v % 16 and not (
+        x0 <= i % width < x0 + w and y0 <= i // width < y0 + h)]
+    if outside:
+        raise ArtError(f"{name}: {len(outside)} opaque pixels outside the berry page's middle (x {x0}-{x0 + w - 1}, y "
+                       f"{y0}-{y0 + h - 1}), the first at {outside[0]}: the bars and the bezel are there; keep it clear")
+    chart = [(x, y) for y in range(cy, cy + ch) for x in range(cx, cx + cw) if pixels[y * width + x] % 16]
+    if chart:
+        raise ArtError(f"{name}: {len(chart)} opaque pixels over the chart (x {cx}-{cx + cw - 1}, y {cy}-{cy + ch - 1}), "
+                       f"the first at {chart[0]}: the chart's cells have its own colours; keep it clear")
+    cells = berry_page_cells(pixels, width)
+    if len(cells) > BERRY_PAGE_BUDGET:
+        extra = list(cells.values())[BERRY_PAGE_BUDGET:]
+        shown = ", ".join(str(c) for c in extra[:12]) + (f" and {len(extra) - 12} more" if len(extra) > 12 else "")
+        raise ArtError(f"{name}: {len(cells)} different cells drawn over the grid, {BERRY_PAGE_BUDGET} at most (a cell "
+                       f"and its flips are different here: the grid under them isn't flipped); the cells past the "
+                       f"budget, reading across from the top left, first appear at {shown}")
 
 
 def map_land_packed(pixels, art_path=None):
@@ -914,6 +993,8 @@ def member():
     # The Party slot's selected looks, after the menu, then Pocket's hexagons' looks
     pieces.append(party_slot_looks_blob())
     pieces.append(pocket_mark_looks_blob())
+    # The berry page's art, last
+    pieces.append(pack_piece(BERRY_PAGE_PIECE)[0])
     offset = 8 + 4 * len(pieces)
     offsets = []
     for data in pieces:
@@ -941,6 +1022,10 @@ def sheets():
             rules += "; colors 1 and 2 are the text's letters and shadow"
         if name in PARTY_PIECES:
             rules += f"; party_art.png and party_slot.png share Party's {PARTY_BUDGET} tiles"
+        if name == BERRY_PAGE:
+            rules = (f" At most {limit} different cells as drawn over the grid (flips count apart) and {palettes} "
+                     "palettes of 16 colors (index 0 of each transparent, each tile in one palette); 1-4 of each are "
+                     "the loading screen's, 13-15 the theme's")
         if name in MAP_PIECES:
             rules = rules.replace(f"At most {limit} different tiles", f"{limit} different tiles by default")
             rules += (f"; map_art.png, map_vignette.png and the bottom layer (map_land.png over map_bg.png) share the "
@@ -1004,6 +1089,9 @@ def check(png, piece_name, preview):
         print(f"{piece[5]}: {tiles} tiles ({piece[3]} by default), {palettes} of {piece[4]} palettes")
         print(map_total({piece[0]: png}, strict=True))
         print("it packs")
+    elif piece[0] == BERRY_PAGE:
+        cells = len(berry_page_cells(read_indexed_png(png)[2]))
+        print(f"{piece[5]}: {cells} of {piece[3]} cells over the grid, {palettes} of {piece[4]} palettes; it packs")
     else:
         print(f"{piece[5]}: {tiles} of {piece[3]} tiles, {palettes} of {piece[4]} palettes; it packs")
     if piece[0] in PARTY_PIECES:
@@ -1105,6 +1193,10 @@ def main():
                 width, height, sheet = read_indexed_png(ART / sprite[0])[:3]
                 print(f"{sprite[0]}: {sprite_summary(sprite, width, height, sheet)[1]}{buttons}")
             print(f"map_anchors.json: {struct.unpack_from('<H', places_blob())[0]} places with an anchor")
+            _, _, palettes = pack_piece(BERRY_PAGE_PIECE)
+            cells = len(berry_page_cells(read_indexed_png(ART / BERRY_PAGE)[2]))
+            print(f"{BERRY_PAGE}: {cells} of {BERRY_PAGE_BUDGET} cells over the grid, {palettes} of "
+                  f"{BERRY_PAGE_PIECE[4]} palettes")
     except (ArtError, ValueError) as error:
         sys.exit(f"cgear_pages.py: {error}")
 

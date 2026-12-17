@@ -3945,15 +3945,17 @@ until the script closes it; it comes down while a bubble shows (Battle's window 
 - **Debug:** Player... > Interaction test: the menu on the actor in front, each choice shown as a number with a note.
 - **Text:** the buttons and the list in `startmenu.txt` (`Startmenu_Text_Interact*`), Patrat's in `route_19.txt`.
 
-### The C-Gear's berry page (2026-12-16)
+### The C-Gear's berry page (2026-12-16; follow-ups 2026-12-17)
 
 `design/pokemon-interaction.md` 6.5, the user's design: while the interaction menu's berry list (Feed) is open, the
 touch screen shows a **berry page**: the C-Gear's loading screen art (`loading.png`) with its grid in the middle and
 no centre animation, its plain tab bar (no tab raised), the page's own status bar (time, date, battery, status icons),
-and over the grid the highlighted berry's flavour chart (the bag's, 1.6 times larger), its name, how many the Berries
-pocket holds, its description, and what the player has learned of the Pokémon's flavours ("Likes: Sweet" and
-"Dislikes: Sour", "???" before the player has seen the species react, "―" for none). It follows Up and Down and goes
-when the list closes (A or B), giving back the page that was showing exactly as it was. Nothing else opens it.
+and over the grid the user's optional frame (`berry_page.png`), the berry's name (in the field's font), how many the
+Berries pocket holds and what the player has learned of the Pokémon's flavours ("Likes: Sweet" and "Dislikes: Sour",
+"???" before the player has seen the species react, "―" for none) on the left, the highlighted berry's flavour chart
+(the bag's, 1.6 times larger) with its labels on the right, and its description across the bottom, as the bag's item
+screen has them. It follows Up and Down and goes when the list closes (A or B), giving back the page that was showing
+exactly as it was. Nothing else opens it.
 
 - **The request:** the berry list calls `PaperWhite2_CGearBerry_Show(item, species)` on opening and on every scroll and
   `_Hide()` on closing (`include/paperwhite2/cgear_berry.h`, ARM9 main); the C-Gear polls it each update.
@@ -3972,34 +3974,76 @@ when the list closes (A or B), giving back the page that was showing exactly as 
   icons 620-661, loading screen 686-767) and, before each first use, the characters it draws in. When the list closes
   one VBlank puts all of it back, and the bars draw their clock and icons again. py-desmume, sub BG VRAM, palette,
   OAM and display registers compared before the berry page and after it, on Home, DexNav (a Pokémon chosen), Party,
-  Pocket and Map: byte for byte the same (only animated icons' OAM frames differ, which run on).
-- **Its characters:** only the canvas's cells with more than the grid get characters (216 at most in the tests: Aguav,
-  three lines of description), from the page's own that only BG1 and BG3 show (hidden while it shows): after the art
-  up to the change's on the pages, the merged rings' and the sheet's place (40-306) and the picture's (512-619) on Home,
-  then BG3's and BG1's screens as 128 more. design/cgear.md, "The berry page", has the budgets.
-- **Drawing over several updates:** a whole page took about 10 frames in one update in py-desmume (the chart 7, the text
-  2-3), which held the field's top screen as long at every Up and Down. Now each update does one step: the text's banks,
-  the font (the pages' small font with ' ' to 'z' loaded), the chart without a berry's shape (once per opening, 5 rows
-  an update), the name and count, the likes, each description line, the labels, the berry's shape (only its corners'
-  rectangle, over the chart without one, 6 rows an update), and the packing; a berry shows once whole. Each step is
-  under 0.75 of a frame (OS ticks); scrolling drops no field frame beyond the berry list's own redraw (one 5-VBlank
-  frame a press, the interaction menu's), opening drops three. A new berry shows about 0.6 s after Up or Down, the
-  first about 1.1 s after Feed's A (`BASE_ROWS_PER_UPDATE` and `SHAPE_ROWS_PER_UPDATE` trade that against the drops).
-- **Layout** (screen pixels, constants at the file's top): the chart's centre (80, 82), radius 32, labels as the bag's;
-  the name at x 148, y 42, the count under it ("x10"), Likes and Dislikes at y 74 and 86; the description from (24, 132)
-  in lines 10 pixels apart. All text in the pages' small font.
+  Pocket, Party with a slot's menu open and Map: byte for byte the same (only animated icons' OAM frames differ, which
+  run on), with and without the user's art.
+- **The background and the berry:** the canvas (x 16-239, y 32-167) is drawn in two layers. The **background**, once an
+  opening: the grid's tile in every cell, the user's art over it, and the chart without a berry's shape (its core
+  every berry's covers), each different tile once in the pool's first characters (44 with no art), sent with the page's
+  first look. Then **each berry**: the canvas back to the background, the name, count, likes, description, labels and
+  shape drawn over it, and only the cells that differ from their background packed, each different tile once, into
+  the characters after the background's (up to about 215 in the tests: Aguav, three lines). **The moment the berry
+  changes**, the screens' canvas cells go back to the background in the next VBlank (the chart without a shape and the
+  art, no text), unless the new berry is whole by then, so the page never shows a berry that isn't the list's; the
+  new one shows once whole. py-desmume, frame by frame after Down: the list's redraw and the page's blank land in the
+  same frame, the new berry 4 frames later.
+- **Its characters:** from the page's own that only BG1 and BG3 show (hidden while it shows): after the art up to the
+  change's on the pages, the merged rings' and the sheet's place (40-306) and the picture's (512-619) on Home, then
+  BG3's and BG1's screens as 128 more, at most a canvas's 476. design/cgear.md, "The berry page", has the budgets.
+- **The grid's dots (fixed 2026-12-17):** every grid cell of the canvas showed 4 coloured pixels at its top left, and
+  every one of the canvas's 476 cells took a character. The grid's tile was a `u8[32]` after the `u16` cell entry in
+  the page's struct, 2 bytes off a word, and `MI_CpuCopy32` copies whole words: the copy into it and each copy out of
+  it started at the word below, so every cell got the entry's 2 bytes (0xe2af, colours 15, 10, 2 and 14) for its first
+  4 pixels and differed from the tile it was compared with. Proven in py-desmume: the tile in RAM and in VRAM (all 476
+  cells in characters 40-515 on Home, each starting `afe2`), and the screen against the real loading screen: the 48
+  pixels that differed in the top left 3 by 4 cells were exactly those. The tile is `u32[8]` now: outside the spinner's
+  place the canvas's grid is the loading screen's to the pixel. "The grid doesn't align" was the dots: the grid's
+  lines themselves were where the loading screen has them.
+- **The user's art (`berry_page.png`, optional, 2026-12-17):** a 256 by 192 piece of the C-Gear's art member
+  (`CGEAR_ART_BERRY_PAGE`, the last; `tools/paperwhite2/cgear_pages.py`, version 19), transparent by default. Only x
+  16-239, y 32-167, clear over the chart's cells (x 136-215, y 48-119); up to 2 palettes in BG rows 1 and 2 (which
+  nothing else shows meanwhile), whose 1 and 2 (the text's) and the grid's indices (3 and 4) are the loading screen's
+  colours, 5-12 its own and 13-15 the theme's; at most 96 different cells as drawn over the grid (`BERRY_PAGE_BUDGET`:
+  with 44 for the chart and about 240 for a berry, 380 of the 412 the Map page leaves at its default budgets). The
+  build checks all of it, the editor's C-Gear page imports it ("Berry page", `cgear_import.py`) and its Sprite sheets
+  list it; `res/paperwhite2/cgear/README.md` and `templates/berry_page.png` have the boxes. py-desmume with a test art
+  (two framed panels, both palettes): drawn under the text, kept at a blank, given back byte for byte.
+- **Drawing, and its pace:** the chart's renderer keeps a **cache** (`RadarChart_CreateCache`, `_FillCache`,
+  `_DrawCached` in ARM9 main): once an opening, each pixel's sector and part of the polygon, its border or a spoke and
+  whether one of their edges is near it (the right half the left's mirror image), with the samples of those that are
+  and their colours all off and all on the shape; a berry's shape then tests only its own edges, and a near pixel
+  whose samples are all off or all on it takes its colour. The charts are the old renderer's to the pixel (six berries
+  compared in py-desmume). Text is drawn a glyph row at a time (`CGearBerryPage_DrawText`; the renderer copied a pixel
+  at a time) with the small font's glyphs kept as drawn; the description is read once a berry; the packing compares
+  words and finds a tile's twin by a hash. An update does steps until 4,400 OS ticks (half a frame) have gone
+  (`DRAW_TICKS`), 13,000 until the first berry shows (`OPENING_DRAW_TICKS`).
+- **Timings (py-desmume, Home):** Feed's A to the first berry 61 frames (1.0 s) before, **20 frames (0.33 s)** now (the
+  background shows at 17); Up or Down to the new berry 29 frames (0.5 s) before, **6 to 8 frames (0.1 to 0.13 s)** now,
+  of which the berry list's own redraw holds 5. A berry costs about 11,000 ticks (23,000 before the cache and the text
+  changes). Dropped field frames: opening 6 (4 before), a scroll 0 or 1 (0 before) besides the list's own redraw.
+  Drawing a whole berry in one update was measured too: a scroll 5 frames with one dropped every time, the opening 15
+  frames with a 5-frame hold.
+- **Layout** (screen pixels, constants at the file's top): the name at (24, 38) in the field's font, the count under it
+  at y 56, Likes and Dislikes at y 84 and 96, the chart's centre (176, 82), radius 32, labels as the bag's, the
+  description from (24, 132) in lines 10 pixels apart. The text's boxes, with the longest seen and a margin: the name
+  x 24-135, y 38-53; the count y 56-67; Likes and Dislikes x 24-135, y 84-109; the description x 24-231, y 132-165;
+  the labels Spicy x 150-201, y 38-49, Dry x 210-239 and Sour x 100-142, y 66-77, Sweet x 193-239 and Bitter x 104-159,
+  y 110-121.
 - **Colours:** palette row 13, the loading screen's colours with the text in its 1 and 2, and the chart in the indices
   its grid doesn't use: background 4 (the grid's), border 9, inside 5, spokes 6, the berry's shape in the theme's
   highlight (13) with the spokes over it in its main tone (14), and 7, 8, 10, 11 and 12 halfway blends for the
-  anti-aliasing; so the shape follows the C-Gear's colour by skin and sex as the bezel does.
+  anti-aliasing; so the shape follows the C-Gear's colour by skin and sex as the bezel does. The user's art's cells
+  are in rows 1 and 2.
 - **Text:** `dexnav.txt`'s `Dexnav_Text_CGearBerry*` and `Dexnav_Text_CGearFlavor*` (the labels as the bag's, the
   flavour names, the pair "Spicy, Sweet", "???", "―"); the count is Pocket's `Dexnav_Text_CGearPocketCount`. The
   species' flavours come from `PaperWhite2_Interact_GetSpeciesFlavours` (ARM9 main, `species_flavours.json`).
-- **Renderer:** `RadarChart_DrawArea` (ARM9 main) draws a rectangle of the chart, which the steps use;
-  `RadarChart_Draw` is the whole chart, as before.
-- **Cost:** the DS arena 0x1dfc0 → 0x1cde0 (−4,576 bytes: overlay 79 and 85, the slot's top, +0x11a0; ARM9 main +0x40);
-  `HEAPID_FIELDMAP` 64 KB while it shows (328 KB free before, 264 KB with it), freed when it goes; `HEAPID_FIELD_MENU`
-  untouched.
+- **Renderer:** `RadarChart_Draw` (ARM9 main) is the whole chart, as the bag draws it; the berry page draws from the
+  cache.
+- **Cost:** the DS arena 0x1cde0 → 0x1bb40 (−4,768 bytes: ARM9 main +0xaa0, the chart's cache with its hot helpers
+  inline, which made the fill about a third faster; overlays 79 and 85, the slot's top, 0x59c0 → 0x61c0; 82 0x5cc0, 84
+  0x57c0); `HEAPID_FIELDMAP` 98 KB while it shows (63 KB before, measured the same way: the chart's cache 12 KB, the
+  small font's glyphs kept 11.6 KB, the field font's glyphs 5.7 KB and its widths, the background's tiles), about
+  229 KB left on Route 19, 15 KB more for a moment while the user's art is drawn in; freed when it goes;
+  `HEAPID_FIELD_MENU` untouched.
 
 ### Pokédex list: no opening, no Unova mode, Unova natives
 
