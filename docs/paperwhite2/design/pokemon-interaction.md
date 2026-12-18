@@ -358,8 +358,10 @@ Built 2026-12-18 from the user's first draft (plugins.md, Pokémon interaction m
 five looks that are its colours changed (still, white flash, two selected looks pulsed between, greyed), opaque, and an
 icon over each (Feed's a berry, Battle's "VS", Interact's a heart and a Poké Ball). The lists are the hexagon widened
 to 96 (its middle column repeated) with the berry's own icon, its name without " Berry" and its count ("x" and the
-small font), or the script's entry, and small arrows when there are more rows. Battle's hexagon is the same under the
-pair. Still the user's to tweak: the icons' colours by look (possible by palette), wider lists, the text colours.
+small font), or the script's entry. Battle's hexagon is the same under the pair. The second round (the same day): the
+C-Gear's pulse timing; the icons dark in the flash and grey when greyed; the other buttons greyed while a list is open
+(an unoffered one is hidden); the list's outer end on its button's, the buttons closer together; the user's arrows
+over and under the list with the rows before and after beyond them, and a soft shadow behind it all.
 
 ### 8.2 Emotes
 

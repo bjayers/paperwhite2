@@ -2,6 +2,22 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-18 (third): the interaction menu's art, second round (ROM session)
+
+- **The user's tweaks, built:** the pulse and flash on the C-Gear party slot's timing, in VBlanks (they counted field
+  frames, half as many a second, so ran at half speed); the icons' light colour dark during the flash (the grey edge
+  dots showed on the white) and grey in the greyed look (`ICON_LOOKS` in `tools/paperwhite2/interact_menu_art.py`);
+  the other buttons greyed while a list is open, an unoffered one hidden; the lists' text 2 px lower; more room around
+  the berry's icon; the user's new arrow sprites over and under the list with the rows before and after beyond them;
+  a soft shadow behind the list (BG2 under the sprites, blended at half over the map, its edge dithered); the
+  buttons closer together (Feed and Interact at x 86 and 170) and each list's outer end on its button's.
+- **Bug fixed:** after backing out of a list its button was still the cursor but drawn still, so pressing its key did
+  nothing (MoveCursor ignores the same button). Closing a list now selects it again (`ClosePanel`).
+- **Tested in py-desmume:** the flash and pulse; Feed's list (Chesto, Oran under it, the down arrow, the shadow, Battle
+  and Interact greyed); back with B, Feed pulsing; Interact's list both rows (arrows each way). Not seen on hardware:
+  the shadow's blend.
+- **Memory:** the arena 107.7 KB.
+
 ## 2026-12-18 (later): the interaction menu in the user's hexagon art (ROM session)
 
 - **The art:** the user's first draft (`interactionUI.png` in the Windows workspace's `interaction-ui/menu/`) is

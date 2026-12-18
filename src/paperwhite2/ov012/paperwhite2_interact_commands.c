@@ -79,6 +79,8 @@ enum {
     PIECE_ICON_FEED,
     PIECE_ICON_BATTLE,
     PIECE_ICON_INTERACT,
+    PIECE_ARROW_UP,
+    PIECE_ARROW_DOWN,
     PIECE_COUNT,
 };
 
@@ -97,21 +99,36 @@ typedef struct {
 } InteractArt;
 
 // A button: the hexagon's four quarters and its icon. The lists' wide hexagon: its left end, middle and right end (the
-// left end flipped), top and bottom each, and the berry shown
+// left end flipped), top and bottom each, then the arrows over and under it; and the berry shown
 enum {
     BUTTON_ACTOR_ICON = 4,
     BUTTON_ACTORS,
 };
 
-#define WIDE_ACTORS 6
+enum {
+    WIDE_ACTOR_ARROW_UP = 6,
+    WIDE_ACTOR_ARROW_DOWN,
+    WIDE_ACTORS,
+};
 
 // The sprites' palette rows (the field's own take 1 to 4): each button's, its list's too, and the berry's
 #define BUTTON_PALETTE_ROW 5
 #define BERRY_PALETTE_ROW 8
-// The lists' text's BG palette row (the field's message BG leaves it free) and the message BG, over the sprites
+// The lists' text's BG palette row (the field's message BG leaves it free) and the message BG, over the sprites; the
+// rows above and below in the dimmer letters (3), and the shadow behind the list on the message BG's second BG (under
+// the sprites) in its colour 4, blended over the map
 #define TEXT_PALETTE_ROW 7
 #define TEXT_BG 1
 #define TEXT_COLOR PRINT_COLOR(1, 2, 0)
+#define NEIGHBOUR_COLOR PRINT_COLOR(3, 2, 0)
+#define SHADOW_COLOR 4
+// The shadow's blend: none of its colour and half of the map's (of 16); the message windows' own after
+#define SHADOW_BLEND_TOP 16
+#define SHADOW_BLEND_UNDER 8
+#define WINDOW_BLEND_TOP 16
+#define WINDOW_BLEND_UNDER 4
+// The shadow's soft edge: its outer pixels every other one
+#define SHADOW_EDGE 3
 #define SMALL_FONT_FILE 1
 // The small font's letters sit about 2 pixels high in its cell
 #define SMALL_FONT_DROP 2
@@ -121,29 +138,40 @@ enum {
 #define ICON_OFFSET 4
 #define PIECE_HALF 16
 
-// A choice's look over time: a flash (FLASH_FRAMES, half up to LOOK_FLASH and half back), and the selected one's pulse
-// between LOOK_SELECTED_A and LOOK_SELECTED_B (PULSE_FRAMES a cycle), as the C-Gear's selected party slot does
-#define FLASH_FRAMES 12
-#define PULSE_FRAMES 64
+// A choice's look over time, as the C-Gear's selected party slot's (paperwhite2_cgear_party.c, the party screen's
+// plates' glow), counted in VBlanks: a flash to LOOK_FLASH in FLASH_PEAK and back in as many, over the selected one's
+// pulse between LOOK_SELECTED_A and LOOK_SELECTED_B, a sine of PULSE_ANGLE_STEP an angle a VBlank (64 a cycle) from
+// its lowest
+#define FLASH_PEAK 6
+#define PULSE_START_ANGLE 0xc000
+#define PULSE_ANGLE_STEP 0x400
 
-// The lists: the wide hexagon's left edge by the list, 96 wide (3 pieces), at its button's height; their text windows,
-// in tiles, from the hexagon's top
+// The lists: the wide hexagon, 96 wide (3 pieces) at its button's height, its outer end where its button's is (Feed's
+// right end, Interact's left: the hexagon's art spans its cell's 3 to 44, the wide one's 3 to 92); the arrows over and
+// under it (their middles ARROW_GAP from its middle) and the rows before and after beyond them, the shadow behind it
+// all
 #define WIDE_PIECES 3
-#define FEED_PANEL_X 16
-#define INTERACT_PANEL_X 144
-#define FEED_TEXT_X 6
-#define FEED_TEXT_WIDTH 7
-#define INTERACT_TEXT_X 19
-#define INTERACT_TEXT_WIDTH 10
+#define WIDE_WIDTH 96
+#define WIDE_RIGHT_ART 92
+#define HEXAGON_RIGHT_ART 44
+#define ARROW_GAP 22
+// The text windows, in tiles: the shown row's over the hexagon (the berry's beside its icon), the rows before and after
+// over and under the arrows, NEIGHBOUR_HEIGHT tall, starting NEIGHBOUR_OFFSET from the hexagon's middle
 #define TEXT_HEIGHT 4
-// The berry's icon's middle from the wide hexagon's left edge
-#define BERRY_ICON_X 20
-#define NAME_Y 2
-#define COUNT_Y 16
-// The arrows: their right edge's inset from the window's (inside the hexagon's slanted end), and their rows
-#define ARROW_INSET 16
-#define ARROW_UP_Y 2
-#define ARROW_DOWN_Y 16
+#define BERRY_TEXT_OFFSET 42
+#define BERRY_TEXT_WIDTH 6
+#define ENTRY_TEXT_OFFSET 6
+#define ENTRY_TEXT_WIDTH 11
+#define NEIGHBOUR_WIDTH 13
+#define NEIGHBOUR_HEIGHT 2
+#define NEIGHBOUR_ABOVE 40
+#define NEIGHBOUR_BELOW 24
+// The berry's icon's middle from the wide hexagon's left edge, and the text's rows
+#define BERRY_ICON_X 24
+#define NAME_Y 4
+#define COUNT_Y 18
+#define ENTRY_DROP 2
+#define NEIGHBOUR_Y 2
 
 // The Interact list's most entries
 #define ENTRY_MAX 12
@@ -162,10 +190,11 @@ typedef struct {
     u8 y;
 } ButtonPlace;
 
-// Each hexagon's middle in pixels, by the menu's place (the camera keeps the player at the screen's middle)
+// Each hexagon's middle in pixels, by the menu's place (the camera keeps the player at the screen's middle): close
+// together, as the user's mockup, so that the lists from Feed and Interact keep off the screen's edges
 static const ButtonPlace sButtonPlaces[2][BUTTON_COUNT] = {
-    { { 80, 72 }, { 128, 48 }, { 176, 72 } },
-    { { 80, 112 }, { 128, 128 }, { 176, 112 } },
+    { { 86, 72 }, { 128, 48 }, { 170, 72 } },
+    { { 86, 112 }, { 128, 128 }, { 170, 112 } },
 };
 
 // The keys that move the cursor to each button, by the menu's place: Battle is the one toward the pair's other side
@@ -186,11 +215,12 @@ typedef struct {
     u16 value;
 } InteractEntry;
 
-// A button's colours over time: its look, a flash counting down, and the pulse's frame
+// A button's colours over time: its look, and the VBlanks its pulse and flash started at
 typedef struct {
     u8 look;
-    u8 flash;
-    u8 pulse;
+    BOOL flashing;
+    u32 pulseStart;
+    u32 flashStart;
 } ButtonColors;
 
 typedef struct {
@@ -219,6 +249,9 @@ typedef struct {
     u16 palette[PALETTE_COLORS];
     ButtonColors colors[BUTTON_COUNT];
     BmpWin *panel;
+    BmpWin *above;
+    BmpWin *below;
+    BmpWin *shadow;
     u16 *result;
     // The species the menu is for (MENU_SPECIES), for the C-Gear's berry page
     u16 species;
@@ -226,7 +259,10 @@ typedef struct {
     u8 mask;
     u8 cursor;
     u8 panelKind;
-    // Frames left of A's flash before the choice is made
+    // The open list's button, and its middle in pixels
+    u8 panelButton;
+    s16 panelMiddle;
+    // A's flash playing before the choice is made
     u8 choosing;
     // The row shown: an index of the Berries pocket, or of the entries
     u16 row;
@@ -307,48 +343,46 @@ static u32 GetOnlyChoice(InteractMenu *menu) {
     return only;
 }
 
-// A colour part of the way (of 0x1000) from one RGB555 colour to another
-static u16 MixColor(u16 from, u16 to, u32 weight) {
-    u32 color = 0;
-    u32 shift;
-    s32 a, b;
+// A colour part of the way (of whole) from one RGB555 colour to another, channel by channel
+static u16 MixColor(u16 from, u16 to, s32 part, s32 whole) {
+    s32 red = (from & GX_RGB_R_MASK) >> GX_RGB_R_SHIFT;
+    s32 green = (from & GX_RGB_G_MASK) >> GX_RGB_G_SHIFT;
+    s32 blue = (from & GX_RGB_B_MASK) >> GX_RGB_B_SHIFT;
 
-    for (shift = 0; shift < 15; shift += 5) {
-        a = (from >> shift) & 0x1f;
-        b = (to >> shift) & 0x1f;
-        color |= (u32)(a + ((b - a) * (s32)weight + 0x800) / 0x1000) << shift;
-    }
-    return color;
+    red += (((to & GX_RGB_R_MASK) >> GX_RGB_R_SHIFT) - red) * part / whole;
+    green += (((to & GX_RGB_G_MASK) >> GX_RGB_G_SHIFT) - green) * part / whole;
+    blue += (((to & GX_RGB_B_MASK) >> GX_RGB_B_SHIFT) - blue) * part / whole;
+    return GX_RGB(red, green, blue);
 }
 
-// A button's palette now, by its look, flash and pulse
+// A button's palette now: its look (the selected one's pulse), with the flash over it
 static void LoadButtonColors(InteractMenu *menu, u32 button) {
     ButtonColors *colors = &menu->colors[button];
     u16 *palette = menu->palette;
+    u32 now = OS_GetVBlankCount();
     NNSG2dPaletteData data;
-    u32 weight, i;
-    const u16 *from;
-    const u16 *to;
+    s32 pulse = 0;
+    s32 flash = 0;
+    u32 elapsed, i;
+    const u16 *from = menu->looks[colors->look];
+    const u16 *to = from;
 
     if (colors->look == LOOK_SELECTED_A) {
-        // The pulse: from A to B and back, along a cosine
-        from = menu->looks[LOOK_SELECTED_A];
         to = menu->looks[LOOK_SELECTED_B];
-        weight = (FX32_ONE - FX_CosIdx(colors->pulse * 0x10000 / PULSE_FRAMES)) / 2;
-    } else {
-        from = to = menu->looks[colors->look];
-        weight = 0;
+        pulse = (FX_SinIdx((u16)(PULSE_START_ANGLE + (now - colors->pulseStart) * PULSE_ANGLE_STEP)) + FX32_ONE) / 2;
+    }
+    if (colors->flashing) {
+        elapsed = now - colors->flashStart;
+        if (elapsed <= FLASH_PEAK) {
+            flash = elapsed;
+        } else if (elapsed < FLASH_PEAK * 2) {
+            flash = FLASH_PEAK * 2 - elapsed;
+        } else {
+            colors->flashing = FALSE;
+        }
     }
     for (i = 0; i < PALETTE_COLORS; i++) {
-        palette[i] = MixColor(from[i], to[i], weight);
-    }
-    if (colors->flash != 0) {
-        // Up to the flash in its first half, and back in its second
-        weight = colors->flash > FLASH_FRAMES / 2 ? FLASH_FRAMES - colors->flash : colors->flash;
-        weight = weight * FX32_ONE / (FLASH_FRAMES / 2);
-        for (i = 0; i < PALETTE_COLORS; i++) {
-            palette[i] = MixColor(palette[i], menu->looks[LOOK_FLASH][i], weight);
-        }
+        palette[i] = MixColor(MixColor(from[i], to[i], pulse, FX32_ONE), menu->looks[LOOK_FLASH][i], flash, FLASH_PEAK);
     }
     data.fmt = GX_TEXFMT_PLTT16;
     data.bExtendedPlt = FALSE;
@@ -357,32 +391,32 @@ static void LoadButtonColors(InteractMenu *menu, u32 button) {
     ClActSys_ReplacePlttData(menu->palettes[button], &data, 1);
 }
 
+// A button's look from now, and a flash over it
 static void SetButtonLook(InteractMenu *menu, u32 button, u32 look, BOOL flash) {
     ButtonColors *colors = &menu->colors[button];
 
     colors->look = look;
-    colors->flash = flash ? FLASH_FRAMES : 0;
-    colors->pulse = 0;
+    colors->pulseStart = OS_GetVBlankCount();
+    colors->flashing = flash;
+    colors->flashStart = colors->pulseStart;
     LoadButtonColors(menu, button);
 }
 
-// A frame of the buttons' flashes and the selected one's pulse
+// A flash over a button's look as it is (A choosing it)
+static void FlashButton(InteractMenu *menu, u32 button) {
+    menu->colors[button].flashing = TRUE;
+    menu->colors[button].flashStart = OS_GetVBlankCount();
+    LoadButtonColors(menu, button);
+}
+
+// The buttons' colours now: the flashing ones' and the selected one's pulse
 static void AnimateButtons(InteractMenu *menu) {
-    ButtonColors *colors;
     u32 i;
 
     for (i = 0; i < BUTTON_COUNT; i++) {
-        colors = &menu->colors[i];
-        if (colors->flash == 0 && colors->look != LOOK_SELECTED_A) {
-            continue;
+        if (menu->colors[i].flashing || menu->colors[i].look == LOOK_SELECTED_A) {
+            LoadButtonColors(menu, i);
         }
-        if (colors->flash != 0) {
-            colors->flash--;
-        }
-        if (colors->look == LOOK_SELECTED_A) {
-            colors->pulse = (colors->pulse + 1) % PULSE_FRAMES;
-        }
-        LoadButtonColors(menu, i);
     }
 }
 
@@ -418,14 +452,15 @@ static void HideButtons(void) {
     }
 }
 
+// The buttons offered, but not the one whose list is open
 static void ShowButtons(void) {
     u32 i;
 
-    if (sMenu == NULL || sMenu->panel != NULL) {
+    if (sMenu == NULL) {
         return;
     }
     for (i = 0; i < BUTTON_COUNT; i++) {
-        SetButtonVisible(sMenu, i, IsOffered(sMenu, i));
+        SetButtonVisible(sMenu, i, IsOffered(sMenu, i) && !(sMenu->panelKind != PANEL_NONE && i == sMenu->panelButton));
     }
 }
 
@@ -555,6 +590,15 @@ static void OpenMenu(FieldScriptEnv *env, u32 actorId, u32 mask) {
     ShowButtons();
 }
 
+static void DeleteWindow(BmpWin **window) {
+    if (*window != NULL) {
+        BmpWin_ClearScreen(*window);
+        GFL_BGSysQueueScrLoad(BmpWin_GetBGIndex(*window));
+        BmpWin_Free(*window);
+        *window = NULL;
+    }
+}
+
 static void DeletePanel(InteractMenu *menu) {
     u32 i;
 
@@ -569,16 +613,23 @@ static void DeletePanel(InteractMenu *menu) {
         menu->wide[i] = NULL;
     }
     ClActor_SetVisible(menu->berryIcon, FALSE);
-    BmpWin_ClearScreen(menu->panel);
-    GFL_BGSysQueueScrLoad(TEXT_BG);
-    BmpWin_Free(menu->panel);
-    menu->panel = NULL;
+    DeleteWindow(&menu->panel);
+    DeleteWindow(&menu->above);
+    DeleteWindow(&menu->below);
+    DeleteWindow(&menu->shadow);
+    PaperWhite2_MsgBG_SetBG2Blend(WINDOW_BLEND_TOP, WINDOW_BLEND_UNDER);
     menu->panelKind = PANEL_NONE;
 }
 
+// Back from a list to the hexagons: the others still again, and its own selected as it was
 static void ClosePanel(InteractMenu *menu) {
+    u32 i;
+
     if (menu->panel != NULL) {
         DeletePanel(menu);
+        for (i = 0; i < BUTTON_COUNT; i++) {
+            SetButtonLook(menu, i, i == menu->cursor ? LOOK_SELECTED_A : LOOK_STILL, FALSE);
+        }
         ShowButtons();
     }
 }
@@ -632,21 +683,30 @@ static void TrimBerry(StrBuf *name) {
     GFL_StrBufInsertTerminator(name, count - NELEMS(suffix));
 }
 
-static void PrintText(InteractMenu *menu, StrBuf *text, s32 x, s32 y, Font *font) {
-    GFL_TextRendererDrawToBitmapEx(BmpWin_GetBitmap(menu->panel), x, y, text, font, TEXT_COLOR);
+static void PrintText(BmpWin *window, StrBuf *text, s32 x, s32 y, Font *font, u16 color) {
+    GFL_TextRendererDrawToBitmapEx(BmpWin_GetBitmap(window), x, y, text, font, color);
 }
 
-// The arrows at the window's right edge, when there are rows above or below
-static void PrintArrows(InteractMenu *menu, u32 rows) {
-    u32 x = BmpWin_GetSizeX(menu->panel) * 8 - ARROW_INSET;
+// Text in a window, its middle at the list's (the wide hexagon's) middle
+static void PrintCentred(InteractMenu *menu, BmpWin *window, StrBuf *text, s32 y, u16 color) {
+    Font *font = MsgBGPrinter_GetFont(menu->msgBG);
+    s32 x = menu->panelMiddle - BmpWin_GetPosX(window) * 8 - (s32)GetTextWidth(text, font) / 2;
 
-    if (menu->row > 0) {
-        GFL_MsgDataLoadStrbuf(menu->msgData, Startmenu_Text_InteractUp, menu->strbuf);
-        PrintText(menu, menu->strbuf, x, ARROW_UP_Y + SMALL_FONT_DROP, menu->smallFont);
-    }
-    if (menu->row + 1 < rows) {
-        GFL_MsgDataLoadStrbuf(menu->msgData, Startmenu_Text_InteractDown, menu->strbuf);
-        PrintText(menu, menu->strbuf, x, ARROW_DOWN_Y + SMALL_FONT_DROP, menu->smallFont);
+    PrintText(window, text, x > 0 ? x : 0, y, font, color);
+}
+
+// A row's text in expandBuf: a berry's name (without " Berry"), or an entry's message of the script's text with the
+// script's words
+static void LoadRowText(InteractMenu *menu, u32 row) {
+    if (menu->panelKind == PANEL_BERRIES) {
+        loadItemNameToStrbuf(menu->wordSet, 0, GetBerry(menu->bag, row, NULL));
+        GFL_MsgDataLoadStrbuf(menu->msgData, Startmenu_Text_InteractBerry, menu->strbuf);
+        GFL_WordSetFormatStrbuf(menu->wordSet, menu->expandBuf, menu->strbuf);
+        TrimBerry(menu->expandBuf);
+    } else {
+        GFL_MsgDataLoadStrbuf(GetFieldScriptMsgData(menu->env), sEntries[row].message, menu->strbuf);
+        GFL_WordSetFormatStrbuf(ScriptWork_GetWordSet(FieldScriptEnv_GetScriptWork(menu->env)), menu->expandBuf,
+                                menu->strbuf);
     }
 }
 
@@ -673,52 +733,82 @@ static void DrawBerry(InteractMenu *menu) {
     GFL_ArcToolFree(itemArc);
     ClActor_SetVisible(menu->berryIcon, TRUE);
 
-    loadItemNameToStrbuf(menu->wordSet, 0, item);
-    GFL_MsgDataLoadStrbuf(menu->msgData, Startmenu_Text_InteractBerry, menu->strbuf);
-    GFL_WordSetFormatStrbuf(menu->wordSet, menu->expandBuf, menu->strbuf);
-    TrimBerry(menu->expandBuf);
-    PrintText(menu, menu->expandBuf, 0, NAME_Y, MsgBGPrinter_GetFont(menu->msgBG));
+    LoadRowText(menu, menu->row);
+    PrintText(menu->panel, menu->expandBuf, 0, NAME_Y, MsgBGPrinter_GetFont(menu->msgBG), TEXT_COLOR);
     WordSetNumber(menu->wordSet, 1, count, 3, 0, TRUE);
     GFL_MsgDataLoadStrbuf(menu->msgData, Startmenu_Text_InteractBerryCount, menu->strbuf);
     GFL_WordSetFormatStrbuf(menu->wordSet, menu->expandBuf, menu->strbuf);
-    PrintText(menu, menu->expandBuf, 0, COUNT_Y + SMALL_FONT_DROP, menu->smallFont);
-}
-
-// The entry shown: its message of the script's text, with the script's words, in the window's middle
-static void DrawEntry(InteractMenu *menu) {
-    ScriptWork *work = FieldScriptEnv_GetScriptWork(menu->env);
-    Font *font = MsgBGPrinter_GetFont(menu->msgBG);
-    u32 width = BmpWin_GetSizeX(menu->panel) * 8;
-    u32 textWidth;
-
-    GFL_MsgDataLoadStrbuf(GetFieldScriptMsgData(menu->env), sEntries[menu->row].message, menu->strbuf);
-    GFL_WordSetFormatStrbuf(ScriptWork_GetWordSet(work), menu->expandBuf, menu->strbuf);
-    textWidth = GetTextWidth(menu->expandBuf, font);
-    PrintText(menu, menu->expandBuf, textWidth < width ? (width - textWidth) / 2 : 0,
-              (TEXT_HEIGHT * 8 - GFL_FontGetCharHeight(font)) / 2, font);
+    PrintText(menu->panel, menu->expandBuf, 0, COUNT_Y + SMALL_FONT_DROP, menu->smallFont, TEXT_COLOR);
 }
 
 static u32 CountRows(InteractMenu *menu) {
     return menu->panelKind == PANEL_BERRIES ? CountBerries(menu->bag) : sEntryCount;
 }
 
+// The shown row in the hexagon, and the rows before and after it over and under, with their arrows
 static void DrawPanel(InteractMenu *menu) {
+    Font *font = MsgBGPrinter_GetFont(menu->msgBG);
+    BOOL before = menu->row > 0;
+    BOOL after = menu->row + 1 < CountRows(menu);
+
     GFL_BitmapFill(BmpWin_GetBitmap(menu->panel), 0);
+    GFL_BitmapFill(BmpWin_GetBitmap(menu->above), 0);
+    GFL_BitmapFill(BmpWin_GetBitmap(menu->below), 0);
     if (menu->panelKind == PANEL_BERRIES) {
         DrawBerry(menu);
     } else {
-        DrawEntry(menu);
+        LoadRowText(menu, menu->row);
+        PrintCentred(menu, menu->panel, menu->expandBuf,
+                     (TEXT_HEIGHT * 8 - GFL_FontGetCharHeight(font)) / 2 + ENTRY_DROP, TEXT_COLOR);
     }
-    PrintArrows(menu, CountRows(menu));
+    if (before) {
+        LoadRowText(menu, menu->row - 1);
+        PrintCentred(menu, menu->above, menu->expandBuf, NEIGHBOUR_Y, NEIGHBOUR_COLOR);
+    }
+    if (after) {
+        LoadRowText(menu, menu->row + 1);
+        PrintCentred(menu, menu->below, menu->expandBuf, NEIGHBOUR_Y, NEIGHBOUR_COLOR);
+    }
+    ClActor_SetVisible(menu->wide[WIDE_ACTOR_ARROW_UP], before);
+    ClActor_SetVisible(menu->wide[WIDE_ACTOR_ARROW_DOWN], after);
     BmpWin_Transfer(menu->panel);
+    BmpWin_Transfer(menu->above);
+    BmpWin_Transfer(menu->below);
 }
 
-// A list beside the pair at its button's height, in its button's colours: the wide hexagon, and its text over it on
-// the message BG. The berries start on the berry fed last if the bag still has it
+// The shadow behind a list on the message BG's second BG, under the sprites: its colour blended over the map, its
+// outer SHADOW_EDGE pixels every other one, for a soft edge
+static void CreateShadow(InteractMenu *menu, u32 x, u32 y, u32 width, u32 height) {
+    u32 bg = PaperWhite2_MsgBG_PrepareBG2(menu->msgBG);
+    GFLBitmap *bitmap;
+    u32 px, py, edge;
+
+    menu->shadow = BmpWin_CreateDynamic(bg, x, y, width, height, TEXT_PALETTE_ROW, TRUE);
+    bitmap = BmpWin_GetBitmap(menu->shadow);
+    GFL_BitmapFill(bitmap, 0);
+    for (py = 0; py < height * 8; py++) {
+        for (px = 0; px < width * 8; px++) {
+            edge =
+                px < SHADOW_EDGE || py < SHADOW_EDGE || px >= width * 8 - SHADOW_EDGE || py >= height * 8 - SHADOW_EDGE;
+            if (!edge || (px + py) % 2 == 0) {
+                GFL_BitmapFillArea(bitmap, px, py, 1, 1, SHADOW_COLOR);
+            }
+        }
+    }
+    BmpWin_Transfer(menu->shadow);
+    PaperWhite2_MsgBG_SetBG2Blend(SHADOW_BLEND_TOP, SHADOW_BLEND_UNDER);
+}
+
+// A list beside the pair at its button's height, in its button's colours, its outer end where the button's is: the
+// wide hexagon, its text over it on the message BG, the rows before and after over and under it with their arrows, and
+// the shadow behind it all. The other buttons stay, greyed. The berries start on the berry fed last if the bag still
+// has it
 static void OpenPanel(InteractMenu *menu, u32 kind) {
     u32 button = kind == PANEL_BERRIES ? BUTTON_FEED : BUTTON_INTERACT;
-    s32 left = kind == PANEL_BERRIES ? FEED_PANEL_X : INTERACT_PANEL_X;
-    s32 top = sButtonPlaces[menu->place][button].y - HEXAGON_HALF;
+    const ButtonPlace *place = &sButtonPlaces[menu->place][button];
+    s32 left =
+        kind == PANEL_BERRIES ? place->x - HEXAGON_HALF + HEXAGON_RIGHT_ART - WIDE_RIGHT_ART : place->x - HEXAGON_HALF;
+    s32 top = place->y - HEXAGON_HALF;
     ClActorPos pos;
     u32 last, i, item;
 
@@ -732,9 +822,13 @@ static void OpenPanel(InteractMenu *menu, u32 kind) {
             }
         }
     }
-    HideButtons();
-    SetButtonLook(menu, button, LOOK_STILL, FALSE);
-    for (i = 0; i < WIDE_ACTORS; i++) {
+    menu->panelKind = kind;
+    menu->panelButton = button;
+    menu->panelMiddle = left + WIDE_WIDTH / 2;
+    for (i = 0; i < BUTTON_COUNT; i++) {
+        SetButtonLook(menu, i, i == button ? LOOK_STILL : LOOK_GREYED, FALSE);
+    }
+    for (i = 0; i < WIDE_ACTOR_ARROW_UP; i++) {
         menu->wide[i] =
             CreateSprite(menu, menu->chars[(i / 2 == 1 ? PIECE_WIDE_MIDDLE_TOP : PIECE_WIDE_END_TOP) + i % 2],
                          menu->palettes[button], left + PIECE_HALF + (i / 2) * PIECE_HALF * 2,
@@ -742,17 +836,27 @@ static void OpenPanel(InteractMenu *menu, u32 kind) {
         // The right end is the left one flipped
         ClActor_SetFlip(menu->wide[i], FLIP_HORIZONTAL, i / 2 == WIDE_PIECES - 1);
     }
+    menu->wide[WIDE_ACTOR_ARROW_UP] = CreateSprite(menu, menu->chars[PIECE_ARROW_UP], menu->palettes[button],
+                                                   menu->panelMiddle, place->y - ARROW_GAP, 1);
+    menu->wide[WIDE_ACTOR_ARROW_DOWN] = CreateSprite(menu, menu->chars[PIECE_ARROW_DOWN], menu->palettes[button],
+                                                     menu->panelMiddle, place->y + ARROW_GAP, 1);
     if (kind == PANEL_BERRIES) {
         pos.x = left + BERRY_ICON_X + ICON_OFFSET;
-        pos.y = top + HEXAGON_HALF + ICON_OFFSET;
+        pos.y = place->y + ICON_OFFSET;
         ClActor_SetSurfacePos(menu->berryIcon, &pos, CLACT_SURFACE_MAIN);
-        menu->panel = BmpWin_CreateDynamic(TEXT_BG, FEED_TEXT_X, (top + HEXAGON_HALF) / 8 - TEXT_HEIGHT / 2,
-                                           FEED_TEXT_WIDTH, TEXT_HEIGHT, TEXT_PALETTE_ROW, TRUE);
+        menu->panel = BmpWin_CreateDynamic(TEXT_BG, (left + BERRY_TEXT_OFFSET) / 8, place->y / 8 - TEXT_HEIGHT / 2,
+                                           BERRY_TEXT_WIDTH, TEXT_HEIGHT, TEXT_PALETTE_ROW, TRUE);
     } else {
-        menu->panel = BmpWin_CreateDynamic(TEXT_BG, INTERACT_TEXT_X, (top + HEXAGON_HALF) / 8 - TEXT_HEIGHT / 2,
-                                           INTERACT_TEXT_WIDTH, TEXT_HEIGHT, TEXT_PALETTE_ROW, TRUE);
+        menu->panel = BmpWin_CreateDynamic(TEXT_BG, (left + ENTRY_TEXT_OFFSET) / 8, place->y / 8 - TEXT_HEIGHT / 2,
+                                           ENTRY_TEXT_WIDTH, TEXT_HEIGHT, TEXT_PALETTE_ROW, TRUE);
     }
-    menu->panelKind = kind;
+    menu->above = BmpWin_CreateDynamic(TEXT_BG, left / 8, (place->y - NEIGHBOUR_ABOVE) / 8, NEIGHBOUR_WIDTH,
+                                       NEIGHBOUR_HEIGHT, TEXT_PALETTE_ROW, TRUE);
+    menu->below = BmpWin_CreateDynamic(TEXT_BG, left / 8, (place->y + NEIGHBOUR_BELOW) / 8, NEIGHBOUR_WIDTH,
+                                       NEIGHBOUR_HEIGHT, TEXT_PALETTE_ROW, TRUE);
+    CreateShadow(menu, left / 8, (place->y - NEIGHBOUR_ABOVE) / 8, NEIGHBOUR_WIDTH,
+                 (NEIGHBOUR_ABOVE + NEIGHBOUR_BELOW) / 8 + NEIGHBOUR_HEIGHT);
+    ShowButtons();
     DrawPanel(menu);
 }
 
@@ -833,10 +937,11 @@ static BOOL WaitChoice(VM *vm, void *data) {
     }
     AnimateButtons(menu);
     // A's flash plays out before the choice is made
-    if (menu->choosing != 0) {
-        if (--menu->choosing != 0) {
+    if (menu->choosing) {
+        if (menu->colors[menu->cursor].flashing) {
             return FALSE;
         }
+        menu->choosing = FALSE;
         return Choose(menu, menu->cursor);
     }
     if (menu->panel != NULL) {
@@ -855,8 +960,8 @@ static BOOL WaitChoice(VM *vm, void *data) {
     }
     if ((pressed & PAD_BUTTON_A) && menu->cursor != CURSOR_NONE) {
         GFL_SndSEPlay(SEQ_SE_DECIDE1);
-        SetButtonLook(menu, menu->cursor, LOOK_SELECTED_A, TRUE);
-        menu->choosing = FLASH_FRAMES;
+        FlashButton(menu, menu->cursor);
+        menu->choosing = TRUE;
     }
     return FALSE;
 }

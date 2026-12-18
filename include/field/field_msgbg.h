@@ -186,6 +186,10 @@ ActorMsgWin *ActorMsgWin_CheckAndCreate(FieldMsgBG *sys, s32 type, const VecFx32
 #ifdef PAPERWHITE2
 // Paper White 2: whether a balloon of type can open now, for the Following Pokémon's talk
 BOOL PaperWhite2_CanOpenActorMsgWin(FieldMsgBG *sys, s32 type);
+// The second BG made ready for a window of the hack's own (the interaction menu's shadow), and its blend over the
+// planes under it (of 16 each; the windows' own is 16 and 4)
+u32 PaperWhite2_MsgBG_PrepareBG2(FieldMsgBG *sys);
+void PaperWhite2_MsgBG_SetBG2Blend(u32 top, u32 under);
 #endif
 void MsgBGPrinter_DeleteTalkWin(ActorMsgWin *win);
 BOOL MsgBGPrinter_WaitTalkWinClose(ActorMsgWin *win);

@@ -9,16 +9,18 @@ The sheet is an indexed PNG of 16 colours, index 0 clear, 240 by 80. Its top row
 hexagon in its five looks: still, the white flash, the two selected looks the cursor's hexagon pulses between, and
 greyed. Each look must be the still hexagon recoloured: the same pixels drawn, each of the still one's colours one
 colour in each look, so that the game draws one hexagon and changes its colours (and fades between them). Under them,
-cells of 32 by 32 from the left: the Feed, Battle and Interact icons, drawn over the hexagons' middles. The hexagon must
-be symmetric left to right about its cell's middle (between columns 23 and 24): the lists' wide hexagon is its left
-half, column 23 repeated, and the left half mirrored, 96 wide.
+cells of 32 by 32 from the left: the Feed, Battle and Interact icons, drawn over the hexagons' middles, and the lists'
+up and down arrows, one over the other with a clear row between. The icons and arrows change colours by look too, as
+ICON_LOOKS says (the user, 2026-12-18: the light colour, 5, dark in the flash, so the grey edge dots, 6, don't show on
+the white, and grey in the greyed look). The hexagon must be symmetric left to right about its cell's middle (between
+columns 23 and 24): the lists' wide hexagon is its left half, column 23 repeated, and the left half mirrored, 96 wide.
 
 The member, little-endian: the looks' palettes, five rows of 16 RGB555 colours (0 clear, 1 to SLOTS the hexagon's
 colours in that look, the icons' colours after them, the same in every look), the text's BG palette row (0 clear, 1
-the letters, 2 their shadow: TEXT_LETTER and TEXT_SHADOW), then the pieces, each a 32 by 32 sprite of 4 bits a pixel
+the letters, 2 their shadow, 3 the rows before and after the shown one's letters, 4 the shadow behind the list), then the pieces, each a 32 by 32 sprite of 4 bits a pixel
 in 8 by 8 tiles row by row (the left pixel in the low nibble): the hexagon's four quarters (its cell in the top left
 of 64 by 64: top left, top right, bottom left, bottom right), the wide hexagon's left end and middle (top and bottom
-each; the right end is the left one flipped) and the three icons.
+each; the right end is the left one flipped), the three icons and the two arrows, each centred in its piece.
 src/paperwhite2/ov012/paperwhite2_interact_commands.c reads it (INTERACT_ART_* there follow this layout). Only the
 hack's build runs this (configure.py --hack).
 """
@@ -37,12 +39,19 @@ CELL = 48
 LOOKS = 5
 ICON = 32
 ICONS = 3
+ARROWS_CELL = 3
+# The icons' colours by look: a sheet index drawn in another's colour (the looks' order: still, flash, selected A,
+# selected B, greyed)
+ICON_LOOKS = {1: {5: 3}, 4: {5: 6}}
 PIECE = 32
 # The hexagon's colours: at most this many, the icons' after them
 SLOTS = 4
-# The lists' text, over the hexagon's fill
+# The lists' text, over the hexagon's fill: its letters and their shadow, the rows before and after the shown one in
+# dimmer letters, and the shadow behind the list (blended over the map)
 TEXT_LETTER = (255, 255, 255)
 TEXT_SHADOW = (57, 65, 82)
+NEIGHBOUR_LETTER = (222, 222, 222)
+LIST_SHADOW = (0, 0, 0)
 
 
 def to555(color: tuple[int, int, int]) -> int:
@@ -95,7 +104,7 @@ def looks(pixels: bytes, colors) -> tuple[list[int], list[list[tuple[int, int, i
 
 
 def icon_colours(pixels: bytes) -> list[int]:
-    used = sorted({value for icon in range(ICONS) for row in crop(pixels, icon * ICON, CELL, ICON, ICON)
+    used = sorted({value for icon in range(ICONS + 1) for row in crop(pixels, icon * ICON, CELL, ICON, ICON)
                    for value in row if value})
     if SLOTS + len(used) > 15:
         raise ValueError(f"The icons use {len(used)} colours; with the hexagon's they may use {15 - SLOTS}.")
@@ -114,6 +123,32 @@ def piece(rows: list[list[int]]) -> bytes:
     return bytes(out)
 
 
+def arrows(pixels: bytes) -> list[list[list[int]]]:
+    """The up and down arrows, each cropped to what it draws: the arrows' cell's two shapes, split at a clear row."""
+    cell = crop(pixels, ARROWS_CELL * ICON, CELL, ICON, ICON)
+    rows = [y for y in range(ICON) if any(cell[y])]
+    if not rows:
+        raise ValueError("The arrows' cell (the fourth under the hexagons) is empty.")
+    gap = next((y for y in range(rows[0], rows[-1]) if not any(cell[y])), None)
+    if gap is None:
+        raise ValueError("The arrows' cell must hold the up arrow over the down one, with a clear row between.")
+    shapes = []
+    for top, bottom in ((rows[0], gap), (next(y for y in rows if y > gap), rows[-1] + 1)):
+        part = cell[top:bottom]
+        columns = [x for x in range(ICON) if any(row[x] for row in part)]
+        shapes.append([row[columns[0]:columns[-1] + 1] for row in part])
+    return shapes
+
+
+def centred(shape: list[list[int]]) -> list[list[int]]:
+    """A shape in the middle of a 32 by 32 piece."""
+    top, left = (PIECE - len(shape)) // 2, (PIECE - len(shape[0])) // 2
+    rows = [[0] * PIECE for _ in range(PIECE)]
+    for y, row in enumerate(shape):
+        rows[top + y][left:left + len(row)] = row
+    return rows
+
+
 def member(path: Path) -> bytes:
     pixels, colors = read_sheet(path)
     slots, look_colours = looks(pixels, colors)
@@ -122,14 +157,15 @@ def member(path: Path) -> bytes:
     remap = {0: 0, **{value: 1 + i for i, value in enumerate(slots)},
              **{value: 1 + SLOTS + i for i, value in enumerate(icons)}}
     out = bytearray()
-    for colours in look_colours:
+    for look, colours in enumerate(look_colours):
         row = [0] * 16
         for i, colour in enumerate(colours):
             row[1 + i] = to555(colour)
         for i, value in enumerate(icons):
-            row[1 + SLOTS + i] = to555(colors[value])
+            row[1 + SLOTS + i] = to555(colors[ICON_LOOKS.get(look, {}).get(value, value)])
         out += struct.pack("<16H", *row)
-    out += struct.pack("<16H", 0, to555(TEXT_LETTER), to555(TEXT_SHADOW), *[0] * 13)
+    out += struct.pack("<16H", 0, to555(TEXT_LETTER), to555(TEXT_SHADOW), to555(NEIGHBOUR_LETTER), to555(LIST_SHADOW),
+                       *[0] * 11)
     still = [[remap[value] for value in row] for row in crop(pixels, 0, 0, CELL, CELL)]
     # The hexagon's quarters, its cell in the top left of 64 by 64
     for top in (0, PIECE):
@@ -144,6 +180,8 @@ def member(path: Path) -> bytes:
         out += piece(rows[PIECE:])
     for icon in range(ICONS):
         out += piece([[remap[value] for value in row] for row in crop(pixels, icon * ICON, CELL, ICON, ICON)])
+    for shape in arrows(pixels):
+        out += piece(centred([[remap[value] for value in row] for row in shape]))
     return bytes(out)
 
 
