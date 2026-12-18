@@ -6,15 +6,24 @@
 // and the values they take and give. Only defines, so that scripts include it. Signed values (moods, scores) are
 // given and taken as INTERACT_VALUE_ZERO plus the value
 
-// The menu around the player and actor arg1 (its ID on the map), the choices of INTERACT_MASK_* in arg2 offered and
-// the others greyed; Feed is greyed too while the bag has no berries. Returns TRUE
+// The menu by the player and actor arg1 (its ID on the map): Feed, Battle and Interact in a row over them, or under
+// them when the actor is in the screen's lower half (where its talk windows go at the top), or as INTERACT_MENU_BELOW
+// or INTERACT_MENU_ABOVE in arg2 forces. arg2's INTERACT_MASK_* are the choices offered; the others aren't shown, nor
+// Feed while the bag has no berries, nor Interact while the list has no entries (LIST_ADD). Returns TRUE
 #define INTERACT_ACTION_MENU_OPEN 0
-// Waits for a choice (INTERACT_CHOICE_*). A on Feed opens the berry list first: A there feeds the berry shown, whose
-// item GET_BERRY then gives, and B goes back to the plus. B on the plus is INTERACT_CHOICE_RUN. The menu stays up
+// Waits for a choice (INTERACT_CHOICE_*). Left, Up (Down under the pair) and Right pick Feed, Battle and Interact, A
+// chooses: Battle is the result at once; Feed and Interact open their lists, where A gives the berry fed (GET_BERRY)
+// or the entry's value (GET_ENTRY), and B goes back. B is INTERACT_CHOICE_RUN. With one choice offered it is made at
+// once (its list open, or Battle), and B in that list is Run. The menu stays up
 #define INTERACT_ACTION_MENU_CHOOSE 1
 #define INTERACT_ACTION_MENU_CLOSE 2
 // The berry fed by the last Feed
 #define INTERACT_ACTION_GET_BERRY 3
+// The value of the Interact list's entry chosen last; the list emptied; an entry added, message arg1 of the script's
+// own text (its words as the script set them) giving value arg2 (12 at most). The list stays until the menu closes
+#define INTERACT_ACTION_GET_ENTRY 19
+#define INTERACT_ACTION_LIST_CLEAR 20
+#define INTERACT_ACTION_LIST_ADD 21
 // The tier (INTERACT_REACTION_*) of berry arg2 for species arg1, by the berry's flavour strengths and the species'
 // liked and disliked flavours; GET_SCORE then gives its score
 #define INTERACT_ACTION_BERRY_REACTION 4
@@ -44,18 +53,18 @@
 #define INTERACT_ACTION_MENU_HIDE 17
 #define INTERACT_ACTION_MENU_SHOW 18
 
-// The choices of MENU_OPEN's mask
+// The choices of MENU_OPEN's mask, and where the menu goes when the script decides
 #define INTERACT_MASK_BATTLE 0x1
 #define INTERACT_MASK_FEED 0x2
-#define INTERACT_MASK_PET 0x4
-#define INTERACT_MASK_TALK 0x8
-#define INTERACT_MASK_ALL 0xf
+#define INTERACT_MASK_INTERACT 0x4
+#define INTERACT_MASK_ALL 0x7
+#define INTERACT_MENU_BELOW 0x100
+#define INTERACT_MENU_ABOVE 0x200
 
-// MENU_CHOOSE's results: the plus's up, left, right and down, and B
+// MENU_CHOOSE's results, and B
 #define INTERACT_CHOICE_BATTLE 0
 #define INTERACT_CHOICE_FEED 1
-#define INTERACT_CHOICE_PET 2
-#define INTERACT_CHOICE_TALK 3
+#define INTERACT_CHOICE_INTERACT 2
 #define INTERACT_CHOICE_RUN 4
 
 // BERRY_REACTION's tiers, best first

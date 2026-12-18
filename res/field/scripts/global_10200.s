@@ -1089,12 +1089,16 @@ L_DebugPoseHold:
     VMJump L_DebugPoses
 
 // Interaction test: the Pokémon interaction menu (paperwhite2/interact_actions.h) on the actor in front, every choice
-// offered; each choice made shows a note over it and its number (INTERACT_CHOICE_*), B closes it
+// offered and two Interact entries; each choice made shows a note over it and its number (INTERACT_CHOICE_*), B
+// closes it
 L_DebugInteract:
     SystemMsgClose
     Interact INTERACT_ACTION_ACTOR_IN_FRONT, 0, 0, 0x8026
     WorkCmpConst 0x8026, 0xffff
     VMJumpIf CMP_EQ, L_DebugInteractNone
+    Interact INTERACT_ACTION_LIST_CLEAR, 0, 0, 0x8025
+    Interact INTERACT_ACTION_LIST_ADD, Global10200_Text_DebugInteractEntryA, 1, 0x8025
+    Interact INTERACT_ACTION_LIST_ADD, Global10200_Text_DebugInteractEntryB, 2, 0x8025
     Interact INTERACT_ACTION_MENU_OPEN, 0x8026, INTERACT_MASK_ALL, 0x8025
 
 L_DebugInteractLoop:
@@ -1103,8 +1107,10 @@ L_DebugInteractLoop:
     VMJumpIf CMP_EQ, L_DebugInteractEnd
     Interact INTERACT_ACTION_EMOTE, 0x8026, INTERACT_EMOTE_NOTE, 0x8025
     Interact INTERACT_ACTION_GET_BERRY, 0, 0, 0x8021
+    Interact INTERACT_ACTION_GET_ENTRY, 0, 0, 0x8022
     WordSetNumber 0, 0x8020, 1
     WordSetNumber 1, 0x8021, 3
+    WordSetNumber 2, 0x8022, 1
     SystemMsg Global10200_Text_DebugInteractChoice, 2
     LastKeyWait
     SystemMsgClose

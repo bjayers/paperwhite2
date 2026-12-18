@@ -5,14 +5,17 @@
 #include "constants/text_banks.h"
 #include "field/field.h"
 #include "field/field_actor.h"
+#include "field/field_camera.h"
 #include "field/field_msgbg.h"
 #include "field/field_player.h"
 #include "field/field_script.h"
+#include "gfl/g3d.h"
 #include "gfl/heap.h"
 #include "gfl/key.h"
 #include "gfl/msg.h"
 #include "gfl/sound.h"
 #include "gfl/str.h"
+#include "nnsys/g3d.h"
 #include "paperwhite2/cgear_berry.h"
 #include "paperwhite2/following_effects.h"
 #include "paperwhite2/following_interaction.h"
@@ -27,68 +30,85 @@
 #include "text/system/startmenu.h"
 
 // Paper White 2: the Pokémon interaction menu's script command (include/paperwhite2/interact.h, the actions in
-// paperwhite2/interact_actions.h; docs/paperwhite2/design/pokemon-interaction.md). A first, plain version: the four
-// choices are framed windows of the field's message BG around the player and the Pokémon, and the berry list one
-// more in the place of Feed's, to be redrawn later with the user's art
+// paperwhite2/interact_actions.h; docs/paperwhite2/design/pokemon-interaction.md). Three choices in a row over the
+// player and the Pokémon (under them when the messages go at the top): Feed on the left, Battle in the middle, Interact
+// on the right. A plain version, framed windows of the field's message BG, to be redrawn with the user's hexagons: a
+// choice the script doesn't offer isn't shown, and with one alone it is chosen at once. Feed and Interact open a list
+// in their place (the berries, or the entries the script added), the other choices taken down meanwhile
 
-// The choices, the plus's up, left, right and down
+// The choices, left to right
 enum {
-    BUTTON_BATTLE,
     BUTTON_FEED,
-    BUTTON_PET,
-    BUTTON_TALK,
+    BUTTON_BATTLE,
+    BUTTON_INTERACT,
     BUTTON_COUNT,
 };
 
 #define CURSOR_NONE 0xff
 
-// The buttons' and the berry list's insides, in tiles (their frames are a tile around them)
+// The buttons' and the lists' insides, in tiles (their frames are a tile around them)
 #define BUTTON_WIDTH 4
 #define BUTTON_HEIGHT 2
-#define PANEL_X 1
 #define PANEL_WIDTH 13
 #define PANEL_HEIGHT 6
 #define PANEL_ROW_HEIGHT 16
+#define FEED_PANEL_X 1
+#define INTERACT_PANEL_X 18
 
-// The text's colours on the menu palette: a choice, the one under the cursor, and one greyed
+// The Interact list's most entries
+#define ENTRY_MAX 12
+
+// The text's colours on the menu palette: a choice, and the one under the cursor
 #define COLOR_NORMAL PRINT_COLOR(1, 2, 15)
 #define COLOR_SELECTED PRINT_COLOR(3, 4, 15)
-#define COLOR_GREYED PRINT_COLOR(2, 15, 15)
 
 // The frames the last bubble frame stays before the bubble goes
 #define EMOTE_END_FRAMES 16
 
-// Each button's inside, by where the Pokémon stands from the player (the layouts), on the assumption that the
-// camera keeps the player at the screen's middle: its column and row in tiles
+// Where the menu goes: over the player, or under, for an actor in the screen's lower half, whose talk windows go at
+// the top (ActorMsgWin_CreateAtAutoPos's own test)
+enum {
+    PLACE_ABOVE,
+    PLACE_BELOW,
+};
+
+#define SCREEN_MIDDLE_Y 96
+
+// Each button's inside, by the menu's place: its column and row in tiles (the camera keeps the player at the screen's
+// middle)
 typedef struct {
     u8 x;
     u8 y;
 } ButtonPlace;
 
-enum {
-    SIDE_RIGHT,
-    SIDE_LEFT,
-    SIDE_UP,
-    SIDE_DOWN,
-    SIDE_COUNT,
-};
-
-static const ButtonPlace sButtonPlaces[SIDE_COUNT][BUTTON_COUNT] = {
-    { { 15, 6 }, { 10, 10 }, { 20, 10 }, { 15, 14 } },
-    { { 13, 6 }, { 7, 10 }, { 18, 10 }, { 13, 14 } },
-    { { 14, 2 }, { 9, 9 }, { 19, 9 }, { 14, 14 } },
-    { { 14, 6 }, { 9, 11 }, { 19, 11 }, { 14, 16 } },
+static const ButtonPlace sButtonPlaces[2][BUTTON_COUNT] = {
+    { { 8, 8 }, { 14, 5 }, { 20, 8 } },
+    { { 8, 13 }, { 14, 15 }, { 20, 13 } },
 };
 
 static const u16 sButtonTexts[BUTTON_COUNT] = {
-    Startmenu_Text_InteractBattle,
     Startmenu_Text_InteractFeed,
-    Startmenu_Text_InteractPet,
-    Startmenu_Text_InteractTalk,
+    Startmenu_Text_InteractBattle,
+    Startmenu_Text_InteractInteract,
 };
 
-// The keys that move the cursor to each button
-static const u16 sButtonKeys[BUTTON_COUNT] = { PAD_KEY_UP, PAD_KEY_LEFT, PAD_KEY_RIGHT, PAD_KEY_DOWN };
+// The keys that move the cursor to each button, by the menu's place: Battle is the one toward the pair's other side
+static const u16 sButtonKeys[2][BUTTON_COUNT] = {
+    { PAD_KEY_LEFT, PAD_KEY_UP, PAD_KEY_RIGHT },
+    { PAD_KEY_LEFT, PAD_KEY_DOWN, PAD_KEY_RIGHT },
+};
+
+// The lists in the buttons' places
+enum {
+    PANEL_NONE,
+    PANEL_BERRIES,
+    PANEL_ENTRIES,
+};
+
+typedef struct {
+    u16 message;
+    u16 value;
+} InteractEntry;
 
 typedef struct {
     FieldMsgBG *msgBG;
@@ -98,16 +118,18 @@ typedef struct {
     StrBuf *expandBuf;
     BagSave *bag;
     GameData *gameData;
+    FieldScriptEnv *env;
     MoneyWin *buttons[BUTTON_COUNT];
     MoneyWin *panel;
     u16 *result;
     // The species the menu is for (MENU_SPECIES), for the C-Gear's berry page
     u16 species;
-    u8 side;
+    u8 place;
     u8 mask;
     u8 cursor;
-    // The berry shown, an index of the Berries pocket
-    u16 berry;
+    u8 panelKind;
+    // The row shown: an index of the Berries pocket, or of the entries
+    u16 row;
 } InteractMenu;
 
 typedef struct {
@@ -120,7 +142,12 @@ typedef struct {
 static InteractMenu *sMenu;
 static InteractEmote sEmote;
 static u16 sBerryFed;
+static u16 sEntryChosen;
 static s32 sScore;
+// The Interact list's entries, each a message of the script's text and the value it gives, which the script adds
+// (LIST_ADD) before choosing
+static InteractEntry sEntries[ENTRY_MAX];
+static u8 sEntryCount;
 
 static Field *GetField(FieldScriptEnv *env) {
     return GSYS_GetField(FieldScriptEnv_GetGameSystem(env));
@@ -148,64 +175,108 @@ static u32 CountBerries(BagSave *bag) {
     return count;
 }
 
+// Whether a choice is offered: the script's mask, Feed only with berries and Interact only with entries
 static BOOL IsOffered(InteractMenu *menu, u32 button) {
-    if (!(menu->mask & (1 << button))) {
+    static const u8 masks[BUTTON_COUNT] = { INTERACT_MASK_FEED, INTERACT_MASK_BATTLE, INTERACT_MASK_INTERACT };
+
+    if (!(menu->mask & masks[button])) {
         return FALSE;
     }
-    return button != BUTTON_FEED || CountBerries(menu->bag) != 0;
+    if (button == BUTTON_FEED) {
+        return CountBerries(menu->bag) != 0;
+    }
+    if (button == BUTTON_INTERACT) {
+        return sEntryCount != 0;
+    }
+    return TRUE;
+}
+
+// The only choice offered, or CURSOR_NONE for none or several
+static u32 GetOnlyChoice(InteractMenu *menu) {
+    u32 only = CURSOR_NONE;
+    u32 i;
+
+    for (i = 0; i < BUTTON_COUNT; i++) {
+        if (IsOffered(menu, i)) {
+            if (only != CURSOR_NONE) {
+                return CURSOR_NONE;
+            }
+            only = i;
+        }
+    }
+    return only;
 }
 
 static void DrawButton(InteractMenu *menu, u32 button) {
     MoneyWin *window = menu->buttons[button];
-    u16 color;
 
     if (window == NULL) {
         return;
     }
-    if (!IsOffered(menu, button)) {
-        color = COLOR_GREYED;
-    } else if (button == menu->cursor) {
-        color = COLOR_SELECTED;
-    } else {
-        color = COLOR_NORMAL;
-    }
     MsgBGPrinter_ClearMsgWin(window);
     GFL_MsgDataLoadStrbuf(menu->msgData, sButtonTexts[button], menu->strbuf);
-    MsgBGPrinter_MsgWinPrintStrColorFont(window, 0, 0, menu->strbuf, color, MsgBGPrinter_GetFont(menu->msgBG));
+    MsgBGPrinter_MsgWinPrintStrColorFont(window, 0, 0, menu->strbuf,
+                                         button == menu->cursor ? COLOR_SELECTED : COLOR_NORMAL,
+                                         MsgBGPrinter_GetFont(menu->msgBG));
 }
 
 static void CreateButton(InteractMenu *menu, u32 button) {
-    const ButtonPlace *place = &sButtonPlaces[menu->side][button];
+    const ButtonPlace *place = &sButtonPlaces[menu->place][button];
 
+    if (menu->buttons[button] != NULL || !IsOffered(menu, button)) {
+        return;
+    }
     menu->buttons[button] =
         FieldMsgBG_CreateMoneyWin(menu->msgBG, menu->msgData, place->x, place->y, BUTTON_WIDTH, BUTTON_HEIGHT);
     DrawButton(menu, button);
 }
 
-// Which side of the player the actor stands on
-static u32 GetSide(Field *field, FieldActor *actor) {
-    FieldActor *player = FieldPlayer_GetActor(Field_GetPlayer(field));
-    s32 dx, dz;
+// The buttons taken down while a bubble or a list shows, and put back after
+static void HideButtons(void) {
+    u32 i;
 
-    if (actor == NULL || player == NULL) {
-        return SIDE_UP;
+    if (sMenu == NULL) {
+        return;
     }
-    dx = GetGPosX(actor) - GetGPosX(player);
-    dz = GetGPosZ(actor) - GetGPosZ(player);
-    if (dx > 0) {
-        return SIDE_RIGHT;
+    for (i = 0; i < BUTTON_COUNT; i++) {
+        if (sMenu->buttons[i] != NULL) {
+            MsgBGPrinter_DeleteMsgWin(sMenu->buttons[i]);
+            sMenu->buttons[i] = NULL;
+        }
     }
-    if (dx < 0) {
-        return SIDE_LEFT;
+}
+
+static void ShowButtons(void) {
+    u32 i;
+
+    if (sMenu == NULL || sMenu->panel != NULL) {
+        return;
     }
-    return dz > 0 ? SIDE_DOWN : SIDE_UP;
+    for (i = 0; i < BUTTON_COUNT; i++) {
+        CreateButton(sMenu, i);
+    }
+}
+
+// Under the player when the actor is in the screen's lower half, where its talk windows go at the top. The field's
+// camera is put in the 3D state first, as a script's talk window does (scrcmd_msg.c): another draw may have left its
+// own there
+static u32 GetPlace(Field *field, FieldActor *actor) {
+    VecFx32 pos;
+    int x, y;
+
+    if (actor == NULL) {
+        return PLACE_ABOVE;
+    }
+    GFL_G3DCameraFlush(FieldCamera_GetG3DCamera(Field_GetCameraSystem(field)));
+    CopyActorWPos(actor, &pos);
+    NNS_G3dWorldPosToScrPos(&pos, &x, &y);
+    return y < SCREEN_MIDDLE_Y ? PLACE_ABOVE : PLACE_BELOW;
 }
 
 static void OpenMenu(FieldScriptEnv *env, u32 actorId, u32 mask) {
     Field *field = GetField(env);
     HeapID heapId = Field_GetHeapID(field);
     InteractMenu *menu;
-    u32 i;
 
     if (sMenu != NULL) {
         return;
@@ -218,46 +289,58 @@ static void OpenMenu(FieldScriptEnv *env, u32 actorId, u32 mask) {
     menu->expandBuf = GFL_StrBufCreate(64, heapId);
     menu->gameData = FieldScriptEnv_GetGameData(env);
     menu->bag = GameData_GetBag(menu->gameData);
-    menu->side = GetSide(field, FindFieldActor(GetScrEnvActorSys(env), actorId));
+    menu->env = env;
+    if (mask & INTERACT_MENU_BELOW) {
+        menu->place = PLACE_BELOW;
+    } else if (mask & INTERACT_MENU_ABOVE) {
+        menu->place = PLACE_ABOVE;
+    } else {
+        menu->place = GetPlace(field, FindFieldActor(GetScrEnvActorSys(env), actorId));
+    }
     menu->mask = mask;
     menu->cursor = CURSOR_NONE;
-    for (i = 0; i < BUTTON_COUNT; i++) {
-        CreateButton(menu, i);
-    }
     sMenu = menu;
+    ShowButtons();
 }
 
 static void ClosePanel(InteractMenu *menu) {
     if (menu->panel != NULL) {
-        PaperWhite2_CGearBerry_Hide();
+        if (menu->panelKind == PANEL_BERRIES) {
+            PaperWhite2_CGearBerry_Hide();
+        }
         MsgBGPrinter_DeleteMsgWin(menu->panel);
         menu->panel = NULL;
-        CreateButton(menu, BUTTON_FEED);
+        menu->panelKind = PANEL_NONE;
+        ShowButtons();
     }
 }
 
 static void CloseMenu(void) {
     InteractMenu *menu = sMenu;
-    u32 i;
 
     if (menu == NULL) {
         return;
     }
     if (menu->panel != NULL) {
-        PaperWhite2_CGearBerry_Hide();
-        MsgBGPrinter_DeleteMsgWin(menu->panel);
-    }
-    for (i = 0; i < BUTTON_COUNT; i++) {
-        if (menu->buttons[i] != NULL) {
-            MsgBGPrinter_DeleteMsgWin(menu->buttons[i]);
+        if (menu->panelKind == PANEL_BERRIES) {
+            PaperWhite2_CGearBerry_Hide();
         }
+        MsgBGPrinter_DeleteMsgWin(menu->panel);
+        menu->panel = NULL;
     }
+    HideButtons();
     GFL_StrBufFree(menu->expandBuf);
     GFL_StrBufFree(menu->strbuf);
     GFL_WordSetSystemFree(menu->wordSet);
     MsgBGPrinter_DeleteMsgData(menu->msgData);
     GFL_HeapFree(menu);
     sMenu = NULL;
+    sEntryCount = 0;
+}
+
+static void PrintRow(InteractMenu *menu, StrBuf *text, u32 row, u16 color) {
+    MsgBGPrinter_MsgWinPrintStrColorFont(menu->panel, 0, row * PANEL_ROW_HEIGHT, text, color,
+                                         MsgBGPrinter_GetFont(menu->msgBG));
 }
 
 // One row of the berry list: a berry's name, with its count on the middle row
@@ -272,45 +355,87 @@ static void PrintBerryRow(InteractMenu *menu, u32 index, u32 text, u32 row, u16 
     WordSetNumber(menu->wordSet, 1, count, 3, 0, TRUE);
     GFL_MsgDataLoadStrbuf(menu->msgData, text, menu->strbuf);
     GFL_WordSetFormatStrbuf(menu->wordSet, menu->expandBuf, menu->strbuf);
-    MsgBGPrinter_MsgWinPrintStrColorFont(menu->panel, 0, row * PANEL_ROW_HEIGHT, menu->expandBuf, color,
-                                         MsgBGPrinter_GetFont(menu->msgBG));
+    PrintRow(menu, menu->expandBuf, row, color);
+}
+
+// One row of the Interact list: an entry's message of the script's text, with the script's words, after its arrow on
+// the rows above and below
+static void PrintEntryRow(InteractMenu *menu, u32 index, u32 arrow, u32 row, u16 color) {
+    ScriptWork *work = FieldScriptEnv_GetScriptWork(menu->env);
+    StrBuf *entry;
+
+    if (index >= sEntryCount) {
+        return;
+    }
+    GFL_MsgDataLoadStrbuf(GetFieldScriptMsgData(menu->env), sEntries[index].message, menu->strbuf);
+    entry = GFL_StrBufCreate(64, Field_GetHeapID(GetField(menu->env)));
+    GFL_WordSetFormatStrbuf(ScriptWork_GetWordSet(work), entry, menu->strbuf);
+    GFL_WordSetLoadStr(menu->wordSet, 0, GFL_StrBufGetStringPtr(entry));
+    GFL_StrBufFree(entry);
+    GFL_MsgDataLoadStrbuf(menu->msgData, arrow, menu->strbuf);
+    GFL_WordSetFormatStrbuf(menu->wordSet, menu->expandBuf, menu->strbuf);
+    PrintRow(menu, menu->expandBuf, row, color);
 }
 
 static void DrawPanel(InteractMenu *menu) {
-    PaperWhite2_CGearBerry_Show(GetBerry(menu->bag, menu->berry, NULL), menu->species);
     MsgBGPrinter_ClearMsgWin(menu->panel);
-    if (menu->berry > 0) {
-        PrintBerryRow(menu, menu->berry - 1, Startmenu_Text_InteractBerryAbove, 0, COLOR_NORMAL);
+    if (menu->panelKind == PANEL_BERRIES) {
+        PaperWhite2_CGearBerry_Show(GetBerry(menu->bag, menu->row, NULL), menu->species);
+        if (menu->row > 0) {
+            PrintBerryRow(menu, menu->row - 1, Startmenu_Text_InteractBerryAbove, 0, COLOR_NORMAL);
+        }
+        PrintBerryRow(menu, menu->row, Startmenu_Text_InteractBerry, 1, COLOR_SELECTED);
+        PrintBerryRow(menu, menu->row + 1, Startmenu_Text_InteractBerryBelow, 2, COLOR_NORMAL);
+    } else {
+        if (menu->row > 0) {
+            PrintEntryRow(menu, menu->row - 1, Startmenu_Text_InteractEntryAbove, 0, COLOR_NORMAL);
+        }
+        PrintEntryRow(menu, menu->row, Startmenu_Text_InteractEntry, 1, COLOR_SELECTED);
+        PrintEntryRow(menu, menu->row + 1, Startmenu_Text_InteractEntryBelow, 2, COLOR_NORMAL);
     }
-    PrintBerryRow(menu, menu->berry, Startmenu_Text_InteractBerry, 1, COLOR_SELECTED);
-    PrintBerryRow(menu, menu->berry + 1, Startmenu_Text_InteractBerryBelow, 2, COLOR_NORMAL);
 }
 
-// The berry list in Feed's place, on the berry fed last if the bag still has it
-static void OpenPanel(InteractMenu *menu) {
-    const ButtonPlace *place = &sButtonPlaces[menu->side][BUTTON_FEED];
-    u32 last = PaperWhite2_Interact_GetLastBerry(menu->gameData);
-    u32 i, item, y;
+// A list in the place of its button: the berries, on the berry fed last if the bag still has it, or the entries
+static void OpenPanel(InteractMenu *menu, u32 kind) {
+    u32 button = kind == PANEL_BERRIES ? BUTTON_FEED : BUTTON_INTERACT;
+    const ButtonPlace *place = &sButtonPlaces[menu->place][button];
+    u32 last, i, item, y;
 
-    menu->berry = 0;
-    for (i = 0; (item = GetBerry(menu->bag, i, NULL)) != ITEM_NONE; i++) {
-        if (item == last) {
-            menu->berry = i;
-            break;
+    menu->row = 0;
+    if (kind == PANEL_BERRIES) {
+        last = PaperWhite2_Interact_GetLastBerry(menu->gameData);
+        for (i = 0; (item = GetBerry(menu->bag, i, NULL)) != ITEM_NONE; i++) {
+            if (item == last) {
+                menu->row = i;
+                break;
+            }
         }
     }
-    MsgBGPrinter_DeleteMsgWin(menu->buttons[BUTTON_FEED]);
-    menu->buttons[BUTTON_FEED] = NULL;
+    HideButtons();
     y = place->y > 2 ? place->y - 2 : 1;
-    menu->panel = FieldMsgBG_CreateMoneyWin(menu->msgBG, menu->msgData, PANEL_X, y, PANEL_WIDTH, PANEL_HEIGHT);
+    menu->panelKind = kind;
+    menu->panel =
+        FieldMsgBG_CreateMoneyWin(menu->msgBG, menu->msgData, kind == PANEL_BERRIES ? FEED_PANEL_X : INTERACT_PANEL_X,
+                                  y, PANEL_WIDTH, PANEL_HEIGHT);
     DrawPanel(menu);
 }
 
-// The berry list's input: TRUE once a berry is fed (its item in sBerryFed)
+static u32 CountRows(InteractMenu *menu) {
+    return menu->panelKind == PANEL_BERRIES ? CountBerries(menu->bag) : sEntryCount;
+}
+
+// The list's input: TRUE once a row is chosen (the berry in sBerryFed, the entry's value in sEntryChosen), or with B
+// when the list is the menu's only choice (the result then Run)
 static BOOL UpdatePanel(InteractMenu *menu, u32 typed, u32 pressed) {
     if (pressed & PAD_BUTTON_A) {
-        sBerryFed = GetBerry(menu->bag, menu->berry, NULL);
-        PaperWhite2_Interact_SetLastBerry(menu->gameData, sBerryFed);
+        if (menu->panelKind == PANEL_BERRIES) {
+            sBerryFed = GetBerry(menu->bag, menu->row, NULL);
+            PaperWhite2_Interact_SetLastBerry(menu->gameData, sBerryFed);
+            *menu->result = INTERACT_CHOICE_FEED;
+        } else {
+            sEntryChosen = sEntries[menu->row].value;
+            *menu->result = INTERACT_CHOICE_INTERACT;
+        }
         GFL_SndSEPlay(SEQ_SE_DECIDE1);
         ClosePanel(menu);
         return TRUE;
@@ -318,14 +443,18 @@ static BOOL UpdatePanel(InteractMenu *menu, u32 typed, u32 pressed) {
     if (pressed & PAD_BUTTON_B) {
         GFL_SndSEPlay(SEQ_SE_CANCEL1);
         ClosePanel(menu);
+        if (GetOnlyChoice(menu) != CURSOR_NONE) {
+            *menu->result = INTERACT_CHOICE_RUN;
+            return TRUE;
+        }
         return FALSE;
     }
-    if ((typed & PAD_KEY_UP) && menu->berry > 0) {
-        menu->berry--;
+    if ((typed & PAD_KEY_UP) && menu->row > 0) {
+        menu->row--;
         GFL_SndSEPlay(SEQ_SE_SELECT1);
         DrawPanel(menu);
-    } else if ((typed & PAD_KEY_DOWN) && GetBerry(menu->bag, menu->berry + 1, NULL) != ITEM_NONE) {
-        menu->berry++;
+    } else if ((typed & PAD_KEY_DOWN) && menu->row + 1 < CountRows(menu)) {
+        menu->row++;
         GFL_SndSEPlay(SEQ_SE_SELECT1);
         DrawPanel(menu);
     }
@@ -346,6 +475,20 @@ static void MoveCursor(InteractMenu *menu, u32 button) {
     DrawButton(menu, button);
 }
 
+// A choice made: Feed and Interact open their lists; Battle is the result. TRUE once the result is set
+static BOOL Choose(InteractMenu *menu, u32 button) {
+    if (button == BUTTON_FEED) {
+        OpenPanel(menu, PANEL_BERRIES);
+        return FALSE;
+    }
+    if (button == BUTTON_INTERACT) {
+        OpenPanel(menu, PANEL_ENTRIES);
+        return FALSE;
+    }
+    *menu->result = INTERACT_CHOICE_BATTLE;
+    return TRUE;
+}
+
 static BOOL WaitChoice(VM *vm, void *data) {
     InteractMenu *menu = sMenu;
     u32 pressed = GCTX_HIDGetPressedKeys();
@@ -356,14 +499,10 @@ static BOOL WaitChoice(VM *vm, void *data) {
         return TRUE;
     }
     if (menu->panel != NULL) {
-        if (UpdatePanel(menu, typed, pressed)) {
-            *menu->result = INTERACT_CHOICE_FEED;
-            return TRUE;
-        }
-        return FALSE;
+        return UpdatePanel(menu, typed, pressed);
     }
     for (i = 0; i < BUTTON_COUNT; i++) {
-        if (pressed & sButtonKeys[i]) {
+        if ((pressed & sButtonKeys[menu->place][i]) && IsOffered(menu, i)) {
             MoveCursor(menu, i);
             return FALSE;
         }
@@ -374,48 +513,10 @@ static BOOL WaitChoice(VM *vm, void *data) {
         return TRUE;
     }
     if ((pressed & PAD_BUTTON_A) && menu->cursor != CURSOR_NONE) {
-        if (!IsOffered(menu, menu->cursor)) {
-            GFL_SndSEPlay(SEQ_SE_BEEP);
-            return FALSE;
-        }
-        if (menu->cursor == BUTTON_FEED) {
-            GFL_SndSEPlay(SEQ_SE_DECIDE1);
-            OpenPanel(menu);
-            return FALSE;
-        }
         GFL_SndSEPlay(SEQ_SE_DECIDE1);
-        *menu->result = menu->cursor;
-        return TRUE;
+        return Choose(menu, menu->cursor);
     }
     return FALSE;
-}
-
-// The buttons taken down while a bubble shows, since Battle's stands where the bubble does, and put back after
-static void HideButtons(void) {
-    u32 i;
-
-    if (sMenu == NULL) {
-        return;
-    }
-    for (i = 0; i < BUTTON_COUNT; i++) {
-        if (sMenu->buttons[i] != NULL) {
-            MsgBGPrinter_DeleteMsgWin(sMenu->buttons[i]);
-            sMenu->buttons[i] = NULL;
-        }
-    }
-}
-
-static void ShowButtons(void) {
-    u32 i;
-
-    if (sMenu == NULL) {
-        return;
-    }
-    for (i = 0; i < BUTTON_COUNT; i++) {
-        if (sMenu->buttons[i] == NULL) {
-            CreateButton(sMenu, i);
-        }
-    }
 }
 
 static BOOL WaitEmote(VM *vm, void *data) {
@@ -479,6 +580,11 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
             return FALSE;
         }
         sMenu->result = result;
+        sMenu->env = env;
+        // With one choice alone it is made at once: Battle's result, or its list open
+        if (GetOnlyChoice(sMenu) != CURSOR_NONE && sMenu->panel == NULL && Choose(sMenu, GetOnlyChoice(sMenu))) {
+            return FALSE;
+        }
         VM_SetNativeCallback(vm, WaitChoice);
         return TRUE;
     case INTERACT_ACTION_MENU_CLOSE:
@@ -487,6 +593,23 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         return FALSE;
     case INTERACT_ACTION_GET_BERRY:
         *result = sBerryFed;
+        return FALSE;
+    case INTERACT_ACTION_GET_ENTRY:
+        *result = sEntryChosen;
+        return FALSE;
+    case INTERACT_ACTION_LIST_CLEAR:
+        sEntryCount = 0;
+        *result = 0;
+        return FALSE;
+    case INTERACT_ACTION_LIST_ADD:
+        if (sEntryCount < ENTRY_MAX) {
+            sEntries[sEntryCount].message = arg1;
+            sEntries[sEntryCount].value = arg2;
+            sEntryCount++;
+        }
+        // (Interact shows once it has an entry)
+        ShowButtons();
+        *result = sEntryCount;
         return FALSE;
     case INTERACT_ACTION_BERRY_REACTION:
         *result = PaperWhite2_Interact_BerryReaction(arg1, arg2, &sScore);

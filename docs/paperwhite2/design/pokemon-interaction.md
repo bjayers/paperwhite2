@@ -7,9 +7,9 @@ The rest of phase 2 and phase 3 below are to come.
 Designed 2026-12-11, revised 2026-12-13 (flavour strengths, tiers, the bag chart, the C-Gear berry page). Nothing is built until the user signs this off. The user's mockups
 (2026-12-10) set the look; the open questions are in section 11.
 
-A script on an overworld Pokémon (an NPC the user placed, and rarely a docile wanderer) opens a plus-shaped menu
-around the player and the Pokémon: **Battle** (up), **Feed** (left), **Pet** (right), **Talk** (down), with B as
-**Run**. The script decides what each choice does, species by species and NPC by NPC; the game gives it the menu,
+A script on an overworld Pokémon (an NPC the user placed, and rarely a docile wanderer) opens a row of three hexagons
+by the player and the Pokémon: **Feed** (left), **Battle** (middle) and **Interact** (right, a star), with B as
+**Run**. Interact opens the script's own list (Pet, Talk, Play, whatever that Pokémon offers; the user, 2026-12-17). The script decides what each choice does, species by species and NPC by NPC; the game gives it the menu,
 the berry picker inside it, a memory of what happened with each Pokémon until the area changes, the reactions'
 emotes and the data (each species' liked and disliked flavours, each berry's flavour).
 
@@ -28,42 +28,56 @@ emotes and the data (each species' liked and disliked flavours, each berry's fla
 
 ### 2.1 Layout
 
-From the user's mockups: four 32×32 buttons around the player and the Pokémon, not over them, on the top screen.
+The user's hexagon mockup (2026-12-17), which replaced the four buttons around the pair (built in phase 1):
 
-- **The pair decides the layout.** The Pokémon is always one tile from the player. Side by side (the mockups),
-  Battle sits above the pair's middle, Talk below it, Feed left of the pair and Pet right of it. One above the other,
-  Battle sits above the upper one, Talk below the lower one, and Feed and Pet beside the pair's middle. The camera
-  keeps the player at the screen's centre on nearly every map, so these are four fixed layouts (one per direction the
-  player faces), worked out from the two actors' screen positions only where the camera doesn't follow.
-- **The message box:** a plain message box fits under the Talk button at 32×32 (the user's mockup, 2026-12-10). A
-  talk window's tail may cross it: to check when built. The menu stays up during messages and emotes, dimmed.
-- **Drawn with:** the buttons as sprites (OAM), so they can be highlighted and dimmed without redrawing. The berry
-  panel's text on a background layer, like a message window.
+- **Three hexagons in a row over the player:** Feed on the left, Battle in the middle and a little higher, Interact on
+  the right, a few pixels higher overall than the mockup. No text on them (the art says what they are).
+- **Under the player when the talk windows go at the top:** when the Pokémon is in the screen's lower half (on most
+  maps, when it stands below the player; in Castelia's streets and the Pokémon Centers, where the camera sits
+  differently), its talk windows open at the top (`ActorMsgWin_CreateAtAutoPos`'s own test, the actor's screen y
+  against 96), so the row goes under the pair instead, Battle in the middle pointing down. The same test, so the row
+  and the talk windows never meet. A script can force either place.
+- **Only what is offered is shown:** a choice the script's mask leaves out isn't drawn, nor Feed while the bag has no
+  berries, nor Interact while its list is empty; the others keep their places. With one choice left it is made at
+  once: Battle starts the battle, Feed and Interact open their lists (where B is Run).
+- **Drawn with:** the hexagons as sprites (OAM), at about the scale of the mockup, with transparency. The lists' text
+  on a background layer, like a message window. Phase 1-2's placeholders are framed windows with words.
 
 ### 2.2 Controls
 
-- **The D-pad picks a button and A chooses it.** Nothing is highlighted when the menu opens; the first press only
-  highlights. B is Run (section 4.5). No ABXY mapping: B can't both cancel and be the bottom button.
+- **Left, Up and Right pick** Feed, Battle and Interact (Left, Down and Right in the row under the pair), **A
+  chooses.** Nothing is highlighted when the menu opens; the first press only highlights. Down (Up under the pair)
+  does nothing. B is Run (section 4.5).
+- **A on Battle starts the battle at once.** A on Feed or Interact opens its list beside the pair (Feed's on the left,
+  Interact's on the right), where Up/Down choose, A takes the row and B goes back to the row of hexagons.
 - **The menu stays open** after a choice. The script plays the reaction and opens the menu again, with the cursor where
   it was, until it closes the menu (Run, a battle, the Pokémon leaving, or the script deciding the scene is over).
-- **A greyed button** (the script's mask, section 3) can't be chosen: a short buzz, or the script's message why.
+- **The hexagon's states:** still; a white flash when it is picked and when A chooses it; two frames the picked one
+  fades between; and maybe a greyed one (unused while unavailable ones are hidden).
 
-### 2.3 The berry picker, inside the Feed button
+### 2.3 The Interact list
 
-The user's mockup: A on Feed opens a panel out of the Feed button, about 96×32, without leaving the menu.
+The script builds it before opening the menu, like the berry list: each entry is one of the script's own messages and
+a value the script gets back (`LIST_CLEAR`, `LIST_ADD`, up to 12). Pet, Talk and Play are the usual ones; a special
+Pokémon can offer its own. The list stays until the menu closes, so a script may change it between choices.
+
+### 2.4 The berry picker, Feed's list
+
+The user's mockup: A on Feed opens a panel beside the pair, about 96×32, without leaving the menu.
 
 - **The row:** the berry's icon, name and how many the bag holds (×999 at most), without its flavour (the user's
   second mockup, 2026-12-11: the bag's chart and the C-Gear's berry page show the flavours, section 6.4-6.5). The
   berries above and below by name, with arrows. A drop shadow behind the panel so the names above and below read
   over the map (blended if it works over the 3D, else solid).
-- **Up/Down** go through the Berries pocket in its order, **A** feeds the shown berry, **B** goes back to the plus.
+- **Up/Down** go through the Berries pocket in its order, **A** feeds the shown berry, **B** goes back to the hexagons.
 - **The default** is the berry fed last, kept in the save (one value), or the pocket's first when that one ran out.
-- **No berries:** the Feed button is greyed with "You have no Berries." (or the script's own message).
+- **No berries:** Feed isn't shown (section 2.1).
 
 ## 3. Script commands
 
-All in overlay 12 with the hack's other commands (plugins.md, script commands), each with its macro in
-`asm/field_script.inc` and an entry in the editor's command list.
+As built, these are one command, `Interact ACTION, ARG1, ARG2, RESULT`, in overlay 12 with the hack's other commands,
+its actions in `include/paperwhite2/interact_actions.h` (plugins.md, Pokémon interaction menu). The table is the first
+proposal, kept for the reasoning; the header has the real actions and the choices (Feed, Battle, Interact, Run).
 
 | Command | What it does |
 | --- | --- |
@@ -340,7 +354,8 @@ A heart, a happy hop, a cry. Many interactions end here, by design.
 
 | Piece | Size | Notes |
 | --- | --- | --- |
-| Battle, Feed, Pet, Talk icons | 32×32 each | 16 colours each or one shared palette; normal, highlighted and greyed (by palette or by frame) |
+| Feed, Battle, Interact hexagons | about 42×36 in 64×64 sprite cells | one shared 16-colour palette with transparency; still, white flash, two selected frames to fade between, maybe greyed; the row over the pair and under it (Battle pointing down) |
+| Interact panel | about 96×32 | Feed's panel mirrored, for the script's list |
 | Berry panel | about 96×32 | the highlight frame of the mockup, with room for the 24×24 berry icon, two lines of text and the count |
 | Up and down arrows | 8×8 | above and below the panel |
 | Drop shadow | the panel's size | blended or solid |
@@ -376,7 +391,7 @@ The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on con
 
 - **Chosen when it spawns,** at a small chance (1 in 20 to start?), and **shown:** it doesn't chase the player, and a
   note bubble floats over it now and then (the user, 2026-12-10), like the shiny sparkle.
-- **Its menu:** Battle, Feed and Pet (Talk greyed or hidden: a wanderer has no lines), B to Run.
+- **Its menu:** Feed, Battle and Interact with Pet only (a wanderer has no lines), B to Run.
 - **Procedural:** its likes from the species table; its temper from its rolled nature (random only for wanderers).
 - **Rewards:** the catch bonus, running freely, sometimes its held item, very rarely joining.
 - One shared script for every docile wanderer, so it is tuned in one place.
@@ -426,4 +441,7 @@ The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on con
    page") and the editor columns. The Pokédex's Likes and Dislikes rows moved to phase 3 (the user, 2026-12-16); their
    save bits are in.
 3. **Phase 3** (the user's decisions or art): the Pokédex's Likes and Dislikes rows, docile wanderers, the pet and feed
-   pose (and the follower's recall during it), new bubbles, the real buttons and panel, the final numbers.
+   pose (and the follower's recall during it), new bubbles, the real hexagons and panels, the final numbers.
+4. **The hexagon rework, built** 2026-12-18: the three choices in a row over or under the pair (section 2.1), the
+   Interact list (2.4), hidden choices and a lone one made at once, Route 19's Patrat with Pet, Talk and Play. Still
+   framed windows with words, for the user's art.

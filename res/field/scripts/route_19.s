@@ -578,11 +578,16 @@ Script_13:
     // Paper White 2: the Patrat that tries the interaction menu (docs/paperwhite2/design/pokemon-interaction.md; its
     // spawn flag removed so it is always here). Battle (with the catch bonus of its mood); Feed (a liked berry raises its
     // mood, a disliked one is refused, its favourite, an Oran, gets a heart and a dropped berry); Pet (works once it
-    // likes you, a berry dropped the first time after a liked berry, and at the most mood it asks to join); Talk (its
-    // mood as a bubble); B, and it runs off. It remembers until the area changes
+    // likes you, a berry dropped the first time after a liked berry, and at the most mood it asks to join), Talk (its
+    // mood as a bubble) and Play in its Interact list; B, and it runs off. It remembers until the area changes
     ActorsPauseAll
     ActorSetEyeToEye
     PVPlay 504, 0
+    // Its Interact list: Pet, Talk and Play
+    Interact INTERACT_ACTION_LIST_CLEAR, 0, 0, 0x800c
+    Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryPet, 1, 0x800c
+    Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryTalk, 2, 0x800c
+    Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryPlay, 3, 0x800c
     Interact INTERACT_ACTION_MENU_OPEN, 8, INTERACT_MASK_ALL, 0x800c
     Interact INTERACT_ACTION_MENU_SPECIES, 504, 0, 0x800c
 
@@ -592,11 +597,36 @@ L_PatratMenu:
     VMJumpIf CMP_EQ, L_PatratBattle
     WorkCmpConst 0x8000, INTERACT_CHOICE_FEED
     VMJumpIf CMP_EQ, L_PatratFeed
-    WorkCmpConst 0x8000, INTERACT_CHOICE_PET
-    VMJumpIf CMP_EQ, L_PatratPet
-    WorkCmpConst 0x8000, INTERACT_CHOICE_TALK
-    VMJumpIf CMP_EQ, L_PatratTalk
+    WorkCmpConst 0x8000, INTERACT_CHOICE_INTERACT
+    VMJumpIf CMP_EQ, L_PatratInteract
     VMJump L_PatratRun
+
+L_PatratInteract:
+    Interact INTERACT_ACTION_GET_ENTRY, 0, 0, 0x8000
+    WorkCmpConst 0x8000, 1
+    VMJumpIf CMP_EQ, L_PatratPet
+    WorkCmpConst 0x8000, 2
+    VMJumpIf CMP_EQ, L_PatratTalk
+    VMJump L_PatratPlay
+
+// Play: welcome once it is friendly
+L_PatratPlay:
+    Interact INTERACT_ACTION_GET_MOOD, 8, 0, 0x8003
+    WorkCmpConst 0x8003, INTERACT_MOOD_FRIENDLY
+    VMJumpIf CMP_LT, L_PatratPlayWary
+    Interact INTERACT_ACTION_ADD_MOOD, 8, 1, 0x800c
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HAPPY, 0x800c
+    SystemMsg Route19_Text_PatratPlayHappy, 2
+    LastKeyWait
+    SystemMsgClose
+    VMJump L_PatratMenu
+
+L_PatratPlayWary:
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ELLIPSIS, 0x800c
+    SystemMsg Route19_Text_PatratPlayWary, 2
+    LastKeyWait
+    SystemMsgClose
+    VMJump L_PatratMenu
 
 // Battle (global 10859, its catch bonus by its mood): gone after it, whatever the result, until the area changes
 L_PatratBattle:

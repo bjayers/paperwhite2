@@ -3907,20 +3907,26 @@ its corner in the small font.
 - **Colours** (the window palette's indices, `sPartColors`): the panel 8 (to blend into), the border 4, the inside 1,
   the shape 12, the spokes 3 on the inside and 9 on the shape; blends take 1-5 and 8-13; the text the bag's (15, 14).
 
-### Pokémon interaction menu (phase 1, 2026-12-16)
+### Pokémon interaction menu (phase 1, 2026-12-16; three choices, 2026-12-18)
 
-`design/pokemon-interaction.md`. A first, plain version, functional before the art: a script opens a plus of four
-framed windows (the field message BG's, `FieldMsgBG_CreateMoneyWin`) around the player and a Pokémon, **Battle** up,
-**Feed** left, **Pet** right, **Talk** down; the D-pad highlights one (red), A chooses, B is Run; greyed choices are
-the mask's and Feed while the bag has no berries. A on Feed puts a berry list in Feed's place (the berry above, the
-one shown with its count, the berry below; Up and Down, A feeds, B goes back), on the berry fed last. The menu stays up
-until the script closes it; it comes down while a bubble shows (Battle's window would cover it) and back after.
+`design/pokemon-interaction.md`. A plain version, functional before the art: a script opens a row of three framed
+windows (the field message BG's, `FieldMsgBG_CreateMoneyWin`) over the player and a Pokémon, **Feed** left, **Battle**
+in the middle a little higher, **Interact** right; Left, Up and Right highlight one (red), A chooses, B is Run. When
+the Pokémon is in the screen's lower half (its talk windows then go at the top, `ActorMsgWin_CreateAtAutoPos`'s test)
+the row goes under the pair, Battle lower, and Down picks it (`GetPlace`, which flushes the field camera into the 3D
+state before `NNS_G3dWorldPosToScrPos`: without it the projection used another draw's matrices). Choices the mask
+leaves out aren't shown, nor Feed while the bag has no berries, nor Interact while its list is empty; with one left it
+is made at once (B in its list is then Run). A on Battle gives Battle; on Feed a berry list on the left (the berry
+above, the one shown with its count, the berry below; Up and Down, A feeds, B goes back), on the berry fed last; on
+Interact the script's list on the right (LIST_CLEAR, LIST_ADD: a message of the script's own text and a value,
+GET_ENTRY after). The menu stays up until the script closes it; it comes down while a bubble shows and back after.
 
 - **The command:** `Interact action, arg1, arg2, result` (0x2fa, 762; the debug menu's `Debug` is 0x2fb, 763), in
   `src/paperwhite2/ov012/paperwhite2_interact_commands.c`; the actions and values in
   `include/paperwhite2/interact_actions.h` (MENU_OPEN, MENU_CHOOSE, which waits, MENU_CLOSE, GET_BERRY,
   BERRY_REACTION, GET_SCORE, GET_MOOD, ADD_MOOD, FEED_MOOD, GET_MARKS, SET_MARK, CLEAR_MARK, EMOTE, which waits,
-  ACTOR_IN_FRONT). Signed values are `INTERACT_VALUE_ZERO` (100) plus the value.
+  ACTOR_IN_FRONT, SET_CATCH_BONUS, CATCH_BONUS_FROM_MOOD, MENU_SPECIES, MENU_HIDE, MENU_SHOW, GET_ENTRY, LIST_CLEAR,
+  LIST_ADD; INTERACT_MENU_BELOW and INTERACT_MENU_ABOVE in the mask force the row's place). Signed values are `INTERACT_VALUE_ZERO` (100) plus the value.
 - **The memory** (`src/paperwhite2/main/paperwhite2_interact_memory.c`, ARM9 main): each actor's mood (-8 to 8) and
   marks (fed, fed a liked berry, petted, talked, angered, gone, two for the script), 32 at once, cleared when the zone
   differs from the last (`ZoneChange_OnMapChange`, `ZoneChange_OnFieldLoad`, the field's seamless change); a battle's
@@ -3935,15 +3941,16 @@ until the script closes it; it comes down while a bubble shows (Battle's window 
   Pokémon Editor a Berry flavours card per species (liked, disliked, favourite berry, `species_flavours.json`; a
   species with none has no entry).
 - **Bubbles** are the follower's (`FollowingTalk_GetBubble`, `FollowingEffects_EmoteBegin`), over any actor.
-- **Layouts:** four (the Pokémon right, left, above or below the player), assuming the camera keeps the player at the
-  screen's middle (`sButtonPlaces`). The berry list is at the screen's left; with the Pokémon on the left it covers it.
+- **Places:** the row over the pair and under it (`sButtonPlaces`), assuming the camera keeps the player near the
+  screen's middle. The lists are beside the pair (Feed's left, Interact's right) at the row's height.
 - **The test Pokémon:** Route 19's Patrat (NPC 8, its spawn flag 0x223 removed so it is always there), script 13
   rewritten under `PAPERWHITE2` (the original in `#else`): Battle (gone after), Feed (its favourite: a heart and a
-  dropped berry; liked: happy; neutral: ellipsis, eaten; disliked: refused, sad; hated: angry), Pet (welcome at mood
-  2+, a dropped berry the first time after a liked berry; wary below; flees at -3 or less), Talk (its cry and a bubble
-  by mood), B (it runs off, gone).
-- **Debug:** Player... > Interaction test: the menu on the actor in front, each choice shown as a number with a note.
-- **Text:** the buttons and the list in `startmenu.txt` (`Startmenu_Text_Interact*`), Patrat's in `route_19.txt`.
+  dropped berry; liked: happy; neutral: ellipsis, eaten; disliked: refused, sad; hated: angry), and Interact's Pet
+  (welcome at mood 2+, a dropped berry the first time after a liked berry; wary below; flees at -3 or less), Talk (its
+  cry and a bubble by mood) and Play (welcome at mood 2+), B (it runs off, gone).
+- **Debug:** Player... > Interaction test: the menu on the actor in front (the follower too), with two test entries in
+  Interact, each choice shown as numbers with a note.
+- **Text:** the buttons and the lists in `startmenu.txt` (`Startmenu_Text_Interact*`), Patrat's in `route_19.txt`.
 
 ### The C-Gear's berry page (2026-12-16; follow-ups 2026-12-17)
 
