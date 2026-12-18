@@ -3907,20 +3907,40 @@ its corner in the small font.
 - **Colours** (the window palette's indices, `sPartColors`): the panel 8 (to blend into), the border 4, the inside 1,
   the shape 12, the spokes 3 on the inside and 9 on the shape; blends take 1-5 and 8-13; the text the bag's (15, 14).
 
-### Pokémon interaction menu (phase 1, 2026-12-16; three choices, 2026-12-18)
+### Pokémon interaction menu (phase 1, 2026-12-16; three hexagons, 2026-12-18)
 
-`design/pokemon-interaction.md`. A plain version, functional before the art: a script opens a row of three framed
-windows (the field message BG's, `FieldMsgBG_CreateMoneyWin`) over the player and a Pokémon, **Feed** left, **Battle**
-in the middle a little higher, **Interact** right; Left, Up and Right highlight one (red), A chooses, B is Run. When
+`design/pokemon-interaction.md`. A script opens a row of three hexagons over the player and a Pokémon, **Feed** left,
+**Battle** in the middle a little higher, **Interact** right; Left, Up and Right pick one, which flashes white and then
+pulses between its two selected looks, A chooses (the hexagon flashes again, 12 frames, before the choice is made), B
+is Run. When
 the script's messages go at the top the row goes under the pair, Battle lower, and Down picks it (`GetPlace`): by the
 script's last message (`ActorMsgWin_GetPosActual`; none yet is the bottom), or with `INTERACT_MENU_LIKE_TALK` by an
 AUTO balloon's rule for the actor (`ActorMsgWin_CalcWinPosAuto`: the top when it stands north of the player), or as
 `INTERACT_MENU_BELOW`/`_ABOVE` force. Choices the mask
 leaves out aren't shown, nor Feed while the bag has no berries, nor Interact while its list is empty; with one left it
-is made at once (B in its list is then Run). A on Battle gives Battle; on Feed a berry list on the left (the berry
-above, the one shown with its count, the berry below; Up and Down, A feeds, B goes back), on the berry fed last; on
-Interact the script's list on the right (LIST_CLEAR, LIST_ADD: a message of the script's own text and a value,
-GET_ENTRY after). The menu stays up until the script closes it; it comes down while a bubble shows and back after.
+is made at once (B in its list is then Run). A on Battle gives Battle; on Feed a berry list on the left (the berry's
+icon, its name without " Berry" and "x" and its count in the small font, ▲ and ▼ when there are more; Up and Down, A
+feeds, B goes back), on the berry fed last; on Interact the script's list on the right (LIST_CLEAR, LIST_ADD: a
+message of the script's own text and a value, GET_ENTRY after; the entry centred). The menu stays up until the script
+closes it; it comes down while a bubble shows and back after.
+
+- **The art:** the user's sheet, `res/paperwhite2/interact/menu.png` (240×80, 16 colours: the hexagon's five looks in
+  48×48 cells, still, flash, selected A and B, greyed, then the Feed, Battle and Interact icons in 32×32 cells, their art
+  in the top left 24×24 as the item icons have theirs). `tools/paperwhite2/interact_menu_art.py` checks each look is the
+  still hexagon recoloured and the hexagon symmetric, and adds the item graphics archive's last member (a/0/2/5,
+  `HACK_ARCHIVE_MEMBERS`; the menu reads member count − 1, so added items don't move it): the looks as palettes, the
+  lists' text colours, and 32×32 pieces, the hexagon's quarters, the wide hexagon's left end and middle (its right end
+  the left one flipped, 96 wide) and the icons. Read when the menu opens, then freed: the overlay keeps only the code.
+- **Sprites:** one unit of the field's sprite system (`ClActUnit`), every piece in the item icons' 32×32 cell (the
+  shop's); each button's four quarters and its icon in palette row 5, 6 or 7 (the field's own take 1 to 4), its list
+  in the same row, the berry's icon in row 8 with its own colours. The looks are colours: each frame the flashing and
+  the selected button's rows are mixed from the looks (a cosine pulse of 64 frames, as the C-Gear's selected party
+  slot) and loaded, from a buffer in the menu's heap (the stack is DTCM, which DMA can't read: the first try drew black
+  hexagons). Icons could change colour with the looks too: each look's icon colours are its row's 5 and up.
+- **The lists' text:** a frameless window on the message BG (BG1, over the sprites' BG priority 1) in BG palette row 7,
+  the sheet's text colours (white letters, slate shadow: `TEXT_LETTER`, `TEXT_SHADOW` in the tool), cleared to clear.
+- **Memory:** overlay 12 +0x900 (2.3 KB), the arena 0x1bb40 → 0x1b240 (108 KB); 6 KB of OBJ VRAM and 5.8 KB of heap
+  for a moment while the menu is open.
 
 - **The command:** `Interact action, arg1, arg2, result` (0x2fa, 762; the debug menu's `Debug` is 0x2fb, 763), in
   `src/paperwhite2/ov012/paperwhite2_interact_commands.c`; the actions and values in
@@ -3942,8 +3962,9 @@ GET_ENTRY after). The menu stays up until the script closes it; it comes down wh
   Pokémon Editor a Berry flavours card per species (liked, disliked, favourite berry, `species_flavours.json`; a
   species with none has no entry).
 - **Bubbles** are the follower's (`FollowingTalk_GetBubble`, `FollowingEffects_EmoteBegin`), over any actor.
-- **Places:** the row over the pair and under it (`sButtonPlaces`), assuming the camera keeps the player near the
-  screen's middle. The lists are beside the pair (Feed's left, Interact's right) at the row's height.
+- **Places:** the hexagons' middles over the pair (80, 72), (128, 48), (176, 72) and under it (80, 112), (128, 128),
+  (176, 112) (`sButtonPlaces`), assuming the camera keeps the player near the screen's middle. The lists' wide hexagon
+  is beside the pair (left edges 16 and 144) at its button's height.
 - **The test Pokémon:** Route 19's Patrat (NPC 8, its spawn flag 0x223 removed so it is always there), script 13
   rewritten under `PAPERWHITE2` (the original in `#else`): Battle (gone after), Feed (its favourite: a heart and a
   dropped berry; liked: happy; neutral: ellipsis, eaten; disliked: refused, sad; hated: angry), and Interact's Pet
@@ -3951,7 +3972,7 @@ GET_ENTRY after). The menu stays up until the script closes it; it comes down wh
   cry and a bubble by mood) and Play (welcome at mood 2+), B (it runs off, gone).
 - **Debug:** Player... > Interaction test: the menu on the actor in front (the follower too), with two test entries in
   Interact, each choice shown as numbers with a note.
-- **Text:** the buttons and the lists in `startmenu.txt` (`Startmenu_Text_Interact*`), Patrat's in `route_19.txt`.
+- **Text:** the lists' in `startmenu.txt` (`Startmenu_Text_Interact*`), Patrat's in `route_19.txt`.
 
 ### The C-Gear's berry page (2026-12-16; follow-ups 2026-12-17)
 

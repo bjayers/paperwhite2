@@ -383,7 +383,10 @@ HACK_ARCHIVE_MEMBERS = {"a/0/9/6": ("tools/paperwhite2/conditions.py", "res/pape
                         # The icons' battle palettes: each icon redrawn in its bank from icon_battle.png, then its
                         # normal and shiny colours and its pixels on its slots (tools/paperwhite2/poke_icons.py,
                         # docs/paperwhite2/design/icon-screens.md)
-                        "a/0/0/7": ("tools/paperwhite2/poke_icons.py", "res/pokemon/shared")}
+                        "a/0/0/7": ("tools/paperwhite2/poke_icons.py", "res/pokemon/shared"),
+                        # The Pokémon interaction menu's hexagons and icons, the item graphics' last member
+                        # (tools/paperwhite2/interact_menu_art.py, paperwhite2_interact_commands.c)
+                        "a/0/2/5": ("tools/paperwhite2/interact_menu_art.py", "res/paperwhite2/interact/menu.png")}
 HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/pokemon/*/data.json"],
                              "a/0/4/7": ["res/pokemon/*/data.json", "res/moves/*/data.json",
                                          "res/field/actors/followers/*/data.json",

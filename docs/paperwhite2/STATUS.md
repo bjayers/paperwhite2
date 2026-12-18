@@ -2,6 +2,30 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-18 (later): the interaction menu in the user's hexagon art (ROM session)
+
+- **The art:** the user's first draft (`interactionUI.png` in the Windows workspace's `interaction-ui/menu/`) is
+  `res/paperwhite2/interact/menu.png`: one hexagon in five looks (still, white flash, selected A and B, greyed), each
+  the still one recoloured, and the Feed, Battle and Interact icons. `tools/paperwhite2/interact_menu_art.py` checks it
+  and makes the item graphics archive's last member; the menu (overlay 12) draws the hexagons as sprites (four 32×32
+  quarters each, the item icon's cell) with the icon over them, and animates the looks by palette: the picked hexagon
+  flashes and then pulses (a 64-frame cosine, as the C-Gear's selected party slot), A flashes it again before the
+  choice. Opaque hexagons, as the user chose.
+- **The lists:** the hexagon widened to 96 (left end, middle column repeated, the left end flipped), at its button's
+  height beside the pair, with frameless text over it on the message BG: Feed's the berry's own icon, its name without
+  " Berry" and "x" and its count in the small font; Interact's the entry, centred; ▲ and ▼ when there are more.
+- **Fixed on the way (proven in py-desmume):** black hexagons, the palettes built on the stack (DTCM, which DMA can't
+  read) and so loaded as zeros, now in the menu's heap; the wide hexagon's right end flipped top to bottom
+  (`ClActor_SetFlip`'s axis 0 is vertical, 1 horizontal); the small font's ▼ never showed: the ROM gives it an x of
+  248, read unsigned, so it drew off the window (in vanilla too). `res/paperwhite2/fonts/font1_25bc.png` and its JSON
+  give it the ▲'s metrics.
+- **Tested in py-desmume** (the debug interaction test on the follower): the row over the pair; Interact picked
+  (flash, pulse); its list (entries A and B, arrows); Feed's list (Chesto x10, Oran x5, arrows, icons); a choice and
+  its message with the hexagons still up; closing, with every sprite and the text gone. Not seen: the row under the
+  pair with the art (same code, other places), the greyed look (unused), the Patrat's own flow.
+- **Memory:** overlay 12 +2.3 KB; the arena 108.6 KB (memory.md).
+- **Next:** the user's tweaks after playing it (icon colours by look, list widths, text colours), then phase 3.
+
 ## 2026-12-18: the interaction menu's three hexagons, in placeholders (ROM session)
 
 - **The layout** (the user's mockup of 2026-12-17): Feed, Battle and Interact in a row over the player and the Pokémon,

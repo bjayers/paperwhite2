@@ -354,15 +354,12 @@ A heart, a happy hop, a cry. Many interactions end here, by design.
 
 ### 8.1 The menu (the user's, from these specs)
 
-| Piece | Size | Notes |
-| --- | --- | --- |
-| Feed, Battle, Interact hexagons | about 42×36 in 64×64 sprite cells | one shared 16-colour palette with transparency; still, white flash, two selected frames to fade between, maybe greyed; the row over the pair and under it (Battle pointing down) |
-| Interact panel | about 96×32 | Feed's panel mirrored, for the script's list |
-| Berry panel | about 96×32 | the highlight frame of the mockup, with room for the 24×24 berry icon, two lines of text and the count |
-| Up and down arrows | 8×8 | above and below the panel |
-| Drop shadow | the panel's size | blended or solid |
-
-The berry icons are the bag's.
+Built 2026-12-18 from the user's first draft (plugins.md, Pokémon interaction menu, "The art"): one hexagon, 42×35, in
+five looks that are its colours changed (still, white flash, two selected looks pulsed between, greyed), opaque, and an
+icon over each (Feed's a berry, Battle's "VS", Interact's a heart and a Poké Ball). The lists are the hexagon widened
+to 96 (its middle column repeated) with the berry's own icon, its name without " Berry" and its count ("x" and the
+small font), or the script's entry, and small arrows when there are more rows. Battle's hexagon is the same under the
+pair. Still the user's to tweak: the icons' colours by look (possible by palette), wider lists, the text colours.
 
 ### 8.2 Emotes
 

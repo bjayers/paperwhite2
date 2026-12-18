@@ -33,7 +33,7 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
 | Roaming legendaries | Phase 1 built (roaming, encounters, weather, debug menu), with harsh sun and the dry thunderstorm; DexNav page, gate board, editor, story left |
 | Harsh sun and the dry thunderstorm (new field weathers) | Built 2026-11-27, night embers made motes of light 2026-11-28; the user's look check and the 3DS shimmer check left |
 | Final wireless removal | Done 2026-12-08: 9 wireless-only screens are shells; the final pass's round 1 (the field overlays' wireless code, the boot's Wi-Fi start and heap, the title's Mystery Gift, Game Sync and WFC Settings) and round 2 (the wireless libraries in ARM9 main, the Subway's and the musical's wireless choices, the beacons' receiving); the arena 0x4460 → 0x1e6c0 |
-| Pokémon interaction menu (Feed with the berry picker, Battle, Interact's list: Pet, Talk, Play...) | Phase 1 built (2026-12-16: the menu in plain windows, the berry list, the `Interact` command, the area's memory, reactions, bubbles, Route 19's Patrat as the test); the bag's berry flavour chart (2026-12-14-15); phase 2 in part (2026-12-16: the catch bonus, the shared routines, the last berry and learned flavours in the save, the C-Gear berry page; 2026-12-17 its grid fixed, the bag's layout, an optional art piece and 3 to 4 times as quick); the three-hexagon layout in placeholders (2026-12-18: a row over the pair or under it by where the talk windows go, the script's Interact list, hidden choices, a lone one made at once); the Pokédex's likes, phase 3 (with the hexagon art) and berry trees left (`design/pokemon-interaction.md`) |
+| Pokémon interaction menu (Feed with the berry picker, Battle, Interact's list: Pet, Talk, Play...) | Phase 1 built (2026-12-16: the menu in plain windows, the berry list, the `Interact` command, the area's memory, reactions, bubbles, Route 19's Patrat as the test); the bag's berry flavour chart (2026-12-14-15); phase 2 in part (2026-12-16: the catch bonus, the shared routines, the last berry and learned flavours in the save, the C-Gear berry page; 2026-12-17 its grid fixed, the bag's layout, an optional art piece and 3 to 4 times as quick); the three-hexagon layout (2026-12-18: a row over the pair, or under it when the script's messages go at the top, the script's Interact list, hidden choices, a lone one made at once) with the user's hexagon art as sprites the same day; the Pokédex's likes, phase 3 and berry trees left (`design/pokemon-interaction.md`) |
 | Move and ability effect designer | Later |
 
 ## Order, with what became of each step
@@ -86,7 +86,7 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
      Center and the art for the dynamic options were not checked in this audit.
    - **The Pokémon interaction menu, with the berry picker inside it: phases 1 and 2 built** (2026-12-16;
      `design/pokemon-interaction.md`, the user's mockups 2026-12-10; the C-Gear berry page built; the three-hexagon
-     layout of 2026-12-17 built in placeholders 2026-12-18, its art next). Berry trees are the
+     layout of 2026-12-17 built 2026-12-18 with the user's art). Berry trees are the
      round after it.
    - **Join Avenue offline: believed done** (below).
    - **Pokémon Centers' upstairs attendants: done** (below).
@@ -234,7 +234,7 @@ open problem"). The Map Editor and the Overworld Editor stay separate editors on
   0x1e6c0, release 0xfe80 → 0x22400). Done: what is left is local or shared with local code (the keep-lists in
   `design/wireless-shells.md`), or in overlays that don't set the arena (the Union Room's, the Wi-Fi Train's).
 - **The Pokémon interaction menu** (Feed with the berry picker inside it, Battle, Interact's script-built list such as
-  Pet, Talk and Play, B to run; three hexagons over or under the pair, built in placeholders 2026-12-18) for the user's
+  Pet, Talk and Play, B to run; three hexagons over or under the pair, built with the user's art 2026-12-18) for the user's
   overworld Pokémon and rare docile wanderers: phase 1 built (plugins.md, Pokémon interaction menu); phase 2's catch
   bonus, joining and gifts, the editor columns and the C-Gear berry page built (plugins.md, "The C-Gear's berry
   page"), its Pokédex likes and phase 3 (wanderers, the pose, the art, the numbers) left (`design/pokemon-interaction.md`,
