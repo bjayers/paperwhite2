@@ -2,6 +2,20 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-18 (fourth): the interaction menu, third round (ROM session)
+
+- **The shadow** is now the season switcher's kind: a soft oval drawn last in the field's 3D, a screen-space quad of
+  an A5I3 ellipse texture (`src/paperwhite2/ov036/paperwhite2_screen_shadow.c`, hooked in `FieldRenderPhase2_Fieldmap`).
+  The BG2 rectangle (and its two field_msgbg.c helpers) is gone: the user found it boxy.
+- **The user's tweaks:** berries' rows before and after in line with the shown name (entries stay centred); the sheet's
+  new colour 12 for the greyed icons' dots (`ICON_LOOKS`; the sheet is otherwise the same to the pixel, the berry icon
+  didn't move); the entry text 1 px higher; a list pulses in its button's selected looks.
+- **Shortcuts:** a selected Feed or Interact's key again opens its list (not Battle's); in a list, the key toward the
+  pair is B.
+- **Tested in py-desmume:** Left, Left (Feed's list open, pulsing, shadow, Chesto over and Aguav under in line with
+  Oran), Right (back, Feed selected), Right, Right (Interact's list), Left (back).
+- **Memory:** the arena 107.0 KB.
+
 ## 2026-12-18 (third): the interaction menu's art, second round (ROM session)
 
 - **The user's tweaks, built:** the pulse and flash on the C-Gear party slot's timing, in VBlanks (they counted field

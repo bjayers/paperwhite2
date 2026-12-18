@@ -28,6 +28,7 @@
 #include "paperwhite2/following_interaction.h"
 #include "paperwhite2/interact.h"
 #include "paperwhite2/interact_actions.h"
+#include "paperwhite2/screen_shadow.h"
 #include "pml/item.h"
 #include "save/bag.h"
 #include "system/game_data.h"
@@ -115,20 +116,14 @@ enum {
 #define BUTTON_PALETTE_ROW 5
 #define BERRY_PALETTE_ROW 8
 // The lists' text's BG palette row (the field's message BG leaves it free) and the message BG, over the sprites; the
-// rows above and below in the dimmer letters (3), and the shadow behind the list on the message BG's second BG (under
-// the sprites) in its colour 4, blended over the map
+// rows above and below in the dimmer letters (3)
 #define TEXT_PALETTE_ROW 7
 #define TEXT_BG 1
 #define TEXT_COLOR PRINT_COLOR(1, 2, 0)
 #define NEIGHBOUR_COLOR PRINT_COLOR(3, 2, 0)
-#define SHADOW_COLOR 4
-// The shadow's blend: none of its colour and half of the map's (of 16); the message windows' own after
-#define SHADOW_BLEND_TOP 16
-#define SHADOW_BLEND_UNDER 8
-#define WINDOW_BLEND_TOP 16
-#define WINDOW_BLEND_UNDER 4
-// The shadow's soft edge: its outer pixels every other one
-#define SHADOW_EDGE 3
+// The soft shadow behind a list, over the map (paperwhite2/screen_shadow.h): its radii about the list's middle
+#define SHADOW_RADIUS_X 64
+#define SHADOW_RADIUS_Y 48
 #define SMALL_FONT_FILE 1
 // The small font's letters sit about 2 pixels high in its cell
 #define SMALL_FONT_DROP 2
@@ -170,7 +165,7 @@ enum {
 #define BERRY_ICON_X 24
 #define NAME_Y 4
 #define COUNT_Y 18
-#define ENTRY_DROP 2
+#define ENTRY_DROP 1
 #define NEIGHBOUR_Y 2
 
 // The Interact list's most entries
@@ -251,7 +246,6 @@ typedef struct {
     BmpWin *panel;
     BmpWin *above;
     BmpWin *below;
-    BmpWin *shadow;
     u16 *result;
     // The species the menu is for (MENU_SPECIES), for the C-Gear's berry page
     u16 species;
@@ -616,8 +610,7 @@ static void DeletePanel(InteractMenu *menu) {
     DeleteWindow(&menu->panel);
     DeleteWindow(&menu->above);
     DeleteWindow(&menu->below);
-    DeleteWindow(&menu->shadow);
-    PaperWhite2_MsgBG_SetBG2Blend(WINDOW_BLEND_TOP, WINDOW_BLEND_UNDER);
+    PaperWhite2_ScreenShadow_Hide();
     menu->panelKind = PANEL_NONE;
 }
 
@@ -745,6 +738,16 @@ static u32 CountRows(InteractMenu *menu) {
     return menu->panelKind == PANEL_BERRIES ? CountBerries(menu->bag) : sEntryCount;
 }
 
+// A row before or after the shown one: a berry's name in line with the shown one's, an entry in the middle
+static void PrintNeighbour(InteractMenu *menu, BmpWin *window) {
+    if (menu->panelKind == PANEL_BERRIES) {
+        PrintText(window, menu->expandBuf, BmpWin_GetPosX(menu->panel) * 8 - BmpWin_GetPosX(window) * 8, NEIGHBOUR_Y,
+                  MsgBGPrinter_GetFont(menu->msgBG), NEIGHBOUR_COLOR);
+    } else {
+        PrintCentred(menu, window, menu->expandBuf, NEIGHBOUR_Y, NEIGHBOUR_COLOR);
+    }
+}
+
 // The shown row in the hexagon, and the rows before and after it over and under, with their arrows
 static void DrawPanel(InteractMenu *menu) {
     Font *font = MsgBGPrinter_GetFont(menu->msgBG);
@@ -763,11 +766,11 @@ static void DrawPanel(InteractMenu *menu) {
     }
     if (before) {
         LoadRowText(menu, menu->row - 1);
-        PrintCentred(menu, menu->above, menu->expandBuf, NEIGHBOUR_Y, NEIGHBOUR_COLOR);
+        PrintNeighbour(menu, menu->above);
     }
     if (after) {
         LoadRowText(menu, menu->row + 1);
-        PrintCentred(menu, menu->below, menu->expandBuf, NEIGHBOUR_Y, NEIGHBOUR_COLOR);
+        PrintNeighbour(menu, menu->below);
     }
     ClActor_SetVisible(menu->wide[WIDE_ACTOR_ARROW_UP], before);
     ClActor_SetVisible(menu->wide[WIDE_ACTOR_ARROW_DOWN], after);
@@ -776,33 +779,10 @@ static void DrawPanel(InteractMenu *menu) {
     BmpWin_Transfer(menu->below);
 }
 
-// The shadow behind a list on the message BG's second BG, under the sprites: its colour blended over the map, its
-// outer SHADOW_EDGE pixels every other one, for a soft edge
-static void CreateShadow(InteractMenu *menu, u32 x, u32 y, u32 width, u32 height) {
-    u32 bg = PaperWhite2_MsgBG_PrepareBG2(menu->msgBG);
-    GFLBitmap *bitmap;
-    u32 px, py, edge;
-
-    menu->shadow = BmpWin_CreateDynamic(bg, x, y, width, height, TEXT_PALETTE_ROW, TRUE);
-    bitmap = BmpWin_GetBitmap(menu->shadow);
-    GFL_BitmapFill(bitmap, 0);
-    for (py = 0; py < height * 8; py++) {
-        for (px = 0; px < width * 8; px++) {
-            edge =
-                px < SHADOW_EDGE || py < SHADOW_EDGE || px >= width * 8 - SHADOW_EDGE || py >= height * 8 - SHADOW_EDGE;
-            if (!edge || (px + py) % 2 == 0) {
-                GFL_BitmapFillArea(bitmap, px, py, 1, 1, SHADOW_COLOR);
-            }
-        }
-    }
-    BmpWin_Transfer(menu->shadow);
-    PaperWhite2_MsgBG_SetBG2Blend(SHADOW_BLEND_TOP, SHADOW_BLEND_UNDER);
-}
-
 // A list beside the pair at its button's height, in its button's colours, its outer end where the button's is: the
 // wide hexagon, its text over it on the message BG, the rows before and after over and under it with their arrows, and
-// the shadow behind it all. The other buttons stay, greyed. The berries start on the berry fed last if the bag still
-// has it
+// the shadow behind it all; its button's colours pulse on, as while it was selected, and the other buttons stay,
+// greyed. The berries start on the berry fed last if the bag still has it
 static void OpenPanel(InteractMenu *menu, u32 kind) {
     u32 button = kind == PANEL_BERRIES ? BUTTON_FEED : BUTTON_INTERACT;
     const ButtonPlace *place = &sButtonPlaces[menu->place][button];
@@ -826,7 +806,7 @@ static void OpenPanel(InteractMenu *menu, u32 kind) {
     menu->panelButton = button;
     menu->panelMiddle = left + WIDE_WIDTH / 2;
     for (i = 0; i < BUTTON_COUNT; i++) {
-        SetButtonLook(menu, i, i == button ? LOOK_STILL : LOOK_GREYED, FALSE);
+        SetButtonLook(menu, i, i == button ? LOOK_SELECTED_A : LOOK_GREYED, FALSE);
     }
     for (i = 0; i < WIDE_ACTOR_ARROW_UP; i++) {
         menu->wide[i] =
@@ -854,15 +834,18 @@ static void OpenPanel(InteractMenu *menu, u32 kind) {
                                        NEIGHBOUR_HEIGHT, TEXT_PALETTE_ROW, TRUE);
     menu->below = BmpWin_CreateDynamic(TEXT_BG, left / 8, (place->y + NEIGHBOUR_BELOW) / 8, NEIGHBOUR_WIDTH,
                                        NEIGHBOUR_HEIGHT, TEXT_PALETTE_ROW, TRUE);
-    CreateShadow(menu, left / 8, (place->y - NEIGHBOUR_ABOVE) / 8, NEIGHBOUR_WIDTH,
-                 (NEIGHBOUR_ABOVE + NEIGHBOUR_BELOW) / 8 + NEIGHBOUR_HEIGHT);
+    PaperWhite2_ScreenShadow_Show(menu->panelMiddle, place->y, SHADOW_RADIUS_X, SHADOW_RADIUS_Y);
     ShowButtons();
     DrawPanel(menu);
 }
 
 // The list's input: TRUE once a row is chosen (the berry in sBerryFed, the entry's value in sEntryChosen), or with B
-// when the list is the menu's only choice (the result then Run)
+// when the list is the menu's only choice (the result then Run). The key toward the pair (Right in Feed's list, Left
+// in Interact's) is B too
 static BOOL UpdatePanel(InteractMenu *menu, u32 typed, u32 pressed) {
+    if (pressed & (menu->panelKind == PANEL_BERRIES ? PAD_KEY_RIGHT : PAD_KEY_LEFT)) {
+        pressed |= PAD_BUTTON_B;
+    }
     if (pressed & PAD_BUTTON_A) {
         if (menu->panelKind == PANEL_BERRIES) {
             sBerryFed = GetBerry(menu->bag, menu->row, NULL);
@@ -949,6 +932,11 @@ static BOOL WaitChoice(VM *vm, void *data) {
     }
     for (i = 0; i < BUTTON_COUNT; i++) {
         if ((pressed & sButtonKeys[menu->place][i]) && IsOffered(menu, i)) {
+            // Feed's or Interact's key again opens its list, as A does (not Battle's, which can't be backed out of)
+            if (menu->cursor == i && i != BUTTON_BATTLE) {
+                pressed |= PAD_BUTTON_A;
+                break;
+            }
             MoveCursor(menu, i);
             return FALSE;
         }

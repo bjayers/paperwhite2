@@ -102,6 +102,7 @@
 #include "paperwhite2/harsh_sun.h"
 #include "paperwhite2/interact.h"
 #include "paperwhite2/roamers.h"
+#include "paperwhite2/screen_shadow.h"
 #include "paperwhite2/sprites.h"
 #include "paperwhite2/wanderers.h"
 #include "paperwhite2/weather_fog.h"
@@ -1566,6 +1567,10 @@ void FieldRenderPhase2_Fieldmap(Field *field) {
     FieldExpObj_Draw(field->expObjSystem);
     FieldParticle_DrawAndUpdateAll();
     Fld3DCi_Draw(field->g3dCi);
+#ifdef PAPERWHITE2
+    // Paper White 2: the interaction menu's list shadow, over the rest (paperwhite2_screen_shadow.c)
+    PaperWhite2_ScreenShadow_Draw();
+#endif
 }
 
 void FieldRenderPhase2_FieldEffect(Field *field) {

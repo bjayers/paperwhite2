@@ -12,7 +12,7 @@ colour in each look, so that the game draws one hexagon and changes its colours 
 cells of 32 by 32 from the left: the Feed, Battle and Interact icons, drawn over the hexagons' middles, and the lists'
 up and down arrows, one over the other with a clear row between. The icons and arrows change colours by look too, as
 ICON_LOOKS says (the user, 2026-12-18: the light colour, 5, dark in the flash, so the grey edge dots, 6, don't show on
-the white, and grey in the greyed look). The hexagon must be symmetric left to right about its cell's middle (between
+the white; in the greyed look 5 grey and the grey dots, 6, the darker 12). The hexagon must be symmetric left to right about its cell's middle (between
 columns 23 and 24): the lists' wide hexagon is its left half, column 23 repeated, and the left half mirrored, 96 wide.
 
 The member, little-endian: the looks' palettes, five rows of 16 RGB555 colours (0 clear, 1 to SLOTS the hexagon's
@@ -42,7 +42,7 @@ ICONS = 3
 ARROWS_CELL = 3
 # The icons' colours by look: a sheet index drawn in another's colour (the looks' order: still, flash, selected A,
 # selected B, greyed)
-ICON_LOOKS = {1: {5: 3}, 4: {5: 6}}
+ICON_LOOKS = {1: {5: 3}, 4: {5: 6, 6: 12}}
 PIECE = 32
 # The hexagon's colours: at most this many, the icons' after them
 SLOTS = 4

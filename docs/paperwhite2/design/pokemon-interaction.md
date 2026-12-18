@@ -361,7 +361,10 @@ to 96 (its middle column repeated) with the berry's own icon, its name without "
 small font), or the script's entry. Battle's hexagon is the same under the pair. The second round (the same day): the
 C-Gear's pulse timing; the icons dark in the flash and grey when greyed; the other buttons greyed while a list is open
 (an unoffered one is hidden); the list's outer end on its button's, the buttons closer together; the user's arrows
-over and under the list with the rows before and after beyond them, and a soft shadow behind it all.
+over and under the list with the rows before and after beyond them, and a soft shadow behind it all. The third: the
+shadow as the season switcher's (a soft 3D oval), berries' neighbours in line with the shown name, the greyed icon's
+dots in the sheet's colour 12, the entry text 1 px higher, the list pulsing in its button's selected looks, and the
+side keys as shortcuts (a selected Feed or Interact's key again opens it; in a list, the key toward the pair backs out).
 
 ### 8.2 Emotes
 

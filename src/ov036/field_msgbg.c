@@ -1203,19 +1203,6 @@ ActorMsgWin *ActorMsgWin_CheckAndCreate(FieldMsgBG *sys, s32 type, const VecFx32
 BOOL PaperWhite2_CanOpenActorMsgWin(FieldMsgBG *sys, s32 type) {
     return sys->talk != NULL && sys->actorWins[type].talk == NULL;
 }
-
-// Paper White 2: the second BG made ready as its windows make it (MsgBGPrinter_SetupSysFrame), for a window of the
-// hack's own on it (the interaction menu's shadow); returns the BG
-u32 PaperWhite2_MsgBG_PrepareBG2(FieldMsgBG *sys) {
-    MsgBGPrinter_SetupSysFrame(sys);
-    return MSGBG_BG2;
-}
-
-// Paper White 2: the second BG's blend over the planes under it, its colours by top and theirs by under (of 16); the
-// windows' own is 16 and 4 (setAlphaBlend)
-void PaperWhite2_MsgBG_SetBG2Blend(u32 top, u32 under) {
-    G2x_SetBlendAlpha_(REG_BLDCNT_ADDR, GX_BLEND_PLANEMASK_BG2, MSGBG_BLEND_PLANES_UNDER, top, under);
-}
 #endif
 
 void MsgBGPrinter_DeleteTalkWin(ActorMsgWin *win) {

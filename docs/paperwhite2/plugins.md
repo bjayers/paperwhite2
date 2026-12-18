@@ -3923,16 +3923,19 @@ is made at once (B in its list is then Run). A on Battle gives Battle; on Feed a
 icon, its name without " Berry" and "x" and its count in the small font; Up and Down, A feeds, B goes back), on the
 berry fed last; on Interact the script's list on the right (LIST_CLEAR, LIST_ADD: a message of the script's own text
 and a value, GET_ENTRY after; the entry centred). A list is the hexagon widened, its outer end where its button's was
-(Feed's right end, Interact's left), with the user's arrows over and under it when there are rows before or after and
-those rows' names beyond them in dimmer letters, a soft-edged shadow behind it all; the other buttons stay, greyed. B
-back to the row selects the list's button again. The menu stays up until the script closes it; it comes down while a
+(Feed's right end, Interact's left), pulsing in its button's selected looks, with the user's arrows over and under it
+when there are rows before or after and those rows' names beyond them in dimmer letters (berries in line with the
+shown name, entries centred), a soft oval shadow behind it all; the other buttons stay, greyed. B back to the row
+selects the list's button again. Shortcuts (the user, 2026-12-18): Feed's or Interact's key while it is selected opens
+its list as A does (not Battle's, which can't be backed out of), and in a list the key toward the pair (Right in
+Feed's, Left in Interact's) is B. The menu stays up until the script closes it; it comes down while a
 bubble shows and back after.
 
 - **The art:** the user's sheet, `res/paperwhite2/interact/menu.png` (240×80, 16 colours: the hexagon's five looks in
   48×48 cells, still, flash, selected A and B, greyed, then the Feed, Battle and Interact icons in 32×32 cells, their art
   in the top left 24×24 as the item icons have theirs, and the lists' up and down arrows in a fourth cell, one over the
   other). The icons and arrows change colours by look (`ICON_LOOKS` in the tool: the light colour dark in the flash, so
-  the grey edge dots don't show on the white, and grey in the greyed look). `tools/paperwhite2/interact_menu_art.py`
+  the grey edge dots don't show on the white; in the greyed look grey, its dots the darker colour 12). `tools/paperwhite2/interact_menu_art.py`
   checks each look is the
   still hexagon recoloured and the hexagon symmetric, and adds the item graphics archive's last member (a/0/2/5,
   `HACK_ARCHIVE_MEMBERS`; the menu reads member count − 1, so added items don't move it): the looks as palettes, the
@@ -3948,12 +3951,15 @@ bubble shows and back after.
   the shown row's over the hexagon, the rows before and after over and under the arrows; white letters with a slate
   shadow, the neighbours' light grey (`TEXT_LETTER`, `TEXT_SHADOW`, `NEIGHBOUR_LETTER` in the tool), 2 pixels lower
   than the first version (the user).
-- **The shadow:** a window on the message BG's second BG (BG2, under the sprites; `PaperWhite2_MsgBG_PrepareBG2` makes
-  it ready as the message windows do) in row 7's colour 4 (black, `LIST_SHADOW`), its outer 3 pixels every other one
-  for a soft edge, while the BG2 blend is 16 and 8 (`PaperWhite2_MsgBG_SetBG2Blend`: the map at half); the windows'
-  own 16 and 4 come back when the list closes.
-- **Memory:** overlay 12 +0x900 (2.3 KB) with the art, +0x380 more with the lists' rows, arrows and shadow; the arena
-  0x1bb40 → 0x1aec0 (107.7 KB); 7 KB of OBJ VRAM and 6 KB of heap for a moment while the menu is open.
+- **The shadow:** `src/paperwhite2/ov036/paperwhite2_screen_shadow.c`, the season switcher's banner shadow
+  (paperwhite2_season_preview.c) for the field: a quad in screen space drawn last in the field's 3D
+  (`FieldRenderPhase2_Fieldmap`), of an A5I3 texture that is a soft ellipse's quarter (64×64, 4 KB of texture VRAM
+  while it shows), repeated flipped, black at 18 of 31 inside and fading along a smoothstep to nothing at its edge;
+  radii 64 and 48 about the list's middle. Without the texture VRAM it doesn't show. (The first try, a dithered
+  rectangle on the message BG's second BG blended over the map, looked boxy: the user wanted the season switcher's.)
+- **Memory:** overlay 12 +0x900 (2.3 KB) with the art, +0x300 more with the lists' rows, arrows and keys; overlay 36
+  +0x360 for the shadow; the arena 0x1bb40 → 0x1abe0 (106.9 KB); 7 KB of OBJ VRAM, 4 KB of texture VRAM while a list
+  shows, and 6 KB of heap for a moment while the menu is open.
 
 - **The command:** `Interact action, arg1, arg2, result` (0x2fa, 762; the debug menu's `Debug` is 0x2fb, 763), in
   `src/paperwhite2/ov012/paperwhite2_interact_commands.c`; the actions and values in
