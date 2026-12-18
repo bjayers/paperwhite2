@@ -124,7 +124,7 @@ enum {
 // The soft shadow behind a list, over the map (paperwhite2/screen_shadow.h): its radii about the list's middle
 #define SHADOW_RADIUS_X 64
 #define SHADOW_RADIUS_Y 48
-// The user's trial (2026-12-18): the lists without their shadow, to see the jump in and out without it
+// The lists' shadow is kept but not shown: the user prefers them without it (2026-12-18)
 #define LIST_SHADOW FALSE
 #define SMALL_FONT_FILE 1
 // The small font's letters sit about 2 pixels high in its cell
@@ -168,7 +168,7 @@ enum {
 #define NAME_Y 4
 #define COUNT_Y 18
 #define ENTRY_DROP 1
-#define NEIGHBOUR_Y 2
+#define NEIGHBOUR_Y 0
 
 // The Interact list's most entries
 #define ENTRY_MAX 12
@@ -936,7 +936,7 @@ static BOOL WaitChoice(VM *vm, void *data) {
     }
     for (i = 0; i < BUTTON_COUNT; i++) {
         if ((pressed & sButtonKeys[menu->place][i]) && IsOffered(menu, i)) {
-            // Feed's or Interact's key again opens its list at once, without A's flash (the user's trial, 2026-12-18;
+            // Feed's or Interact's key again opens its list at once, without A's flash (the user, 2026-12-18;
             // not Battle's, which can't be backed out of)
             if (menu->cursor == i && i != BUTTON_BATTLE) {
                 GFL_SndSEPlay(SEQ_SE_DECIDE1);

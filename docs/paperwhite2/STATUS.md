@@ -2,6 +2,14 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-18 (sixth): the trials settled (ROM session)
+
+- Kept: the lists without their shadow (`LIST_SHADOW` FALSE, the code kept in case), and the side-key shortcut
+  opening a list without a flash (A still flashes).
+- The flash's icon colours: 5 and 6 both as 7 (cyan), `ICON_LOOKS`.
+- The rows before and after back up 2 px (`NEIGHBOUR_Y` 0), so the gaps either side of the arrows are even, in both
+  lists. Seen in py-desmume.
+
 ## 2026-12-18 (fifth): the interaction menu, the user's trials (ROM session)
 
 Three trials for the user to feel, each one line to undo (paperwhite2_interact_commands.c, interact_menu_art.py):
