@@ -6,9 +6,10 @@
 // and the values they take and give. Only defines, so that scripts include it. Signed values (moods, scores) are
 // given and taken as INTERACT_VALUE_ZERO plus the value
 
-// The menu by the player and actor arg1 (its ID on the map): Feed, Battle and Interact in a row over them, or under
-// them when the actor is in the screen's lower half (where its talk windows go at the top), or as INTERACT_MENU_BELOW
-// or INTERACT_MENU_ABOVE in arg2 forces. arg2's INTERACT_MASK_* are the choices offered; the others aren't shown, nor
+// The menu by the player and actor arg1 (its ID on the map): Feed, Battle and Interact in a row over them, out of the
+// way of the script's messages at the bottom, or under them when the script's last message went at the top; or with
+// INTERACT_MENU_LIKE_TALK in arg2 where an AUTO balloon over the actor would go (the top when it stands north of the
+// player), or as INTERACT_MENU_BELOW or INTERACT_MENU_ABOVE force. arg2's INTERACT_MASK_* are the choices offered; the others aren't shown, nor
 // Feed while the bag has no berries, nor Interact while the list has no entries (LIST_ADD). Returns TRUE
 #define INTERACT_ACTION_MENU_OPEN 0
 // Waits for a choice (INTERACT_CHOICE_*). Left, Up (Down under the pair) and Right pick Feed, Battle and Interact, A
@@ -60,6 +61,7 @@
 #define INTERACT_MASK_ALL 0x7
 #define INTERACT_MENU_BELOW 0x100
 #define INTERACT_MENU_ABOVE 0x200
+#define INTERACT_MENU_LIKE_TALK 0x400
 
 // MENU_CHOOSE's results, and B
 #define INTERACT_CHOICE_BATTLE 0

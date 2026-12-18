@@ -32,11 +32,13 @@ The user's hexagon mockup (2026-12-17), which replaced the four buttons around t
 
 - **Three hexagons in a row over the player:** Feed on the left, Battle in the middle and a little higher, Interact on
   the right, a few pixels higher overall than the mockup. No text on them (the art says what they are).
-- **Under the player when the talk windows go at the top:** when the Pokémon is in the screen's lower half (on most
-  maps, when it stands below the player; in Castelia's streets and the Pokémon Centers, where the camera sits
-  differently), its talk windows open at the top (`ActorMsgWin_CreateAtAutoPos`'s own test, the actor's screen y
-  against 96), so the row goes under the pair instead, Battle in the middle pointing down. The same test, so the row
-  and the talk windows never meet. A script can force either place.
+- **Under the player when the messages go at the top** (rare; the user, 2026-12-18): the row keeps out of the way of
+  the script's messages: a script's message names its own place (scrcmd_msg.c): `SystemMsg`'s top or bottom, or
+  AUTO, which follows the last message; a balloon's AUTO is at the top when its actor stands north of the player
+  (`ActorMsgWin_CalcWinPosAuto`). There's no screen or camera test in it. So the row follows the script's last message (none yet is the bottom, as
+  `SystemMsg`'s AUTO takes it): at the top, the row goes under the pair, Battle in the middle pointing down. A script
+  whose Pokémon talks in AUTO balloons asks for the balloon's rule (`INTERACT_MENU_LIKE_TALK`), and any script can
+  force either place (`INTERACT_MENU_BELOW`, `INTERACT_MENU_ABOVE`).
 - **Only what is offered is shown:** a choice the script's mask leaves out isn't drawn, nor Feed while the bag has no
   berries, nor Interact while its list is empty; the others keep their places. With one choice left it is made at
   once: Battle starts the battle, Feed and Interact open their lists (where B is Run).

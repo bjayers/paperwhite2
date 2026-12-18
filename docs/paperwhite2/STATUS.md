@@ -9,19 +9,25 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   choices any more: they are entries of Interact's list, which the script builds (`INTERACT_ACTION_LIST_CLEAR`,
   `LIST_ADD`, `GET_ENTRY`; up to 12, each a message of the script's own text and a value). Placeholders are framed
   windows with words until the user's hexagon art.
-- **Under the pair, by itself:** when the Pokémon is in the screen's lower half, where its talk windows open at the
-  top, the row goes under the pair (Battle lower, Down picks it). **Root cause of the first try's wrong place
-  (proven):** `NNS_G3dWorldPosToScrPos` read the Patrat above the player at (97, 96), the screen's middle, from a
-  correct world position: the 3D matrices weren't the field camera's at script time. Flushing the camera first
-  (`GFL_G3DCameraFlush(FieldCamera_GetG3DCamera(Field_GetCameraSystem(field)))`, as scrcmd_msg.c does before its
-  own projection) gave the row over the pair. Scripts can force either place (`INTERACT_MENU_BELOW`/`_ABOVE`).
+- **Under the pair when the messages go at the top** (the user's correction, same day: the first rule, the actor in
+  the screen's lower half, put the row under the pair beside a Patrat whose messages are all at the bottom). The game
+  has no screen test for a script's messages: each message command names its place (`SystemMsg`'s top or bottom, or
+  AUTO, which follows the last message), and a balloon's AUTO is at the top when its actor stands north of the player
+  (`ActorMsgWin_CalcWinPosAuto`). So the row follows the script's last message (`ActorMsgWin_GetPosActual`, 7 at a
+  script's start, the bottom), `INTERACT_MENU_LIKE_TALK` asks for the balloon's rule, and `INTERACT_MENU_BELOW`/
+  `_ABOVE` force a place. The earlier projection is gone (it needed the field camera flushed first, or it read
+  another draw's matrices: proven, (97, 96) for an actor above the player).
 - **Hidden choices:** what the mask leaves out isn't shown, nor Feed without berries, nor Interact with an empty list;
   the rest keep their places. With one left it is made at once (Battle at once; a list open, where B is Run).
 - **Route 19's Patrat:** Interact lists Pet, Talk and Play (Play welcome at mood 2+, new texts in route_19.txt).
   The debug test adds two test entries.
-- **Tested in py-desmume:** the row over the pair with the Patrat above; under it with the follower below (the debug
-  test); the highlight; Interact's list (Pet, Talk) on the right and the berry list on the left; Run. Not tested: a
-  lone choice made at once (no test script offers one), Castelia and the Centers (the rule is the talk windows' own).
+- **Tested in py-desmume:** the row over the pair with the Patrat above, and with the follower below (the debug test,
+  its messages at the bottom); the highlight; Interact's list (Pet, Talk) on the right and the berry list on the left;
+  Run. Not tested: a lone choice made at once, and the row under the pair by a message at the top or the flags (no
+  test script has one).
+- **Art templates:** sprites' transparent pixels never cut into each other, so the 64x64 cells may overlap; there is
+  no per-pixel alpha (see-through is one strength for a whole sprite, blending with the map, not with a sprite under
+  it), so the hexagons' drawn parts stay apart. In the template README.
 - **Next:** the user's hexagon art (templates in the Windows workspace's `interaction-ui/menu/`, redone for the
   hexagons), then the rest of phase 3.
 

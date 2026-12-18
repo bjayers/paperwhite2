@@ -3912,9 +3912,10 @@ its corner in the small font.
 `design/pokemon-interaction.md`. A plain version, functional before the art: a script opens a row of three framed
 windows (the field message BG's, `FieldMsgBG_CreateMoneyWin`) over the player and a Pokémon, **Feed** left, **Battle**
 in the middle a little higher, **Interact** right; Left, Up and Right highlight one (red), A chooses, B is Run. When
-the Pokémon is in the screen's lower half (its talk windows then go at the top, `ActorMsgWin_CreateAtAutoPos`'s test)
-the row goes under the pair, Battle lower, and Down picks it (`GetPlace`, which flushes the field camera into the 3D
-state before `NNS_G3dWorldPosToScrPos`: without it the projection used another draw's matrices). Choices the mask
+the script's messages go at the top the row goes under the pair, Battle lower, and Down picks it (`GetPlace`): by the
+script's last message (`ActorMsgWin_GetPosActual`; none yet is the bottom), or with `INTERACT_MENU_LIKE_TALK` by an
+AUTO balloon's rule for the actor (`ActorMsgWin_CalcWinPosAuto`: the top when it stands north of the player), or as
+`INTERACT_MENU_BELOW`/`_ABOVE` force. Choices the mask
 leaves out aren't shown, nor Feed while the bag has no berries, nor Interact while its list is empty; with one left it
 is made at once (B in its list is then Run). A on Battle gives Battle; on Feed a berry list on the left (the berry
 above, the one shown with its count, the berry below; Up and Down, A feeds, B goes back), on the berry fed last; on

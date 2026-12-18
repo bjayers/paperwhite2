@@ -5,17 +5,15 @@
 #include "constants/text_banks.h"
 #include "field/field.h"
 #include "field/field_actor.h"
-#include "field/field_camera.h"
 #include "field/field_msgbg.h"
 #include "field/field_player.h"
 #include "field/field_script.h"
-#include "gfl/g3d.h"
+#include "field/scrcmd_msg.h"
 #include "gfl/heap.h"
 #include "gfl/key.h"
 #include "gfl/msg.h"
 #include "gfl/sound.h"
 #include "gfl/str.h"
-#include "nnsys/g3d.h"
 #include "paperwhite2/cgear_berry.h"
 #include "paperwhite2/following_effects.h"
 #include "paperwhite2/following_interaction.h"
@@ -65,14 +63,11 @@ enum {
 // The frames the last bubble frame stays before the bubble goes
 #define EMOTE_END_FRAMES 16
 
-// Where the menu goes: over the player, or under, for an actor in the screen's lower half, whose talk windows go at
-// the top (ActorMsgWin_CreateAtAutoPos's own test)
+// Where the menu goes: over the pair, or under it when the script's messages go at the top (GetPlace)
 enum {
     PLACE_ABOVE,
     PLACE_BELOW,
 };
-
-#define SCREEN_MIDDLE_Y 96
 
 // Each button's inside, by the menu's place: its column and row in tiles (the camera keeps the player at the screen's
 // middle)
@@ -257,20 +252,42 @@ static void ShowButtons(void) {
     }
 }
 
-// Under the player when the actor is in the screen's lower half, where its talk windows go at the top. The field's
-// camera is put in the 3D state first, as a script's talk window does (scrcmd_msg.c): another draw may have left its
-// own there
-static u32 GetPlace(Field *field, FieldActor *actor) {
+// Out of the way of the script's messages, whose place each message command names (scrcmd_msg.c): the top or the
+// bottom, or AUTO, which follows the last message, and a balloon's AUTO, at the top when its actor stands north of the
+// player (ActorMsgWin_CalcWinPosAuto). So the menu follows the script's last message (none yet is the bottom, as
+// SystemMsgWin_Open takes it), or with INTERACT_MENU_LIKE_TALK the balloon's rule for the actor; INTERACT_MENU_BELOW
+// and INTERACT_MENU_ABOVE force a place
+static u32 GetPlace(FieldScriptEnv *env, u32 actorId, u32 mask) {
+    MMSys *mmSys;
+    FieldActor *actor;
     VecFx32 pos;
-    int x, y;
+    u32 msgPos;
 
-    if (actor == NULL) {
+    if (mask & INTERACT_MENU_BELOW) {
+        return PLACE_BELOW;
+    }
+    if (mask & INTERACT_MENU_ABOVE) {
         return PLACE_ABOVE;
     }
-    GFL_G3DCameraFlush(FieldCamera_GetG3DCamera(Field_GetCameraSystem(field)));
-    CopyActorWPos(actor, &pos);
-    NNS_G3dWorldPosToScrPos(&pos, &x, &y);
-    return y < SCREEN_MIDDLE_Y ? PLACE_ABOVE : PLACE_BELOW;
+    if (mask & INTERACT_MENU_LIKE_TALK) {
+        mmSys = GetScrEnvActorSys(env);
+        actor = FindFieldActor(mmSys, actorId);
+        if (actor == NULL) {
+            return PLACE_ABOVE;
+        }
+        CopyActorWPos(actor, &pos);
+        msgPos = ActorMsgWin_CalcWinPosAuto(FindFieldActor(mmSys, ACTOR_UID_PLAYER), &pos);
+    } else {
+        msgPos = ActorMsgWin_GetPosActual(env);
+    }
+    switch (msgPos) {
+    case MSG_WIN_POS_TOP:
+    case MSG_WIN_POS_TOP_LEFT:
+    case MSG_WIN_POS_TOP_RIGHT:
+        return PLACE_BELOW;
+    default:
+        return PLACE_ABOVE;
+    }
 }
 
 static void OpenMenu(FieldScriptEnv *env, u32 actorId, u32 mask) {
@@ -290,13 +307,7 @@ static void OpenMenu(FieldScriptEnv *env, u32 actorId, u32 mask) {
     menu->gameData = FieldScriptEnv_GetGameData(env);
     menu->bag = GameData_GetBag(menu->gameData);
     menu->env = env;
-    if (mask & INTERACT_MENU_BELOW) {
-        menu->place = PLACE_BELOW;
-    } else if (mask & INTERACT_MENU_ABOVE) {
-        menu->place = PLACE_ABOVE;
-    } else {
-        menu->place = GetPlace(field, FindFieldActor(GetScrEnvActorSys(env), actorId));
-    }
+    menu->place = GetPlace(env, actorId, mask);
     menu->mask = mask;
     menu->cursor = CURSOR_NONE;
     sMenu = menu;
