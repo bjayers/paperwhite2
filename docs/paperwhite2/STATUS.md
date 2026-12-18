@@ -2,6 +2,26 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-18 (seventh): lists that wrap, shakes, the user's white arrows, and the Patrat's speech bubble (ROM session)
+
+- **Lists wrap:** Up on the first row goes to the last and Down on the last to the first; the rows before and after,
+  and both arrows, show whenever there is more than one row.
+- **Shakes:** Battle's key while it is selected (Up over the pair, Down under it) shakes Battle up and down; the key
+  away from the pair in a list (Left in Feed's, Right in Interact's) shakes the list, its text too, left and right;
+  both with `SEQ_SE_BEEP`. Stepped once per menu update: by VBlanks the field's pace skipped every other offset and
+  the shake went one way only (measured frame by frame in py-desmume). The text windows start a tile earlier so the
+  text can move left.
+- **The sheet:** the user's arrows now in the white (index 1).
+- **The Patrat's greeting:** a speech bubble before the menu (`ActorMsg` without `{be01}`: it returns once printed),
+  the menu up with it, placed away from it; any choice but Talk closes it; Talk hides the menu and says its line in the
+  same bubble (`{be01}`, A to go on), then its cry and mood bubble, and the menu returns. Placeholder texts
+  `Route19_Text_PatratGreeting` and `_PatratTalk`.
+- **Tested in py-desmume:** both shakes (offsets alternating), wrapping (Chesto with Sitrus over it), the Patrat from
+  the south (bubble at the top, menu under the pair, Interact's list round the ends, Talk in the bubble, the menu back
+  after). `tools`: a scratchpad `approach.py` walks the player up to the wandering Patrat by reading both actors'
+  positions (the player is uid 0xff, zone 0, model 231 in this save).
+- **Memory:** the arena 0x1a9a0 (106.4 KB).
+
 ## 2026-12-18 (sixth): the trials settled (ROM session)
 
 - Kept: the lists without their shadow (`LIST_SHADOW` FALSE, the code kept in case), and the side-key shortcut

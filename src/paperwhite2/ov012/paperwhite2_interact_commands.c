@@ -155,8 +155,10 @@ enum {
 // The text windows, in tiles: the shown row's over the hexagon (the berry's beside its icon), the rows before and after
 // over and under the arrows, NEIGHBOUR_HEIGHT tall, starting NEIGHBOUR_OFFSET from the hexagon's middle
 #define TEXT_HEIGHT 4
-#define BERRY_TEXT_OFFSET 42
-#define BERRY_TEXT_WIDTH 6
+#define BERRY_TEXT_OFFSET 34
+#define BERRY_TEXT_WIDTH 7
+// The berry's name and count from its window's left edge (a tile in, so that a shake can move them left)
+#define BERRY_TEXT_X 8
 #define ENTRY_TEXT_OFFSET 6
 #define ENTRY_TEXT_WIDTH 11
 #define NEIGHBOUR_WIDTH 13
@@ -169,6 +171,14 @@ enum {
 #define COUNT_Y 18
 #define ENTRY_DROP 1
 #define NEIGHBOUR_Y 0
+
+// A move that can't be made (Battle's key while it is selected; in a list, the key away from the pair): the hexagon
+// or the list shakes along that key's way, an offset each of the menu's updates (VBlanks would skip some at the
+// field's pace, and the shake would go one way only), with the beep
+#define SHAKE_NONE 0xff
+#define SHAKE_PANEL BUTTON_COUNT
+
+static const s8 sShakeOffsets[] = { 2, -2, 2, -2, 1, -1, 0 };
 
 // The Interact list's most entries
 #define ENTRY_MAX 12
@@ -255,9 +265,15 @@ typedef struct {
     u8 mask;
     u8 cursor;
     u8 panelKind;
-    // The open list's button, and its middle in pixels
+    // The open list's button, its wide hexagon's left edge and middle in pixels, and how far its text is moved (a
+    // shake)
     u8 panelButton;
+    s16 panelLeft;
     s16 panelMiddle;
+    s8 textShift;
+    // What shakes (a button, SHAKE_PANEL or SHAKE_NONE) and its step
+    u8 shaking;
+    u8 shakeStep;
     // A's flash playing before the choice is made
     u8 choosing;
     // The row shown: an index of the Berries pocket, or of the entries
@@ -579,6 +595,7 @@ static void OpenMenu(FieldScriptEnv *env, u32 actorId, u32 mask) {
     menu->place = GetPlace(env, actorId, mask);
     menu->mask = mask;
     menu->cursor = CURSOR_NONE;
+    menu->shaking = SHAKE_NONE;
     itemArc = GFL_ArcSysCreateFileHandle(ARCID_ITEMGRA, heapId);
     CreateSprites(menu, itemArc);
     GFL_ArcToolFree(itemArc);
@@ -682,10 +699,10 @@ static void PrintText(BmpWin *window, StrBuf *text, s32 x, s32 y, Font *font, u1
     GFL_TextRendererDrawToBitmapEx(BmpWin_GetBitmap(window), x, y, text, font, color);
 }
 
-// Text in a window, its middle at the list's (the wide hexagon's) middle
+// Text in a window, its middle at the list's (the wide hexagon's) middle, moved by a shake
 static void PrintCentred(InteractMenu *menu, BmpWin *window, StrBuf *text, s32 y, u16 color) {
     Font *font = MsgBGPrinter_GetFont(menu->msgBG);
-    s32 x = menu->panelMiddle - BmpWin_GetPosX(window) * 8 - (s32)GetTextWidth(text, font) / 2;
+    s32 x = menu->panelMiddle + menu->textShift - BmpWin_GetPosX(window) * 8 - (s32)GetTextWidth(text, font) / 2;
 
     PrintText(window, text, x > 0 ? x : 0, y, font, color);
 }
@@ -705,15 +722,14 @@ static void LoadRowText(InteractMenu *menu, u32 row) {
     }
 }
 
-// The berry shown: its icon, its name and how many the bag has
-static void DrawBerry(InteractMenu *menu) {
+// The berry shown's icon
+static void LoadBerryIcon(InteractMenu *menu) {
     NNSG2dPaletteData *palette;
     NNSG2dCharacterData *character;
     ArcTool *itemArc;
     void *nclr;
     void *ncgr;
-    u32 count;
-    u32 item = GetBerry(menu->bag, menu->row, &count);
+    u32 item = GetBerry(menu->bag, menu->row, NULL);
 
     PaperWhite2_CGearBerry_Show(item, menu->species);
     itemArc = GFL_ArcSysCreateFileHandle(ARCID_ITEMGRA, menu->heapId);
@@ -727,58 +743,142 @@ static void DrawBerry(InteractMenu *menu) {
     GFL_HeapFree(nclr);
     GFL_ArcToolFree(itemArc);
     ClActor_SetVisible(menu->berryIcon, TRUE);
+}
 
+// The berry shown's name and how many the bag has
+static void PrintBerry(InteractMenu *menu) {
+    u32 count;
+
+    GetBerry(menu->bag, menu->row, &count);
     LoadRowText(menu, menu->row);
-    PrintText(menu->panel, menu->expandBuf, 0, NAME_Y, MsgBGPrinter_GetFont(menu->msgBG), TEXT_COLOR);
+    PrintText(menu->panel, menu->expandBuf, BERRY_TEXT_X + menu->textShift, NAME_Y, MsgBGPrinter_GetFont(menu->msgBG),
+              TEXT_COLOR);
     WordSetNumber(menu->wordSet, 1, count, 3, 0, TRUE);
     GFL_MsgDataLoadStrbuf(menu->msgData, Startmenu_Text_InteractBerryCount, menu->strbuf);
     GFL_WordSetFormatStrbuf(menu->wordSet, menu->expandBuf, menu->strbuf);
-    PrintText(menu->panel, menu->expandBuf, 0, COUNT_Y + SMALL_FONT_DROP, menu->smallFont, TEXT_COLOR);
+    PrintText(menu->panel, menu->expandBuf, BERRY_TEXT_X + menu->textShift, COUNT_Y + SMALL_FONT_DROP, menu->smallFont,
+              TEXT_COLOR);
 }
 
 static u32 CountRows(InteractMenu *menu) {
     return menu->panelKind == PANEL_BERRIES ? CountBerries(menu->bag) : sEntryCount;
 }
 
+// The row a step from the shown one, round from the last to the first and back
+static u32 StepRow(InteractMenu *menu, s32 step) {
+    u32 rows = CountRows(menu);
+
+    return (menu->row + rows + step) % rows;
+}
+
 // A row before or after the shown one: a berry's name in line with the shown one's, an entry in the middle
 static void PrintNeighbour(InteractMenu *menu, BmpWin *window) {
     if (menu->panelKind == PANEL_BERRIES) {
-        PrintText(window, menu->expandBuf, BmpWin_GetPosX(menu->panel) * 8 - BmpWin_GetPosX(window) * 8, NEIGHBOUR_Y,
-                  MsgBGPrinter_GetFont(menu->msgBG), NEIGHBOUR_COLOR);
+        PrintText(window, menu->expandBuf,
+                  (BmpWin_GetPosX(menu->panel) - BmpWin_GetPosX(window)) * 8 + BERRY_TEXT_X + menu->textShift,
+                  NEIGHBOUR_Y, MsgBGPrinter_GetFont(menu->msgBG), NEIGHBOUR_COLOR);
     } else {
         PrintCentred(menu, window, menu->expandBuf, NEIGHBOUR_Y, NEIGHBOUR_COLOR);
     }
 }
 
-// The shown row in the hexagon, and the rows before and after it over and under, with their arrows
-static void DrawPanel(InteractMenu *menu) {
+// The list's text: the shown row in the hexagon, and the rows before and after it (round the ends) over and under,
+// with their arrows, when there is more than one
+static void DrawPanelText(InteractMenu *menu) {
     Font *font = MsgBGPrinter_GetFont(menu->msgBG);
-    BOOL before = menu->row > 0;
-    BOOL after = menu->row + 1 < CountRows(menu);
+    BOOL others = CountRows(menu) > 1;
 
     GFL_BitmapFill(BmpWin_GetBitmap(menu->panel), 0);
     GFL_BitmapFill(BmpWin_GetBitmap(menu->above), 0);
     GFL_BitmapFill(BmpWin_GetBitmap(menu->below), 0);
     if (menu->panelKind == PANEL_BERRIES) {
-        DrawBerry(menu);
+        PrintBerry(menu);
     } else {
         LoadRowText(menu, menu->row);
         PrintCentred(menu, menu->panel, menu->expandBuf,
                      (TEXT_HEIGHT * 8 - GFL_FontGetCharHeight(font)) / 2 + ENTRY_DROP, TEXT_COLOR);
     }
-    if (before) {
-        LoadRowText(menu, menu->row - 1);
+    if (others) {
+        LoadRowText(menu, StepRow(menu, -1));
         PrintNeighbour(menu, menu->above);
-    }
-    if (after) {
-        LoadRowText(menu, menu->row + 1);
+        LoadRowText(menu, StepRow(menu, 1));
         PrintNeighbour(menu, menu->below);
     }
-    ClActor_SetVisible(menu->wide[WIDE_ACTOR_ARROW_UP], before);
-    ClActor_SetVisible(menu->wide[WIDE_ACTOR_ARROW_DOWN], after);
+    ClActor_SetVisible(menu->wide[WIDE_ACTOR_ARROW_UP], others);
+    ClActor_SetVisible(menu->wide[WIDE_ACTOR_ARROW_DOWN], others);
     BmpWin_Transfer(menu->panel);
     BmpWin_Transfer(menu->above);
     BmpWin_Transfer(menu->below);
+}
+
+static void DrawPanel(InteractMenu *menu) {
+    if (menu->panelKind == PANEL_BERRIES) {
+        LoadBerryIcon(menu);
+    }
+    DrawPanelText(menu);
+}
+
+static void PlaceSprite(ClActor *actor, s32 x, s32 y) {
+    ClActorPos pos;
+
+    pos.x = x;
+    pos.y = y;
+    ClActor_SetSurfacePos(actor, &pos, CLACT_SURFACE_MAIN);
+}
+
+// A button's sprites where it stands, moved by a shake's offset
+static void PlaceButton(InteractMenu *menu, u32 button, s32 dx, s32 dy) {
+    const ButtonPlace *place = &sButtonPlaces[menu->place][button];
+    u32 i;
+
+    for (i = 0; i < BUTTON_ACTOR_ICON; i++) {
+        PlaceSprite(menu->buttons[button][i], place->x - HEXAGON_HALF + PIECE_HALF + (i % 2) * PIECE_HALF * 2 + dx,
+                    place->y - HEXAGON_HALF + PIECE_HALF + (i / 2) * PIECE_HALF * 2 + dy);
+    }
+    PlaceSprite(menu->buttons[button][BUTTON_ACTOR_ICON], place->x + ICON_OFFSET + dx, place->y + ICON_OFFSET + dy);
+}
+
+// The open list's sprites where it stands, moved across by a shake's offset
+static void PlacePanel(InteractMenu *menu, s32 dx) {
+    s32 y = sButtonPlaces[menu->place][menu->panelButton].y;
+    u32 i;
+
+    for (i = 0; i < WIDE_ACTOR_ARROW_UP; i++) {
+        PlaceSprite(menu->wide[i], menu->panelLeft + PIECE_HALF + (i / 2) * PIECE_HALF * 2 + dx,
+                    y - HEXAGON_HALF + PIECE_HALF + (i % 2) * PIECE_HALF * 2);
+    }
+    PlaceSprite(menu->wide[WIDE_ACTOR_ARROW_UP], menu->panelMiddle + dx, y - ARROW_GAP);
+    PlaceSprite(menu->wide[WIDE_ACTOR_ARROW_DOWN], menu->panelMiddle + dx, y + ARROW_GAP);
+    PlaceSprite(menu->berryIcon, menu->panelLeft + BERRY_ICON_X + ICON_OFFSET + dx, y + ICON_OFFSET);
+}
+
+// A move that can't be made: what shakes, from now, with the beep
+static void StartShake(InteractMenu *menu, u32 what) {
+    menu->shaking = what;
+    menu->shakeStep = 0;
+    GFL_SndSEPlay(SEQ_SE_BEEP);
+}
+
+// A frame of the shake: Battle up and down, a list (with its text) left and right, back in place at its end
+static void UpdateShake(InteractMenu *menu) {
+    s32 offset;
+
+    if (menu->shaking == SHAKE_NONE) {
+        return;
+    }
+    offset = sShakeOffsets[menu->shakeStep];
+    if (menu->shaking == SHAKE_PANEL) {
+        if (menu->panel != NULL) {
+            PlacePanel(menu, offset);
+            menu->textShift = offset;
+            DrawPanelText(menu);
+        }
+    } else {
+        PlaceButton(menu, menu->shaking, 0, offset);
+    }
+    if (++menu->shakeStep >= NELEMS(sShakeOffsets)) {
+        menu->shaking = SHAKE_NONE;
+    }
 }
 
 // A list beside the pair at its button's height, in its button's colours, its outer end where the button's is: the
@@ -791,7 +891,6 @@ static void OpenPanel(InteractMenu *menu, u32 kind) {
     s32 left =
         kind == PANEL_BERRIES ? place->x - HEXAGON_HALF + HEXAGON_RIGHT_ART - WIDE_RIGHT_ART : place->x - HEXAGON_HALF;
     s32 top = place->y - HEXAGON_HALF;
-    ClActorPos pos;
     u32 last, i, item;
 
     menu->row = 0;
@@ -806,7 +905,10 @@ static void OpenPanel(InteractMenu *menu, u32 kind) {
     }
     menu->panelKind = kind;
     menu->panelButton = button;
+    menu->panelLeft = left;
     menu->panelMiddle = left + WIDE_WIDTH / 2;
+    menu->textShift = 0;
+    menu->shaking = SHAKE_NONE;
     for (i = 0; i < BUTTON_COUNT; i++) {
         SetButtonLook(menu, i, i == button ? LOOK_SELECTED_A : LOOK_GREYED, FALSE);
     }
@@ -823,9 +925,7 @@ static void OpenPanel(InteractMenu *menu, u32 kind) {
     menu->wide[WIDE_ACTOR_ARROW_DOWN] = CreateSprite(menu, menu->chars[PIECE_ARROW_DOWN], menu->palettes[button],
                                                      menu->panelMiddle, place->y + ARROW_GAP, 1);
     if (kind == PANEL_BERRIES) {
-        pos.x = left + BERRY_ICON_X + ICON_OFFSET;
-        pos.y = place->y + ICON_OFFSET;
-        ClActor_SetSurfacePos(menu->berryIcon, &pos, CLACT_SURFACE_MAIN);
+        PlaceSprite(menu->berryIcon, left + BERRY_ICON_X + ICON_OFFSET, place->y + ICON_OFFSET);
         menu->panel = BmpWin_CreateDynamic(TEXT_BG, (left + BERRY_TEXT_OFFSET) / 8, place->y / 8 - TEXT_HEIGHT / 2,
                                            BERRY_TEXT_WIDTH, TEXT_HEIGHT, TEXT_PALETTE_ROW, TRUE);
     } else {
@@ -844,11 +944,16 @@ static void OpenPanel(InteractMenu *menu, u32 kind) {
 }
 
 // The list's input: TRUE once a row is chosen (the berry in sBerryFed, the entry's value in sEntryChosen), or with B
-// when the list is the menu's only choice (the result then Run). The key toward the pair (Right in Feed's list, Left
-// in Interact's) is B too
+// when the list is the menu's only choice (the result then Run). Up and Down go round the ends. The key toward the pair
+// (Right in Feed's list, Left in Interact's) is B too, and the key away from it can't go anywhere: the list shakes
 static BOOL UpdatePanel(InteractMenu *menu, u32 typed, u32 pressed) {
-    if (pressed & (menu->panelKind == PANEL_BERRIES ? PAD_KEY_RIGHT : PAD_KEY_LEFT)) {
+    BOOL berries = menu->panelKind == PANEL_BERRIES;
+
+    if (pressed & (berries ? PAD_KEY_RIGHT : PAD_KEY_LEFT)) {
         pressed |= PAD_BUTTON_B;
+    } else if (pressed & (berries ? PAD_KEY_LEFT : PAD_KEY_RIGHT)) {
+        StartShake(menu, SHAKE_PANEL);
+        return FALSE;
     }
     if (pressed & PAD_BUTTON_A) {
         if (menu->panelKind == PANEL_BERRIES) {
@@ -860,11 +965,13 @@ static BOOL UpdatePanel(InteractMenu *menu, u32 typed, u32 pressed) {
             *menu->result = INTERACT_CHOICE_INTERACT;
         }
         GFL_SndSEPlay(SEQ_SE_DECIDE1);
+        menu->shaking = SHAKE_NONE;
         ClosePanel(menu);
         return TRUE;
     }
     if (pressed & PAD_BUTTON_B) {
         GFL_SndSEPlay(SEQ_SE_CANCEL1);
+        menu->shaking = SHAKE_NONE;
         ClosePanel(menu);
         if (GetOnlyChoice(menu) != CURSOR_NONE) {
             *menu->result = INTERACT_CHOICE_RUN;
@@ -872,12 +979,8 @@ static BOOL UpdatePanel(InteractMenu *menu, u32 typed, u32 pressed) {
         }
         return FALSE;
     }
-    if ((typed & PAD_KEY_UP) && menu->row > 0) {
-        menu->row--;
-        GFL_SndSEPlay(SEQ_SE_SELECT1);
-        DrawPanel(menu);
-    } else if ((typed & PAD_KEY_DOWN) && menu->row + 1 < CountRows(menu)) {
-        menu->row++;
+    if ((typed & (PAD_KEY_UP | PAD_KEY_DOWN)) && CountRows(menu) > 1) {
+        menu->row = StepRow(menu, (typed & PAD_KEY_UP) ? -1 : 1);
         GFL_SndSEPlay(SEQ_SE_SELECT1);
         DrawPanel(menu);
     }
@@ -923,6 +1026,7 @@ static BOOL WaitChoice(VM *vm, void *data) {
         return TRUE;
     }
     AnimateButtons(menu);
+    UpdateShake(menu);
     // A's flash plays out before the choice is made
     if (menu->choosing) {
         if (menu->colors[menu->cursor].flashing) {
@@ -941,6 +1045,11 @@ static BOOL WaitChoice(VM *vm, void *data) {
             if (menu->cursor == i && i != BUTTON_BATTLE) {
                 GFL_SndSEPlay(SEQ_SE_DECIDE1);
                 return Choose(menu, i);
+            }
+            // Battle's key again can't go anywhere: it shakes
+            if (menu->cursor == i) {
+                StartShake(menu, i);
+                return FALSE;
             }
             MoveCursor(menu, i);
             return FALSE;

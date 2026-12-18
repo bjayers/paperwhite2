@@ -3927,8 +3927,16 @@ and a value, GET_ENTRY after; the entry centred). A list is the hexagon widened,
 when there are rows before or after and those rows' names beyond them in dimmer letters (berries in line with the
 shown name, entries centred), a soft oval shadow behind it all; the other buttons stay, greyed. B back to the row
 selects the list's button again. Shortcuts (the user, 2026-12-18): Feed's or Interact's key while it is selected opens
-its list as A does (not Battle's, which can't be backed out of), and in a list the key toward the pair (Right in
-Feed's, Left in Interact's) is B. The menu stays up until the script closes it; it comes down while a
+its list at once, without A's flash (not Battle's, which can't be backed out of), and in a list the key toward the
+pair (Right in Feed's, Left in Interact's) is B. A list goes round its ends (the last row over the first). A move that
+can't be made shakes what didn't move, with the beep (`SEQ_SE_BEEP`): Battle's key while it is selected shakes it up
+and down, the key away from the pair in a list shakes the list (its text too) left and right, an offset each of the
+menu's updates (2, -2, 2, -2, 1, -1, 0).
+- **With a speech bubble:** a script can greet first: `ActorMsg` with a text that has no `{be01}` at its end returns as
+  soon as the text is printed (A prints it at once), so `Interact INTERACT_ACTION_MENU_OPEN` after it brings the menu
+  up with the bubble still there, placed away from it (the bubble's place is the script's last message's). A choice
+  then takes the bubble down with `MsgWinCloseAll`, or a Talk reuses it: `MENU_HIDE`, `ActorMsg` with `{be01}` at the
+  end (A to go on), `MsgWinCloseAll`; Route 19's Patrat does both (placeholder texts). The menu stays up until the script closes it; it comes down while a
 bubble shows and back after.
 
 - **The art:** the user's sheet, `res/paperwhite2/interact/menu.png` (240×80, 16 colours: the hexagon's five looks in
