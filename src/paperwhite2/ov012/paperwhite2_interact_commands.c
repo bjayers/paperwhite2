@@ -124,6 +124,8 @@ enum {
 // The soft shadow behind a list, over the map (paperwhite2/screen_shadow.h): its radii about the list's middle
 #define SHADOW_RADIUS_X 64
 #define SHADOW_RADIUS_Y 48
+// The user's trial (2026-12-18): the lists without their shadow, to see the jump in and out without it
+#define LIST_SHADOW FALSE
 #define SMALL_FONT_FILE 1
 // The small font's letters sit about 2 pixels high in its cell
 #define SMALL_FONT_DROP 2
@@ -834,7 +836,9 @@ static void OpenPanel(InteractMenu *menu, u32 kind) {
                                        NEIGHBOUR_HEIGHT, TEXT_PALETTE_ROW, TRUE);
     menu->below = BmpWin_CreateDynamic(TEXT_BG, left / 8, (place->y + NEIGHBOUR_BELOW) / 8, NEIGHBOUR_WIDTH,
                                        NEIGHBOUR_HEIGHT, TEXT_PALETTE_ROW, TRUE);
-    PaperWhite2_ScreenShadow_Show(menu->panelMiddle, place->y, SHADOW_RADIUS_X, SHADOW_RADIUS_Y);
+    if (LIST_SHADOW) {
+        PaperWhite2_ScreenShadow_Show(menu->panelMiddle, place->y, SHADOW_RADIUS_X, SHADOW_RADIUS_Y);
+    }
     ShowButtons();
     DrawPanel(menu);
 }
@@ -932,10 +936,11 @@ static BOOL WaitChoice(VM *vm, void *data) {
     }
     for (i = 0; i < BUTTON_COUNT; i++) {
         if ((pressed & sButtonKeys[menu->place][i]) && IsOffered(menu, i)) {
-            // Feed's or Interact's key again opens its list, as A does (not Battle's, which can't be backed out of)
+            // Feed's or Interact's key again opens its list at once, without A's flash (the user's trial, 2026-12-18;
+            // not Battle's, which can't be backed out of)
             if (menu->cursor == i && i != BUTTON_BATTLE) {
-                pressed |= PAD_BUTTON_A;
-                break;
+                GFL_SndSEPlay(SEQ_SE_DECIDE1);
+                return Choose(menu, i);
             }
             MoveCursor(menu, i);
             return FALSE;

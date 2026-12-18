@@ -42,7 +42,8 @@ ICONS = 3
 ARROWS_CELL = 3
 # The icons' colours by look: a sheet index drawn in another's colour (the looks' order: still, flash, selected A,
 # selected B, greyed)
-ICON_LOOKS = {1: {5: 3}, 4: {5: 6, 6: 12}}
+# The user's trial of the flash's (2026-12-18): 5 as 7 and 6 as 8 (before, 5 as 3)
+ICON_LOOKS = {1: {5: 7, 6: 8}, 4: {5: 6, 6: 12}}
 PIECE = 32
 # The hexagon's colours: at most this many, the icons' after them
 SLOTS = 4

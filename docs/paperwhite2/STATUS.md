@@ -2,6 +2,17 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-18 (fifth): the interaction menu, the user's trials (ROM session)
+
+Three trials for the user to feel, each one line to undo (paperwhite2_interact_commands.c, interact_menu_art.py):
+- **No list shadow:** `LIST_SHADOW` FALSE (the soft oval of the fourth entry is kept, only not shown), to see the jump
+  in and out without it; a fade in and out is the idea if it comes back.
+- **No flash on the side-key shortcut:** a selected Feed's or Interact's key again opens its list on the next frame;
+  A still flashes first.
+- **The flash's icon colours:** 5 as 7 (cyan) and 6 as 8 (blue), before 5 as 3 (`ICON_LOOKS`).
+Seen in py-desmume: the list opening on the next frame, without the shadow; the flash look's colours checked in the
+built member.
+
 ## 2026-12-18 (fourth): the interaction menu, third round (ROM session)
 
 - **The shadow** is now the season switcher's kind: a soft oval drawn last in the field's 3D, a screen-space quad of
