@@ -9,7 +9,9 @@
 // The menu by the player and actor arg1 (its ID on the map): Feed, Battle and Interact in a row over them, out of the
 // way of the script's messages at the bottom, or under them when the script's last message went at the top; or with
 // INTERACT_MENU_LIKE_TALK in arg2 where an AUTO balloon over the actor would go (the top when it stands north of the
-// player), or as INTERACT_MENU_BELOW or INTERACT_MENU_ABOVE force. arg2's INTERACT_MASK_* are the choices offered; the others aren't shown, nor
+// player), or as INTERACT_MENU_BELOW or INTERACT_MENU_ABOVE force. The menu shows while MENU_CHOOSE waits and hides
+// once a choice is made, until the next MENU_CHOOSE (or MENU_SHOW), so that the script's reactions show without it;
+// INTERACT_MENU_STAY keeps it up after a choice. arg2's INTERACT_MASK_* are the choices offered; the others aren't shown, nor
 // Feed while the bag has no berries, nor Interact while the list has no entries (LIST_ADD). Returns TRUE
 #define INTERACT_ACTION_MENU_OPEN 0
 // Waits for a choice (INTERACT_CHOICE_*). Left, Up (Down under the pair) and Right pick Feed, Battle and Interact, A
@@ -49,8 +51,8 @@
 #define INTERACT_ACTION_CATCH_BONUS_FROM_MOOD 15
 // The species the open menu is for (arg1), which the C-Gear's berry page shows the learned likes of
 #define INTERACT_ACTION_MENU_SPECIES 16
-// The menu's buttons taken down and put back, around another menu or window where they would overlap it (a yes/no,
-// a list); the menu stays open
+// The menu's buttons taken down and put back by the script (it hides by itself after a choice, MENU_OPEN); the menu
+// stays open
 #define INTERACT_ACTION_MENU_HIDE 17
 #define INTERACT_ACTION_MENU_SHOW 18
 
@@ -62,6 +64,7 @@
 #define INTERACT_MENU_BELOW 0x100
 #define INTERACT_MENU_ABOVE 0x200
 #define INTERACT_MENU_LIKE_TALK 0x400
+#define INTERACT_MENU_STAY 0x800
 
 // MENU_CHOOSE's results, and B
 #define INTERACT_CHOICE_BATTLE 0

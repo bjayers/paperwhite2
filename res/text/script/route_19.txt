@@ -50,4 +50,4 @@ Route19_Text_PatratEntryPlay = Play
 Route19_Text_PatratPlayHappy = Patrat bounded around you playfully!
 Route19_Text_PatratPlayWary = Patrat doesn't seem to be\nin the mood to play.
 Route19_Text_PatratGreeting = Patrat is looking at you curiously.
-Route19_Text_PatratTalk = (Talk test) Patrat chatters away at you!{be01}
+Route19_Text_PatratTalk = (Talk test) Patrat chatters away at you!

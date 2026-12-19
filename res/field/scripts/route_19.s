@@ -580,9 +580,8 @@ Script_13:
     // mood, a disliked one is refused, its favourite, an Oran, gets a heart and a dropped berry); Pet (works once it
     // likes you, a berry dropped the first time after a liked berry, and at the most mood it asks to join), Talk (its
     // mood as a bubble) and Play in its Interact list; B, and it runs off. It remembers until the area changes. A
-    // greeting in a speech bubble opens it: the bubble's text has no key wait at its end, so the menu comes up as soon
-    // as it is printed (A prints it at once), with the bubble still up until a choice; Talk says its line in the same
-    // bubble (placeholders, to try the menu with a talk window)
+    // greeting in a speech bubble first (A, then the menu); Talk says a line in one (placeholders). The menu hides by
+    // itself after each choice and comes back at the next MENU_CHOOSE
     ActorsPauseAll
     ActorSetEyeToEye
     PVPlay 504, 0
@@ -592,6 +591,8 @@ Script_13:
     Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryTalk, 2, 0x800c
     Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryPlay, 3, 0x800c
     ActorMsg MSGFILE_SCRIPT, Route19_Text_PatratGreeting, 8, 0, 0
+    MsgWaitAdvance
+    MsgWinCloseAll
     Interact INTERACT_ACTION_MENU_OPEN, 8, INTERACT_MASK_ALL, 0x800c
     Interact INTERACT_ACTION_MENU_SPECIES, 504, 0, 0x800c
 
@@ -599,8 +600,6 @@ L_PatratMenu:
     Interact INTERACT_ACTION_MENU_CHOOSE, 0, 0, 0x8000
     WorkCmpConst 0x8000, INTERACT_CHOICE_INTERACT
     VMJumpIf CMP_EQ, L_PatratInteract
-    // Any choice but Talk takes the greeting's bubble down
-    MsgWinCloseAll
     WorkCmpConst 0x8000, INTERACT_CHOICE_BATTLE
     VMJumpIf CMP_EQ, L_PatratBattle
     WorkCmpConst 0x8000, INTERACT_CHOICE_FEED
@@ -611,7 +610,6 @@ L_PatratInteract:
     Interact INTERACT_ACTION_GET_ENTRY, 0, 0, 0x8000
     WorkCmpConst 0x8000, 2
     VMJumpIf CMP_EQ, L_PatratTalk
-    MsgWinCloseAll
     WorkCmpConst 0x8000, 1
     VMJumpIf CMP_EQ, L_PatratPet
     VMJump L_PatratPlay
@@ -734,10 +732,7 @@ L_PatratJoin:
     WorkDiv 0x8011, 5
     WorkMul 0x8011, 4
     WorkSetConst 0x8013, 0
-    // (the buttons down while the yes/no shows, which they would overlap)
-    Interact INTERACT_ACTION_MENU_HIDE, 0, 0, 0x800c
     RTCallGlobal 10858
-    Interact INTERACT_ACTION_MENU_SHOW, 0, 0, 0x800c
     WorkCmpConst 0x8012, 1
     VMJumpIf CMP_NE, L_PatratMenu
     Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
@@ -752,13 +747,11 @@ L_PatratPetWary:
     SystemMsgClose
     VMJump L_PatratMenu
 
-// Talk: the cry and a bubble by its mood
-// Talk: the menu down, its line in a speech bubble (the greeting's, if it is still up) until a key, then its cry and
-// its mood as a bubble, after which the menu comes back (the bubble's end shows it)
+// Talk: its line in a speech bubble until A, then its cry and its mood as a bubble
 L_PatratTalk:
     Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_TALKED, 0x800c
-    Interact INTERACT_ACTION_MENU_HIDE, 0, 0, 0x800c
     ActorMsg MSGFILE_SCRIPT, Route19_Text_PatratTalk, 8, 0, 0
+    MsgWaitAdvance
     MsgWinCloseAll
     PVPlay 504, 0
     Interact INTERACT_ACTION_GET_MOOD, 8, 0, 0x8003

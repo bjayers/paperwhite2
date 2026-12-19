@@ -2,6 +2,18 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-18 (eighth): the menu from the script's side (ROM session)
+
+- **The menu hides by itself** once a choice is made and comes back at the next `MENU_CHOOSE`, so reactions show
+  without it (the user: hidden while input isn't taken); `INTERACT_MENU_STAY` keeps it up, `MENU_HIDE`/`MENU_SHOW` by
+  hand. The Patrat's `MENU_HIDE`/`MENU_SHOW` around the join's yes/no and Talk went.
+- **The greeting waits for A** and closes before the menu (`ActorMsg`, `MsgWaitAdvance`, `MsgWinCloseAll`); the other
+  ways are the script's to choose (plugins.md, "With a speech bubble"). Talk the same, its text without `{be01}`.
+- **Tested in py-desmume:** the greeting, A, the menu; Talk (menu down, the ▼ cursor, A); Feed (menu down through the
+  emote and "munched on" messages, back after).
+- **Next, if the user wants it:** a shared routine for a standard interacting Pokémon, so that each new one is a few
+  settings (species, NPC, its texts) plus only what is special about it.
+
 ## 2026-12-18 (seventh): lists that wrap, shakes, the user's white arrows, and the Patrat's speech bubble (ROM session)
 
 - **Lists wrap:** Up on the first row goes to the last and Down on the last to the first; the rows before and after,

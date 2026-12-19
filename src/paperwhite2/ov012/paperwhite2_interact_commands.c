@@ -262,7 +262,9 @@ typedef struct {
     // The species the menu is for (MENU_SPECIES), for the C-Gear's berry page
     u16 species;
     u8 place;
-    u8 mask;
+    u16 mask;
+    // Whether the script has the menu up (it hides after a choice, MENU_OPEN), which a bubble's end puts back
+    u8 shown;
     u8 cursor;
     u8 panelKind;
     // The open list's button, its wide hexagon's left edge and middle in pixels, and how far its text is moved (a
@@ -464,7 +466,7 @@ static void HideButtons(void) {
     }
 }
 
-// The buttons offered, but not the one whose list is open
+// The buttons offered, but not the one whose list is open; none while the script has the menu down
 static void ShowButtons(void) {
     u32 i;
 
@@ -472,7 +474,17 @@ static void ShowButtons(void) {
         return;
     }
     for (i = 0; i < BUTTON_COUNT; i++) {
-        SetButtonVisible(sMenu, i, IsOffered(sMenu, i) && !(sMenu->panelKind != PANEL_NONE && i == sMenu->panelButton));
+        SetButtonVisible(sMenu, i,
+                         sMenu->shown && IsOffered(sMenu, i) &&
+                             !(sMenu->panelKind != PANEL_NONE && i == sMenu->panelButton));
+    }
+}
+
+// The menu up or down for the script
+static void SetShown(BOOL shown) {
+    if (sMenu != NULL) {
+        sMenu->shown = shown;
+        ShowButtons();
     }
 }
 
@@ -594,6 +606,7 @@ static void OpenMenu(FieldScriptEnv *env, u32 actorId, u32 mask) {
     menu->env = env;
     menu->place = GetPlace(env, actorId, mask);
     menu->mask = mask;
+    menu->shown = TRUE;
     menu->cursor = CURSOR_NONE;
     menu->shaking = SHAKE_NONE;
     itemArc = GFL_ArcSysCreateFileHandle(ARCID_ITEMGRA, heapId);
@@ -1016,15 +1029,27 @@ static BOOL Choose(InteractMenu *menu, u32 button) {
     return TRUE;
 }
 
+static BOOL UpdateChoice(InteractMenu *menu);
+
+// Waits for a choice; once it is made the menu hides, unless the script opened it with INTERACT_MENU_STAY
 static BOOL WaitChoice(VM *vm, void *data) {
-    InteractMenu *menu = sMenu;
+    if (sMenu == NULL) {
+        return TRUE;
+    }
+    if (!UpdateChoice(sMenu)) {
+        return FALSE;
+    }
+    if (!(sMenu->mask & INTERACT_MENU_STAY)) {
+        SetShown(FALSE);
+    }
+    return TRUE;
+}
+
+static BOOL UpdateChoice(InteractMenu *menu) {
     u32 pressed = GCTX_HIDGetPressedKeys();
     u32 typed = GCTX_HIDGetTypedKeys();
     u32 i;
 
-    if (menu == NULL) {
-        return TRUE;
-    }
     AnimateButtons(menu);
     UpdateShake(menu);
     // A's flash plays out before the choice is made
@@ -1130,8 +1155,12 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         }
         sMenu->result = result;
         sMenu->env = env;
+        SetShown(TRUE);
         // With one choice alone it is made at once: Battle's result, or its list open
         if (GetOnlyChoice(sMenu) != CURSOR_NONE && sMenu->panel == NULL && Choose(sMenu, GetOnlyChoice(sMenu))) {
+            if (!(sMenu->mask & INTERACT_MENU_STAY)) {
+                SetShown(FALSE);
+            }
             return FALSE;
         }
         VM_SetNativeCallback(vm, WaitChoice);
@@ -1209,11 +1238,11 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         *result = arg1;
         return FALSE;
     case INTERACT_ACTION_MENU_HIDE:
-        HideButtons();
+        SetShown(FALSE);
         *result = TRUE;
         return FALSE;
     case INTERACT_ACTION_MENU_SHOW:
-        ShowButtons();
+        SetShown(TRUE);
         *result = TRUE;
         return FALSE;
     case INTERACT_ACTION_SET_CATCH_BONUS:

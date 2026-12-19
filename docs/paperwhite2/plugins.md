@@ -3932,11 +3932,15 @@ pair (Right in Feed's, Left in Interact's) is B. A list goes round its ends (the
 can't be made shakes what didn't move, with the beep (`SEQ_SE_BEEP`): Battle's key while it is selected shakes it up
 and down, the key away from the pair in a list shakes the list (its text too) left and right, an offset each of the
 menu's updates (2, -2, 2, -2, 1, -1, 0).
-- **With a speech bubble:** a script can greet first: `ActorMsg` with a text that has no `{be01}` at its end returns as
-  soon as the text is printed (A prints it at once), so `Interact INTERACT_ACTION_MENU_OPEN` after it brings the menu
-  up with the bubble still there, placed away from it (the bubble's place is the script's last message's). A choice
-  then takes the bubble down with `MsgWinCloseAll`, or a Talk reuses it: `MENU_HIDE`, `ActorMsg` with `{be01}` at the
-  end (A to go on), `MsgWinCloseAll`; Route 19's Patrat does both (placeholder texts). The menu stays up until the script closes it; it comes down while a
+- **Shown while it waits:** the menu is up while `MENU_CHOOSE` waits and hides by itself once a choice is made, until
+  the next `MENU_CHOOSE`, so a script's reactions (bubbles, messages, a yes/no) need no lines for it; opened with
+  `INTERACT_MENU_STAY` in the mask it stays up after a choice, and `MENU_HIDE`/`MENU_SHOW` set it by hand (a bubble's
+  end puts it back only if the script has it up).
+- **With a speech bubble (the user, 2026-12-18):** the script decides how a greeting hands over to the menu:
+  `ActorMsg` alone returns once its text is printed (A prints it at once), so the menu opens over it; `ActorMsg` then
+  `MsgWaitAdvance` waits for A with the bubble still up under the menu; adding `MsgWinCloseAll` takes it down first
+  (Route 19's Patrat, the usual). The menu goes away from the bubble (its place is the script's last message's). A
+  text's own `{be01}` at its end waits for A too; the Patrat's texts leave it to the script's `MsgWaitAdvance`. The menu stays up until the script closes it; it comes down while a
 bubble shows and back after.
 
 - **The art:** the user's sheet, `res/paperwhite2/interact/menu.png` (240×80, 16 colours: the hexagon's five looks in
