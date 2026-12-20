@@ -180,10 +180,10 @@ export function outline(fileText: string, number: number, draft: string): Outlin
 // ---- Highlighting and the caret's call
 
 const KEYWORDS = new Set(["script", "if", "else", "goto", "asm", "sub", "alias", "switch", "case", "movement", "interaction", "entry", "on", "leave",
-  "wild", LEAD_LEVEL]);
+  "wild", LEAD_LEVEL, "trainer", "item_gift", "pokemon_gift"]);
 const BUILTINS = new Set(["var", "flag", "const"]);
-/** The words after on: an interaction's sections and a wild battle's. */
-const SECTIONS = new Set<string>([...INTERACTION_SECTIONS, ...WILD_SECTIONS]);
+/** The words after on: an interaction's sections, a wild battle's, a trainer battle's and a gift's. */
+const SECTIONS = new Set<string>([...INTERACTION_SECTIONS, ...WILD_SECTIONS, "lost", "no_room"]);
 const TOKEN = /\/\/.*|0x[0-9A-Fa-f]+|-?\d+|[A-Za-z_]\w*|"(?:[^"\\]|\\.)*"|\S/g;
 
 /** A line of the language's colors: comments, keywords, commands (unknown ones marked; a routine's call as a label's

@@ -10,7 +10,7 @@ import { scriptBlocks, parseS } from "../shared/scriptlang/sfile.ts";
 import { Names, compileScript, decompileBlock, labelUses, macroNames, replaceBlock, type RefCommand, type RefGlobal, type RefMovement } from "../shared/scriptlang/translate.ts";
 import { messageIds, messageTexts, scriptBank, valueContext } from "../shared/scriptlang/values.ts";
 import { Python } from "../server/python.ts";
-import { afterOf, canDrop, containersOf, dragFolds, findCard, fromDoc, insertCard, moveCard, printDoc, problems, slotOk, toDoc, withAfter, withStyle, type Card, type Doc } from "../src/modules/scripts/cards.ts";
+import { afterOf, canDrop, containersOf, dragFolds, findCard, fromDoc, insertCard, moveCard, printDoc, probeWords, problems, slotOk, toDoc, withAfter, withStyle, type Card, type Doc } from "../src/modules/scripts/cards.ts";
 import { INTERACT_ACTIONS, defOf, movementGroups, palette, withAction } from "../src/modules/scripts/cardLabels.ts";
 import { highlightLang } from "../src/modules/scripts/lang.ts";
 import { SHORTCUT_NAMES } from "../shared/scriptlang/shortcuts.ts";
@@ -302,4 +302,70 @@ test("the Text view knows the blocks' words: none of an interaction's or a wild 
   assert.deepEqual(unknown, ["no_such_command"]);
   const kinds = new Map(highlightLang("        on caught {", known).map((s) => [s.text, s.kind]));
   assert.equal(kinds.get("caught"), "directive");
+  const keyword = highlightLang("    wild(1, 2) {", known)[1].kind;
+  for (const word of ["trainer", "item_gift", "pokemon_gift"]) assert.equal(highlightLang(`    ${word}(1, 2);`, known)[1].kind, keyword, word);
+});
+
+test("Ask, choice lists, conditions in words, trainer battles and gifts: the game's statements read as their cards and back", () => {
+  const sample = bodyOf([
+    "message(MSGFILE_SCRIPT, 3, 8, 0, 0);", "yes_no_box(var(0x8010));", "if (var(0x8010) == 0) {", "    say(4);", "} else {", "    say(5);", "}",
+    "event_grey_message(6, 2);", "yes_no_box(var(0x8020));", "close_event_grey_message();", "if (var(0x8020) == 1) {", "    say(7);", "}",
+    "menu(31, 1, 0, 1, var(0x8021)) {", "    option(8, 0);", "    option(9, 1);", "    option(10, 2);", "}",
+    "switch (var(0x8021)) {", "    case 0 {", "        say(4);", "    }", "    case 2 {", "        say(5);", "    }", "    else {", "        say(6);", "    }", "}",
+    "check_item_bag_number(ITEM_POTION, 2, var(0x8010));", "if (var(0x8010) == 1) {", "    say(4);", "}",
+    "poke_party_get_count_by_species(25, var(0x8010));", "if (var(0x8010) == 0) {", "    say(5);", "}",
+    "store0x_d2(var(0x8009));", "if (var(0x8009) != 3) {", "    say(6);", "}",
+    "trainer(TRAINER_RIVAL) {", "    on won {", "        set_flag(513);", "    }", "}",
+    "item_gift(638, 1);", "pokemon_gift(133, 10, 0, 2);", "end();",
+  ].join("\n"));
+  const doc = docOf(sample);
+  assert.equal(printDoc(doc), sample);
+  assert.deepEqual(doc.body.map((c) => c.t), ["ask", "ask", "choice", "if", "if", "if", "trainer", "item_gift", "pokemon_gift", "call"]);
+  const [first, second] = doc.body as Extract<Card, { t: "ask" }>[];
+  assert.equal(first.question?.style, "npc");
+  assert.deepEqual([first.yes.length, first.no.length, first.close], [1, 1, undefined]);
+  // (an if on 1 is No's: its else, had it one, would be Yes)
+  assert.deepEqual([second.question?.style, second.close?.name, second.test, second.yes.length, second.no.length], ["event", "close_event_grey_message", "==1", 0, 1]);
+  const choice = doc.body[2] as Extract<Card, { t: "choice" }>;
+  assert.deepEqual(choice.options.map((o) => [o.value, o.body.length, !!o.noCase]), [["0", 1, false], ["1", 0, true], ["2", 1, false]]);
+  assert.deepEqual(doc.body.slice(3, 6).map((c) => { const i = c as Extract<Card, { t: "if" }>; return probeWords(i.probe!, i.cond); }),
+    [{ key: "item", holds: true }, { key: "species", holds: false }, { key: "season", holds: false, season: "3" }]);
+  // An option given cards gets its own case; Yes given cards on the second Ask makes the if's else
+  const edited = { ...doc, body: doc.body.map((c, i) => (i === 1 ? { ...second, yes: docOf(bodyOf("say(9);")).body } : i === 2 ? { ...choice, options: choice.options.map((o) => ({ ...o, body: docOf(bodyOf("say(9);")).body })) } : c)) };
+  const text = printDoc(edited);
+  assert.match(text, /if \(var\(0x8020\) == 1\) \{\n {8}say\(7\);\n {4}\} else \{\n {8}say\(9\);\n {4}\}/);
+  assert.match(text, /case 1 \{\n {12}say\(9\);/);
+  assert.deepEqual(docOf(text).body.map((c) => c.t), doc.body.map((c) => c.t));
+});
+
+test("the new blocks from the search, once filled, save through the language and reopen as the same cards", () => {
+  const items = new Map(palette(names, false).flatMap((g) => g.items).map((it) => [it.key, it]));
+  const keys = ["ask", "choice", "trainer", "gift:item", "gift:pokemon", "if:item", "if:species", "if:season"];
+  let doc: Doc = { number: 1, body: [docOf(bodyOf("end();")).body[0]], subs: [] };
+  for (const key of [...keys].reverse()) doc = insertCard(doc, "body", 0, items.get(key)!.make());
+  assert.deepEqual(problems(doc, names, 20).map((p) => p.what).sort(),
+    ["item", "item_id", "line_number", "option's text", "option's text", "species", "trainer", "value"]);
+  const say = (n: number) => docOf(bodyOf(`say(${n});`)).body;
+  const fill = (c: Card): Card => {
+    switch (c.t) {
+      case "ask": return { ...c, question: { ...c.question!, args: ["MSGFILE_SCRIPT", "3", "0", "0"] }, no: say(4) };
+      case "choice": return { ...c, options: c.options.map((o, n) => ({ ...o, line: String(5 + n), body: n ? say(7) : [] })), else: say(8) };
+      case "trainer": return { ...c, trainer: "TRAINER_RIVAL", won: say(9) };
+      case "item_gift": return { ...c, item: "ITEM_POTION", noRoom: say(10) };
+      case "pokemon_gift": return { ...c, args: c.args.map((a, n) => (n === 0 ? "133" : a)) };
+      case "if": return { ...c, probe: { ...c.probe!, args: c.probe!.args.map((a, n) => (a === "" ? (c.probe!.name === "store0x_d2" ? a : n === 0 ? (c.probe!.name === "check_item_bag_number" ? "ITEM_POTION" : "25") : a) : a)) }, then: say(11) };
+      default: return c;
+    }
+  };
+  doc = { ...doc, body: doc.body.map(fill) };
+  assert.deepEqual(problems(doc, names, 20), []);
+  const text = printDoc(doc);
+  const ctx = valueContext(constants, Array.from({ length: 20 }, (_, i) => `Text_${i}`));
+  const out = compileScript(parseScript(text), "Script_1", names, new Set(), ctx);
+  const lines = parseS(["    ScriptEntry Script_1", "", ...out].join("\n"));
+  const back = decompileBlock(lines, 2, lines.length, 1, names, labelUses(lines), ctx);
+  assert.equal(printScript(back), text);
+  assert.deepEqual(toDoc(back).body.map((c) => c.t), ["ask", "choice", "trainer", "item_gift", "pokemon_gift", "if", "if", "if", "call"]);
+  // (a new Ask whose Yes is empty tests No first, so it has no empty part)
+  assert.match(text, /yes_no_box\(var\(0x800c\)\);\n {4}close_message_box\(\);\n {4}if \(var\(0x800c\) != 0\) \{\n {8}say\(4\);/);
 });

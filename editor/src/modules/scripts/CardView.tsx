@@ -6,16 +6,17 @@
 // same draft as the Text view, so the two stay in step and saving goes through the language's own checks.
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { INTERACTION_OPTIONS, INTERACTION_SECTIONS, LEAD_LEVEL, NO_HINT, WILD_FLAGS, WILD_SECTIONS, parseScript, type AssignOp, type Expr } from "../../../shared/scriptlang/lang.ts";
+import { INTERACTION_OPTIONS, INTERACTION_SECTIONS, LEAD_LEVEL, NO_HINT, NO_PARTNER, POKEMON_GIFT_ARGS, WILD_FLAGS, WILD_SECTIONS, parseScript, trainerCanLose, type AssignOp,
+  type Expr } from "../../../shared/scriptlang/lang.ts";
 import type { Names } from "../../../shared/scriptlang/translate.ts";
 import { numberOf } from "../../../shared/scriptlang/values.ts";
 import { api } from "../../api.ts";
 import { MessageEditor, addMessage } from "../text/TextEditor.tsx";
 import { useNotes } from "../flags/notes.ts";
 import {
-  MSG_STYLE, MSG_STYLES, afterOf, allLists, argSpecs, blockIds, canDrop, childLists, conditionForm, conditionOf, conditionText, countCards, dragFolds, findCard, flagIsSet,
+  MSG_STYLE, MSG_STYLES, SEASONS, afterOf, allLists, argSpecs, blockIds, canDrop, childLists, conditionForm, containersOf, probeOf, probeWords, conditionOf, conditionText, countCards, dragFolds, findCard, flagIsSet,
   insertCard, isVariable, moveCard, newId, printDoc, printStep, problems, removeCard, slotOk, textStatements, toDoc, updateCard, withAfter, withStyle,
-  type ArgSpec, type Card, type Doc, type ListKind, type Problem, type SlotKind, type Step,
+  type ArgSpec, type Card, type ChoiceOption, type CloseCall, type ProbeCall, type ProbeWords, type Doc, type ListKind, type MsgBoxCard, type Problem, type SlotKind, type Step,
 } from "./cards.ts";
 import {
   AFTER, ARROWS, COMPARISONS, DIRS, INTERACT, INTERACT_ACTIONS, INTERACT_HEADER, INTERACTION_OPTION_WORDS, OPS, POSITIONS,
@@ -24,7 +25,7 @@ import {
 } from "./cardLabels.ts";
 import type { LangEnv } from "./lang.ts";
 import { CardSide, Icon, NpcSprite, chosenIn } from "./CardSide.tsx";
-import { PLAYER, modelName, type MapNpc } from "./npcs.ts";
+import { PLAYER, PLAYER_MODEL, actorModel, modelName, type MapNpc } from "./npcs.ts";
 import { countOf, nextFree, useRefSummary, type RefKind, type RefSummary } from "./refs.ts";
 import { countDocRefs, fillActor, speciesIn } from "./slots.ts";
 import { CLOSING, fitInto } from "./templates.ts";
@@ -66,6 +67,8 @@ interface View {
   scripts: FileScript[];
   /** The cards chosen (a click on a card's empty part; Ctrl or Shift for several). */
   selected: ReadonlySet<string>;
+  /** The cards inside a chosen block, chosen with it (Ctrl or Cmd on one lets it go). */
+  chosenWith: ReadonlySet<string>;
   select(id: string, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): void;
   /** The map's NPCs, and the one whose script it is. */
   npcs: MapNpc[];
@@ -89,6 +92,10 @@ interface NameBook {
   name(prefix: string, value: number): string | undefined;
   notes: Record<"flags" | "vars", Record<string, string>>;
 }
+
+/** Constant lists whose names start with another list's prefix, left out of it: the item icons (generated/item_icons.txt,
+ * ITEM_ICON_) aren't items, and share their numbers (421 is HM02 and an icon). */
+const OTHER_LISTS = ["ITEM_ICON_"];
 
 const ViewContext = createContext<View | null>(null);
 const useView = () => useContext(ViewContext)!;
@@ -212,7 +219,8 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
     const byPrefix = (prefix: string) => {
       let list = cache.get(prefix);
       if (!list) {
-        list = [...env.ctx.constants, ...interact].filter(([n]) => n.startsWith(prefix)).map(([name, value]) => ({ name, value })).sort((a, b) => a.value - b.value);
+        list = [...env.ctx.constants, ...interact].filter(([n]) => n.startsWith(prefix) && !OTHER_LISTS.some((o) => o.length > prefix.length && o.startsWith(prefix) && n.startsWith(o)))
+          .map(([name, value]) => ({ name, value })).sort((a, b) => a.value - b.value);
         cache.set(prefix, list);
       }
       return list;
@@ -340,7 +348,24 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
     }
     anchor.current = id;
     if (e.ctrlKey || e.metaKey) {
-      setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+      setSelected((s) => {
+        const n = new Set(s);
+        // A card inside a chosen block, chosen with it, leaves the choice: the block lets go, and its other cards
+        // stay chosen (down to the card's own list)
+        const path = containersOf(d, id);
+        const at = path.findIndex((p) => n.has(p));
+        if (at >= 0 && !n.has(id)) {
+          const steps = [...path.slice(at), id];
+          n.delete(steps[0]);
+          for (let k = 0; k < steps.length - 1; k++) {
+            const block = findCard(d, steps[k])?.card;
+            for (const l of block ? childLists(block) : []) for (const c of l.cards) if (c.t !== "blank" && c.id !== steps[k + 1]) n.add(c.id);
+          }
+          return n;
+        }
+        if (n.has(id)) n.delete(id); else n.add(id);
+        return n;
+      });
       return;
     }
     setSelected((s) => (s.size === 1 && s.has(id) ? new Set() : new Set([id])));
@@ -419,9 +444,17 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
     change(next);
   }, [change]);
 
+  // (the cards inside a chosen block, chosen with it)
+  const chosenWith = useMemo(() => {
+    const out = new Set<string>();
+    if (!doc || !selected.size) return out;
+    const mark = (c: Card) => { for (const l of childLists(c)) for (const x of l.cards) { out.add(x.id); mark(x); } };
+    for (const l of allLists(doc)) for (const c of l.cards) if (selected.has(c.id)) mark(c);
+    return out;
+  }, [doc, selected]);
   const view: View = {
     names: env.names, env, bank, lines, labels, bad, folded: isFolded, toggleFold, edit, remove, openPop, closePop, openPalette,
-    drag, startDrag, endDrag, over, dropAt, holdOpen, drop, names2: book, scripts, selected, select, npcs, self, summary, local, newRef,
+    drag, startDrag, endDrag, over, dropAt, holdOpen, drop, names2: book, scripts, selected, chosenWith, select, npcs, self, summary, local, newRef,
   };
   const chosen = useMemo(() => (doc && selected.size ? chosenIn(doc, selected) : []), [doc, selected]);
   const nameOf = useCallback((kind: RefKind, n: number) => {
@@ -536,8 +569,8 @@ function catOf(c: Card, names: Names): Category {
     case "call": return categoryOf(c.name, names);
     case "assign": return "data";
     case "if": case "switch": case "goto": case "label": case "ifgoto": case "run": return "flow";
-    case "menu": case "msgbox": return "msg";
-    case "wild": return "poke";
+    case "menu": case "msgbox": case "ask": case "choice": return "msg";
+    case "wild": case "trainer": case "item_gift": case "pokemon_gift": return "poke";
     case "interaction": case "leave": return "interact";
     case "move": case "movement": case "step": case "talk": return "actor";
     default: return "custom";
@@ -550,7 +583,7 @@ function Row({ card, list, index, children, fold, extra, wrap }: { card: Card; l
   const folded = v.folded(card.id);
   const hold = useRef<(() => void) | null>(null);
   return (
-    <div className={`sb-card${wrap ? " sb-wraps" : ""}${v.bad.has(card.id) ? " sb-has-bad" : ""}${v.drag?.id === card.id ? " sb-held" : ""}${v.selected.has(card.id) ? " sb-selected" : ""}`}
+    <div className={`sb-card${wrap ? " sb-wraps" : ""}${v.bad.has(card.id) ? " sb-has-bad" : ""}${v.drag?.id === card.id ? " sb-held" : ""}${v.selected.has(card.id) ? " sb-selected" : v.chosenWith.has(card.id) ? " sb-chosen-with" : ""}`}
          data-card={card.id} aria-selected={v.selected.has(card.id)}
          onClick={(e) => {
            // (its empty part and its words: not a slot, a control or a field)
@@ -592,6 +625,10 @@ function CardNode({ card, list, index }: { card: Card; list: string; index: numb
     case "run":
       return <Row card={card} list={list} index={index}><RunSentence card={card} /></Row>;
     case "wild": return <WildBlock card={card} list={list} index={index} />;
+    case "trainer": return <TrainerBlock card={card} list={list} index={index} />;
+    case "item_gift": case "pokemon_gift": return <GiftBlock card={card} list={list} index={index} />;
+    case "ask": return <AskBlock card={card} list={list} index={index} />;
+    case "choice": return <ChoiceBlock card={card} list={list} index={index} />;
     case "assign":
       return <Row card={card} list={list} index={index}><AssignSentence card={card} /></Row>;
     case "leave":
@@ -777,13 +814,15 @@ function boxQuiet(card: Extract<Card, { t: "msgbox" }>): { n: number; word: stri
 }
 
 /** One argument of a message box, by its place in its style's command (its position as a dropdown). */
-function BoxSlot({ card, n }: { card: Extract<Card, { t: "msgbox" }>; n: number }) {
+function BoxSlot({ card, n, edit }: { card: Extract<Card, { t: "msgbox" }>; n: number; edit?(fn: (box: MsgBoxCard) => MsgBoxCard): void }) {
   const v = useView();
   const style = MSG_STYLE.get(card.style)!;
   const specs = argSpecs(style.command, v.names);
   const spec: ArgSpec = n === style.position ? { name: "position", kind: { choices: POSITIONS } } : n === style.npc ? { name: "NPC", kind: "actor" }
     : specs?.[n] ?? { name: `argument ${n + 1}`, kind: "value" };
-  return <Slot spec={spec} value={card.args[n]} onChange={(value) => v.edit(card.id, (c) => {
+  // (a box of its own, or one inside another card: an Ask's question)
+  const change = edit ?? ((fn: (box: MsgBoxCard) => MsgBoxCard) => v.edit(card.id, (c) => fn(c as MsgBoxCard)));
+  return <Slot spec={spec} value={card.args[n]} onChange={(value) => change((c) => {
     const box = c as typeof card;
     const args = [...box.args];
     for (let i = args.length; i < n; i++) args[i] = style.blank[i] ?? "";
@@ -881,6 +920,304 @@ function WildOptions({ id }: { id: string }) {
   );
 }
 
+/** A block's labelled section: its words on the left, its cards (or a word for none) on the right. */
+function Section({ label, title, list, cards, extra }: { label: ReactNode; title?: string; list: string; cards: Card[]; extra?: ReactNode }) {
+  return (
+    <div className="sb-section">
+      <div className="sb-section-label" title={title}>{label}{extra}</div>
+      <div className="sb-section-body"><CardList list={list} kind="cards" cards={cards} /></div>
+    </div>
+  );
+}
+
+/** A trainer battle: the trainer, what follows a win, and a loss's blackout, or what follows it where the flags let the
+ * player lose; the second trainer and the flags in its ⋯. */
+function TrainerBlock({ card, list, index }: { card: Extract<Card, { t: "trainer" }>; list: string; index: number }) {
+  const v = useView();
+  const folded = v.folded(card.id);
+  const canLose = trainerCanLose(card.flags);
+  const setLose = (lose: boolean) => v.edit(card.id, (c) => {
+    const t = c as typeof card;
+    const n = numberOf(t.flags, v.env.ctx) ?? 0;
+    if (!lose && t.lost.length && !window.confirm("A loss will black out: remove the Lost section's cards?")) return c;
+    return { ...t, flags: String(lose ? n | 1 : n & ~1), ...(lose ? {} : { lost: [] }) };
+  });
+  return (
+    <div className="sb-block">
+      <Row card={card} list={list} index={index} fold>
+        <Verb>{L(v, "Trainer battle", "A battle with trainer")}</Verb>
+        <Slot spec={{ name: "trainer", kind: { prefix: "TRAINER_" } }} value={card.trainer} onChange={(trainer) => v.edit(card.id, (c) => ({ ...c, trainer }))} />
+        {card.partner.trim() !== NO_PARTNER && <><Word>{L(v, "and", "and trainer")}</Word>
+          <Slot spec={{ name: "second trainer", kind: { prefix: "TRAINER_" } }} value={card.partner} onChange={(partner) => v.edit(card.id, (c) => ({ ...c, partner }))} /></>}
+        <Choice value={canLose ? L(v, "loss: go on", "the player may lose and go on") : L(v, "loss: blackout", "a loss blacks out")} quiet chosen={canLose ? "lose" : "blackout"}
+                options={[{ value: "blackout", label: "a loss blacks out (the game's battles)" }, { value: "lose", label: "the player may lose and go on (as the rival's first battle)" }]}
+                onPick={(w) => setLose(w === "lose")} />
+        <PickButton label="⋯" quiet title="The second trainer and the battle's flags" render={() => <TrainerOptions id={card.id} />} />
+      </Row>
+      {folded ? <Folded text={`${canLose ? "Won, Lost" : "Won"}: ${plural(countCards([card]) - 1, "card")} folded`} /> : (
+        <div className="sb-inner sb-rail-poke">
+          <Section label="Won" title="The battle's scene ends, then these" list={`${card.id}/won`} cards={card.won} />
+          {canLose ? <Section label="Lost" title="The battle's scene ends, then these (heal the party here, as the game does)" list={`${card.id}/lost`} cards={card.lost} />
+            : <div className="sb-section"><div className="sb-section-label">Lost</div><div className="sb-section-body muted small sb-section-note">blacks out: the script ends</div></div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A trainer battle's ⋯: a second trainer (a double battle's other, 0 for none) and the flags, whatever their value. */
+function TrainerOptions({ id }: { id: string }) {
+  const v = useView();
+  const card = useDocCard(id);
+  if (!card || card.t !== "trainer") return null;
+  return (
+    <div className="sb-pop-body">
+      <div className="sb-pop-field"><span className="sb-word">second trainer</span>
+        <Slot spec={{ name: "second trainer", kind: { prefix: "TRAINER_" } }} value={card.partner} onChange={(partner) => v.edit(id, (c) => ({ ...c, partner }))} /></div>
+      <div className="sb-pop-field"><span className="sb-word">flags</span>
+        <ValueField value={card.flags} onChange={(flags) => v.edit(id, (c) => ({ ...c, flags }))} title="The battle's flags" /></div>
+      <p className="muted small sb-pop-note">CallTrainerBattle's second trainer is 0 for none (a double battle's trainer fights as both). Its flags: 1 lets the
+        player lose and go on, 4 raises the foe's levels as Funfest's; 0 as the game's battles.</p>
+    </div>
+  );
+}
+
+/** An item or a Pokémon given as the game gives them, with what follows where there's no room (optional). */
+function GiftBlock({ card, list, index }: { card: Extract<Card, { t: "item_gift" | "pokemon_gift" }>; list: string; index: number }) {
+  const v = useView();
+  const folded = v.folded(card.id);
+  const item = card.t === "item_gift";
+  const setArg = (n: number, value: string) => v.edit(card.id, (c) => ({ ...c, args: (c as Extract<Card, { t: "pokemon_gift" }>).args.map((a, i) => (i === n ? value : a)) }));
+  const shiny = card.t === "pokemon_gift" ? SHINY.find(([s]) => s === card.args[3].trim()) : undefined;
+  const noRoomWords = item ? "the bag is full" : "the party and the PC are full";
+  const adds = !card.noRoom && (
+    <span className="sb-adds"><button className="link small" onClick={() => v.edit(card.id, (c) => ({ ...c, noRoom: [] }) as Card)}>+ if {noRoomWords}</button></span>
+  );
+  return (
+    <div className="sb-block">
+      <Row card={card} list={list} index={index} fold={!!card.noRoom} extra={adds}>
+        {card.t === "item_gift" ? (
+          <>
+            <Verb>{L(v, "Give item", "Give the player")}</Verb>
+            <Slot spec={{ name: "item", kind: "item" }} value={card.item} onChange={(it) => v.edit(card.id, (c) => ({ ...c, item: it }))} />
+            <Word>×</Word><ValueField value={card.count} onChange={(count) => v.edit(card.id, (c) => ({ ...c, count }))} title="How many" />
+            <span className="muted small">{L(v, "fanfare", "with its fanfare and message")}</span>
+          </>
+        ) : (
+          <>
+            <Verb>{L(v, "Give Pokémon", "Give the player")}</Verb>
+            <Slot spec={{ name: "species", kind: "species" }} value={card.args[0]} onChange={(s) => setArg(0, s)} />
+            <Word>{L(v, "Lv", "at level")}</Word><ValueField value={card.args[1]} onChange={(s) => setArg(1, s)} title="Its level" />
+            <Choice value={shiny ? L(v, shiny[1], shiny[2]) : `shiny ${card.args[3]}`} quiet chosen={card.args[3].trim()}
+                    options={SHINY.map(([value, , label]) => ({ value, label }))} onPick={(s) => setArg(3, s)} />
+            {GIFT_QUIET.filter((n) => card.args[n].trim() !== POKEMON_GIFT_ARGS[n].usual).map((n) => (
+              <span key={n} className="sb-keep"><Word>{POKEMON_GIFT_ARGS[n].name}</Word><GiftSlot card={card} n={n} /></span>
+            ))}
+            <PickButton label="⋯" quiet title="Its form, item, ball, ability and gender" render={() => <GiftOptions id={card.id} />} />
+          </>
+        )}
+      </Row>
+      {card.noRoom && (folded ? <Folded text={`${plural(countCards(card.noRoom), "card")} folded`} /> : (
+        <Branch list={`${card.id}/noRoom`} cards={card.noRoom} cat="poke" head={(
+          <>
+            <span className="sb-verb" title="After the game's own message that there's no room">{L(v, item ? "If the bag is full" : "If there's no room", `If ${noRoomWords}`)}</span>
+            <button className="sb-del" title="Remove the no-room section (its cards too)" onClick={() => {
+              if (card.noRoom!.length && !window.confirm("Remove the no-room section and its cards?")) return;
+              v.edit(card.id, (c) => { const { noRoom: _drop, ...rest } = c as typeof card; void _drop; return rest as Card; });
+            }}>×</button>
+          </>
+        )} />
+      ))}
+    </div>
+  );
+}
+
+/** A Pokémon gift's shiny choices: the value, its short words and its full. */
+const SHINY: [string, string, string][] = [["0", "not shiny", "never shiny (as the game's gifts)"], ["1", "shiny", "always shiny"], ["2", "maybe shiny", "shiny by chance"]];
+/** A Pokémon gift's arguments shown on its card where they aren't the usual (its form, item, ball, ability, gender). */
+const GIFT_QUIET = [2, 4, 5, 6, 7];
+const GIFT_CHOICES: Record<number, [string, string][]> = {
+  6: [["0", "first"], ["1", "second"], ["2", "either"], ["3", "hidden"]],
+  7: [["0", "male"], ["1", "female"], ["2", "by its ratio"]],
+};
+
+/** One of a Pokémon gift's arguments by its place. */
+function GiftSlot({ card, n }: { card: Extract<Card, { t: "pokemon_gift" }>; n: number }) {
+  const v = useView();
+  const set = (value: string) => v.edit(card.id, (c) => ({ ...c, args: (c as typeof card).args.map((a, i) => (i === n ? value : a)) }));
+  const spec: ArgSpec = n === 4 || n === 5 ? { name: POKEMON_GIFT_ARGS[n].name, kind: "item" } : GIFT_CHOICES[n] ? { name: POKEMON_GIFT_ARGS[n].name, kind: { choices: GIFT_CHOICES[n] } }
+    : { name: POKEMON_GIFT_ARGS[n].name, kind: "value" };
+  return <Slot spec={spec} value={card.args[n]} onChange={set} />;
+}
+
+/** A Pokémon gift's ⋯: its form, item, ball, ability and gender, whatever their values. */
+function GiftOptions({ id }: { id: string }) {
+  const card = useDocCard(id);
+  if (!card || card.t !== "pokemon_gift") return null;
+  return (
+    <div className="sb-pop-body">
+      {GIFT_QUIET.map((n) => <div key={n} className="sb-pop-field"><span className="sb-word">{POKEMON_GIFT_ARGS[n].name}</span><GiftSlot card={card} n={n} /></div>)}
+      <p className="muted small sb-pop-note">PokePartyAddEx's (global 10256): form 0 the usual, item 0 none, ball 4 a Poké Ball. To the party with the fanfare and a
+        nickname, or to the PC where the party is full.</p>
+    </div>
+  );
+}
+
+/** Ask yes or no: the question (a message box left up for the answer), the answer's variable, then Yes and No (B). */
+function AskBlock({ card, list, index }: { card: Extract<Card, { t: "ask" }>; list: string; index: number }) {
+  const v = useView();
+  const folded = v.folded(card.id);
+  const q = card.question;
+  const style = q ? MSG_STYLE.get(q.style)! : undefined;
+  const editQuestion = (fn: (b: MsgBoxCard) => MsgBoxCard) => v.edit(card.id, (c) => {
+    const a = c as typeof card;
+    return a.question ? { ...a, question: fn(a.question) } : a;
+  });
+  const setStyle = (key: string) => v.edit(card.id, (c) => {
+    const a = c as typeof card;
+    if (!a.question || a.question.style === key) return a;
+    const box = withAfter(withStyle(a.question, key), "none");
+    const { short: _s, ...question } = box;
+    void _s;
+    // (a close after the answer that was the old style's own becomes the new one's)
+    const own = a.close && a.close.name === MSG_STYLE.get(a.question.style)!.close;
+    const to = MSG_STYLE.get(key)!;
+    return { ...a, question, ...(own ? { close: { name: to.close, args: to.window !== undefined ? [question.args[to.window] ?? ""] : [] } } : {}) };
+  });
+  return (
+    <div className="sb-block">
+      <Row card={card} list={list} index={index} fold>
+        <Verb>{L(v, "Ask", "Ask yes or no")}</Verb>
+        {q && style ? (
+          <>
+            <BoxSlot card={q} n={style.line} edit={editQuestion} />
+            <Choice value={L(v, STYLE_WORDS[q.style].short, STYLE_WORDS[q.style].full)} chosen={q.style}
+                    options={MSG_STYLES.map((s) => ({ value: s.key, label: L(v, STYLE_WORDS[s.key].short, STYLE_WORDS[s.key].full) }))} onPick={setStyle} />
+            {style.npc !== undefined && <BoxSlot card={q} n={style.npc} edit={editQuestion} />}
+          </>
+        ) : <span className="muted small">{L(v, "(no question)", "(after what's shown before)")}</span>}
+        <Word>{L(v, "→", "the answer into")}</Word>
+        <VarField value={card.var} wrap onChange={(x) => v.edit(card.id, (c) => ({ ...c, var: x }))} title="The answer: 0 Yes, 1 No (or B)" />
+        <PickButton label="⋯" quiet title="The question and its close" render={() => <AskOptions id={card.id} />} />
+      </Row>
+      {folded ? <Folded text={`Yes, No: ${plural(countCards([card]) - 1, "card")} folded`} /> : (
+        <>
+          <Branch list={`${card.id}/yes`} cards={card.yes} cat="msg" head={<span className="sb-verb">{L(v, "Yes", "If the answer is Yes")}</span>} />
+          <Branch list={`${card.id}/no`} cards={card.no} cat="msg" head={<span className="sb-verb" title="No, or B">{L(v, "No or B", "If it's No (or B)")}</span>} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** An Ask's ⋯: a question or none, and whether the question closes once answered. */
+function AskOptions({ id }: { id: string }) {
+  const v = useView();
+  const card = useDocCard(id);
+  if (!card || card.t !== "ask") return null;
+  const style = card.question ? MSG_STYLE.get(card.question.style)! : MSG_STYLE.get("talk")!;
+  const closeOf = (): CloseCall => ({ name: style.close, args: style.window !== undefined ? [card.question?.args[style.window] ?? ""] : [] });
+  return (
+    <div className="sb-pop-body">
+      <label className="sb-check"><input type="checkbox" checked={!!card.question} onChange={(e) => v.edit(id, (c) => {
+        const a = c as typeof card;
+        if (e.target.checked) return { ...a, question: newQuestion() };
+        const { question: _q, ...rest } = a;
+        void _q;
+        return rest as Card;
+      })} /> a question first (its message box, left up for the answer)</label>
+      <label className="sb-check"><input type="checkbox" checked={!!card.close} onChange={(e) => v.edit(id, (c) => {
+        const a = c as typeof card;
+        if (e.target.checked) return { ...a, close: closeOf() };
+        const { close: _c, ...rest } = a;
+        void _c;
+        return rest as Card;
+      })} /> close it once answered{card.close ? ` (${card.close.name})` : ""}</label>
+      <p className="muted small sb-pop-note">YesNoWin puts 0 for Yes and 1 for No; B answers No.</p>
+    </div>
+  );
+}
+
+/** A new Ask's question: the talk window of the NPC talked to, its command alone (left up for the answer). */
+export const newQuestion = (): MsgBoxCard => ({ id: newId(), t: "msgbox", style: "talk", args: [...MSG_STYLE.get("talk")!.blank] });
+
+/** A choice list: the menu's place and variable, then each option's text and value with its cards, and what B (or no
+ * option's case) does. */
+function ChoiceBlock({ card, list, index }: { card: Extract<Card, { t: "choice" }>; list: string; index: number }) {
+  const v = useView();
+  const folded = v.folded(card.id);
+  const specs = argSpecs(card.name, v.names);
+  const setArg = (n: number, value: string) => v.edit(card.id, (c) => ({ ...c, args: (c as typeof card).args.map((a, i) => (i === n ? value : a)) }));
+  const slot = (n: number) => <Slot spec={specs?.[n] ?? { name: `argument ${n + 1}`, kind: "value" }} value={card.args[n]} onChange={(value) => setArg(n, value)} />;
+  const setOption = (oid: string, fn: (o: ChoiceOption) => ChoiceOption) => v.edit(card.id, (c) => ({ ...c, options: (c as typeof card).options.map((o) => (o.id === oid ? fn(o) : o)) }) as Card);
+  const canCancel = card.args[3]?.trim() !== "0";
+  return (
+    <div className="sb-block">
+      <Row card={card} list={list} index={index} fold extra={(
+        <span className="sb-adds">
+          <button className="link small" onClick={() => v.edit(card.id, (c) => {
+            const options = (c as typeof card).options;
+            const next = String(Math.max(-1, ...options.map((o) => Number(o.value)).filter(Number.isFinite)) + 1);
+            return { ...c, options: [...options, { id: newId(), line: "", hint: NO_HINT, value: next, body: [] }] } as Card;
+          })}>+ option</button>
+          {!card.else && <button className="link small" onClick={() => v.edit(card.id, (c) => ({ ...c, else: [] }))}>+ otherwise</button>}
+        </span>
+      )}>
+        <Verb>{L(v, "Choice list", "A choice list")}</Verb>
+        <Word>{L(v, "→", "its choice into")}</Word>{slot(4)}
+        <PickButton label="⋯" quiet title="Where the list goes, the first chosen and B" render={() => <ChoiceOptions id={card.id} />} />
+      </Row>
+      {folded ? <Folded text={`${plural(card.options.length, "option")}, ${plural(countCards([card]) - 1, "card")} folded`} /> : (
+        <>
+          {card.options.map((o, i) => (
+            <Branch key={o.id} list={`${card.id}/option:${o.id}`} cards={o.body} cat="msg" head={(
+              <>
+                <span className="sb-verb">{L(v, `Option ${i + 1}`, `Option ${i + 1},`)}</span>
+                <MessageSlot value={o.line} onChange={(line) => setOption(o.id, (x) => ({ ...x, line }))} title="The option's text" />
+                <span className="sb-keep"><Word>=</Word>
+                  <NumberInput value={o.value} bad={!o.value.trim()} title="Its value, into the variable" onChange={(value) => setOption(o.id, (x) => ({ ...x, value }))} /></span>
+                {o.noCase && !o.body.length && <span className="muted small" title="It has no case of its own in the script: it does what the last section does">as otherwise</span>}
+                <button className="sb-del" title="Remove this option (its cards too)" onClick={() => {
+                  if (o.body.length && !window.confirm("Remove this option and its cards?")) return;
+                  v.edit(card.id, (c) => ({ ...c, options: (c as typeof card).options.filter((x) => x.id !== o.id) }) as Card);
+                }}>×</button>
+              </>
+            )} />
+          ))}
+          {card.else && <Branch list={`${card.id}/else`} cards={card.else} cat="msg" head={(
+            <span className="sb-verb" title="What B does (its value 65534, where it cancels), and any value without cards of its own">
+              {canCancel ? L(v, "B, or else", "On B, or any other") : L(v, "Otherwise", "Any other")}</span>
+          )} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** A choice list's ⋯: where it goes, the first option chosen, whether B cancels it, each option's hint. */
+function ChoiceOptions({ id }: { id: string }) {
+  const v = useView();
+  const card = useDocCard(id);
+  if (!card || card.t !== "choice") return null;
+  const specs = argSpecs(card.name, v.names);
+  const setArg = (n: number, value: string) => v.edit(id, (c) => ({ ...c, args: (c as typeof card).args.map((a, i) => (i === n ? value : a)) }));
+  const field = (n: number, word: string) => (
+    <div className="sb-pop-field"><span className="sb-word">{word}</span>
+      <Slot spec={specs?.[n] ?? { name: word, kind: "value" }} value={card.args[n]} onChange={(value) => setArg(n, value)} /></div>
+  );
+  return (
+    <div className="sb-pop-body">
+      {field(0, "x")}{field(1, "y")}{field(2, "first chosen")}{field(3, "B cancels (1)")}
+      <div className="sb-pop-group">Hints</div>
+      {card.options.map((o, i) => (
+        <div key={o.id} className="sb-pop-field"><span className="sb-word">option {i + 1}</span>
+          <MessageSlot value={o.hint} onChange={(hint) => v.edit(id, (c) => ({ ...c, options: (c as typeof card).options.map((x) => (x.id === o.id ? { ...x, hint } : x)) }) as Card)} title="Its hint (65535 for none)" /></div>
+      ))}
+      <p className="muted small sb-pop-note">B gives 65534 where it cancels: the B, or else section runs.</p>
+    </div>
+  );
+}
+
 function IfBlock({ card, list, index }: { card: Extract<Card, { t: "if" }>; list: string; index: number }) {
   const v = useView();
   const folded = v.folded(card.id);
@@ -898,7 +1235,12 @@ function IfBlock({ card, list, index }: { card: Extract<Card, { t: "if" }>; list
           <button className="link small" onClick={() => v.edit(last.id, (x) => ({ ...x, else: [] }) as Card)}>+ otherwise</button>
         </span>
       )}>
-        <Verb>If</Verb><Condition cond={card.cond} onChange={(cond) => v.edit(card.id, (c) => ({ ...c, cond }))} />
+        <Verb>If</Verb><Condition cond={card.cond} onChange={(cond) => v.edit(card.id, (c) => ({ ...c, cond }))} probe={card.probe}
+                                  onProbe={(probe, cond) => v.edit(card.id, (c) => {
+                                    const { probe: _p, ...rest } = c as typeof card;
+                                    void _p;
+                                    return { ...rest, cond, ...(probe ? { probe } : {}) };
+                                  })} />
       </Row>
       {folded ? <Folded text={`${plural(total, "card")} folded`} /> : (
         <>
@@ -1186,7 +1528,7 @@ function InteractionOptions({ id }: { id: string }) {
   const doc = useDocCard(id);
   if (!doc || doc.t !== "interaction") return null;
   const has = (o: string) => doc.options.includes(o);
-  const set = (options: string[]) => v.edit(id, (c) => ({ ...c, options }));
+  const set = (options: string[]) => v.edit(id, (c) => ({ ...c, options }) as Card);
   const toggle = (o: string) => set(has(o) ? doc.options.filter((x) => x !== o) : [...doc.options, o]);
   const places = ["below", "above", "like_talk"];
   const place = places.find(has) ?? "";
@@ -1218,18 +1560,48 @@ function useDocCard(id: string): Card | null {
 // ---- Conditions
 
 /** A condition's fields: a flag set or clear, a variable compared with a number or a variable, or its text. */
-function Condition({ cond, onChange }: { cond: Expr; onChange(e: Expr): void }) {
+/** A condition's fields by its form: a flag set or clear, a variable compared, an expression; and for an If's own (with
+ * onProbe), the bag, the party and the season in words, each read by its command before the If (its probe). */
+function Condition({ cond, onChange, probe, onProbe }: { cond: Expr; onChange(e: Expr): void; probe?: ProbeCall; onProbe?(probe: ProbeCall | null, cond: Expr): void }) {
   const v = useView();
-  const form = conditionForm(cond);
-  const forms = [{ value: "flag", label: "flag" }, { value: "var", label: "var" }, { value: "text", label: "expression" }];
+  const words = probe ? probeWords(probe, cond) : null;
+  const form = words?.key ?? conditionForm(cond);
+  const forms = [{ value: "flag", label: "flag" }, { value: "var", label: "var" },
+    ...(onProbe ? [{ value: "item", label: "the bag", sub: "has an item × a count" }, { value: "species", label: "the party", sub: "has a species" },
+                   { value: "season", label: "the season", sub: "is spring, summer, autumn or winter" }] : []),
+    { value: "text", label: "expression" }];
+  const plain = (e: Expr) => (onProbe && probe ? onProbe(null, e) : onChange(e));
   const formPick = (
     <Choice value={forms.find((f) => f.value === form)!.label} chosen={form} options={forms} quiet onPick={(f) => {
       if (f === form) return;
-      if (f === "flag") onChange(emptyFlagTest());
-      else if (f === "var") onChange({ k: "cmp", op: "==", l: { k: "var", text: "" }, r: { k: "const", text: "0" } });
-      else onChange(cond);
+      if (f === "item" || f === "species" || f === "season") {
+        const made = probeOf({ key: f, holds: true });
+        onProbe!(made.probe, made.cond);
+      } else if (f === "flag") plain(emptyFlagTest());
+      else if (f === "var") plain({ k: "cmp", op: "==", l: { k: "var", text: "" }, r: { k: "const", text: "0" } });
+      else plain(cond);
     }} />
   );
+  if (words && probe && onProbe) {
+    const set = (next: Partial<ProbeWords>, args = probe.args) => { const made = probeOf({ ...words, ...next }, args); onProbe(made.probe, made.cond); };
+    const setArg = (n: number, value: string) => set({}, probe.args.map((a, i) => (i === n ? value : a)));
+    const holds = (yes: string, no: string, yesFull: string, noFull: string) => (
+      <Choice value={words.holds ? L(v, yes, yesFull) : L(v, no, noFull)} chosen={words.holds ? "yes" : "no"}
+              options={[{ value: "yes", label: yesFull }, { value: "no", label: noFull }]} onPick={(w) => set({ holds: w === "yes" })} />
+    );
+    if (words.key === "item") {
+      return <>{formPick}{holds("has", "lacks", "has", "doesn't have")}
+        <Slot spec={{ name: "item", kind: "item" }} value={probe.args[0]} onChange={(x) => setArg(0, x)} />
+        <Word>×</Word><ValueField value={probe.args[1]} onChange={(x) => setArg(1, x)} title="At least this many" /></>;
+    }
+    if (words.key === "species") {
+      return <>{formPick}{holds("has", "lacks", "has", "doesn't have")}
+        <Slot spec={{ name: "species", kind: "species" }} value={probe.args[0]} onChange={(x) => setArg(0, x)} /></>;
+    }
+    return <>{formPick}{holds("is", "isn't", "is", "isn't")}
+      <Choice value={SEASONS.find(([n]) => n === words.season)?.[1] ?? words.season ?? ""} chosen={words.season ?? ""}
+              options={SEASONS.map(([value, label]) => ({ value, label }))} onPick={(season) => set({ season })} /></>;
+  }
   if (form === "flag") {
     const c = cond as Extract<Expr, { k: "cmp" }>;
     const set = flagIsSet(cond);
@@ -1309,11 +1681,11 @@ function ActorField({ value, onChange, title }: { value: string; onChange(v: str
   const who = n === PLAYER ? "the player" : npc ? `NPC ${n}: ${modelName(npc.model)}${n === v.self ? " (this NPC)" : ""}` : n !== undefined ? `NPC ${n}` : "an NPC";
   return (
     <span className="sb-typed sb-actor">
-      <PickButton label={<NpcSprite model={npc?.model} />} quiet title={`${who}: the map's NPCs`}
+      <PickButton label={<NpcSprite model={actorModel(n, v.npcs)} />} quiet title={`${who}: the map's NPCs`}
                   render={() => (
                     <ListPicker search groups={[{ title: v.npcs.length ? "This map's NPCs" : "This map's NPCs aren't known here: type the number", items: [
                       ...v.npcs.map((x) => ({ value: String(x.id), label: `${modelName(x.model)}${x.id === v.self ? " (this NPC)" : ""}`, lead: <><span className="sb-q">{x.id}</span><NpcSprite model={x.model} /></> })),
-                      { value: String(PLAYER), label: "The player", lead: <span className="sb-q">{PLAYER}</span> },
+                      { value: String(PLAYER), label: "The player", lead: <><span className="sb-q">{PLAYER}</span><NpcSprite model={PLAYER_MODEL} /></> },
                     ] }]} chosen={value.trim()} onPick={onChange} typed={(t) => t} />
                   )} />
       <NumberInput value={value} onChange={onChange} title={title ? `${title}: ${who}` : who} bad={!slotOk(value, "actor")} placeholder="NPC" />
@@ -1333,8 +1705,10 @@ function ConstSlot({ prefix, byNumber, only, value, onChange, title, names }: {
 }) {
   const v = useView();
   const n = numberOf(value, v.env.ctx);
-  const name = byNumber && n !== undefined ? names.name(prefix, n) : value.startsWith(prefix) ? value : undefined;
-  const label = !value.trim() ? title.replace(/_/g, " ") : name ? `${pretty(name, prefix)}${byNumber ? ` #${n}` : ""}` : value;
+  // (a number where a name is usual, as the game's item gifts write the item, by its name too)
+  const numbered = byNumber || /^\d+$/.test(value.trim());
+  const name = numbered && n !== undefined ? names.name(prefix, n) : value.startsWith(prefix) ? value : undefined;
+  const label = !value.trim() ? title.replace(/_/g, " ") : name ? `${pretty(name, prefix)}${numbered ? ` #${n}` : ""}` : value;
   const choices = only ? names.byPrefix(prefix).filter((c) => only.includes(c.name)) : names.byPrefix(prefix);
   return (
     <PickButton label={label} empty={!value.trim()} title={`${title}: ${value || "empty"}`}

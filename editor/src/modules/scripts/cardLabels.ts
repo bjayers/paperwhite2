@@ -4,9 +4,9 @@
 // groups, the most used first (counted over the hack's own scripts, 2026-12-19). Any other command is a generic card:
 // its name and a slot for each argument, typed by the command reference.
 
-import { INTERACTION_CALLS, LEAD_LEVEL, NO_HINT, WILD_FLAGS, type AssignOp, type Expr } from "../../../shared/scriptlang/lang.ts";
+import { INTERACTION_CALLS, LEAD_LEVEL, NO_HINT, NO_PARTNER, POKEMON_GIFT_ARGS, TRAINER_FLAGS, WILD_FLAGS, type AssignOp, type Expr } from "../../../shared/scriptlang/lang.ts";
 import type { Names } from "../../../shared/scriptlang/translate.ts";
-import { CLOSE_MESSAGES, MSG_STYLES, RUN_MOVEMENT, WAIT_MESSAGE, newId, newMsgBox, type After, type Card, type SlotKind, type Step } from "./cards.ts";
+import { CLOSE_MESSAGES, MSG_STYLES, RESULT_VAR, RUN_MOVEMENT, WAIT_MESSAGE, newId, newMsgBox, probeOf, type After, type Card, type ProbeKey, type SlotKind, type Step } from "./cards.ts";
 
 export type Category = "msg" | "flow" | "actor" | "data" | "poke" | "sound" | "interact" | "custom";
 
@@ -371,8 +371,18 @@ export function palette(names: Names, steps: boolean): { title: string; items: P
   const assign = item("var", "Variable =, +, −, ×, ÷", "data", () => ({ id: newId(), t: "assign", target: "", op: "=", value: "0" }));
   const switchCard = item("switch", "Switch on a variable", "flow",
     () => ({ id: newId(), t: "switch", on: { k: "var", text: "0x8000" }, cases: [{ id: newId(), value: "0", body: [] }] }));
-  const menu = item("menu", "Choice list", "msg", () => ({ id: newId(), t: "menu", name: "menu", args: ["31", "1", "0", "1", "var(0x8000)"],
-    body: [callCard("option", ["", NO_HINT, "0"]), callCard("option", ["", NO_HINT, "1"])] }), "options, then a switch on its variable");
+  const menu = item("menu", "Menu alone (its options)", "msg", () => ({ id: newId(), t: "menu", name: "menu", args: ["31", "1", "0", "1", `var(${RESULT_VAR})`],
+    body: [callCard("option", ["", NO_HINT, "0"]), callCard("option", ["", NO_HINT, "1"])] }), "options, its choice into a variable");
+  const choice = item("choice", "Choice list", "msg", () => ({ id: newId(), t: "choice", name: "menu", args: ["31", "1", "0", "1", `var(${RESULT_VAR})`],
+    options: ["0", "1"].map((value) => ({ id: newId(), line: "", hint: NO_HINT, value, body: [] })), else: [] }), "options, each with its cards, and B");
+  const ask = item("ask", "Ask yes or no", "msg", () => ({ id: newId(), t: "ask", question: { id: newId(), t: "msgbox", style: "talk", args: [...MSG_STYLES[0].blank] },
+    var: `var(${RESULT_VAR})`, close: { name: MSG_STYLES[0].close, args: [] }, test: "==0", yes: [], no: [], otherwise: false }), "a question, then Yes and No (B)");
+  const trainer = item("trainer", "Trainer battle", "poke", () => ({ id: newId(), t: "trainer", trainer: "", partner: NO_PARTNER, flags: TRAINER_FLAGS, won: [], lost: [] }),
+    "won; a loss blacks out (or goes on)");
+  const itemGift = item("gift:item", "Give an item", "poke", () => ({ id: newId(), t: "item_gift", item: "", count: "1" }), "its fanfare and message, or the bag's full");
+  const pokemonGift = item("gift:pokemon", "Give a Pokémon", "poke", () => ({ id: newId(), t: "pokemon_gift", args: POKEMON_GIFT_ARGS.map((a) => a.usual ?? (a.name === "level" ? "5" : "")) }),
+    "to the party or the PC, its fanfare and a nickname");
+  const probeIf = (key: ProbeKey, label: string) => item(`if:${key}`, label, "flow", () => ({ id: newId(), t: "if", ...probeOf({ key, holds: true }), then: [] }));
   const interaction = item("interaction", "Pokémon interaction", "interact",
     () => ({ id: newId(), t: "interaction", actor: "", species: "", options: [], entries: [{ id: newId(), line: "", body: [callCard("pet")] }] }), "Feed, Battle and Interact");
   const comment = item("comment", "Comment", "custom", () => ({ id: newId(), t: "comment", text: "// " }));
@@ -380,14 +390,17 @@ export function palette(names: Names, steps: boolean): { title: string; items: P
   const label = item("label", "Label", "flow", () => ({ id: newId(), t: "label", name: "" }));
   const goTo = item("goto", "Go to a label", "flow", () => ({ id: newId(), t: "goto", target: "" }));
   const leave = item("leave", "Leave the interaction", "interact", () => ({ id: newId(), t: "leave" }));
-  const globals = [...names.globals.values()].map((g) => cmd(g.name, `global ${g.script}`));
+  // (the Pokémon gift's global is its block's)
+  const globals = [...names.globals.values()].filter((g) => g.name !== "pokemon_gift").map((g) => cmd(g.name, `global ${g.script}`));
   return [
-    { title: "Most used", items: [box("talk"), ifFlag, move, cmd("wait_movement"), cmd("set_flag"), assign, talk, cmd("unlock_all"), cmd("end"), cmd("play_sound"), cmd("give_item")] },
-    { title: "Messages", items: [...MSG_STYLES.map((s) => box(s.key)), cmd(WAIT_MESSAGE), cmd(CLOSE_MESSAGES), cmd("yes_no_box"), menu, cmd("option")] },
-    { title: "Flow", items: [ifFlag, ifVar, ifElse, switchCard, run, cmd("call_global_script"), cmd("wait_moment"), cmd("return_after_delay"), cmd("end"), cmd("return"), label, goTo] },
+    { title: "Most used", items: [box("talk"), ifFlag, move, cmd("wait_movement"), cmd("set_flag"), assign, talk, cmd("unlock_all"), cmd("end"), cmd("play_sound"), itemGift] },
+    { title: "Messages", items: [...MSG_STYLES.map((s) => box(s.key)), cmd(WAIT_MESSAGE), cmd(CLOSE_MESSAGES), ask, choice, cmd("yes_no_box"), menu, cmd("option")] },
+    { title: "Flow", items: [ifFlag, ifVar, ifElse, probeIf("item", "If the bag has an item"), probeIf("species", "If the party has a species"), probeIf("season", "If it's a season"),
+      switchCard, run, cmd("call_global_script"), cmd("wait_moment"), cmd("return_after_delay"), cmd("end"), cmd("return"), label, goTo] },
     { title: "Actors", items: [talk, cmd("unlock_all"), cmd("lock_all"), cmd("face_player"), move, cmd("wait_movement"), cmd("remove_npc"), cmd("add_npc"), cmd("set_npc_position")] },
     { title: "Flags and variables", items: [cmd("set_flag"), cmd("clear_flag"), assign, cmd("set_var_flag_status"), cmd("store_random_number")] },
-    { title: "Items and Pokémon", items: [cmd("give_item"), cmd("take_item"), wild, ...globals.filter((g) => /battle|item/.test(g.key) && !/^interact/.test(g.key)), cmd("start_trainer_battle"),
+    { title: "Items and Pokémon", items: [itemGift, pokemonGift, trainer, wild, cmd("give_item"), cmd("take_item"),
+      ...globals.filter((g) => /battle|item/.test(g.key) && !/^interact/.test(g.key)), cmd("start_trainer_battle"),
       cmd("get_pokemon_param"), cmd("get_party_count"), cmd("cry")] },
     { title: "Sound", items: [cmd("play_sound"), cmd("wait_sound"), cmd("play_fanfare"), cmd("wait_fanfare"), cmd("cry"), cmd("wait_cry")] },
     { title: "Interaction", items: [interaction, ...INTERACTION_CALLS.map((c) => item(c, COMMON[INTERACTION_DEF[c] ?? c].full, "interact", () => callCard(c), `${c}(), inside an interaction`)), leave,

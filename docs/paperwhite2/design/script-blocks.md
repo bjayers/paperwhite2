@@ -1,4 +1,4 @@
-# Script blocks: a card editor for the field scripts (steps 1 to 4 built)
+# Script blocks: a card editor for the field scripts (steps 1 to 5 built)
 
 Agreed with the user 2026-12-18 to 19. Mockup: https://claude.ai/artifact/UiQ91BatGyMMmvow8Ntnuv (private to the
 user; version 3). The aim is less friction while writing NPC scripts, not a simpler language: everything compiles to
@@ -117,5 +117,35 @@ the same `.s` commands through the script language (`design/script-language.md`)
      next; a template dropped after the script's Lock or before its closing cards leaves out its own; a model without
      a species in its name (Route 19's Patrat is OBJ_CODE_128) takes its species from the script's interaction or cry;
      a block chosen takes its cards along (choosing a card inside it too doesn't add it twice).
-5. Richer pickers: species and items with icons, the Move block's map preview and the bigger quick-add grid (round 4),
+5. **Built 2026-12-20, blocks that condense the game's patterns** (round 3 of 4, the user's list; `editor/README.md`,
+   `scripting.md`, `design/script-language.md`, Trainer battles and gifts). Each is exactly the statements the game's
+   scripts write, and those statements read back as it only where they give themselves back (checked by writing the
+   block out again), so every script of the game still round trips:
+   - **Ask yes/no** (a card over statements): the question's message box left up, `yes_no_box(var)`, a close after the
+     answer where there is one, then the if on the answer (on 0 or 1, == or !=, either way round), with **Yes** and **No
+     or B** (YesNoWin puts 0 for Yes, 1 for No and B). 344 of the game's read so.
+   - **Choice list** (a card): a menu and the switch (or, for one option, the if) on its variable, each option its text,
+     value and cards; an option with no case of its own ("as otherwise") does what **B, or else** does. 56 of the game's;
+     the rest (a check for B's 65534 first, cases out of the options' order) stay a menu and a switch.
+   - **Trainer battle** (`trainer(...)` in the language): **Won**; a loss's blackout, or **Lost** where the flags let
+     the player lose.
+   - **Give item** (`item_gift(...)`), one card, and **+ if the bag is full** for its section; the starter "Item gift
+     once" now sets its flag only when the item was given (a full bag unlocks and ends).
+   - **Give Pokémon** (`pokemon_gift(...)`), species, level, shiny, and form, item, ball, ability and gender in its ⋯,
+     with **+ if there's no room** (party and PC). Its global is new: 10256 in global_10250.s (the hack's file with room;
+     global_10850.s is full), modelled on the joining's (10858), texts in `global_10250.txt`.
+   - **Conditions in words:** an If's condition can be the bag (has or lacks an item × a count, ItemCheckAmount), the
+     party (has or lacks a species, PokePartyGetCountBySpecies), the season (is or isn't, RTCGetSeason), its command
+     kept with the If card. The time of day has no script command (RTCGetTime gives the hour; the periods move with the
+     season, GetRealTimeDayPeriod), so it isn't offered.
+   - **Loose ends:** Ctrl-clicking a card inside a chosen block lets it go (the block leaves the choice, its other cards
+     stay chosen; a chosen block's cards show lighter); the player (255) has the hero's sprite in NPC slots.
+   - **Its own choices:** Ask and Choice list are cards over the language's statements, not words of the language (an
+     if on a yes/no answer reads well as it is, and its many shapes would each need a form); the trainer battle and
+     gifts are words of the language, read once a script's values show, which keeps them out of the translator's flat
+     layout code; new Asks, choice lists and conditions put their result in 0x800c (a script variable the gifts also
+     use for a moment); trainer battles' and gifts' sections are labelled as Wild's (Won, Lost) or as an If's branches
+     (Yes, No or B; If the bag is full); the item icons' constants (ITEM_ICON_) are left out of the items' picker, where
+     they took the names of items sharing their numbers (421 showed as an icon coupon, not HM02).
+6. Richer pickers: species and items with icons, the Move block's map preview and the bigger quick-add grid (round 4),
    and the greeting picked out as a section of the interaction card.

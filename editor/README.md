@@ -348,6 +348,20 @@ language view, so the two stay in step and Apply and Save go through the same ch
   standard** takes it back out), and the **Wild battle** (`wild(...)`): its species and level (a number or a
   variable, or four fifths of the lead's), its sections **Won**, **Caught** and **Ran away**, a loss's blackout
   handled by itself, its flags in its ⋯. Every block folds; **Fold all** and **Unfold all**.
+- **Blocks that condense the game's patterns** (round 3; each is exactly the statements the game's scripts write, and
+  those statements read back as it, checked by giving them back): **Ask** (a question's message box left up, the
+  yes/no window into a variable, a close after the answer where there is one, then **Yes** and **No or B**: the
+  `yes_no_box` and the `if` on its answer, either way round, 344 of the game's); **Choice list** (a menu and the
+  switch on its choice: each option its text, value and cards, an option with no case "as otherwise", and **B, or
+  else**: 56 of the game's; a menu laid out otherwise stays a menu and a switch); **Trainer battle** (`trainer(...)`:
+  **Won**, and a loss's blackout, or **Lost** where the flags let the player lose, "loss: go on"; the second trainer and
+  the flags in its ⋯); **Give item** (`item_gift(...)`: item × count with the game's fanfare and message, or its "the
+  bag is full", and **+ if the bag is full** for what follows then: 181 of the game's) and **Give Pokémon**
+  (`pokemon_gift(...)`: species, level and shiny on the card, form, item, ball, ability and gender in its ⋯ and on the
+  card where they aren't the usual; **+ if there's no room**). An If's condition can also be **the bag** has (or
+  lacks) an item × a count, **the party** has (or lacks) a species, **the season** is (or isn't) spring, summer, autumn
+  or winter: the command that reads it (`check_item_bag_number`, `poke_party_get_count_by_species`, `store0x_d2`) goes
+  with the If, into 0x800c for new ones (43 of the game's read so). The time of day has no command, so no such If.
 - **Slots:** a text by its line, with its preview, and the file's lines to choose from with the chosen one editable in
   place (the Text Editor's editor) and **+ New line**; a flag by its number and a variable by its hex, each with its name
   beside it (the constant's or your note from the Flags & vars reference), which opens a search of the named ones;
@@ -358,12 +372,14 @@ language view, so the two stay in step and Apply and Save go through the same ch
 - **Adding:** `/`, a **+** between two cards (on hover) or an empty block opens the command search: grouped, the most
   used first, every command while searching (in a Move, the steps).
 - **Dragging** is by the grip only, into and out of blocks, steps only among Moves. While a card is held nothing above
-  it folds, and below it only the interactions and wild battles do (never an If); the blocks it's in stay open, a
-  folded block opens when held over for half a second, and the card stays where it was let go.
+  it folds, and below it only the interactions and wild battles do (never an If, an Ask or a trainer battle); the
+  blocks it's in stay open, a folded block opens when held over for half a second, and the card stays where it was let
+  go.
 - **Choosing cards:** a click on a card's empty part (its words, not a slot) chooses it, with a clear highlight; a
   click on it again, a click outside the cards or **Esc** lets it go (Esc with nothing chosen goes on to close the
   window); **Ctrl**/**Cmd**+click adds or takes a card, **Shift**+click chooses a run of its list; **↑** and **↓**
-  move the choice. A block chosen takes its cards with it.
+  move the choice. A block chosen takes its cards with it (shown lighter); **Ctrl**/**Cmd**+click on one of them
+  lets it go: the block leaves the choice and its other cards stay chosen.
 - **The sidebar** (`CardSide.tsx`) on the right, resizable by its edge (remembered) and folding to a thin strip
   (**›**, and **‹** back). With a card chosen, its **preview**: a text as the game's window shows it in its style
   (talk, event, info, shout), with the text to edit (the Text Editor's editor); its NPCs, each with its sprite, number
@@ -383,7 +399,8 @@ language view, so the two stay in step and Apply and Save go through the same ch
   next free saved variables, `$text` a text to pick; one that can't be filled stays an empty red slot. **Save as
   template** asks a name and which values fill in (this NPC, its species, the texts, each saved flag and variable as a
   new one). A template dropped after the script's Lock leaves its own Lock out, and before its closing cards its own.
-  Starters: Talking NPC, Item gift once, Pokémon NPC, Notices the player (!).
+  Starters: Talking NPC, Item gift once (its flag set only once the item was given: a full bag ends the script), Pokémon
+  NPC, Notices the player (!).
 - **Uses:** a flag's or saved variable's slot has a tag, **only here** (no other script, zone event or the hack's code
   uses it) or **N uses**; the server's index (`server/refs.ts`, `GET /api/refs/summary`, `GET /api/refs`) reads every
   `res/field/scripts/*.s`, the zones' events (an NPC's flag, a trigger's variable) and the `EVENT_FLAG_`/`EVENT_WORK_`
@@ -393,7 +410,7 @@ language view, so the two stay in step and Apply and Save go through the same ch
   `$new_flag` in templates) takes the first free one in the ranges kept for the hack (`refs.ts`: flags 0x939-0x95f,
   then 0x41c-0x44b, 0xbdf-0xbf7, 0xa01-0xa4f, 0xa80-0xa9f, all saved and never cleared, unused by the original game;
   variables 0x405b-0x406f, 0x4156-0x415f, 0x4197-0x419e, 0x41a0-0x41ae), skipping any used, noted or in the cards.
-- **NPC slots** show the NPC's sprite beside its number (the map's NPCs from the zone the window was opened from, or
+- **NPC slots** show the NPC's sprite beside its number (the player's, 255, the hero's) (the map's NPCs from the zone the window was opened from, or
   the zones that use the file; the sprite opens them to pick); a new card that takes an NPC (a Move, a message in an
   NPC's bubble, an Interact action) starts with the NPC whose script it is: the one the Overworld Editor showed the
   script of, else the map's NPC that runs it.

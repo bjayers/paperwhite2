@@ -15,7 +15,7 @@ import { scriptId } from "../world/world.ts";
 import { CATEGORY_NAMES, ICONS, defOf, movementGroups, palette, stepParts, ARROWS, pauseFrames, type Category, type PaletteItem } from "./cardLabels.ts";
 import { MSG_STYLE, RUN_MOVEMENT, childLists, newId, printStep, type Card, type Doc, type ListKind, type Step } from "./cards.ts";
 import type { LangEnv } from "./lang.ts";
-import { PLAYER, modelName, useNpcSprite, type MapNpc } from "./npcs.ts";
+import { PLAYER, actorModel, modelName, useNpcSprite, type MapNpc } from "./npcs.ts";
 import { countOf, nextFree, useRefUses, type RefKind, type RefSummary, type RefUse } from "./refs.ts";
 import { fillActor, ownSlots, refKey } from "./slots.ts";
 import { chosenCards, fillTemplate, placeholders, templateText, useTemplates, type Template } from "./templates.ts";
@@ -128,6 +128,11 @@ function cardTitle(c: Card): string {
     case "interaction": return "Interaction";
     case "leave": return "Leave";
     case "wild": return "Wild battle";
+    case "trainer": return "Trainer battle";
+    case "item_gift": return "Give item";
+    case "pokemon_gift": return "Give Pokémon";
+    case "ask": return "Ask yes or no";
+    case "choice": return "Choice list";
     case "label": return `Label ${c.name}`;
     case "goto": return `Go to ${c.target}`;
     case "ifgoto": return "If … go to";
@@ -147,6 +152,11 @@ const ABOUT: Partial<Record<Card["t"], string>> = {
   interaction: "A Pokémon NPC's interaction menu: Feed, Battle and the Interact list, each standard or custom (docs/paperwhite2/scripting.md).",
   leave: "Ends the interaction.",
   wild: "A wild battle as the global wild battle runs it, then what follows a win, a catch or running away; a loss blacks out.",
+  trainer: "A trainer battle as the game's scripts write one: the battle, then what follows a win; a loss blacks out, or, with flags that let the player lose (1), what follows it.",
+  item_gift: "Gives an item as the game's scripts do (global 2805): its fanfare and the message of the pocket it goes in, or the game's message that the bag is full; then, where it was full, the No room section.",
+  pokemon_gift: "Gives a Pokémon (global 10256): to the party with the fanfare and a nickname, or to the PC where the party is full; where both are full, the game's message, then the No room section.",
+  ask: "Asks yes or no: the question's message box stays up for the Yes/No window, the answer goes into the variable (0 Yes, 1 No; B is No), then Yes or No runs.",
+  choice: "A list of choices: the chosen option's value goes into the variable and its section runs; B (where it cancels, 65534) or an option without cards runs the otherwise section.",
   label: "A place in the script that a Go to jumps to.",
   goto: "Goes on at the label.",
   ifgoto: "Goes on at the label when the condition holds.",
@@ -171,7 +181,7 @@ function Preview(p: SideProps & { card: Card }) {
     return n === undefined ? [] : [[refKey(s.kind, n), { kind: s.kind as RefKind, n }] as const];
   })).values()];
   const texts = slots.filter((s) => s.kind === "message").map((s) => s.text.trim()).filter((t) => /^\d+$/.test(t));
-  const look = card.t === "msgbox" ? LOOKS[card.style] : "talk";
+  const look = card.t === "msgbox" ? LOOKS[card.style] : card.t === "ask" && card.question ? LOOKS[card.question.style] : "talk";
   return (
     <div className="sb-preview">
       <div className="sb-preview-title"><Icon cat={p.catOf(card)} /><strong>{cardTitle(card)}</strong></div>
@@ -200,7 +210,7 @@ function NpcInfo(p: SideProps & { actor: string }) {
     <section className="sb-side-section">
       <h4>NPC</h4>
       <div className="sb-npc">
-        <NpcSprite model={npc?.model} large />
+        <NpcSprite model={actorModel(n, p.npcs)} large />
         <div>
           <div><strong>{n === PLAYER ? "The player" : n !== undefined ? `NPC ${n}` : p.actor}</strong>{n === p.self && n !== undefined && <span className="sb-chip">this NPC</span>}</div>
           <div className="muted small">{npc ? modelName(npc.model) : n === PLAYER ? "" : n === undefined ? "a variable's NPC" : p.npcs.length ? "not on this map" : "the map's NPCs aren't known here"}</div>
@@ -271,7 +281,8 @@ function stepWords(s: Step): string {
 
 /** The command reference's description of a card's command and its arguments. */
 function Reference({ card, names }: { card: Card; names: Names }) {
-  const command = card.t === "call" || card.t === "move" || card.t === "menu" ? card.name : card.t === "msgbox" ? MSG_STYLE.get(card.style)!.command : null;
+  const command = card.t === "call" || card.t === "move" || card.t === "menu" || card.t === "choice" ? card.name : card.t === "msgbox" ? MSG_STYLE.get(card.style)!.command
+    : card.t === "pokemon_gift" ? "pokemon_gift" : card.t === "if" && card.probe ? card.probe.name : null;
   const ref = command ? names.commands.get(names.toMacro.get(command) ?? "") : undefined;
   const global = command ? names.globals.get(command) : undefined;
   const about = ABOUT[card.t];

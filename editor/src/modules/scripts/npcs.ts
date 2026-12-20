@@ -12,6 +12,14 @@ export interface MapNpc { id: number; model: string; zone: string; script: numbe
 
 /** The player's number in an actor's slot. */
 export const PLAYER = 255;
+/** The player's overworld model, for its sprite in an actor's slot (the hero's; the heroine's is OBJ_CODE_HEROINE). */
+export const PLAYER_MODEL = "OBJ_CODE_HERO";
+
+/** The model an actor's number shows: a map NPC's, or the player's. */
+export function actorModel(n: number | undefined, npcs: MapNpc[]): string | undefined {
+  if (n === PLAYER) return PLAYER_MODEL;
+  return n === undefined ? undefined : npcs.find((x) => x.id === n)?.model;
+}
 
 /** A model's name in words: OBJ_CODE_YOUNGSTER is Youngster, OBJ_CODE_POKEMON_PATRAT is Patrat. */
 export function modelName(model: string): string {

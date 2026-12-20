@@ -2,6 +2,30 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-20: script cards, round 3: blocks that condense the game's patterns (ROM session, a helper)
+
+- **Ask yes/no** and **Choice list** cards (the question, the yes/no window and the if on its answer, Yes and No or B;
+  a menu and the switch on its choice, each option its own section, B or else), over the language's statements: 344
+  of the game's yes/no questions and 56 of its menus read as them.
+- The language's **`trainer(...)`** (Won; a loss's blackout, or Lost where the flags let the player lose),
+  **`item_gift(item, count)`** (the game's own gift through 2805, 181 of its scripts read so) and
+  **`pokemon_gift(species, level, ...)`**, each gift with an optional **no room** section, as cards too. Read once a
+  script's values show and only where they write back the same statements; every script still round trips.
+- **A new global script, 10256** (`global_10250.s` Script_7, texts in `global_10250.txt`, named `pokemon_gift` in
+  globals.json; global-scripts.md regenerated): a Pokémon to the party with the fanfare and a nickname, to the PC where
+  the party is full, "no room" where both are; 0x8012 1 when given. The hack build assembles with it
+  (`configure.py w2_us --hack && ninja`, in the helper's worktree); **not yet tried in the game**.
+- **Ifs in words:** the bag has an item × n, the party has a species, it's a season (their commands kept with the If).
+  The time of day has no script command (only the hour), so no such If.
+- The "Item gift once" starter now sets its flag only when the item was given; Ctrl-click inside a chosen block lets
+  that card go; the player has the hero's sprite in NPC slots; the item picker no longer names items by the item icons'
+  constants (421 showed as ITEM_ICON_COUPON_3, not HM02).
+- 337 editor tests (3 new; the round trip tests read every script through the new blocks). Seen in headless Chromium:
+  each new card from the bank, the game's own (route_5, castelia_city_30), the template, the Ctrl-click.
+- Found, not changed: the interaction's joining global (10858, `interact_join`) gives PokePartyAddEx gender 0 and
+  ability 3, so a joining Pokémon is always male (where its species can be) and has its hidden ability; the gift
+  global's usual values are 2 (either) for both. Change 10858's if that's not wanted.
+
 ## 2026-12-20: script cards, round 2: choosing cards, the sidebar, previews, the bank, templates (ROM session, a helper)
 
 - **Choosing cards** (a click on a card's empty part; Ctrl/Shift for several; Esc or a click outside lets go, Esc with

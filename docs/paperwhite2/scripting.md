@@ -115,6 +115,102 @@ wild(504, four_fifths_lead) {      // Patrat, at four fifths of the lead's level
 - It uses 0x8008 (the result) and 0x8009 (the level, then the party's count), as the global does. The standalone
   commands (`start_wild_battle`, `battle_store_result`, ...) and `wild_battle(species)` still work.
 
+## Trainer battles
+
+A battle with a trainer, as the game's scripts write one (the battle, its result in 0x8010, the scene's end), and what
+follows:
+
+```c
+trainer(TRAINER_LEADER_CHEREN) {       // a loss blacks out: the script ends there
+    on won {
+        set_flag(513);
+    }
+}
+trainer(TRAINER_RIVAL, 0, 1) {         // flags 1: the player may lose and go on
+    on won {
+        say(12);
+    }
+    on lost {
+        heal_pokemon();                 // as the game does after the rival's first battle
+        say(13);
+    }
+}
+```
+
+- **`trainer(trainer, second, flags)`:** the second trainer (a double battle's other; 0 for none, the usual) and the
+  flags (0 the usual) where they aren't the usual. Flags 1 lets the player lose and go on (the rival's first battle),
+  4 raises the foe's levels as at the Funfest.
+- **`on won`:** after the battle's scene ends on a win. **`on lost`** only with flags that let the player lose;
+  otherwise a loss blacks out (`trainer_battle_lose()`, which ends the script).
+- 39 of the game's battles read so; the others (a battle chosen among versions or rivals, then its result) stay their
+  commands (`start_trainer_battle`, `get_trainer_battle_result`, `trainer_battle_end`, `trainer_battle_lose`).
+
+## Gifts
+
+```c
+item_gift(ITEM_POTION, 2);             // its fanfare and message, or "no more room" where the bag is full
+item_gift(ITEM_RARE_CANDY, 1) {
+    on no_room {                        // after the game's own message
+        unlock_all();
+        end();
+    }
+}
+pokemon_gift(133, 10);                 // Eevee at level 10
+pokemon_gift(133, 10, 0, 2, 0, 4, 3) { // form 0, shiny by chance, no item, a Poké Ball, its hidden ability
+    on no_room {
+        say(14);
+    }
+}
+```
+
+- **`item_gift(item, count)`** is the game's own item gift (181 of its scripts): global 2805 gives the item with the
+  fanfare and the message of the pocket it goes in, or says the bag has no room; 0x8000 and 0x8001 are kept on the
+  stack around it. With **`on no_room`**, the bag is checked first (into 0x800c) and the section runs after the
+  game's message where it had no room.
+- **`pokemon_gift(species, level, form, shiny, item, ball, ability, gender)`** gives a Pokémon (global 10256,
+  `global_10250.s`): to the party with the fanfare, "received", and a nickname if the player wants one; to the PC where
+  the party is full ("was sent to the PC"); where both are full, "There's no room", then `on no_room`. After the
+  level, the arguments where they aren't the usual: form 0; shiny 0 never (as the game's gifts), 1 always, 2 by
+  chance; item 0 none; ball 4 a Poké Ball; ability 0 the first, 1 the second, 2 either (the usual), 3 the hidden one;
+  gender 0 male, 1 female, 2 by the species' ratio (the usual). Its result is in 0x8012 (1 given, 0 no room).
+
+## In the Blocks view: Ask, choice lists and conditions in words
+
+These are cards over statements the language already has; the Text view shows the statements.
+
+- **Ask** is a question and its answer: the question's message box left up (its command alone), `yes_no_box(var(V))`,
+  sometimes a close, and the `if` on the answer; **Yes** and **No or B**. The window puts 0 for Yes and 1 for No; B
+  answers No. A new one asks in the talk window, into 0x800c, and closes the question once answered:
+
+  ```c
+  message2(MSGFILE_SCRIPT, 3, 0, 0);
+  yes_no_box(var(0x800c));
+  close_message_box();
+  if (var(0x800c) == 0) {
+      say(4);                           // Yes
+  } else {
+      say(5);                           // No, or B
+  }
+  ```
+
+- **Choice list** is a `menu` and the `switch` on its variable: each option its text, its value and its cards; an
+  option with no case of its own shows "as otherwise" and does what **B, or else** does (B gives 65534 where the menu
+  lets B cancel). With one option the switch is an if. A menu laid out otherwise stays a menu and its switch.
+- **An If in words:** the condition's form **the bag** (has or lacks an item × a count), **the party** (has or lacks a
+  species) or **the season** (is or isn't spring, summer, autumn, winter), each read by its command just before the
+  if, the If card holding both:
+
+  ```c
+  check_item_bag_number(ITEM_POTION, 2, var(0x800c));   // the bag has 2 Potions
+  if (var(0x800c) == 1) { ... }
+  poke_party_get_count_by_species(25, var(0x800c));     // the party has a Pikachu
+  if (var(0x800c) != 0) { ... }
+  store0x_d2(var(0x800c));                               // the season: 0 spring, 1 summer, 2 autumn, 3 winter
+  if (var(0x800c) == 3) { ... }
+  ```
+
+  The time of day has no command (only the hour, `store0x_d1`, and the periods move with the season), so it has no If.
+
 ## Pokémon interactions
 
 A Pokémon NPC's whole interaction menu (Feed, Battle and Interact over or under it; `design/pokemon-interaction.md`)
@@ -196,9 +292,12 @@ lock_all();
 face_player();
 if (flag($new_flag) == 0) {
     say($text);
-    var(0x8000) = ITEM_POTION;
-    var(0x8001) = 1;
-    call_global_script(2805);   // gives item 0x8000 × 0x8001 with its message (or says the bag is full)
+    item_gift(ITEM_POTION, 1) {
+        on no_room {            // the bag was full: the flag stays clear, for next time
+            unlock_all();
+            end();
+        }
+    }
     set_flag($new_flag);
 }
 say($text);
@@ -220,3 +319,4 @@ sets its inputs' variables and calls the script; the result is in the variable g
 | `interact_gift(item)` | 10857 | 0x8012: 1 when given (0 for a random berry) |
 | `interact_join(species, level, ball)` | 10858 | 0x8012: 1 when it joined |
 | `interact_wild_battle(species, npc)` | 10859 | 0x8012 as `wild_battle` |
+| `pokemon_gift(species, level, ...)` | 10256 | 0x8012: 1 when given; the language's block (Gifts), with its usual arguments left out |

@@ -97,7 +97,26 @@ export function mapOwnSlots(c: Card, names: Names, fn: SlotFn): Card {
       const value = arg(undefined, c.value, fn);
       return target === undefined && value === undefined ? c : { ...c, target: target ?? c.target, value: value ?? c.value };
     }
-    case "if": case "ifgoto": { const cond = expr(c.cond, fn); return cond === c.cond ? c : { ...c, cond }; }
+    case "if": case "ifgoto": {
+      const cond = expr(c.cond, fn);
+      // (a condition in words: its command's arguments, which hold the variable the condition reads too)
+      const probe = c.t === "if" && c.probe ? args(c.probe.args, callKinds({ t: "call", name: c.probe.name, args: c.probe.args }, names), fn) : undefined;
+      if (c.t === "if" && c.probe && probe !== c.probe.args) return { ...c, cond, probe: { ...c.probe, args: probe! } };
+      return cond === c.cond ? c : { ...c, cond };
+    }
+    case "item_gift": { const a = args([c.item, c.count], ["item", "value"], fn); return a[0] === c.item && a[1] === c.count ? c : { ...c, item: a[0], count: a[1] }; }
+    case "pokemon_gift": { const a = args(c.args, ["species"], fn); return a === c.args ? c : { ...c, args: a }; }
+    case "ask": {
+      const v = arg("var", c.var, fn);
+      let question = c.question;
+      if (question) { const q = mapOwnSlots(question, names, fn); if (q !== question) question = q as typeof question; }
+      return v === undefined && question === c.question ? c : { ...c, var: v ?? c.var, ...(question ? { question } : {}) };
+    }
+    case "choice": {
+      const a = args(c.args, [undefined, undefined, undefined, undefined, "var"], fn);
+      const options = c.options.map((o) => { const line = arg("message", o.line, fn); return line === undefined ? o : { ...o, line }; });
+      return a === c.args && options.every((o, i) => o === c.options[i]) ? c : { ...c, args: a, options };
+    }
     case "switch": { const on = expr(c.on, fn); return on === c.on ? c : { ...c, on }; }
     case "interaction": {
       const actor = arg(isVariable(c.actor) ? "var" : "actor", c.actor, fn);

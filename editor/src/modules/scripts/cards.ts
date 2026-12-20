@@ -7,8 +7,8 @@
 // card: its text, kept as written. Also the checks of the cards' slots (an empty or bad one blocks the save), and the
 // rules of dragging: which blocks fold while a card is held, and moving a card from one list to another.
 
-import { INTERACTION_CALLS, INTERACTION_SECTIONS, LEAD_LEVEL, MENUS, NO_HINT, ParseError, WILD_SECTIONS, isVarText, parseCondition, parseStatements, printExpr,
-  printScript, printStatements, splitTop, type AssignOp, type Expr, type Script, type Stmt } from "../../../shared/scriptlang/lang.ts";
+import { INTERACTION_CALLS, INTERACTION_SECTIONS, LEAD_LEVEL, MENUS, NO_HINT, POKEMON_GIFT_ARGS, ParseError, WILD_SECTIONS, isVarText, parseCondition, parseStatements,
+  printExpr, printScript, printStatements, splitTop, trainerCanLose, type AssignOp, type Expr, type Script, type Stmt } from "../../../shared/scriptlang/lang.ts";
 import { SHORTCUT_NAMES, messageArgs, shortcutArgs } from "../../../shared/scriptlang/shortcuts.ts";
 import type { Names, RefArg } from "../../../shared/scriptlang/translate.ts";
 
@@ -21,6 +21,14 @@ export interface Entry { id: string; line: string; body: Card[] }
 export interface Case { id: string; value: string; body: Card[] }
 export type Section = (typeof INTERACTION_SECTIONS)[number];
 export type WildSection = (typeof WILD_SECTIONS)[number];
+/** A choice list's option: its text's line, its hint's (NO_HINT for none), its value and its cards; noCase: it has no
+ * case of its own in the script, so it does what the otherwise does (until it has cards). */
+export interface ChoiceOption { id: string; line: string; hint: string; value: string; body: Card[]; noCase?: boolean }
+/** How an Ask's if tests the answer (YesNoWin puts 0 for Yes, 1 for No or B, src/ov036/scrcmd_menu.c). */
+export type AskTest = "==0" | "!=0" | "==1" | "!=1";
+export type MsgBoxCard = Extract<Card, { t: "msgbox" }>;
+/** A command an If's condition reads the result of, said in words (PROBES). */
+export interface ProbeCall { name: string; args: string[] }
 
 export type Card =
   | { id: string; t: "call"; name: string; args: string[] }
@@ -37,12 +45,24 @@ export type Card =
   | { id: string; t: "movement"; name: string; steps: Step[] }
   | Step
   | { id: string; t: "assign"; target: string; op: AssignOp; value: string }
-  | { id: string; t: "if"; cond: Expr; then: Card[]; else?: Card[] }
+  // (probe: the command before it that its condition reads, where the card says it in words: Probe)
+  | { id: string; t: "if"; cond: Expr; then: Card[]; else?: Card[]; probe?: ProbeCall }
   | { id: string; t: "switch"; on: Expr; cases: Case[]; else?: Card[] }
   | { id: string; t: "menu"; name: string; args: string[]; body: Card[] }
   | { id: string; t: "interaction"; actor: string; species: string; options: string[]; entries: Entry[]; feed?: Card[]; battle?: Card[]; run?: Card[] }
   | { id: string; t: "leave" }
   | { id: string; t: "wild"; species: string; level: string; flags: string; won: Card[]; caught: Card[]; ran: Card[] }
+  // The language's trainer battle and gifts (round 3)
+  | { id: string; t: "trainer"; trainer: string; partner: string; flags: string; won: Card[]; lost: Card[] }
+  | { id: string; t: "item_gift"; item: string; count: string; noRoom?: Card[] }
+  | { id: string; t: "pokemon_gift"; args: string[]; noRoom?: Card[] }
+  // Ask yes or no: the question (a message box left up, its command alone; none where the script asks after something
+  // else), the yes/no window into a variable, a close after the answer where the script has one, then the if on the
+  // answer as the script wrote it (test), its Yes and No (B answers No); otherwise: the if was written with an else
+  | { id: string; t: "ask"; question?: MsgBoxCard; var: string; close?: CloseCall; test: AskTest; yes: Card[]; no: Card[]; otherwise: boolean }
+  // A choice list and what each option does: the menu (its setup's name and arguments), each option's line, hint and
+  // value with its cards (the switch's case, or the if's where there's one option), and what B or no option does
+  | { id: string; t: "choice"; name: string; args: string[]; options: ChoiceOption[]; else?: Card[] }
   | { id: string; t: "label"; name: string }
   | { id: string; t: "goto"; target: string }
   | { id: string; t: "ifgoto"; cond: Expr; target: string }
@@ -226,6 +246,144 @@ export function stepsOf(text: string): Step[] | null {
 export const printStep = (s: Step) => (s.count === undefined ? s.name : `${s.name}(${s.count})`);
 export const printSteps = (steps: Step[]) => `[${steps.map(printStep).join(", ")}]`;
 
+// ---- Conditions in words, Ask and Choice list (round 3): cards over runs of statements the game's scripts write,
+// each read only where it gives those statements back exactly
+
+/** A tree's text with its objects' keys in order and undefined left out, to compare two. */
+const canonical = (x: unknown): string => JSON.stringify(x, (_, v) => (v && typeof v === "object" && !Array.isArray(v)
+  ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v));
+/** A variable's text without var( ). */
+const plainVar = (text: string) => text.trim().replace(/^var\((.*)\)$/, "$1").trim();
+const sameVar = (a: string, b: string) => {
+  const n = (t: string) => (/^0x[0-9a-f]+$/i.test(t) ? parseInt(t, 16) : t);
+  return n(plainVar(a)) === n(plainVar(b));
+};
+/** The variable new Asks, choice lists and conditions in words put their result in: a script's own, which the
+ * language's gifts also use for a moment (0x800c, an action's unused result in an interaction). */
+export const RESULT_VAR = "0x800c";
+
+/** The commands whose result an If can say in words: the bag has an item × a count (ItemCheckAmount: 1 or 0), the
+ * party has a species (PokePartyGetCountBySpecies: how many), the season (RTCGetSeason: SEASON_SPRING to _WINTER, 0-3),
+ * each with its result variable's place. The time of day has no command (only the hour, RTCGetTime, whose periods
+ * move with the season). */
+export const PROBES = {
+  item: { name: "check_item_bag_number", result: 2 },
+  species: { name: "poke_party_get_count_by_species", result: 1 },
+  season: { name: "store0x_d2", result: 0 },
+} as const;
+export type ProbeKey = keyof typeof PROBES;
+export const SEASONS: [string, string][] = [["0", "spring"], ["1", "summer"], ["2", "autumn"], ["3", "winter"]];
+
+/** What an If with a probe says: its kind, whether it holds as said ("has", "is") or not, and the season compared. */
+export interface ProbeWords { key: ProbeKey; holds: boolean; season?: string }
+
+/** A probe's condition in words, or null where the condition isn't one of the forms that read so: the result compared
+ * with 1 or 0 (an item), with 0 (a species: none, or not none), or with a season's number. */
+export function probeWords(probe: ProbeCall, cond: Expr): ProbeWords | null {
+  const key = (Object.keys(PROBES) as ProbeKey[]).find((k) => PROBES[k].name === probe.name);
+  if (!key || cond.k !== "cmp" || cond.l.k !== "var" || cond.r.k !== "const") return null;
+  const result = probe.args[PROBES[key].result];
+  if (result === undefined || !sameVar(result, cond.l.text) || (cond.op !== "==" && cond.op !== "!=")) return null;
+  const value = cond.r.text.trim();
+  if (key === "item") return value === "1" || value === "0" ? { key, holds: (cond.op === "==") === (value === "1") } : null;
+  if (key === "species") return value === "0" ? { key, holds: cond.op === "!=" } : null;
+  return SEASONS.some(([n]) => n === value) ? { key, holds: cond.op === "==", season: value } : null;
+}
+
+/** A probe and its condition for words: the command with its result in RESULT_VAR, the comparison that says them. */
+export function probeOf(words: ProbeWords, args?: string[]): { probe: ProbeCall; cond: Expr } {
+  const result = `var(${RESULT_VAR})`;
+  const blank = words.key === "item" ? ["", "1", result] : words.key === "species" ? ["", result] : [result];
+  const kept = args ?? blank;
+  const probeArgs = blank.map((b, n) => (n === PROBES[words.key].result ? (kept[n] ?? b) : kept[n] ?? b));
+  const on = { k: "var" as const, text: plainVar(probeArgs[PROBES[words.key].result]) };
+  const cmp = (op: "==" | "!=", value: string): Expr => ({ k: "cmp", op, l: on, r: { k: "const", text: value } });
+  const cond = words.key === "item" ? cmp("==", words.holds ? "1" : "0") : words.key === "species" ? cmp(words.holds ? "!=" : "==", "0")
+    : cmp(words.holds ? "==" : "!=", words.season ?? "0");
+  return { probe: { name: PROBES[words.key].name, args: probeArgs }, cond };
+}
+
+/** Whether an Ask's test is true for Yes: 0 is Yes. */
+const yesFirst = (test: AskTest) => test === "==0" || test === "!=1";
+const ASK_TESTS: Record<string, AskTest> = { "==0": "==0", "!=0": "!=0", "==1": "==1", "!=1": "!=1" };
+
+/** An Ask's statements: its question, the yes/no window, the close, and the if with its Yes and No in the test's
+ * order (a new Ask whose first part is empty tests the other way, so it has no empty part). */
+function askStmts(c: Extract<Card, { t: "ask" }>, bad?: (card: Card) => Stmt): Stmt[] {
+  const out: Stmt[] = c.question ? msgBoxStmts(c.question) : [];
+  out.push({ k: "call", name: YES_NO, args: [`var(${plainVar(c.var)})`] });
+  if (c.close) out.push({ k: "call", name: c.close.name, args: [...c.close.args] });
+  const first = yesFirst(c.test) ? c.yes : c.no;
+  const second = yesFirst(c.test) ? c.no : c.yes;
+  const op = c.test.slice(0, 2) as "==" | "!=";
+  const cond = (flip: boolean): Expr => ({ k: "cmp", op: (op === "==") !== flip ? "==" : "!=", l: { k: "var", text: plainVar(c.var) }, r: { k: "const", text: c.test.slice(2) } });
+  if (!first.length && second.length && !c.otherwise) out.push({ k: "if", cond: cond(true), then: toStmts(second, bad) });
+  else if (second.length || c.otherwise) out.push({ k: "if", cond: cond(false), then: toStmts(first, bad), else: toStmts(second, bad) });
+  else out.push({ k: "if", cond: cond(false), then: toStmts(first, bad) });
+  return out;
+}
+
+/** A choice list's statements: the menu with its options, then a switch on its variable (an if, for one option). */
+function choiceStmts(c: Extract<Card, { t: "choice" }>, bad?: (card: Card) => Stmt): Stmt[] {
+  const menu: Stmt = { k: "menu", name: c.name, args: [...c.args], body: c.options.map((o): Stmt => ({ k: "call", name: "option", args: [o.line, o.hint, o.value] })) };
+  const on: Expr = { k: "var", text: plainVar(c.args[MENU_RESULT] ?? "") };
+  const otherwise = c.else ? { else: toStmts(c.else, bad) } : {};
+  const cases = c.options.filter((o) => !o.noCase || o.body.length);
+  // (no option with cards of its own: each does the otherwise)
+  if (!cases.length) return [menu, ...toStmts(c.else ?? [], bad)];
+  if (cases.length === 1) {
+    const o = cases[0];
+    return [menu, { k: "if", cond: { k: "cmp", op: "==", l: on, r: { k: "const", text: o.value } }, then: toStmts(o.body, bad), ...otherwise }];
+  }
+  return [menu, { k: "switch", on, cases: cases.map((o) => ({ value: o.value, body: toStmts(o.body, bad) })), ...otherwise }];
+}
+
+/** A menu's argument that names the variable its choice goes in. */
+const MENU_RESULT = 4;
+export const YES_NO = "yes_no_box";
+
+/** The Ask a yes/no window at stmts[i] starts (after a question already read as the last card), where it gives its
+ * statements back exactly: the card, and the statements it takes from i. */
+function readAsk(stmts: Stmt[], i: number, before: Card | undefined): { card: Card; used: number; question: boolean } | null {
+  const s = stmts[i];
+  if (s.k !== "call" || s.name !== YES_NO || s.args.length !== 1) return null;
+  const question = before?.t === "msgbox" && !before.wait && !before.close && before.short === undefined ? before : undefined;
+  let used = 1;
+  const next = stmts[i + used];
+  const closes = [CLOSE_MESSAGES, ...MSG_STYLES.map((m) => m.close)];
+  const close = next?.k === "call" && closes.includes(next.name) && (next.name !== "close_show_message_at" || next.args.length === 1) ? { name: next.name, args: [...next.args] } : undefined;
+  if (close) used++;
+  const test = stmts[i + used];
+  if (test?.k !== "if" || test.cond.k !== "cmp" || test.cond.l.k !== "var" || test.cond.r.k !== "const" || !sameVar(test.cond.l.text, s.args[0])) return null;
+  const kind = ASK_TESTS[`${test.cond.op}${test.cond.r.text.trim()}`];
+  if (!kind) return null;
+  const then = toCards(test.then);
+  const otherwise = test.else ? toCards(test.else) : [];
+  const card: Card = { id: newId(), t: "ask", ...(question ? { question } : {}), var: s.args[0].trim(), ...(close ? { close } : {}), test: kind,
+                       yes: yesFirst(kind) ? then : otherwise, no: yesFirst(kind) ? otherwise : then, otherwise: !!test.else };
+  const from = question ? i - 1 : i;
+  if (canonical(toStmts([card])) !== canonical(stmts.slice(from, i + used + 1))) return null;
+  return { card, used: used + 1, question: !!question };
+}
+
+/** The choice list a menu at stmts[i] and the switch (or if) after it make, where it gives them back exactly. */
+function readChoice(stmts: Stmt[], i: number): Card | null {
+  const s = stmts[i];
+  const next = stmts[i + 1];
+  if (s.k !== "menu" || (next?.k !== "switch" && next?.k !== "if") || !s.body.length) return null;
+  if (!s.body.every((o) => o.k === "call" && o.name === "option" && o.args.length === 3)) return null;
+  const options = s.body.map((o) => (o as { args: string[] }).args);
+  const cases = next.k === "switch" ? next.cases : next.cond.k === "cmp" && next.cond.r.k === "const" ? [{ value: next.cond.r.text, body: next.then }] : [];
+  // (each case an option's, in the options' order; an option without one does what the otherwise does)
+  let at = 0;
+  const bodies = options.map((o) => (at < cases.length && cases[at].value.trim() === o[2].trim() ? cases[at++].body : null));
+  if (at !== cases.length || !cases.length) return null;
+  const card: Card = { id: newId(), t: "choice", name: s.name, args: [...s.args],
+                       options: options.map((o, n) => ({ id: newId(), line: o[0], hint: o[1], value: o[2], body: toCards(bodies[n] ?? []), ...(bodies[n] ? {} : { noCase: true }) })),
+                       ...(next.else ? { else: toCards(next.else) } : {}) };
+  return canonical(toStmts([card])) === canonical(stmts.slice(i, i + 2)) ? card : null;
+}
+
 /** Statements as cards. */
 export function toCards(stmts: Stmt[]): Card[] {
   const out: Card[] = [];
@@ -234,6 +392,20 @@ export function toCards(stmts: Stmt[]): Card[] {
     const id = newId();
     switch (s.k) {
       case "call": {
+        // (a condition in words: its command, then the If on its result)
+        const next = stmts[i + 1];
+        if (next?.k === "if" && probeWords({ name: s.name, args: s.args }, next.cond)) {
+          out.push({ id, t: "if", cond: next.cond, then: toCards(next.then), ...(next.else ? { else: toCards(next.else) } : {}), probe: { name: s.name, args: [...s.args] } });
+          i++;
+          break;
+        }
+        const ask = readAsk(stmts, i, out[out.length - 1]);
+        if (ask) {
+          if (ask.question) out.pop();
+          out.push(ask.card);
+          i += ask.used - 1;
+          break;
+        }
         const box = readMsgBox(stmts, i);
         if (box) {
           out.push(box.card);
@@ -265,7 +437,17 @@ export function toCards(stmts: Stmt[]): Card[] {
         out.push({ id, t: "switch", on: s.on, cases: s.cases.map((c) => ({ id: newId(), value: c.value, body: toCards(c.body) })),
                    ...(s.else ? { else: toCards(s.else) } : {}) });
         break;
-      case "menu": out.push({ id, t: "menu", name: s.name, args: [...s.args], body: toCards(s.body) }); break;
+      case "menu": {
+        const choice = readChoice(stmts, i);
+        if (choice) { out.push(choice); i++; break; }
+        out.push({ id, t: "menu", name: s.name, args: [...s.args], body: toCards(s.body) });
+        break;
+      }
+      case "trainer":
+        out.push({ id, t: "trainer", trainer: s.trainer, partner: s.partner, flags: s.flags, won: toCards(s.won), lost: toCards(s.lost) });
+        break;
+      case "item_gift": out.push({ id, t: "item_gift", item: s.item, count: s.count, ...(s.noRoom ? { noRoom: toCards(s.noRoom) } : {}) }); break;
+      case "pokemon_gift": out.push({ id, t: "pokemon_gift", args: [...s.args], ...(s.noRoom ? { noRoom: toCards(s.noRoom) } : {}) }); break;
       case "interaction": {
         const card: Card = { id, t: "interaction", actor: s.actor, species: s.species, options: [...s.options],
                              entries: s.entries.map((e) => ({ id: newId(), line: e.line, body: toCards(e.body) })) };
@@ -312,13 +494,23 @@ export function toStmts(cards: Card[], bad?: (card: Card) => Stmt): Stmt[] {
       case "wild":
         out.push({ k: "wild", species: c.species, level: c.level, flags: c.flags, won: toStmts(c.won, bad), caught: toStmts(c.caught, bad), ran: toStmts(c.ran, bad) });
         break;
+      case "trainer":
+        out.push({ k: "trainer", trainer: c.trainer, partner: c.partner, flags: c.flags, won: toStmts(c.won, bad), lost: toStmts(c.lost, bad) });
+        break;
+      case "item_gift": out.push({ k: "item_gift", item: c.item, count: c.count, ...(c.noRoom ? { noRoom: toStmts(c.noRoom, bad) } : {}) }); break;
+      case "pokemon_gift": out.push({ k: "pokemon_gift", args: [...c.args], ...(c.noRoom ? { noRoom: toStmts(c.noRoom, bad) } : {}) }); break;
+      case "ask": out.push(...askStmts(c, bad)); break;
+      case "choice": out.push(...choiceStmts(c, bad)); break;
       case "talk": out.push({ k: "call", name: PAUSE_ALL, args: [] }, { k: "call", name: FACE_PLAYER, args: [] }); break;
       case "move": out.push({ k: "call", name: c.name, args: c.args.map((a, n) => (n === 1 ? printSteps(c.steps) : a)) }); break;
       case "movement": out.push({ k: "movement", name: c.name, steps: c.steps.map(printStep) }); break;
       // (a step outside a movement has no statement: the drag rules keep them in their Moves)
       case "step": break;
       case "assign": out.push({ k: "assign", target: c.target, op: c.op, value: c.value }); break;
-      case "if": out.push(c.else ? { k: "if", cond: c.cond, then: toStmts(c.then, bad), else: toStmts(c.else, bad) } : { k: "if", cond: c.cond, then: toStmts(c.then, bad) }); break;
+      case "if":
+        if (c.probe) out.push({ k: "call", name: c.probe.name, args: [...c.probe.args] });
+        out.push(c.else ? { k: "if", cond: c.cond, then: toStmts(c.then, bad), else: toStmts(c.else, bad) } : { k: "if", cond: c.cond, then: toStmts(c.then, bad) });
+        break;
       case "switch": {
         const cases = c.cases.map((k) => ({ value: k.value, body: toStmts(k.body, bad) }));
         out.push(c.else ? { k: "switch", on: c.on, cases, else: toStmts(c.else, bad) } : { k: "switch", on: c.on, cases });
@@ -389,6 +581,11 @@ export function childLists(c: Card): CardList[] {
                                 ...INTERACTION_SECTIONS.flatMap((s) => (c[s] ? [{ key: `${c.id}/${s}`, kind: "cards" as const, cards: c[s]! }] : []))];
     case "move": case "movement": return [{ key: `${c.id}/steps`, kind: "steps", cards: c.steps }];
     case "wild": return WILD_SECTIONS.map((s) => ({ key: `${c.id}/${s}`, kind: "cards" as const, cards: c[s] }));
+    case "trainer": return [{ key: `${c.id}/won`, kind: "cards", cards: c.won }, ...(trainerCanLose(c.flags) ? [{ key: `${c.id}/lost`, kind: "cards" as const, cards: c.lost }] : [])];
+    case "item_gift": case "pokemon_gift": return c.noRoom ? [{ key: `${c.id}/noRoom`, kind: "cards", cards: c.noRoom }] : [];
+    case "ask": return [{ key: `${c.id}/yes`, kind: "cards", cards: c.yes }, { key: `${c.id}/no`, kind: "cards", cards: c.no }];
+    case "choice": return [...c.options.map((o) => ({ key: `${c.id}/option:${o.id}`, kind: "cards" as const, cards: o.body })),
+                           ...(c.else ? [{ key: `${c.id}/else`, kind: "cards" as const, cards: c.else }] : [])];
     default: return [];
   }
 }
@@ -406,7 +603,10 @@ export function withList(c: Card, key: string, cards: Card[]): Card {
       if (part.startsWith("entry:")) return { ...c, entries: c.entries.map((e) => (`entry:${e.id}` === part ? { ...e, body: cards } : e)) };
       return { ...c, [part]: cards };
     case "move": case "movement": return { ...c, steps: cards as Step[] };
-    case "wild": return { ...c, [part]: cards };
+    case "wild": case "trainer": case "item_gift": case "pokemon_gift": case "ask": return { ...c, [part]: cards };
+    case "choice":
+      if (part === "else") return { ...c, else: cards };
+      return { ...c, options: c.options.map((o) => (`option:${o.id}` === part ? { ...o, body: cards } : o)) };
     default: return c;
   }
 }
@@ -660,13 +860,42 @@ export function problems(doc: Doc, names: Names, lines?: number): Problem[] {
           if (c.level !== LEAD_LEVEL && !slotOk(c.level, "value")) out.push({ id: c.id, what: "level" });
           if (!slotOk(c.flags, "value")) out.push({ id: c.id, what: "flags" });
           break;
+        case "trainer":
+          if (!c.trainer.trim()) out.push({ id: c.id, what: "trainer" });
+          if (!slotOk(c.partner, "value")) out.push({ id: c.id, what: "second trainer" });
+          if (!slotOk(c.flags, "value")) out.push({ id: c.id, what: "flags" });
+          if (c.lost.length && !trainerCanLose(c.flags)) out.push({ id: c.id, what: "lost cards, where a loss blacks out" });
+          break;
+        case "item_gift":
+          if (!c.item.trim()) out.push({ id: c.id, what: "item" });
+          if (!slotOk(c.count, "value")) out.push({ id: c.id, what: "count" });
+          break;
+        case "pokemon_gift":
+          if (!slotOk(c.args[0], "species")) out.push({ id: c.id, what: "species" });
+          POKEMON_GIFT_ARGS.forEach((a, n) => { if (n && !slotOk(c.args[n], "value")) out.push({ id: c.id, what: a.name }); });
+          break;
+        case "ask":
+          if (c.question) args(c.id, MSG_STYLE.get(c.question.style)!.command, c.question.args);
+          if (!slotOk(c.var, "var") || plainVar(c.var) === "0") out.push({ id: c.id, what: "answer's variable" });
+          break;
+        case "choice":
+          args(c.id, c.name, c.args);
+          if (!c.options.length) out.push({ id: c.id, what: "option" });
+          for (const o of c.options) {
+            if (!slotOk(o.line, "message", lines)) out.push({ id: c.id, what: "option's text" });
+            if (!o.value.trim()) out.push({ id: c.id, what: "option's value" });
+          }
+          break;
         case "move": args(c.id, c.name, c.args, [1]); break;
         case "step": if (!c.name.trim()) out.push({ id: c.id, what: "step" }); break;
         case "assign":
           if (!slotOk(c.target, "var")) out.push({ id: c.id, what: "variable" });
           if (!slotOk(c.value, "value")) out.push({ id: c.id, what: "value" });
           break;
-        case "if": case "ifgoto": cond(c.id, c.cond); break;
+        case "if": case "ifgoto":
+          cond(c.id, c.cond);
+          if (c.t === "if" && c.probe) args(c.id, c.probe.name, c.probe.args);
+          break;
         case "menu": args(c.id, c.name, c.args); break;
         case "interaction":
           if (!slotOk(c.actor, "actor")) out.push({ id: c.id, what: "actor" });
