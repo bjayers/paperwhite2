@@ -1036,7 +1036,8 @@ export function OverworldEditor({ constants, open }: ToolProps) {
                          rails={rails} railLevel={railLevel} ground={ground} onMoveRailPoint={moveRailPoint} onMoveRail={moveRail} onAddRail={(place, h) => add(0, 0, h, place)} onPaintRail={onPaintRail} />}
             {/* A script it runs: in the script window over the map (a bar at the bottom when minimized) */}
             {scriptOpen && chosen?.script !== undefined && script && (
-              <ScriptWindow key={`${script.file}:${script.entry}`} file={script.file} script={script.entry} constants={constants} open={open} onClose={closeScript} />
+              <ScriptWindow key={`${script.file}:${script.entry}`} file={script.file} script={script.entry} constants={constants} open={open} onClose={closeScript}
+                            zone={zone} npc={chosen.kind === "npc" ? chosen.npcId ?? null : null} />
             )}
             {scriptOpen && chosen?.script !== undefined && !script && (
               <div className="ow-script ow-script-none">

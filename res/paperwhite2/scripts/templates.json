@@ -1,0 +1,25 @@
+{
+    "$schema": "templates.schema.json",
+    "templates": [
+        {
+            "name": "Talking NPC",
+            "description": "Lock, a message from the NPC talked to, Unlock",
+            "script": "lock_all();\nface_player();\nsay($text);\nunlock_all();\nend();"
+        },
+        {
+            "name": "Item gift once",
+            "description": "Gives an item the first time (global 2805, which checks the bag; a new flag remembers it), then another message",
+            "script": "lock_all();\nface_player();\nif (flag($new_flag) == 0) {\n    say($text);\n    var(0x8000) = ITEM_POTION;\n    var(0x8001) = 1;\n    call_global_script(2805);\n    set_flag($new_flag);\n}\nsay($text);\nunlock_all();\nend();"
+        },
+        {
+            "name": "Pokémon NPC",
+            "description": "Its cry and a greeting, then the interaction menu (Feed, Battle and Interact) with Pet in its list",
+            "script": "lock_all();\nface_player();\ncry($species, 0);\nsay($text);\ninteraction($npc, $species) {\n    entry($text) {\n        pet();\n    }\n}\nwait_moment();\nunlock_all();\nend();"
+        },
+        {
+            "name": "Notices the player (!)",
+            "description": "A ! over the NPC, waited for (it has noticed the player)",
+            "script": "apply_movement($npc, [emote_exclamation]);\nwait_movement();"
+        }
+    ]
+}

@@ -5,6 +5,7 @@ import { WRITE_HEADER, type BuildState, type DataFile, type Entry, type ScanMatc
 import { schemaPart, splitSchemaId, type Schema } from "../shared/schema.ts";
 import type { RomOptions } from "../server/romOptions.ts";
 import type { Usage, UsageKind } from "../server/usage.ts";
+import type { RefKind, RefSummary, RefUse } from "../server/refs.ts";
 import type { SpriteMark, SpriteMarkResult, SpriteSave, SpriteSaveResult } from "../server/spriteEditor.ts";
 import type { ArtReport, CGearArtCheck, CGearArtTarget, ItemIconCheck, ItemIcons, SpriteSheet, SpriteSheetCheck, TypeIconCheck, TypeIcons } from "../shared/api.ts";
 
@@ -537,6 +538,11 @@ export const api = {
     request<{ pictures: string[] }>("DELETE", `/api/cgear-pictures?name=${encodeURIComponent(name)}`),
   /** Every flag or variable with its name, status, uses and documentation; again runs the usage tools again. */
   usage: (kind: UsageKind, again = false) => request<Usage>("GET", `/api/usage?kind=${kind}${again ? "&again=1" : ""}`),
+  /** Every flag's and variable's count of uses in the scripts, events and the hack's code, without one script's (server/refs.ts). */
+  refSummary: (file?: string, script?: number) =>
+    request<RefSummary>("GET", `/api/refs/summary${file && script ? `?file=${encodeURIComponent(file)}&script=${script}` : ""}`),
+  /** One flag's or variable's uses. */
+  refUses: (kind: RefKind, n: number) => request<RefUse[]>("GET", `/api/refs?kind=${kind}&n=${n}`),
   save: (save: SaveRequest) => request<SaveResult>("PUT", "/api/file", save),
   /** The Sprite Editor's save of an icon or a sheet (sprite_edit.py writes and checks it). */
   spriteSave: (save: SpriteSave) => request<SpriteSaveResult>("POST", "/api/sprite-editor/save", save),

@@ -2,6 +2,28 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-20: script cards, round 2: choosing cards, the sidebar, previews, the bank, templates (ROM session, a helper)
+
+- **Choosing cards** (a click on a card's empty part; Ctrl/Shift for several; Esc or a click outside lets go, Esc with
+  nothing chosen still closes the window; ↑/↓ move it) and **a sidebar** right of the cards in the script window and
+  the Script Editor's Blocks (`editor/src/modules/scripts/CardSide.tsx`; resizable, folding to a strip): a chosen
+  card's preview (its text in the game's window, editable; its NPCs with sprites; its flags' and variables' uses with
+  links to their scripts; a Move's steps and the movements to add; the command reference), and with nothing chosen the
+  bank (Commands, Movements, Templates; click or drag in).
+- **Templates** in `res/paperwhite2/scripts/templates.json` (new, with a schema): four starters, Save as template from
+  chosen cards, placeholders `$npc`, `$species`, `$new_flag`, `$new_var`, `$text` filled where dropped.
+- **The usage index** (`editor/server/refs.ts`): every flag and variable use in the scripts, the zones' events and the
+  hack's code, built at start in about 0.3 s, a file reread when its time changes; slots tag "only here" or "N uses";
+  "+ New flag" / "+ New variable" take the next free one in the ranges kept for the hack (flags 0x939-0x95f first,
+  variables 0x405b-0x406f first; `refs.ts`, checked unused by flag_usage.py and var_usage.py today).
+- **NPC slots** show the NPC's sprite; new cards take the NPC whose script it is (the Overworld Editor passes its
+  chosen NPC and zone to the window).
+- 334 editor tests (10 new, `editor/tests/script-refs.test.ts`); every script still reads as cards and back the same.
+  Seen in headless Chromium: the window and the page, previews, the bank, drags from it, templates, New flag.
+- Not done: species and items with icons, the Move's map preview (round 4), the greeting as a section. The "Item gift
+  once" starter sets its flag even when global 2805 finds the bag full (it says so and gives nothing): change it if
+  that matters.
+
 ## 2026-12-20: script cards, step 2: the card view and the script window (ROM session)
 
 - **Blocks** in the Script Editor and the **script window** the Overworld Editor's Show script now opens (over the map,

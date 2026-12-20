@@ -360,6 +360,43 @@ language view, so the two stay in step and Apply and Save go through the same ch
 - **Dragging** is by the grip only, into and out of blocks, steps only among Moves. While a card is held nothing above
   it folds, and below it only the interactions and wild battles do (never an If); the blocks it's in stay open, a
   folded block opens when held over for half a second, and the card stays where it was let go.
+- **Choosing cards:** a click on a card's empty part (its words, not a slot) chooses it, with a clear highlight; a
+  click on it again, a click outside the cards or **Esc** lets it go (Esc with nothing chosen goes on to close the
+  window); **Ctrl**/**Cmd**+click adds or takes a card, **Shift**+click chooses a run of its list; **↑** and **↓**
+  move the choice. A block chosen takes its cards with it.
+- **The sidebar** (`CardSide.tsx`) on the right, resizable by its edge (remembered) and folding to a thin strip
+  (**›**, and **‹** back). With a card chosen, its **preview**: a text as the game's window shows it in its style
+  (talk, event, info, shout), with the text to edit (the Text Editor's editor); its NPCs, each with its sprite, number
+  and model ("this NPC" for the one whose script it is); its flags and variables, each with its name and its uses in
+  this script (counted from the cards, unsaved) and everywhere else (file, script and line, a script a link that opens
+  it); a Move's steps as a list, with every movement to add; the command reference's description and arguments (or
+  what a block does); **Save as template…**. Several cards chosen: their list and Save as template. With nothing
+  chosen, the **bank**: **Commands** (searched, grouped as the command search, the most used first), **Movements**
+  (grouped as the step picker; a click adds a Move of this NPC, a drag puts the step into a Move's steps) and
+  **Templates**; a click adds to the script's end before its closing cards (Unlock, End, Wait a moment, Return), a
+  drag drops at a place; the card flashes where it lands. In the Script Editor's page, the script's zones, trainer and
+  what runs it are under **This script** at the bank's top.
+- **Templates** (`templates.ts`) are in `res/paperwhite2/scripts/templates.json` (with its schema), saved with the
+  scripts: a name, a description and the script language's statements with placeholders filled where it's dropped:
+  `$npc` the NPC whose script it is, `$species` its species (from its model, `OBJ_CODE_POKEMON_<SPECIES>`, else the
+  script's interaction or cry), `$new_flag` (`$new_flag2`...) the next free flags, `$new_var` (`$new_var2`...) the
+  next free saved variables, `$text` a text to pick; one that can't be filled stays an empty red slot. **Save as
+  template** asks a name and which values fill in (this NPC, its species, the texts, each saved flag and variable as a
+  new one). A template dropped after the script's Lock leaves its own Lock out, and before its closing cards its own.
+  Starters: Talking NPC, Item gift once, Pokémon NPC, Notices the player (!).
+- **Uses:** a flag's or saved variable's slot has a tag, **only here** (no other script, zone event or the hack's code
+  uses it) or **N uses**; the server's index (`server/refs.ts`, `GET /api/refs/summary`, `GET /api/refs`) reads every
+  `res/field/scripts/*.s`, the zones' events (an NPC's flag, a trigger's variable) and the `EVENT_FLAG_`/`EVENT_WORK_`
+  names in `src/paperwhite2` and `include/paperwhite2` at start (about 0.3 s), then rereads only the files whose time
+  changed; the script on screen is counted from its cards. The **Flags & vars** reference stays the thorough answer
+  (the game's C code, trainers, ranges). **+ New flag** / **+ New variable** at the top of the named ones' search (and
+  `$new_flag` in templates) takes the first free one in the ranges kept for the hack (`refs.ts`: flags 0x939-0x95f,
+  then 0x41c-0x44b, 0xbdf-0xbf7, 0xa01-0xa4f, 0xa80-0xa9f, all saved and never cleared, unused by the original game;
+  variables 0x405b-0x406f, 0x4156-0x415f, 0x4197-0x419e, 0x41a0-0x41ae), skipping any used, noted or in the cards.
+- **NPC slots** show the NPC's sprite beside its number (the map's NPCs from the zone the window was opened from, or
+  the zones that use the file; the sprite opens them to pick); a new card that takes an NPC (a Move, a message in an
+  NPC's bubble, an Interact action) starts with the NPC whose script it is: the one the Overworld Editor showed the
+  script of, else the map's NPC that runs it.
 - **Text view:** the language's words are highlighted as known: the blocks' (`interaction`, `entry`, `on` and its
   sections, `leave`, `wild`, `four_fifths_lead`), the interaction's standard calls (`pet()`, `feed()`, `battle()`,
   `run_off()`, `talk()`) and its options; only a call of nothing the language knows is red.

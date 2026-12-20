@@ -8,10 +8,13 @@ import type { Constants } from "../../../shared/schema.ts";
 import { ScriptEditor } from "./ScriptEditor.tsx";
 import "./cards.css";
 
-export function ScriptWindow({ file, script, constants, open, onClose }: {
+export function ScriptWindow({ file, script, constants, open, onClose, zone, npc }: {
   /** A script file's path under res/field/scripts/, and the script's number in it (from 1). */
   file: string;
   script: number;
+  /** The zone it was opened from, and the NPC whose script it is (the Overworld Editor's), for the cards' NPCs. */
+  zone?: string | null;
+  npc?: number | null;
   constants?: Constants;
   open?(path: string): void;
   onClose(): void;
@@ -35,7 +38,7 @@ export function ScriptWindow({ file, script, constants, open, onClose }: {
     <>
       <div className={`sw-scrim${minimized ? " minimized" : ""}`}>
         <section className="sw-window" role="dialog" aria-modal="true" aria-label={title.title}>
-          <ScriptEditor file={file} script={script} embedded constants={constants} open={open}
+          <ScriptEditor file={file} script={script} embedded constants={constants} open={open} zone={zone} npc={npc}
                         windowed={{ onClose, onMinimize: () => setMinimized(true), onTitle: (t, name) => setTitle((o) => (o.title === t && o.name === name ? o : { title: t, name })) }} />
         </section>
       </div>

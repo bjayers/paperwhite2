@@ -184,6 +184,28 @@ script 13 {
   `PKM_PARAM_LEVEL`) in 0x8009; the card names the parameter (species, item, ability, level, the stats and the rest the
   command reads).
 
+## Templates
+
+The Blocks view's templates (`res/paperwhite2/scripts/templates.json`, dropped from its sidebar) are statements of
+this language with placeholders, filled where one is dropped: `$npc` the NPC whose script it is, `$species` its species,
+`$new_flag` and `$new_flag2`... the next free flags, `$new_var` and `$new_var2`... the next free saved variables (the
+ranges kept for the hack, `editor/src/modules/scripts/refs.ts`), `$text` a text to pick. For example:
+
+```c
+lock_all();
+face_player();
+if (flag($new_flag) == 0) {
+    say($text);
+    var(0x8000) = ITEM_POTION;
+    var(0x8001) = 1;
+    call_global_script(2805);   // gives item 0x8000 × 0x8001 with its message (or says the bag is full)
+    set_flag($new_flag);
+}
+say($text);
+unlock_all();
+end();
+```
+
 ## Named globals
 
 Global scripts called by name (`res/paperwhite2/scripts/globals.json`; their scripts in `global-scripts.md`). Each

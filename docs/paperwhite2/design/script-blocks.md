@@ -1,4 +1,4 @@
-# Script blocks: a card editor for the field scripts (steps 1 to 3 built)
+# Script blocks: a card editor for the field scripts (steps 1 to 4 built)
 
 Agreed with the user 2026-12-18 to 19. Mockup: https://claude.ai/artifact/UiQ91BatGyMMmvow8Ntnuv (private to the
 user; version 3). The aim is less friction while writing NPC scripts, not a simpler language: everything compiles to
@@ -91,6 +91,31 @@ the same `.s` commands through the script language (`design/script-language.md`)
      animation, special, unnamed); the + in a Move offers the same groups.
    - **Text view:** `interaction`, `entry`, `on` and its sections, `leave`, `wild`, the standard calls and the options
      are known words, not red.
-4. Richer pickers: species and items with icons, actors from the map (an NPC's slot is its number for now), the Move
-   block's map preview and the bigger quick-add grid, "new flag" (the next free one, named), and the greeting picked
-   out as a section of the interaction card.
+4. **Built 2026-12-20, selection, the sidebar, previews and the bank** (round 2 of 4, the user's approved design;
+   `editor/README.md` has the whole of it):
+   - **Choosing:** a click on a card's empty part chooses it (again, or outside the cards, or Esc lets it go; Esc with
+     nothing chosen still closes the window); Ctrl or Cmd adds one, Shift a run of its list; ↑ and ↓ move the choice.
+   - **The sidebar** (`CardSide.tsx`), resizable and folding to a 26 px strip: a chosen card's preview (its text in
+     the game's window for its style, editable; its NPCs' sprites, numbers and models; its flags' and variables' uses,
+     each a link to its script; a Move's steps with the movements to add; the command reference's description and
+     arguments), and with nothing chosen the bank (Commands, Movements, Templates; a click adds at the script's end
+     before its closing cards, a drag at a place).
+   - **Templates** in `res/paperwhite2/scripts/templates.json` (a schema beside it), the script language's statements
+     with placeholders (`$npc`, `$species`, `$new_flag`, `$new_var` and numbered ones, `$text`); four starters (Talking
+     NPC, Item gift once, Pokémon NPC, Notices the player); Save as template from one card or several.
+   - **The usage index** (`editor/server/refs.ts`): every script's, zone event's and the hack's code's flag and
+     variable use, read at start (0.3 s) and again per file when its time changes; a slot's tag says "only here" or
+     "N uses", the script on screen counted from its cards; "New flag" and "New variable" take the next free one.
+   - **NPC slots** with the NPC's sprite; new cards take the NPC whose script it is (passed from the Overworld
+     Editor's chosen NPC, else the map's NPC that runs the script).
+   - **Its own choices:** the ranges for new flags (0x939-0x95f first, continuing the hack's 0x92f-0x938, then
+     0x41c-0x44b after Keldeo's, 0xbdf-0xbf7 after the debug toggles, 0xa01-0xa4f, 0xa80-0xa9f) and variables
+     (0x405b-0x406f, 0x4156-0x415f, 0x4197-0x419e, 0x41a0-0x41ae): saved, never cleared, unused by the original game
+     by flag_usage.py and var_usage.py on 2026-12-20; the tag counts only what the index reads (the scripts, the
+     events, the hack's code by name), so a vanilla flag the C code uses may show "only here" (the Flags & vars
+     reference has the rest); a card from the bank isn't chosen once added (it flashes), so the bank stays for the
+     next; a template dropped after the script's Lock or before its closing cards leaves out its own; a model without
+     a species in its name (Route 19's Patrat is OBJ_CODE_128) takes its species from the script's interaction or cry;
+     a block chosen takes its cards along (choosing a card inside it too doesn't add it twice).
+5. Richer pickers: species and items with icons, the Move block's map preview and the bigger quick-add grid (round 4),
+   and the greeting picked out as a section of the interaction card.

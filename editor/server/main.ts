@@ -18,6 +18,7 @@ import { Project, versionOf } from "./project.ts";
 import { Python, pythonFor } from "./python.ts";
 import { loadSettings } from "./settings.ts";
 import { readRomOptions, writeRomOptions } from "./romOptions.ts";
+import { RefIndex } from "./refs.ts";
 import { UsageCache } from "./usage.ts";
 import { removable, weatherCalendarLimit } from "./weather.ts";
 import { BEFORE_REMAP, beforeRemapPaths, markSprite, saveSprite } from "./spriteEditor.ts";
@@ -33,6 +34,15 @@ const WEATHER_CALENDAR_LIMIT = weatherCalendarLimit(ROOT);
 const project = new Project(ROOT);
 const python = new Python(ROOT);
 const usage = new UsageCache(ROOT);
+// The flags' and variables' uses at once, for the script cards (server/refs.ts), over the build's constants
+let refConstants: { from: Record<string, number>; map: Map<string, number> } | null = null;
+const refs = new RefIndex(ROOT, () => {
+  const from = python.constants();
+  if (refConstants?.from !== from) refConstants = { from, map: new Map(Object.entries(from)) };
+  return refConstants.map;
+});
+// (read at start, so the first card that asks has its answer at once)
+setTimeout(() => { try { refs.summary(); } catch { /* asked again later */ } }, 1500).unref();
 const git = new Git(ROOT);
 const clients = new Set<ServerResponse>();
 const builder = new Builder(ROOT, (line) => send({ type: "build-line", line }), (state) => {
@@ -475,6 +485,19 @@ const routes: Record<string, Handler> = {
       error(res, 500, (e as Error).message);
     }
   },
+  // Every flag's and variable's count of uses, without the script being edited (?file=…&script=N), from the index
+  "GET /api/refs/summary": (_req, res, url) => {
+    const file = url.searchParams.get("file");
+    const script = Number(url.searchParams.get("script"));
+    json(res, refs.summary(file && script ? { file, script } : undefined));
+  },
+  // One flag's or variable's uses: ?kind=flag|var&n=…
+  "GET /api/refs": (_req, res, url) => {
+    const kind = url.searchParams.get("kind");
+    const n = Number(url.searchParams.get("n"));
+    if ((kind !== "flag" && kind !== "var") || !Number.isInteger(n)) return error(res, 400, "Ask for a flag or a var by its number");
+    json(res, refs.uses(kind, n));
+  },
   "PUT /api/file": async (req, res) => {
     const body = (await readJson(req)) as SaveRequest;
     const path = project.checkPath(body.path);
@@ -517,6 +540,7 @@ const routes: Record<string, Handler> = {
       if (invalid) return json(res, { ok: false, reason: "invalid", message: invalid } satisfies SaveResult);
       return error(res, 500, (e as Error).message);
     }
+    refs.touched(path);
     json(res, { ok: true, version: versionOf(body.text) } satisfies SaveResult);
   },
   // Writes a map chunk's props (the Overworld Editor's buildings) into its GLB's prop nodes, which the build packs

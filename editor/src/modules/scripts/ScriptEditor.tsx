@@ -28,6 +28,8 @@ import { SHORTCUT_NAMES } from "../../../shared/scriptlang/shortcuts.ts";
 import type { Reference } from "./lang.ts";
 import { useToolActive } from "../active.ts";
 import { CardView, type CardStatus, type LabelStyle } from "./CardView.tsx";
+import { selfOf, speciesOfModel, type MapNpc } from "./npcs.ts";
+import { refsChanged } from "./refs.ts";
 
 const SCRIPTS = "res/field/scripts";
 
@@ -62,7 +64,7 @@ function remember(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* private window */ }
 }
 
-export function ScriptEditor({ file: initialFile, script: initialScript, embedded, windowed, constants, open: openFile }: {
+export function ScriptEditor({ file: initialFile, script: initialScript, embedded, windowed, constants, open: openFile, zone: fromZone, npc: fromNpc }: {
   /** A script file's path under res/field/scripts/. */
   file?: string;
   /** A script's number in the file, from 1. */
@@ -75,6 +77,9 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
   constants?: Constants;
   /** Opens a data file in a tab, for the zone links. */
   open?(path: string): void;
+  /** The zone it was opened from (the Overworld Editor's), for its NPCs, and the NPC whose script it showed. */
+  zone?: string | null;
+  npc?: number | null;
 } = {}) {
   const toolActive = useToolActive();
   const [files, setFiles] = useState<string[]>([]);
@@ -103,7 +108,8 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
   }, [params, embedded]);
   const numberOf = (f: string) => constants?.get(scriptConstantOf(f));
   const { docs } = useDocuments();
-  const unsaved = [...docs.values()].filter((d) => d.dirty && (d.path.startsWith(`${SCRIPTS}/`) || d.path.startsWith("res/text/")));
+  // (the scripts, their texts, and the notes and the cards' templates)
+  const unsaved = [...docs.values()].filter((d) => d.dirty && (d.path.startsWith(`${SCRIPTS}/`) || d.path.startsWith("res/text/") || d.path.startsWith("res/paperwhite2/scripts/")));
 
   useEffect(() => { if (!embedded) api.list(`${SCRIPTS}/*.s`).then(setFiles); }, [embedded]);
   useEffect(() => { loadCommands().then(setCommands, () => setCommands(null)); }, []);
@@ -272,6 +278,8 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
     if (toFill) { cardStatus?.showFirst(); return; }
     if (langOn && langDirty && !apply()) return;
     for (const p of documents.dirtyPaths().filter((p) => p.startsWith(`${SCRIPTS}/`) || p.startsWith("res/text/") || p.startsWith("res/paperwhite2/scripts/"))) await documents.save(p);
+    // (the flags' and variables' uses read again, with this save's)
+    refsChanged();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [langOn, langDirty, langText, text, entry, env, path, toFill, cardStatus]);
 
@@ -311,6 +319,21 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
   }, [files, filter, sort, constants]);
   const zonesOfFile = useMemo(() => (path && world ? world.zones.filter((z) => z.scripts === scriptConstantOf(path)) : []), [path, world]);
   const running = useMemo(() => (path && world && entry ? eventsRunning(world, path, scriptId(path, entry.index)) : []), [path, world, entry]);
+  // The NPCs of the map (the zone it was opened from, else the zones whose file it is), the one whose script it is and
+  // its species, for the cards' NPC slots and the templates
+  const npcs = useMemo<MapNpc[]>(() => {
+    if (!world || !path) return [];
+    const zones = new Set(fromZone && initialFile === path ? [fromZone] : zonesOfFile.map((z) => z.name));
+    const out = new Map<number, MapNpc>();
+    for (const e of world.events) {
+      if (e.kind !== "npc" || !zones.has(e.zone) || e.id === undefined || out.has(e.id)) continue;
+      out.set(e.id, { id: e.id, model: e.model ?? "", zone: e.zone, script: e.script });
+    }
+    return [...out.values()].sort((a, b) => a.id - b.id);
+  }, [world, path, fromZone, initialFile, zonesOfFile]);
+  const self = path && entry ? selfOf(npcs, scriptId(path, entry.index), fromNpc) : null;
+  const selfModel = self !== null ? npcs.find((n) => n.id === self)?.model : undefined;
+  const selfSpecies = selfModel && constants ? speciesOfModel(selfModel, constants) : null;
   // The file's scripts, for the cards' Run script
   const fileScripts = useMemo(() => entries.map((e) => ({ number: e.index, label: e.label, summary: summaries.get(e.index) ?? "" })), [entries, summaries]);
 
@@ -332,6 +355,38 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
       <button className={labels === "full" ? "active" : ""} onClick={() => setLabels("full")}>Sentences</button>
       <button className={labels === "short" ? "active" : ""} onClick={() => setLabels("short")}>Short labels</button>
     </span>
+  );
+  /** About the script: its zones and text, its ID, its trainer, what runs it (the side column, or the cards' sidebar). */
+  const scriptInfo = path && text !== null && (
+    <>
+                {zonesOfFile.length > 0 && !windowed && (
+                  <p className="muted scr-note">The file of {zonesOfFile.map((z, i) => (
+                    <span key={z.name}>{i ? ", " : ""}{openFile ? <button className="link" onClick={() => openFile(z.path)}>{zoneLabel(z.name)}</button> : zoneLabel(z.name)}</span>
+                  ))}{text && textBankOf(text) && <> · <button className="link" onClick={() => navigate("text", { bank: textBankOf(text)! })}>its text</button></>}</p>
+                )}
+                {entry && !windowed && (
+                  <div className="scr-entry">
+                    <p className="scr-note"><strong>Script ID {scriptId(path, entry.index)}</strong> <span className="muted">(Frost's {scriptId(path, entry.index) - 1}) · <code>{entry.label}</code>, lines {range?.start}–{range?.end}</span></p>
+                    {sharedBy > 1 && <p className="notice warning scr-note">{sharedBy} entries of this file run <code>{entry.label}</code>: a change here changes all of them.</p>}
+                    {runsOnInto && <p className="muted scr-note">It doesn't end: it runs on into <code>{runsOnInto.label}</code>{runsOnInto.index !== null && <>, <button className="link" onClick={() => { setIndex(runsOnInto.index); setGoTo(null); }}>script {scriptId(path, runsOnInto.index)}</button></>}.</p>}
+                    {trainer && (
+                      <p className="scr-note">A trainer's script: it battles trainer {trainer.id}{trainer.constant && <> (<code>{trainer.constant}</code>)</>}{trainer.second ? ", as a pair's second" : ""}, the
+                        script number choosing the trainer; its defeat is flag {trainer.flag} (0x{trainer.flag.toString(16)}).{rebattle.has(trainer.id) && <> It battles again each time the player comes back: every map change resets its flag (<code>resetRebattleTrainers</code>).</>}{trainer.constant && <> <button className="link" onClick={() => navigate("trainers", { trainer: trainer.constant! })}>Open in the Trainer Editor</button></>}</p>
+                    )}
+                    {world ? (
+                      running.length ? (
+                        <ul className="scr-running">
+                          {running.map((ev) => (
+                            <li key={`${ev.zone}:${ev.kind}:${ev.index}`}>
+                              {openFile ? <button className="link" onClick={() => openFile(`res/field/events/${ev.zone}.json`)}>{zoneLabel(ev.zone)}</button> : zoneLabel(ev.zone)}: {eventLabel(ev)}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : <p className="muted scr-note">No NPC, background event, trigger or level script runs it (another script may call it).</p>
+                    ) : <p className="muted scr-note">Reading the zones' events…</p>}
+                  </div>
+                )}
+    </>
   );
   const pill = blocksOn && cardStatus && (toFill
     ? <button className="sb-pill" onClick={() => cardStatus.showFirst()} title="Show the first">{toFill} slot{toFill === 1 ? "" : "s"} to fill</button>
@@ -366,7 +421,7 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
         </header>
       )}
       {saveError && <div className="scr-error scr-bar">{saveError}</div>}
-      <div className={`scr-body${embedded ? " embedded" : ""}${blocksOn ? " blocks" : ""}${windowed ? ` windowed${blocksOn ? "" : " with-side"}` : ""}`}>
+      <div className={`scr-body${embedded ? " embedded" : ""}${blocksOn ? " blocks" : ""}${windowed ? ` windowed${blocksOn ? "" : " with-side"}` : ""}${embedded && !windowed && blocksOn ? " no-side" : ""}`}>
         {!embedded && (
           <div className="scr-files">
             <input className="filter" placeholder={`Filter ${files.length} files by name or number…`} value={filter} onChange={(e) => setFilter(e.target.value)} />
@@ -446,7 +501,8 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
               {windowed && !entry && <p className="muted scr-empty">Choose a script on the left.</p>}
               {blocksOn ? (
                 <CardView text={langText} onChange={setLangText} env={env!} bank={bank} lines={lines} labels={labels} draftKey={draftKey} onStatus={setCardStatus}
-                          scripts={fileScripts} />
+                          scripts={fileScripts} file={path} script={entry!.index} npcs={npcs} self={self} selfSpecies={selfSpecies}
+                          onOpenScript={(f, n) => { setPath(f); setIndex(n); setGoTo(null); }} sideInfo={!windowed ? scriptInfo : undefined} />
               ) : langOn ? (
                 <CodeEditor value={langText} onChange={setLangText} commands={commands} highlight={highlight}
                             onCaret={setCaret} goToLine={goTo?.line ?? null} key={`${path}:${index}:lang`} />
@@ -468,38 +524,10 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
                             onPick={(line) => { if (!blocksOn && langCaret?.call && langCaret.call.arg >= 0) insertArg(String(line)); }} />
               )}
             </div>
-            {!(windowed && blocksOn) && (
+            {!blocksOn && (
               <div className="scr-side">
-                {zonesOfFile.length > 0 && !windowed && (
-                  <p className="muted scr-note">The file of {zonesOfFile.map((z, i) => (
-                    <span key={z.name}>{i ? ", " : ""}{openFile ? <button className="link" onClick={() => openFile(z.path)}>{zoneLabel(z.name)}</button> : zoneLabel(z.name)}</span>
-                  ))}{text && textBankOf(text) && <> · <button className="link" onClick={() => navigate("text", { bank: textBankOf(text)! })}>its text</button></>}</p>
-                )}
-                {entry && !windowed && (
-                  <div className="scr-entry">
-                    <p className="scr-note"><strong>Script ID {scriptId(path, entry.index)}</strong> <span className="muted">(Frost's {scriptId(path, entry.index) - 1}) · <code>{entry.label}</code>, lines {range?.start}–{range?.end}</span></p>
-                    {sharedBy > 1 && <p className="notice warning scr-note">{sharedBy} entries of this file run <code>{entry.label}</code>: a change here changes all of them.</p>}
-                    {runsOnInto && <p className="muted scr-note">It doesn't end: it runs on into <code>{runsOnInto.label}</code>{runsOnInto.index !== null && <>, <button className="link" onClick={() => { setIndex(runsOnInto.index); setGoTo(null); }}>script {scriptId(path, runsOnInto.index)}</button></>}.</p>}
-                    {trainer && (
-                      <p className="scr-note">A trainer's script: it battles trainer {trainer.id}{trainer.constant && <> (<code>{trainer.constant}</code>)</>}{trainer.second ? ", as a pair's second" : ""}, the
-                        script number choosing the trainer; its defeat is flag {trainer.flag} (0x{trainer.flag.toString(16)}).{rebattle.has(trainer.id) && <> It battles again each time the player comes back: every map change resets its flag (<code>resetRebattleTrainers</code>).</>}{trainer.constant && <> <button className="link" onClick={() => navigate("trainers", { trainer: trainer.constant! })}>Open in the Trainer Editor</button></>}</p>
-                    )}
-                    {world ? (
-                      running.length ? (
-                        <ul className="scr-running">
-                          {running.map((ev) => (
-                            <li key={`${ev.zone}:${ev.kind}:${ev.index}`}>
-                              {openFile ? <button className="link" onClick={() => openFile(`res/field/events/${ev.zone}.json`)}>{zoneLabel(ev.zone)}</button> : zoneLabel(ev.zone)}: {eventLabel(ev)}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : <p className="muted scr-note">No NPC, background event, trigger or level script runs it (another script may call it).</p>
-                    ) : <p className="muted scr-note">Reading the zones' events…</p>}
-                  </div>
-                )}
-                {blocksOn ? (
-                  <p className="muted scr-note">Each card is a command; click a slot to pick its value. The Script view shows the same draft as text.</p>
-                ) : langOn && env ? (
+                {scriptInfo}
+                {langOn && env ? (
                   <LangSide call={langCaret?.call ?? null} word={langCaret?.word ?? null} named={named} env={env} bank={bank} onInsert={insertArg} onOpenText={() => setTextOpen(true)}
                             onReplaceName={(name) => replaceSpan(name)} onAddStep={addStep} />
                 ) : caret ? (

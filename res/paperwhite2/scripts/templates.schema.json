@@ -1,0 +1,39 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Paper White 2: the script cards' templates, res/paperwhite2/scripts/templates.json",
+    "description": "Runs of script cards saved with a name, which the Script Editor's Blocks view drops into a script from its sidebar (docs/paperwhite2/design/script-blocks.md). For the editor only: nothing in the game reads it.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["templates"],
+    "properties": {
+        "$schema": {
+            "type": "string",
+            "description": "This schema, for editors"
+        },
+        "templates": {
+            "type": "array",
+            "description": "The templates, in the order the sidebar lists them",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "script"],
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Its name in the sidebar"
+                    },
+                    "description": {
+                        "type": "string",
+                        "description": "What it does, under its name"
+                    },
+                    "script": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "Its statements in the script language (docs/paperwhite2/scripting.md), with placeholders filled in when it's dropped: $npc the NPC whose script it is, $species its species (a walking Pokémon's), $new_flag and $new_flag2... the next free flags, $new_var and $new_var2... the next free saved variables, $text a text to pick"
+                    }
+                }
+            }
+        }
+    }
+}

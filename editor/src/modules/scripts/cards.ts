@@ -394,7 +394,7 @@ export function childLists(c: Card): CardList[] {
 }
 
 /** A card with one of its lists replaced. */
-function withList(c: Card, key: string, cards: Card[]): Card {
+export function withList(c: Card, key: string, cards: Card[]): Card {
   const part = key.slice(key.indexOf("/") + 1);
   switch (c.t) {
     case "if": return part === "then" ? { ...c, then: cards } : { ...c, else: cards };

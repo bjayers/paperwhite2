@@ -13,16 +13,21 @@ import { api } from "../../api.ts";
 import { MessageEditor, addMessage } from "../text/TextEditor.tsx";
 import { useNotes } from "../flags/notes.ts";
 import {
-  MSG_STYLE, MSG_STYLES, afterOf, argSpecs, blockIds, canDrop, childLists, conditionForm, conditionOf, conditionText, countCards, dragFolds, findCard, flagIsSet,
+  MSG_STYLE, MSG_STYLES, afterOf, allLists, argSpecs, blockIds, canDrop, childLists, conditionForm, conditionOf, conditionText, countCards, dragFolds, findCard, flagIsSet,
   insertCard, isVariable, moveCard, newId, printDoc, printStep, problems, removeCard, slotOk, textStatements, toDoc, updateCard, withAfter, withStyle,
   type ArgSpec, type Card, type Doc, type ListKind, type Problem, type SlotKind, type Step,
 } from "./cards.ts";
 import {
-  AFTER, ARROWS, CATEGORY_NAMES, COMPARISONS, DIRS, ICONS, INTERACT, INTERACT_ACTIONS, INTERACT_HEADER, INTERACTION_OPTION_WORDS, OPS, POSITIONS,
+  AFTER, ARROWS, COMPARISONS, DIRS, INTERACT, INTERACT_ACTIONS, INTERACT_HEADER, INTERACTION_OPTION_WORDS, OPS, POSITIONS,
   SECTION_CALL, SECTION_WORDS, SIGN_AFTER, STEP_VERBS, STYLE_WORDS, WILD_WORDS, categoryOf, defOf, movementGroups, palette, pauseFrames, pausesOf,
   speedsOf, stepName, stepParts, tokens, withAction, type Category, type PaletteItem,
 } from "./cardLabels.ts";
 import type { LangEnv } from "./lang.ts";
+import { CardSide, Icon, NpcSprite, chosenIn } from "./CardSide.tsx";
+import { PLAYER, modelName, type MapNpc } from "./npcs.ts";
+import { countOf, nextFree, useRefSummary, type RefKind, type RefSummary } from "./refs.ts";
+import { countDocRefs, fillActor, speciesIn } from "./slots.ts";
+import { CLOSING, fitInto } from "./templates.ts";
 import "./cards.css";
 
 export type LabelStyle = "short" | "full";
@@ -33,6 +38,7 @@ export interface CardStatus { toFill: number; showFirst(): void; error: string |
 // The cards of each draft as they were last shown, so the view comes back with its cards (and their folds) after the
 // Text view, and a card whose slot isn't filled yet (which may not parse as text) isn't lost
 const SHOWN = new Map<string, { text: string; doc: Doc }>();
+const NO_NPCS: MapNpc[] = [];
 
 interface View {
   names: Names;
@@ -58,12 +64,24 @@ interface View {
   drop: { list: string; index: number } | null;
   names2: NameBook;
   scripts: FileScript[];
+  /** The cards chosen (a click on a card's empty part; Ctrl or Shift for several). */
+  selected: ReadonlySet<string>;
+  select(id: string, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): void;
+  /** The map's NPCs, and the one whose script it is. */
+  npcs: MapNpc[];
+  self: number | null;
+  /** Every flag's and variable's uses elsewhere (null until known) and in the cards on screen. */
+  summary: RefSummary | null;
+  local: ReadonlyMap<string, number>;
+  /** The next free flag or saved variable (refs.ts's ranges), or null. */
+  newRef(kind: RefKind): number | null;
 }
 
 /** A script of the file, for Run script's picker: its number, its label and its first message. */
 export interface FileScript { number: number; label: string; summary: string }
 
-interface DragState { id: string; folds: Set<string> }
+/** A card held: one of the script's (by its id), or new ones from the sidebar's bank (make, for a list of its kind). */
+interface DragState { id: string; folds: Set<string>; make?: () => Card[]; kind?: ListKind }
 
 /** The constants' names by value, for the slots' names and pickers. */
 interface NameBook {
@@ -95,7 +113,8 @@ function useInteractConstants(): Map<string, number> {
   return got;
 }
 
-export function CardView({ text, onChange, env, bank, lines, labels, draftKey, onStatus, scripts = [] }: {
+export function CardView({ text, onChange, env, bank, lines, labels, draftKey, onStatus, scripts = [], file = null, script = null, npcs = NO_NPCS, self = null,
+  selfSpecies = null, onOpenScript, sideInfo }: {
   /** The script in the language (the draft), and its change. */
   text: string;
   onChange(text: string): void;
@@ -108,6 +127,17 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
   onStatus?(status: CardStatus): void;
   /** The file's scripts, for Run script. */
   scripts?: FileScript[];
+  /** The script's file and its number in it, for its flags' and variables' uses elsewhere. */
+  file?: string | null;
+  script?: number | null;
+  /** The map's NPCs, the one whose script it is and its species (a walking Pokémon's). */
+  npcs?: MapNpc[];
+  self?: number | null;
+  selfSpecies?: number | null;
+  /** Opens another script (a flag's use). */
+  onOpenScript?(file: string, script: number): void;
+  /** About the script, in the sidebar's bank. */
+  sideInfo?: ReactNode;
 }) {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -150,6 +180,10 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
   const [drop, setDrop] = useState<{ list: string; index: number } | null>(null);
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const landing = useRef<{ id: string; top: number } | null>(null);
+  // The cards chosen, and the one a Shift+click runs from
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const anchor = useRef<string | null>(null);
+  useEffect(() => { setSelected(new Set()); anchor.current = null; }, [draftKey]);
 
   const found = useMemo<Problem[]>(() => (doc ? problems(doc, env.names, lines.length || undefined) : []), [doc, env, lines.length]);
   const bad = useMemo(() => new Set(found.map((p) => p.id)), [found]);
@@ -204,10 +238,10 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
     openPop(`palette:${list}:${index}`, anchor, () => (
       <Palette names={env.names} steps={kind === "steps"} onPick={(item) => {
         setPop(null);
-        if (docRef.current) change(insertCard(docRef.current, list, index, item.make()));
+        if (docRef.current) change(insertCard(docRef.current, list, index, fillActor([item.make()], env.names, self)[0]));
       }} />
     ), true);
-  }, [openPop, env, change]);
+  }, [openPop, env, change, self]);
 
   // Dragging (the user's rules: cards.ts's dragFolds)
   const startDrag = useCallback((id: string, e: React.DragEvent) => {
@@ -219,18 +253,32 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
     // (a moment later: changing the page in dragstart itself ends the drag)
     setTimeout(() => { if (docRef.current) setDrag({ id, folds: dragFolds(docRef.current, id) }); setOpened(new Set()); }, 0);
   }, []);
+  // (a new card from the bank: dropped in a list of its kind)
+  const startNewDrag = useCallback((make: () => Card[], kind: ListKind, e: React.DragEvent) => {
+    e.dataTransfer.effectAllowed = "copy";
+    e.dataTransfer.setData("text/plain", "new");
+    setPop(null);
+    setTimeout(() => { setDrag({ id: "", folds: new Set(), make, kind }); setOpened(new Set()); }, 0);
+  }, []);
   const endDrag = useCallback(() => { setDrag(null); setDrop(null); setOpened(new Set()); }, []);
   const over = useCallback((list: string, index: number, e: React.DragEvent) => {
-    if (!drag || !docRef.current || !canDrop(docRef.current, drag.id, list)) return;
+    if (!drag || !docRef.current) return;
+    if (drag.make ? allLists(docRef.current).find((l) => l.key === list)?.kind !== drag.kind : !canDrop(docRef.current, drag.id, list)) return;
     e.preventDefault();
     e.stopPropagation();
-    e.dataTransfer.dropEffect = "move";
+    e.dataTransfer.dropEffect = drag.make ? "copy" : "move";
     setDrop((d) => (d && d.list === list && d.index === index ? d : { list, index }));
   }, [drag]);
   const dropAt = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (drag && drop && docRef.current) {
+    if (drag?.make && drop && docRef.current) {
+      const target = allLists(docRef.current).find((l) => l.key === drop.list);
+      const cards = fitInto(target?.cards ?? [], drop.index, drag.make());
+      let next = docRef.current;
+      cards.forEach((c, i) => { next = insertCard(next, drop.list, drop.index + i, c); });
+      if (cards.length) change(next);
+    } else if (drag && drop && docRef.current) {
       // The card lands where it was let go: kept there once the blocks open again
       const row = scroller.current?.querySelector<HTMLElement>(`[data-card="${drag.id}"]`);
       landing.current = { id: drag.id, top: e.clientY - (row ? Math.min(row.offsetHeight / 2, 13) : 13) };
@@ -275,10 +323,114 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Choosing cards: a click on a card's empty part chooses it (again, or a click outside the cards, lets it go);
+  // Ctrl or Cmd adds or takes one, Shift a run of its list from the last clicked
+  const select = useCallback((id: string, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
+    const d = docRef.current;
+    if (!d) return;
+    if (e.shiftKey && anchor.current) {
+      const from = findCard(d, anchor.current);
+      const to = findCard(d, id);
+      if (from && to && from.list === to.list) {
+        const list = allLists(d).find((l) => l.key === to.list)!.cards;
+        const [a, b] = [Math.min(from.index, to.index), Math.max(from.index, to.index)];
+        setSelected(new Set(list.slice(a, b + 1).filter((c) => c.t !== "blank").map((c) => c.id)));
+        return;
+      }
+    }
+    anchor.current = id;
+    if (e.ctrlKey || e.metaKey) {
+      setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+      return;
+    }
+    setSelected((s) => (s.size === 1 && s.has(id) ? new Set() : new Set([id])));
+  }, []);
+  const deselect = useCallback(() => { setSelected(new Set()); anchor.current = null; }, []);
+  // (a card deleted or moved out of the script: no longer chosen)
+  useEffect(() => {
+    if (!doc || !selected.size) return;
+    const left = [...selected].filter((id) => findCard(doc, id));
+    if (left.length !== selected.size) setSelected(new Set(left));
+  }, [doc, selected]);
+  // Esc lets the cards go (with nothing chosen, it goes on to close the window); the arrows move the choice
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (pop || e.defaultPrevented || !selected.size) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+      const root = scroller.current;
+      if (!root?.offsetParent) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        deselect();
+      } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const rows = [...root.querySelectorAll<HTMLElement>(".sb-card[data-card]")];
+        const at = rows.findIndex((r) => r.dataset.card === anchor.current) ;
+        const next = rows[Math.max(0, Math.min(rows.length - 1, (at < 0 ? 0 : at) + (e.key === "ArrowUp" ? -1 : 1)))];
+        if (!next) return;
+        e.preventDefault();
+        anchor.current = next.dataset.card!;
+        setSelected(new Set([next.dataset.card!]));
+        next.scrollIntoView({ block: "nearest" });
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [pop, selected, deselect]);
+
+  // The flags' and variables' uses: the others' from the server, the script's own from its cards
+  const summary = useRefSummary(file, script);
+  const local = useMemo(() => (doc ? countDocRefs(doc, env.names, env.ctx) : new Map<string, number>()), [doc, env]);
+  const newRef = useCallback((kind: RefKind) => (summary ? nextFree(kind, summary, local, kind === "flag" ? notes.flags : notes.vars) : null), [summary, local, notes]);
+
+  /** Cards from the bank: after the cards chosen, else at the script's end before its closing cards; shown, flashing
+   * (not chosen, so the bank stays for the next). */
+  const insertCards = useCallback((made: Card[]) => {
+    const d = docRef.current;
+    if (!d || !made.length) return;
+    let list = "body";
+    let index = d.body.length;
+    const last = [...selected].map((id) => findCard(d, id)).filter((w): w is NonNullable<typeof w> => !!w).pop();
+    if (last && (allLists(d).find((l) => l.key === last.list)?.kind === "cards") === (made[0].t !== "step")) { list = last.list; index = last.index + 1; }
+    else {
+      while (index > 0 && ((d.body[index - 1].t === "call" && CLOSING.has((d.body[index - 1] as { name: string }).name)) || d.body[index - 1].t === "blank" || d.body[index - 1].t === "text")) index--;
+    }
+    // (a template's Lock and closing cards left out where the script has its own)
+    const cards = fitInto(allLists(d).find((l) => l.key === list)?.cards ?? [], index, made);
+    let next = d;
+    cards.forEach((c, i) => { next = insertCard(next, list, index + i, c); });
+    change(next);
+    requestAnimationFrame(() => {
+      const el = scroller.current?.querySelector<HTMLElement>(`[data-card="${cards[0].id}"]`);
+      if (!el) return;
+      el.scrollIntoView({ block: "nearest" });
+      el.classList.add("sb-new");
+      setTimeout(() => el.classList.remove("sb-new"), 900);
+    });
+  }, [selected, change]);
+  const addSteps = useCallback((moveId: string, steps: Step[]) => {
+    const d = docRef.current;
+    const move = d && findCard(d, moveId);
+    if (!d || !move) return;
+    const list = `${moveId}/steps`;
+    let next = d;
+    steps.forEach((s, i) => { next = insertCard(next, list, (move.card as { steps: Step[] }).steps.length + i, s); });
+    change(next);
+  }, [change]);
+
   const view: View = {
     names: env.names, env, bank, lines, labels, bad, folded: isFolded, toggleFold, edit, remove, openPop, closePop, openPalette,
-    drag, startDrag, endDrag, over, dropAt, holdOpen, drop, names2: book, scripts,
+    drag, startDrag, endDrag, over, dropAt, holdOpen, drop, names2: book, scripts, selected, select, npcs, self, summary, local, newRef,
   };
+  const chosen = useMemo(() => (doc && selected.size ? chosenIn(doc, selected) : []), [doc, selected]);
+  const nameOf = useCallback((kind: RefKind, n: number) => {
+    if (kind === "flag") {
+      const constant = book.name("EVENT_FLAG_", n);
+      return book.notes.flags[String(n)] || (constant && !/^EVENT_FLAG_0x/i.test(constant) ? constant.replace(/^EVENT_FLAG_/, "") : undefined);
+    }
+    return book.notes.vars[`0x${n.toString(16).padStart(4, "0")}`] || book.name("EVENT_WORK_", n)?.replace(/^EVENT_WORK_/, "").replace(/^0x.*/, "") || undefined;
+  }, [book]);
 
   if (error && !doc) {
     return (
@@ -291,7 +443,13 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
   if (!doc) return <div className="sb-view"><p className="muted">Reading…</p></div>;
   return (
     <ViewContext.Provider value={view}>
-      <div className={`sb-view${drag ? " sb-dragging" : ""}`} ref={scroller}>
+      <div className="sb-shell">
+      <div className={`sb-view${drag ? " sb-dragging" : ""}`} ref={scroller}
+           onMouseDown={(e) => {
+             // (a click outside every card lets the chosen ones go)
+             const t = e.target as HTMLElement;
+             if (selected.size && !t.closest("[data-card], .sb-branch, .sb-section, .sb-entry, .sb-toolbar, .sb-gap, .sb-empty-drop, .sb-inner")) deselect();
+           }}>
         <div className="sb-toolbar">
           <span className="muted small"><kbd>/</kbd> or <b>+</b> between cards adds a command · drag <b>⠿</b> to move · click a slot to pick</span>
           <span className="spacer" />
@@ -307,6 +465,10 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
             </section>
           ))}
         </div>
+      </div>
+      <CardSide doc={doc} chosen={chosen} env={env} bank={bank} lines={lines} npcs={npcs} self={self} selfSpecies={selfSpecies ?? (self !== null ? speciesIn(doc, self, env.ctx) : null)} catOf={(c) => catOf(c, env.names)}
+                summary={summary} local={local} file={file} script={script} nameOf={nameOf} noted={book.notes} onOpenScript={onOpenScript}
+                insert={insertCards} addSteps={addSteps} startDrag={startNewDrag} endDrag={endDrag} deselect={deselect} info={sideInfo} />
       </div>
       {pop && <DocContext.Provider value={doc}><Popover anchor={pop.anchor} wide={pop.wide} onClose={closePop}>{pop.render()}</Popover></DocContext.Provider>}
     </ViewContext.Provider>
@@ -382,21 +544,19 @@ function catOf(c: Card, names: Names): Category {
   }
 }
 
-function Icon({ cat }: { cat: Category }) {
-  return (
-    <span className={`sb-ico sb-c-${cat}`} title={CATEGORY_NAMES[cat]}>
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[cat]} /></svg>
-    </span>
-  );
-}
-
 /** A card's row: its grip, its fold, its icon, its sentence, then its delete. */
 function Row({ card, list, index, children, fold, extra, wrap }: { card: Card; list: string; index: number; children: ReactNode; fold?: boolean; extra?: ReactNode; wrap?: boolean }) {
   const v = useView();
   const folded = v.folded(card.id);
   const hold = useRef<(() => void) | null>(null);
   return (
-    <div className={`sb-card${wrap ? " sb-wraps" : ""}${v.bad.has(card.id) ? " sb-has-bad" : ""}${v.drag?.id === card.id ? " sb-held" : ""}`} data-card={card.id}
+    <div className={`sb-card${wrap ? " sb-wraps" : ""}${v.bad.has(card.id) ? " sb-has-bad" : ""}${v.drag?.id === card.id ? " sb-held" : ""}${v.selected.has(card.id) ? " sb-selected" : ""}`}
+         data-card={card.id} aria-selected={v.selected.has(card.id)}
+         onClick={(e) => {
+           // (its empty part and its words: not a slot, a control or a field)
+           if ((e.target as HTMLElement).closest("button, input, textarea, select, a, label, .sb-grip, .sb-pop")) return;
+           v.select(card.id, e);
+         }}
          onDragOver={(e) => {
            const r = e.currentTarget.getBoundingClientRect();
            v.over(list, index + (e.clientY > r.top + r.height / 2 ? 1 : 0), e);
@@ -499,8 +659,10 @@ function CallSentence({ card }: { card: Extract<Card, { t: "call" | "talk" }> })
   if (card.t === "talk") return <Verb>{L(v, def!.short, def!.full)}</Verb>;
   const name = card.name;
   // (the card's own kinds over the command reference's: a parameter by its name, an Interact action's values)
-  const specs = argSpecs(name, v.names)?.map((s, n) => (def?.slots?.[n] ? { ...s, kind: def.slots[n] } : s)) ?? null;
   const isAction = name === INTERACT && !!def;
+  // (an action's NPC, where it isn't a variable, is an NPC's slot with its sprite)
+  const npcAction = isAction && /NPC \{1\}/.test(def!.short) && !isVariable(card.args[1] ?? "");
+  const specs = argSpecs(name, v.names)?.map((s, n) => (npcAction && n === 1 ? { ...s, kind: "actor" as SlotKind } : def?.slots?.[n] ? { ...s, kind: def.slots[n] } : s)) ?? null;
   const setArg = (n: number, value: string) => v.edit(card.id, (c) => {
     const args = [...(c as { args: string[] }).args];
     // (arguments left out before it take their usual values)
@@ -1124,7 +1286,8 @@ function Slot({ spec, value, onChange }: { spec: ArgSpec; value: string | undefi
   if (kind === "var") return <VarField value={text} onChange={onChange} wrap title={spec.name} />;
   if (kind === "message") return <MessageSlot value={text} onChange={onChange} title={spec.name} />;
   if (kind === "value") return <ValueField value={text} onChange={onChange} title={spec.name} />;
-  if (kind === "number" || kind === "actor") return <NumberInput value={text} onChange={onChange} title={spec.name} bad={!slotOk(text, kind)} placeholder={kind === "actor" ? "NPC" : spec.name} />;
+  if (kind === "actor") return <ActorField value={text} onChange={onChange} title={spec.name} />;
+  if (kind === "number") return <NumberInput value={text} onChange={onChange} title={spec.name} bad={!slotOk(text, kind)} placeholder={spec.name} />;
   if (kind === "text") return <TextInput value={text} onChange={onChange} mono placeholder={spec.name} bad={!text.trim()} />;
   if (typeof kind === "object" && "choices" in kind) {
     // (a value the choices don't name shows as itself, and stays)
@@ -1136,6 +1299,26 @@ function Slot({ spec, value, onChange }: { spec: ArgSpec; value: string | undefi
   const byNumber = kind === "species" || (typeof kind === "object" && !!kind.byNumber);
   const only = typeof kind === "object" ? kind.only : undefined;
   return <ConstSlot prefix={prefix} byNumber={byNumber} only={only} value={text} onChange={onChange} title={spec.name} names={v.names2} />;
+}
+
+/** An NPC by its number, its sprite beside it (the map's NPCs, the player for 255), which opens the map's NPCs. */
+function ActorField({ value, onChange, title }: { value: string; onChange(v: string): void; title?: string }) {
+  const v = useView();
+  const n = numberOf(value, v.env.ctx);
+  const npc = n !== undefined ? v.npcs.find((x) => x.id === n) : undefined;
+  const who = n === PLAYER ? "the player" : npc ? `NPC ${n}: ${modelName(npc.model)}${n === v.self ? " (this NPC)" : ""}` : n !== undefined ? `NPC ${n}` : "an NPC";
+  return (
+    <span className="sb-typed sb-actor">
+      <PickButton label={<NpcSprite model={npc?.model} />} quiet title={`${who}: the map's NPCs`}
+                  render={() => (
+                    <ListPicker search groups={[{ title: v.npcs.length ? "This map's NPCs" : "This map's NPCs aren't known here: type the number", items: [
+                      ...v.npcs.map((x) => ({ value: String(x.id), label: `${modelName(x.model)}${x.id === v.self ? " (this NPC)" : ""}`, lead: <><span className="sb-q">{x.id}</span><NpcSprite model={x.model} /></> })),
+                      { value: String(PLAYER), label: "The player", lead: <span className="sb-q">{PLAYER}</span> },
+                    ] }]} chosen={value.trim()} onPick={onChange} typed={(t) => t} />
+                  )} />
+      <NumberInput value={value} onChange={onChange} title={title ? `${title}: ${who}` : who} bad={!slotOk(value, "actor")} placeholder="NPC" />
+    </span>
+  );
 }
 
 /** A constant's pretty name: SPECIES_PATRAT is Patrat. */
@@ -1212,10 +1395,25 @@ function FlagField({ value, onChange, title }: { value: string; onChange(v: stri
   return (
     <span className="sb-typed">
       <NumberInput value={value} onChange={onChange} bad={!slotOk(value, "flag")} placeholder="flag" title={title ?? "Flag number"} />
-      <PickButton label={name ?? "unnamed"} name title="The named flags"
+      <PickButton label={name ?? "unnamed"} name title="The named flags, and a new one"
                   render={() => <NamedPicker kind="flag" onPick={onChange} chosen={n} />} />
+      <UsageTag kind="flag" n={n !== undefined && n > 0 && n < 0x4000 ? n : undefined} />
     </span>
   );
+}
+
+/** How many places use a flag or a saved variable: none but this script ("only here"), or the count with this script's
+ * (its cards as they are now); the sidebar lists them when the card is chosen. */
+function UsageTag({ kind, n }: { kind: RefKind; n: number | undefined }) {
+  const v = useView();
+  if (n === undefined || (kind === "var" && n >= 0x8000)) return null;
+  const { others, here } = countOf(v.summary, v.local, kind, n);
+  if (others === null) return null;
+  const what = kind === "flag" ? "flag" : "variable";
+  const title = others === 0
+    ? `No other script, zone event or the hack's code uses this ${what}${here > 1 ? `; ${here} uses in this script` : ""}. Choose the card to see its uses.`
+    : `Used in ${others} other place${others === 1 ? "" : "s"}${here ? ` and ${here} in this script` : ""}. Choose the card to see where.`;
+  return <span className={`sb-uses-tag${others === 0 ? " sb-only" : ""}`} title={title}>{others === 0 ? L(v, "only here", "used only here") : L(v, `${others + here} uses`, `used in ${others + here} places`)}</span>;
 }
 
 /** A variable by its hex number (0x4060), with its name beside it. */
@@ -1231,8 +1429,9 @@ function VarField({ value, onChange, wrap, title }: { value: string; onChange(v:
   return (
     <span className="sb-typed">
       <NumberInput value={inner} hex onChange={set} bad={!slotOk(inner, "var")} placeholder="0x…" title={title ?? "Variable: 0x4000 to 0x41AE are saved, 0x8000 to 0x8061 the script's own"} />
-      <PickButton label={name ?? "unnamed"} name title="The named variables"
+      <PickButton label={name ?? "unnamed"} name title="The named variables, and a new one"
                   render={() => <NamedPicker kind="var" onPick={(x) => set(x)} chosen={n} />} />
+      <UsageTag kind="var" n={n !== undefined && isVariable(`0x${n.toString(16)}`) ? n : undefined} />
     </span>
   );
 }
@@ -1261,8 +1460,18 @@ function NamedPicker({ kind, onPick, chosen }: { kind: "flag" | "var"; onPick(v:
     }
     return [...out.values()];
   }, [kind, v.names2]);
+  // The next free one, in the ranges kept for the hack's own (refs.ts)
+  const fresh = v.newRef(kind);
+  const freshValue = fresh === null ? null : kind === "flag" ? String(fresh) : `0x${fresh.toString(16).padStart(4, "0")}`;
   return (
     <div className="sb-pop-body">
+      <div className="sb-pop-row sb-new-ref">
+        {freshValue ? (
+          <button className="small" onClick={() => { onPick(freshValue); v.closePop(); }}
+                  title={kind === "flag" ? "The first flag nothing uses, saved and never cleared by the game" : "The first saved variable nothing uses"}>
+            + New {kind === "flag" ? "flag" : "variable"}: {freshValue}{kind === "flag" ? ` (0x${fresh!.toString(16)})` : ""}</button>
+        ) : <span className="muted small">{v.summary ? `No free ${kind === "flag" ? "flag" : "variable"} left in the hack's ranges` : "Finding the next free one…"}</span>}
+      </div>
       <ListPicker search groups={[{ title: kind === "flag" ? "Named flags (constants and your notes)" : "Named variables (constants and your notes)", items }]}
                   chosen={chosen === undefined ? undefined : kind === "flag" ? String(chosen) : `0x${chosen.toString(16).padStart(4, "0")}`} onPick={onPick} />
       {!items.length && <p className="muted small sb-pop-note">No {kind === "flag" ? "flag" : "variable"} has a name yet: type its number. Notes made in the Flags & vars reference name them here.</p>}

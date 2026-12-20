@@ -12,7 +12,7 @@ import {
   MISC, STORY, type Bank, type Message,
 } from "./banks.ts";
 import { fromCodeEditable, toCodeEditable } from "./message.ts";
-import { TextBox } from "./TextBox.tsx";
+import { TextBox, type BoxLook } from "./TextBox.tsx";
 import type { Constants } from "../../../shared/schema.ts";
 import { navigate, useToolParams } from "../../navigation.ts";
 import { loadWorld, scriptFileOf, textBankConstantOf, zoneLabel, type World } from "../world/world.ts";
@@ -76,7 +76,7 @@ export async function removeMessage(path: string): Promise<boolean> {
 }
 
 /** One message's editor and its preview, by its bank and line: for other editors' pages. */
-export function MessageEditor({ path, line, id }: { path: string; line?: number; id?: string }) {
+export function MessageEditor({ path, line, id, look }: { path: string; line?: number; id?: string; look?: BoxLook }) {
   const { messages, dirty, error } = useBank(path);
   const message = messages?.find((m) => (line !== undefined ? m.line === line : m.id === id));
   if (error) return <p className="txt-error">{path}: {error}</p>;
@@ -88,7 +88,7 @@ export function MessageEditor({ path, line, id }: { path: string; line?: number;
         {dirty && <> · unsaved <button className="link" onClick={() => documents.save(path)}>save</button></>}</div>
       <textarea className="txt-edit" value={toCodeEditable(message.text)} rows={Math.max(3, toCodeEditable(message.text).split("\n").length + 1)}
                 onChange={(e) => editMessage(path, message.line, e.target.value)} spellCheck />
-      <TextBox text={message.text} />
+      <TextBox text={message.text} look={look} />
       <p className="muted txt-help small">{"\\l waits for A, then scrolls a line · \\c waits for A, then a new box"}</p>
     </div>
   );
