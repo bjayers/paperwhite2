@@ -681,3 +681,6 @@ SCRIPT_TEXT_ENTRALINK_DIALOGUE
 # Paper White 2: the Entralink roguelike's buff cards' titles and descriptions, from res/paperwhite2/entralink/buffs.json
 # (tools/paperwhite2/entralink_buffs.py, src/paperwhite2/ov012/paperwhite2_entralink_buff_offers.c)
 SCRIPT_TEXT_ENTRALINK_BUFFS
+# Paper White 2: the Pokémon interaction menu's standard behaviours (res/field/scripts/global_10250.s, whose row of
+# GLOBAL_SCRIPT_TABLE gives it this bank; the original's row gives it global_10520's)
+SCRIPT_TEXT_GLOBAL_10250

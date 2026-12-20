@@ -134,6 +134,16 @@ HACK_SCRIPTS = {
            "script 2805; 0x8012 is 1 when given, 0 when the bag had no room (design/pokemon-interaction.md)",
     10858: "The interaction menu's joining: species 0x8010 at level 0x8011 in ball 0x8013 (0 for a Poké Ball) asks to "
            "come along, yes/no, to the party or the PC, a nickname; 0x8012 is 1 when it joined",
+    10251: "The interaction menu's standard Feed (an interact block's feed(), design/script-blocks.md): the berry "
+           "chosen, by how much species 0x8010 likes it, with actor 0x8013's emote, mood and message; 0x8012 is 1 "
+           "when it left",
+    10252: "The interaction menu's standard Pet (pet()): welcome once friendly, wary below, runs off when upset; "
+           "joining at the most mood, a dropped berry after a liked one; 0x8012 is 1 when it left",
+    10253: "The interaction menu's standard Battle (battle()): the menu closed, the battle with the mood's catch bonus "
+           "(10859), then actor 0x8013 gone; 0x8012 is 1",
+    10254: "The interaction menu's standard B (run_off()): actor 0x8013 runs off away from the player and is gone; "
+           "0x8012 is 1",
+    10255: "The interaction menu's usual Talk (talk()): species 0x8010's cry and actor 0x8013's mood as a bubble",
     10859: "The interaction menu's battle: the catch bonus by the mood of actor 0x8013 (Interact's "
            "CATCH_BONUS_FROM_MOOD), then Script_5's wild battle with species 0x8010; 0x8012 as Script_5's",
 }

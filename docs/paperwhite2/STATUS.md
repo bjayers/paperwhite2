@@ -2,6 +2,21 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-19 (later): script cards, step 1: the interaction block (ROM session)
+
+- **The script language's `interaction` block** (`design/script-language.md`, "Pokémon interactions"): a Pokémon NPC's
+  menu, entries and Feed, Battle and B in one block, each section the standard where left out; `feed()`, `pet()`,
+  `battle()`, `run_off()`, `talk()` and `leave;` inside it. It compiles to a fixed layout of Interact actions and reads
+  back as the block (`editor/shared/scriptlang/`, `groupInteractions`); the round trip over every script passes, with a
+  test of its own.
+- **The standard behaviours** in global_10250.s (10251-10255; plugins.md), with a text bank of their own whose texts
+  name the species and berry, named in globals.json (with the interaction's gift, join and battle globals).
+- **Route 19's Patrat** rewritten with the block (the `#ifdef` and the original gone: `w2-original` has it); its seven
+  texts the standards replaced removed. Tested in py-desmume: the greeting, Feed ("Patrat munched on the Chesto
+  Berry!"), Pet from the list ("Patrat backed away warily."), B (it ran off, "Patrat scurried away!").
+- **For the card window** (step 2), the user's tweaks after mockup version 3 are in `design/script-blocks.md`: no
+  folding above the held card and never of Ifs, number arrows and drag-to-change, a dropdown that closes on its button.
+
 ## 2026-12-19: a card editor for scripts, designed (ROM session)
 
 - The user wants writing NPC scripts to have less friction: a Shortcuts-style card editor over the script language,

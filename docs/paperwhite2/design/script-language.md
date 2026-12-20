@@ -34,6 +34,26 @@ A small C-like language that the editor translates to and from a script's block 
   0x8010) = 10854;`. A call sets the variables and calls the global; existing calls read back as the names.
 - **Later:** movements inline (`move(1, walk_up(2), face_left)`), menus as a `switch` on the choice.
 
+## Pokémon interactions (2026-12-19)
+
+`interaction(actor, species, options...) { entry(line) { ... } on feed { ... } on battle { ... } on run { ... } }`
+is a Pokémon NPC's whole interaction menu (`design/pokemon-interaction.md`, `design/script-blocks.md`): the menu over
+actor (its NPC number) for species, the Interact list's entries (a text line each and what choosing it does), and what
+Feed, Battle and B do. A section left out runs the standard behaviour (global_10250.s: `feed()` 10251, `pet()` 10252,
+`battle()` 10253, `run_off()` 10254, and `talk()` 10255, the usual Talk); inside the block those five run it for the
+block's actor and species, and `leave;` ends the interaction. Options: `stay` (the menu stays up after a choice),
+`below`, `above`, `like_talk` (where it goes), `no_battle`, `no_feed`. A greeting is ordinary statements before the
+block, and the script ends after it.
+
+It compiles to the Interact command's actions in a fixed layout, which reads back as the block: LIST_CLEAR, a
+LIST_ADD each entry (values 1 up), MENU_OPEN (the mask from the options), MENU_SPECIES, the choice's loop
+(MENU_CHOOSE, jumps on INTERACT_CHOICE_FEED, BATTLE and INTERACT), B's part, Feed's, Battle's, the entries' dispatch
+(GET_ENTRY), each entry's part, and the end (MENU_CLOSE). Feed and the entries loop back to the choice; B and Battle
+go to the end. A standard call sets 0x8010 (species) and 0x8013 (actor) and calls its global; after the ones that can
+end the interaction (all but `talk()`) a jump to the end when 0x8012 is 1. The standards and the interaction's other
+globals (`interact_gift`, `interact_join`, `interact_wild_battle`) are named in `res/paperwhite2/scripts/globals.json`,
+so they read as calls anywhere. Route 19's Patrat (route_19.s, script 13) is written this way.
+
 ## The user's choices (2026-11-04)
 
 From three options (Frost's names in C style; lowercase with shortcuts; fewer parentheses) the user chose the second:

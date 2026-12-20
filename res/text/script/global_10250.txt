@@ -1,0 +1,7 @@
+Global10250_Text_AteBerry = {0101:0} munched on the {0109:1}!
+Global10250_Text_LovedBerry = {0101:0} gobbled up the {0109:1}!\nIt looks delighted!
+Global10250_Text_RefusedBerry = {0101:0} sniffed the {0109:1}\nand turned away.
+Global10250_Text_AngryBerry = {0101:0} looks offended!
+Global10250_Text_PetHappy = {0101:0} leaned into your hand.
+Global10250_Text_PetWary = {0101:0} backed away warily.
+Global10250_Text_RanOff = {0101:0} scurried away!

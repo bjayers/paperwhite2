@@ -40,6 +40,164 @@
             "inputs": [],
             "result": "0x8000",
             "description": "Loads the map again where the player stands, as the Version Key does, after a script sets a place's flag (EVENT_FLAG_BLACK2_*) or the Regi chamber (EVENT_WORK_REGI_CHAMBER): the zone's look and its level scripts follow. 0x8000 is 1 when it did, 0 where it can't (on rails, cycling, surfing, the Union Room, the Entralink). The script's last thing: the map's people are new after it (global_2800.s, Script_24; plugins.md, Version places)"
+        },
+        {
+            "name": "interact_feed",
+            "script": 10251,
+            "inputs": [
+                {
+                    "name": "species",
+                    "var": "0x8010",
+                    "kind": "species",
+                    "description": "The Pokémon's species"
+                },
+                {
+                    "name": "actor",
+                    "var": "0x8013",
+                    "kind": "actor",
+                    "description": "The NPC's number on the map"
+                }
+            ],
+            "result": "0x8012",
+            "description": "Feed's standard (an interaction's feed()): the berry just chosen, by how much the species likes it, with its emote, mood change and message; a liked or loved berry is eaten, a disliked one refused; its favourite drops a berry. 0x8012 is 1 when the Pokémon left (global_10250.s, Script_2)"
+        },
+        {
+            "name": "interact_pet",
+            "script": 10252,
+            "inputs": [
+                {
+                    "name": "species",
+                    "var": "0x8010",
+                    "kind": "species",
+                    "description": "The Pokémon's species"
+                },
+                {
+                    "name": "actor",
+                    "var": "0x8013",
+                    "kind": "actor",
+                    "description": "The NPC's number on the map"
+                }
+            ],
+            "result": "0x8012",
+            "description": "Pet's standard (pet()): welcome once it is friendly, wary below, runs off when upset; at the most mood it asks to join, and the first pet after a liked berry drops one. 0x8012 is 1 when it left (global_10250.s, Script_3)"
+        },
+        {
+            "name": "interact_battle",
+            "script": 10253,
+            "inputs": [
+                {
+                    "name": "species",
+                    "var": "0x8010",
+                    "kind": "species",
+                    "description": "The Pokémon's species"
+                },
+                {
+                    "name": "actor",
+                    "var": "0x8013",
+                    "kind": "actor",
+                    "description": "The NPC's number on the map"
+                }
+            ],
+            "result": "0x8012",
+            "description": "Battle's standard (battle()): the menu closed, a wild battle with the mood's catch bonus, then gone until the area changes. 0x8012 is 1 (global_10250.s, Script_4)"
+        },
+        {
+            "name": "interact_run",
+            "script": 10254,
+            "inputs": [
+                {
+                    "name": "species",
+                    "var": "0x8010",
+                    "kind": "species",
+                    "description": "The Pokémon's species"
+                },
+                {
+                    "name": "actor",
+                    "var": "0x8013",
+                    "kind": "actor",
+                    "description": "The NPC's number on the map"
+                }
+            ],
+            "result": "0x8012",
+            "description": "B's standard (run_off()): it runs off away from the player and is gone until the area changes. 0x8012 is 1 (global_10250.s, Script_5)"
+        },
+        {
+            "name": "interact_talk",
+            "script": 10255,
+            "inputs": [
+                {
+                    "name": "species",
+                    "var": "0x8010",
+                    "kind": "species",
+                    "description": "The Pokémon's species"
+                },
+                {
+                    "name": "actor",
+                    "var": "0x8013",
+                    "kind": "actor",
+                    "description": "The NPC's number on the map"
+                }
+            ],
+            "result": "0x8012",
+            "description": "Talk's usual (talk()): its cry and its mood as a bubble. 0x8012 is 0 (global_10250.s, Script_6)"
+        },
+        {
+            "name": "interact_gift",
+            "script": 10857,
+            "inputs": [
+                {
+                    "name": "item",
+                    "var": "0x8010",
+                    "kind": "item",
+                    "description": "The item, or 0 for a random berry"
+                }
+            ],
+            "result": "0x8012",
+            "description": "An interacting Pokémon's gift: \"It dropped something...\" and the item (0 for a random berry); 0x8012 is 1 when given, 0 when the bag had no room (global_10850.s, Script_8)"
+        },
+        {
+            "name": "interact_join",
+            "script": 10858,
+            "inputs": [
+                {
+                    "name": "species",
+                    "var": "0x8010",
+                    "kind": "species"
+                },
+                {
+                    "name": "level",
+                    "var": "0x8011",
+                    "kind": "number"
+                },
+                {
+                    "name": "ball",
+                    "var": "0x8013",
+                    "kind": "item",
+                    "description": "Its ball, or 0 for a Poké Ball"
+                }
+            ],
+            "result": "0x8012",
+            "description": "An interacting Pokémon asks to come along: yes or no, to the party or the PC, a nickname; 0x8012 is 1 when it joined (global_10850.s, Script_9)"
+        },
+        {
+            "name": "interact_wild_battle",
+            "script": 10859,
+            "inputs": [
+                {
+                    "name": "species",
+                    "var": "0x8010",
+                    "kind": "species",
+                    "description": "The Pokémon's species"
+                },
+                {
+                    "name": "actor",
+                    "var": "0x8013",
+                    "kind": "actor",
+                    "description": "The NPC's number on the map"
+                }
+            ],
+            "result": "0x8012",
+            "description": "A wild battle with the catch bonus of the actor's mood, as wild_battle's results (global_10850.s, Script_10)"
         }
     ]
 }

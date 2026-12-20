@@ -27,6 +27,11 @@
 // (option(line, hint_line, value) with a hint; other statements may sit between the options). A switch is an if and
 // its else ifs on one variable's values: switch (var(R)) { case 0 { ... } case 1 { ... } else { ... } }, no case
 // running on into the next.
+//
+// A Pokémon interaction (docs/paperwhite2/design/script-blocks.md) is the interaction menu for an actor and a species,
+// with its options, its Interact list's entries and what Feed, Battle and B do, each the standard one where it's left
+// out: interaction(8, 504, stay) { entry(46) { pet(); } on feed { ... } on battle { ... } on run { ... } }. Inside it,
+// feed(), pet(), battle(), run_off() and talk() run the standard behaviours, and leave; ends the interaction.
 
 export type CmpOp = "<" | "==" | ">" | "<=" | ">=" | "!=";
 export type Expr =
@@ -57,8 +62,22 @@ export type Stmt =
   | { k: "menu"; name: string; args: string[]; body: Stmt[] }
   // An if and its else ifs, each comparing one variable with a value
   | { k: "switch"; on: Expr; cases: { value: string; body: Stmt[] }[]; else?: Stmt[] }
+  // A Pokémon interaction: the menu for an actor and a species, its options (INTERACTION_OPTIONS), its Interact list's
+  // entries (a message's line and what choosing it does), and what Feed, Battle and B do (the standard where absent)
+  | { k: "interaction"; actor: string; species: string; options: string[]; entries: { line: string; body: Stmt[] }[];
+      feed?: Stmt[]; battle?: Stmt[]; run?: Stmt[] }
+  // An interaction's end, from inside it
+  | { k: "leave" }
   | { k: "comment"; text: string }
   | { k: "blank" };
+
+/** An interaction's options: the menu stays up after a choice; where it goes (under, over, or as a talk window over the
+ * actor would); Battle or Feed not offered. */
+export const INTERACTION_OPTIONS = ["stay", "below", "above", "like_talk", "no_battle", "no_feed"];
+/** An interaction's sections after its entries, in their order. */
+export const INTERACTION_SECTIONS = ["feed", "battle", "run"] as const;
+/** The standard behaviours an interaction's parts can call: feed(), pet(), battle(), run_off(), talk(). */
+export const INTERACTION_CALLS = ["feed", "pet", "battle", "run_off", "talk"];
 
 /** The menus' setup commands' names in the language, as menu statements. */
 export const MENUS = new Set(["menu", "menu_top_left", "menu_common"]);
@@ -178,6 +197,19 @@ function printStmts(stmts: Stmt[], depth: number, out: string[]) {
       case "comment": out.push(`${pad}${s.text}`); break;
       case "blank": out.push(""); break;
       case "movement": out.push(`${pad}movement ${s.name} = [${s.steps.join(", ")}];`); break;
+      case "leave": out.push(`${pad}leave;`); break;
+      case "interaction": {
+        out.push(`${pad}interaction(${[s.actor, s.species, ...s.options].join(", ")}) {`);
+        const part = (head: string, body: Stmt[]) => {
+          out.push(`${pad}${INDENT}${head} {`);
+          printStmts(body, depth + 2, out);
+          out.push(`${pad}${INDENT}}`);
+        };
+        for (const e of s.entries) part(`entry(${e.line})`, e.body);
+        for (const section of INTERACTION_SECTIONS) { const body = s[section]; if (body) part(`on ${section}`, body); }
+        out.push(`${pad}}`);
+        break;
+      }
       case "raw":
         out.push(`${pad}asm {`);
         for (const line of s.lines) out.push(line);
@@ -474,6 +506,39 @@ function parseStmt(r: Reader): Stmt {
     const target = r.word() ?? r.fail("expected a label");
     r.expect(";");
     return { k: "goto", target };
+  }
+  if (r.keyword("leave")) {
+    r.expect(";");
+    return { k: "leave" };
+  }
+  if (r.keyword("interaction")) {
+    r.expect("(");
+    const args = r.args().map((a) => a.trim());
+    if (args.length < 2) r.fail("interaction(actor, species, options...): an actor and a species at least", start);
+    const options = args.slice(2);
+    for (const o of options) if (!INTERACTION_OPTIONS.includes(o)) r.fail(`interaction: no option ${o} (${INTERACTION_OPTIONS.join(", ")})`, start);
+    r.expect("{");
+    const s: Extract<Stmt, { k: "interaction" }> = { k: "interaction", actor: args[0], species: args[1], options, entries: [] };
+    for (;;) {
+      r.gap();
+      if (r.eat("}")) break;
+      if (r.keyword("entry")) {
+        r.expect("(");
+        const line = r.args().map((a) => a.trim());
+        if (line.length !== 1) r.fail("entry(line): the line of the entry's name");
+        s.entries.push({ line: line[0], body: parseBlock(r) });
+        continue;
+      }
+      if (r.keyword("on")) {
+        const section = r.word();
+        if (!section || !(INTERACTION_SECTIONS as readonly string[]).includes(section)) r.fail("expected on feed, on battle or on run");
+        if (s[section as "feed"]) r.fail(`on ${section} is there already`);
+        s[section as "feed"] = parseBlock(r);
+        continue;
+      }
+      r.fail("expected entry(line) { ... }, on feed { ... }, on battle { ... }, on run { ... } or \"}\"");
+    }
+    return s;
   }
   if (r.keyword("switch")) {
     r.expect("(");

@@ -574,309 +574,104 @@ Movement_07B8:
     MoveEnd
 
 Script_13:
-#ifdef PAPERWHITE2
-    // Paper White 2: the Patrat that tries the interaction menu (docs/paperwhite2/design/pokemon-interaction.md; its
-    // spawn flag removed so it is always here). Battle (with the catch bonus of its mood); Feed (a liked berry raises its
-    // mood, a disliked one is refused, its favourite, an Oran, gets a heart and a dropped berry); Pet (works once it
-    // likes you, a berry dropped the first time after a liked berry, and at the most mood it asks to join), Talk (its
-    // mood as a bubble) and Play in its Interact list; B, and it runs off. It remembers until the area changes. A
-    // greeting in a speech bubble first (A, then the menu); Talk says a line in one (placeholders). The menu hides by
-    // itself after each choice and comes back at the next MENU_CHOOSE
+    // Route 19's Patrat, the Pokémon interaction menu's example (docs/paperwhite2/design/pokemon-interaction.md; its
+    // spawn flag removed so it is always here): a greeting in a speech bubble, then the menu. Feed, Battle and B are the
+    // standard ones; its Interact list has Pet (the standard), Talk (a line, then its cry and mood) and Play. It
+    // remembers until the area changes
     ActorsPauseAll
     ActorSetEyeToEye
-    PVPlay 504, 0
-    // Its Interact list: Pet, Talk and Play
+    PVPlay SPECIES_PATRAT, 0
+    // "Patrat is looking at you curiously."
+    ActorMsg MSGFILE_SCRIPT, Route19_Text_PatratGreeting, 8, 0, 0
+    MsgWaitAdvance
+    MsgWinCloseAll
     Interact INTERACT_ACTION_LIST_CLEAR, 0, 0, 0x800c
     Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryPet, 1, 0x800c
     Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryTalk, 2, 0x800c
     Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryPlay, 3, 0x800c
-    ActorMsg MSGFILE_SCRIPT, Route19_Text_PatratGreeting, 8, 0, 0
-    MsgWaitAdvance
-    MsgWinCloseAll
     Interact INTERACT_ACTION_MENU_OPEN, 8, INTERACT_MASK_ALL, 0x800c
-    Interact INTERACT_ACTION_MENU_SPECIES, 504, 0, 0x800c
-
-L_PatratMenu:
+    Interact INTERACT_ACTION_MENU_SPECIES, SPECIES_PATRAT, 0, 0x800c
+L_Script_13_1:
     Interact INTERACT_ACTION_MENU_CHOOSE, 0, 0, 0x8000
-    WorkCmpConst 0x8000, INTERACT_CHOICE_INTERACT
-    VMJumpIf CMP_EQ, L_PatratInteract
-    WorkCmpConst 0x8000, INTERACT_CHOICE_BATTLE
-    VMJumpIf CMP_EQ, L_PatratBattle
     WorkCmpConst 0x8000, INTERACT_CHOICE_FEED
-    VMJumpIf CMP_EQ, L_PatratFeed
-    VMJump L_PatratRun
-
-L_PatratInteract:
-    Interact INTERACT_ACTION_GET_ENTRY, 0, 0, 0x8000
-    WorkCmpConst 0x8000, 2
-    VMJumpIf CMP_EQ, L_PatratTalk
-    WorkCmpConst 0x8000, 1
-    VMJumpIf CMP_EQ, L_PatratPet
-    VMJump L_PatratPlay
-
-// Play: welcome once it is friendly
-L_PatratPlay:
-    Interact INTERACT_ACTION_GET_MOOD, 8, 0, 0x8003
-    WorkCmpConst 0x8003, INTERACT_MOOD_FRIENDLY
-    VMJumpIf CMP_LT, L_PatratPlayWary
-    Interact INTERACT_ACTION_ADD_MOOD, 8, 1, 0x800c
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HAPPY, 0x800c
-    SystemMsg Route19_Text_PatratPlayHappy, 2
-    LastKeyWait
-    SystemMsgClose
-    VMJump L_PatratMenu
-
-L_PatratPlayWary:
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ELLIPSIS, 0x800c
-    SystemMsg Route19_Text_PatratPlayWary, 2
-    LastKeyWait
-    SystemMsgClose
-    VMJump L_PatratMenu
-
-// Battle (global 10859, its catch bonus by its mood): gone after it, whatever the result, until the area changes
-L_PatratBattle:
-    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
-    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_GONE, 0x800c
-    WorkSetConst 0x8010, 504
+    VMJumpIf CMP_EQ, L_Script_13_2
+    WorkCmpConst 0x8000, INTERACT_CHOICE_BATTLE
+    VMJumpIf CMP_EQ, L_Script_13_3
+    WorkCmpConst 0x8000, INTERACT_CHOICE_INTERACT
+    VMJumpIf CMP_EQ, L_Script_13_4
+    WorkSetConst 0x8010, SPECIES_PATRAT
     WorkSetConst 0x8013, 8
-    RTCallGlobal 10859
-    ActorDelete 8
-    VMJump L_PatratEnd
-
-L_PatratFeed:
-    Interact INTERACT_ACTION_GET_BERRY, 0, 0, 0x8001
-    Interact INTERACT_ACTION_BERRY_REACTION, 504, 0x8001, 0x8002
-    Interact INTERACT_ACTION_FEED_MOOD, 8, 0x8002, 0x800c
-    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_FED, 0x800c
-    WordSetItemName 0, 0x8001
-    WorkCmpConst 0x8002, INTERACT_REACTION_NEUTRAL
-    VMJumpIf CMP_GT, L_PatratRefuse
-    ItemSub 0x8001, 1, 0x800c
-    WorkCmpConst 0x8002, INTERACT_REACTION_NEUTRAL
-    VMJumpIf CMP_EQ, L_PatratAteNeutral
-    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_FED_LIKED, 0x800c
-    WorkCmpConst 0x8002, INTERACT_REACTION_LIKES
-    VMJumpIf CMP_EQ, L_PatratAteLiked
-    // Its favourite or a berry it loves
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HEART, 0x800c
-    SystemMsg Route19_Text_PatratLovedBerry, 2
-    LastKeyWait
-    SystemMsgClose
-    WorkCmpConst 0x8002, INTERACT_REACTION_FAVOURITE
-    VMJumpIf CMP_NE, L_PatratMenu
-    // A random berry (global 10857)
-    WorkSetConst 0x8010, 0
-    RTCallGlobal 10857
-    VMJump L_PatratMenu
-
-L_PatratAteLiked:
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HAPPY, 0x800c
-    SystemMsg Route19_Text_PatratAteBerry, 2
-    LastKeyWait
-    SystemMsgClose
-    VMJump L_PatratMenu
-
-L_PatratAteNeutral:
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ELLIPSIS, 0x800c
-    SystemMsg Route19_Text_PatratAteBerry, 2
-    LastKeyWait
-    SystemMsgClose
-    VMJump L_PatratMenu
-
-L_PatratRefuse:
-    WorkCmpConst 0x8002, INTERACT_REACTION_HATES
-    VMJumpIf CMP_EQ, L_PatratOffended
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_SAD, 0x800c
-    SystemMsg Route19_Text_PatratRefusedBerry, 2
-    LastKeyWait
-    SystemMsgClose
-    VMJump L_PatratMenu
-
-L_PatratOffended:
-    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_ANGERED, 0x800c
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ANGRY, 0x800c
-    SystemMsg Route19_Text_PatratAngryBerry, 2
-    LastKeyWait
-    SystemMsgClose
-    VMJump L_PatratMenu
-
-// Pet: welcome at a mood of 2 or more, refused below, and it runs from a mood of -3 or less
-L_PatratPet:
-    Interact INTERACT_ACTION_GET_MOOD, 8, 0, 0x8003
-    WorkCmpConst 0x8003, INTERACT_MOOD_UPSET
-    VMJumpIf CMP_LE, L_PatratFlee
-    WorkCmpConst 0x8003, INTERACT_MOOD_FRIENDLY
-    VMJumpIf CMP_LT, L_PatratPetWary
-    Interact INTERACT_ACTION_ADD_MOOD, 8, 1, 0x800c
-    Interact INTERACT_ACTION_GET_MARKS, 8, 0, 0x8004
-    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_PETTED, 0x800c
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HEART, 0x800c
-    SystemMsg Route19_Text_PatratPetHappy, 2
-    LastKeyWait
-    SystemMsgClose
-    // At the most mood, it asks to come along (global 10858, at four fifths of the lead's level)
-    Interact INTERACT_ACTION_GET_MOOD, 8, 0, 0x8003
-    WorkCmpConst 0x8003, INTERACT_MOOD_BEST
-    VMJumpIf CMP_GE, L_PatratJoin
-    // The first pet after a liked berry: a berry dropped
-    WorkAnd 0x8004, INTERACT_MARK_FED_LIKED | INTERACT_MARK_PETTED
-    WorkCmpConst 0x8004, INTERACT_MARK_FED_LIKED
-    VMJumpIf CMP_NE, L_PatratMenu
-    WorkSetConst 0x8010, 0
-    RTCallGlobal 10857
-    VMJump L_PatratMenu
-
-L_PatratJoin:
-    WorkSetConst 0x8010, 504
-    PokePartyGetParam 0x8011, 0, 158
-    WorkDiv 0x8011, 5
-    WorkMul 0x8011, 4
-    WorkSetConst 0x8013, 0
-    RTCallGlobal 10858
+    RTCallGlobal 10254
     WorkCmpConst 0x8012, 1
-    VMJumpIf CMP_NE, L_PatratMenu
-    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
-    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_GONE, 0x800c
-    ActorDelete 8
-    VMJump L_PatratEnd
-
-L_PatratPetWary:
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ELLIPSIS, 0x800c
-    SystemMsg Route19_Text_PatratPetWary, 2
-    LastKeyWait
-    SystemMsgClose
-    VMJump L_PatratMenu
-
-// Talk: its line in a speech bubble until A, then its cry and its mood as a bubble
-L_PatratTalk:
+    VMJumpIf CMP_EQ, L_Script_13_8
+    VMJump L_Script_13_8
+L_Script_13_2:
+    WorkSetConst 0x8010, SPECIES_PATRAT
+    WorkSetConst 0x8013, 8
+    RTCallGlobal 10251
+    WorkCmpConst 0x8012, 1
+    VMJumpIf CMP_EQ, L_Script_13_8
+    VMJump L_Script_13_1
+L_Script_13_3:
+    WorkSetConst 0x8010, SPECIES_PATRAT
+    WorkSetConst 0x8013, 8
+    RTCallGlobal 10253
+    WorkCmpConst 0x8012, 1
+    VMJumpIf CMP_EQ, L_Script_13_8
+    VMJump L_Script_13_8
+L_Script_13_4:
+    Interact INTERACT_ACTION_GET_ENTRY, 0, 0, 0x8000
+    WorkCmpConst 0x8000, 1
+    VMJumpIf CMP_EQ, L_Script_13_5
+    WorkCmpConst 0x8000, 2
+    VMJumpIf CMP_EQ, L_Script_13_6
+    WorkCmpConst 0x8000, 3
+    VMJumpIf CMP_EQ, L_Script_13_7
+    VMJump L_Script_13_1
+L_Script_13_5:
+    WorkSetConst 0x8010, SPECIES_PATRAT
+    WorkSetConst 0x8013, 8
+    RTCallGlobal 10252
+    WorkCmpConst 0x8012, 1
+    VMJumpIf CMP_EQ, L_Script_13_8
+    VMJump L_Script_13_1
+L_Script_13_6:
     Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_TALKED, 0x800c
+    // "(Talk test) Patrat chatters away at you!"
     ActorMsg MSGFILE_SCRIPT, Route19_Text_PatratTalk, 8, 0, 0
     MsgWaitAdvance
     MsgWinCloseAll
-    PVPlay 504, 0
+    WorkSetConst 0x8010, SPECIES_PATRAT
+    WorkSetConst 0x8013, 8
+    RTCallGlobal 10255
+    VMJump L_Script_13_1
+L_Script_13_7:
     Interact INTERACT_ACTION_GET_MOOD, 8, 0, 0x8003
-    WorkCmpConst 0x8003, INTERACT_MOOD_UPSET
-    VMJumpIf CMP_LE, L_PatratTalkAngry
-    WorkCmpConst 0x8003, INTERACT_MOOD_FRIENDLY
-    VMJumpIf CMP_LT, L_PatratTalkShy
-    WorkCmpConst 0x8003, INTERACT_MOOD_FOND
-    VMJumpIf CMP_LT, L_PatratTalkContent
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HEART, 0x800c
-    VMJump L_PatratMenu
-
-L_PatratTalkContent:
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_NOTE, 0x800c
-    VMJump L_PatratMenu
-
-L_PatratTalkShy:
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ELLIPSIS, 0x800c
-    VMJump L_PatratMenu
-
-L_PatratTalkAngry:
-    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ANGRY, 0x800c
-    VMJump L_PatratMenu
-
-// B, or petted while angry: it runs off, gone until the area changes
-L_PatratRun:
-L_PatratFlee:
-    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
-    Interact INTERACT_ACTION_SET_MARK, 8, INTERACT_MARK_GONE, 0x800c
-    ActorCmdExec 8, Movement_08A8
-    ActorCmdWait
-    SystemMsg Route19_Text_PatratRanOff, 2
+    VMStackPush 0x8003
+    VMStackPushConst INTERACT_MOOD_FRIENDLY
+    VMStackCmp CMP_GE
+    VMJumpIf CMP_STACK, L_Script_13_9
+    Interact INTERACT_ACTION_ADD_MOOD, 8, 1, 0x800c
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HAPPY, 0x800c
+    // "Patrat bounded around you playfully!"
+    SystemMsg Route19_Text_PatratPlayHappy, 2
     LastKeyWait
     SystemMsgClose
-    ActorDelete 8
-
-L_PatratEnd:
+    VMJump L_Script_13_10
+L_Script_13_9:
+    Interact INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_ELLIPSIS, 0x800c
+    // "Patrat doesn't seem to be\nin the mood to play."
+    SystemMsg Route19_Text_PatratPlayWary, 2
+    LastKeyWait
+    SystemMsgClose
+L_Script_13_10:
+    VMJump L_Script_13_1
+L_Script_13_8:
+    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
     FinishAllEvents
     ActorsUnpauseAll
     VMHalt
-#else
-    ActorsPauseAll
-    PlayerGetDir 0x800a
-    ActorSetEyeToEye
-    PVPlay 504, 0
-    WorkCmpConst 0x800a, 1
-    VMJumpIf CMP_EQ, L_080E
-    WorkCmpConst 0x800a, 2
-    VMJumpIf CMP_EQ, L_080E
-    Random 0x8008, 99
-    WorkCmpConst 0x8008, 90
-    VMJumpIf CMP_GE, L_080E
-    WorkCmpConst 0x8008, 10
-    VMJumpIf CMP_GE, L_081A
-    VMJump L_0833
-
-L_080E:
-    VMCall Script_17
-    VMJump L_08A2
-
-L_081A:
-    Random 0x8009, 2
-    WorkCmpConst 0x8009, 1
-    VMJumpIf CMP_EQ, L_084C
-    VMJump L_085C
-
-L_0833:
-    Random 0x8009, 2
-    WorkCmpConst 0x8009, 1
-    VMJumpIf CMP_EQ, L_086C
-    VMJump L_0882
-
-L_084C:
-    ActorCmdExec 8, Movement_08A8
-    ActorCmdWait
-    VMJump L_0898
-
-L_085C:
-    ActorCmdExec 8, Movement_08B4
-    ActorCmdWait
-    VMJump L_0898
-
-L_086C:
-    ActorCmdExec 8, Movement_08C0
-    ActorCmdWait
-    VMCall Script_15
-    VMJump L_0898
-
-L_0882:
-    ActorCmdExec 8, Movement_08CC
-    ActorCmdWait
-    VMCall Script_15
-    VMJump L_0898
-
-L_0898:
-    ActorDelete 8
-    VMJump L_08A2
-
-L_08A2:
-    FinishAllEvents
-    ActorsUnpauseAll
-    VMHalt
-
-#endif
-
-Movement_08A8:
-    Move 75, 1
-    Move 16, 2
-    MoveEnd
-
-Movement_08B4:
-    Move 75, 1
-    Move 19, 3
-    MoveEnd
-
-Movement_08C0:
-    Move 75, 1
-    Move 16, 2
-    MoveEnd
-
-Movement_08CC:
-    Move 75, 1
-    Move 19, 3
-    MoveEnd
-
+    .balign 2, 0
 Script_14:
     VMHalt
 

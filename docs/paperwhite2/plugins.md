@@ -3997,11 +3997,19 @@ bubble shows and back after.
   (170, 112) (`sButtonPlaces`; closer together than at first, as the user's mockup, so the lists keep 17 pixels off
   the screen's edges), assuming the camera keeps the player near the screen's middle. The lists' wide hexagon is at
   its button's height, its outer end on the button's.
-- **The test Pokémon:** Route 19's Patrat (NPC 8, its spawn flag 0x223 removed so it is always there), script 13
-  rewritten under `PAPERWHITE2` (the original in `#else`): Battle (gone after), Feed (its favourite: a heart and a
-  dropped berry; liked: happy; neutral: ellipsis, eaten; disliked: refused, sad; hated: angry), and Interact's Pet
-  (welcome at mood 2+, a dropped berry the first time after a liked berry; wary below; flees at -3 or less), Talk (its
-  cry and a bubble by mood) and Play (welcome at mood 2+), B (it runs off, gone).
+- **The standard behaviours** (2026-12-19): `res/field/scripts/global_10250.s`, global scripts 10251-10255 (its row of
+  `GLOBAL_SCRIPT_TABLE` given a text bank of its own, `global_10250.txt`, under PAPERWHITE2), each taking the species
+  in 0x8010 and the actor in 0x8013 and setting 0x8012 to 1 when the Pokémon left: Feed (its favourite: a heart and a
+  dropped berry; loved: a heart; liked: happy; neutral: ellipsis, eaten; disliked: refused, sad; hated: angry), Pet
+  (welcome at mood 2+, a dropped berry the first time after a liked berry, joining at the most; wary below; runs off at
+  -3 or less), Battle (the menu closed, the battle with the mood's catch bonus, then gone), B (it runs off away from
+  the player, gone) and Talk's usual (its cry and its mood as a bubble). Their texts name the species and the berry.
+  Scripts write them with the script language's `interaction` block (`design/script-language.md`, "Pokémon
+  interactions"), where a section left out is the standard.
+- **The test Pokémon:** Route 19's Patrat (NPC 8, its spawn flag 0x223 removed so it is always there), script 13,
+  written with the `interaction` block (2026-12-19; the original script is the `w2-original` tag's): a greeting in a
+  speech bubble, then Feed, Battle and B the standard ones; in its Interact list Pet (the standard), Talk (a line in a
+  bubble, then the usual Talk) and Play (welcome at mood 2+).
 - **Debug:** Player... > Interaction test: the menu on the actor in front (the follower too), with two test entries in
   Interact, each choice shown as numbers with a note.
 - **Text:** the lists' in `startmenu.txt` (`Startmenu_Text_Interact*`), Patrat's in `route_19.txt`.

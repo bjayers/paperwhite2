@@ -29,7 +29,7 @@ and original file names are the user's reference list of Gen 5's global scripts.
 | 10110-10119 | `res/field/scripts/global_10110.s` | 1247 | `shop_scr.ev` | Regular and BP shops | 10110 (1) | 10111 | 9 |
 | 10130-10149 | `res/field/scripts/global_10130.s` | 1248 | `field_event.ev` | Basic field events - repel, fishing, entralink warp | 10130-10149 (20) | none | 0 |
 | 10200-10249 | `res/field/scripts/global_10200.s` | 1249 | `dummy.ev` | Dummy script | 10200-10201 (2) | 10202 | 48 |
-| 10250-10259 | `res/field/scripts/global_10250.s` | 1250 | `blank.ev` | Dummy script | 10250 (1) | 10251 | 9 |
+| 10250-10259 | `res/field/scripts/global_10250.s` | 1250 | `blank.ev` | Dummy script | 10250-10255 (6) | 10256 | 4 |
 | 10260-10269 | `res/field/scripts/global_10260.s` | 1251 | `competition_check.ev` | Tournament eligibility checking | 10260-10261 (2) | 10262 | 8 |
 | 10270-10279 | `res/field/scripts/global_10270.s` | 1252 | `deox_change_scr.ev` | Deoxys forme change system | 10270 (1) | 10271 | 9 |
 | 10280-10289 | `res/field/scripts/global_10280.s` | 1253 | `fossil_scr.ev` | Fossil restoration | 10280 (1) | 10281 | 9 |
@@ -69,7 +69,7 @@ and original file names are the user's reference list of Gen 5's global scripts.
 | 10865-10884 | `res/field/scripts/global_10865.s` | 1287 | `pokewood_theatre.ev` | Pokéstar studios theatre system | 10865-10869 (5) | 10870 | 15 |
 | 10885-10914 | `res/field/scripts/global_10885.s` | 1288 | `dun2710_common.ev` | Plasma Frigate password hint trainers | 10885-10901 (17) | 10902 | 13 |
 
-2637 IDs used, 4527 free.
+2642 IDs used, 4522 free.
 
 ## Hack scripts
 
@@ -93,6 +93,11 @@ changed without adding entries isn't listed.
 | 10148 | `res/field/scripts/global_10130.s` | Script_19 | Not identified |
 | 10149 | `res/field/scripts/global_10130.s` | Script_20 | Not identified |
 | 10201 | `res/field/scripts/global_10200.s` | Script_2 | The debug menu that START opens in the field (`SCRID_PAPERWHITE2_DEBUG_MENU`, src/ov036/fieldmap_event.c), with its submenus as labeled blocks, under PAPERWHITE2_DEBUG_MENU |
+| 10251 | `res/field/scripts/global_10250.s` | Script_2 | The interaction menu's standard Feed (an interact block's feed(), design/script-blocks.md): the berry chosen, by how much species 0x8010 likes it, with actor 0x8013's emote, mood and message; 0x8012 is 1 when it left |
+| 10252 | `res/field/scripts/global_10250.s` | Script_3 | The interaction menu's standard Pet (pet()): welcome once friendly, wary below, runs off when upset; joining at the most mood, a dropped berry after a liked one; 0x8012 is 1 when it left |
+| 10253 | `res/field/scripts/global_10250.s` | Script_4 | The interaction menu's standard Battle (battle()): the menu closed, the battle with the mood's catch bonus (10859), then actor 0x8013 gone; 0x8012 is 1 |
+| 10254 | `res/field/scripts/global_10250.s` | Script_5 | The interaction menu's standard B (run_off()): actor 0x8013 runs off away from the player and is gone; 0x8012 is 1 |
+| 10255 | `res/field/scripts/global_10250.s` | Script_6 | The interaction menu's usual Talk (talk()): species 0x8010's cry and actor 0x8013's mood as a bubble |
 | 10498 | `res/field/scripts/global_10490.s` | Script_9 | The Entralink roguelike's room enemy: its cry and the room's battle, then the room cleared, or the run ended at the hub (`SCRID_ENTRALINK_RUN_ENEMY`, src/paperwhite2/ov012/paperwhite2_entralink_run.c) |
 | 10499 | `res/field/scripts/global_10490.s` | Script_10 | Not identified |
 | 10500 | `res/field/scripts/global_10490.s` | Script_11 | Not identified |

@@ -16,7 +16,11 @@ the same `.s` commands through the script language (`design/script-language.md`)
 - **Compact cards**, one line (about 26 px); every block folds (an accordion: all open by default), Fold all and
   Unfold all, and blocks fold while a card is dragged, the held card kept under the pointer, a folded block opening
   when held over; the blocks the held card is in stay open, so it can move among its neighbours (a bug of version 2).
-  Cards drag by their grip only, so the typed fields take clicks.
+  Cards drag by their grip only, so the typed fields take clicks. **For the build (the user, 2026-12-19, after version
+  3):** nothing above the held card folds (the list shortened and the card jumped); below it, only large blocks fold
+  (an interaction), never an If, so a card can move between two Ifs.
+- **Numbers** have small up and down arrows, and a drag left or right on them changes the value (as Figma's fields).
+- **A dropdown closes when its button is clicked again** (the user's habit), as well as by a click elsewhere.
 - **Move is a block** (the user, 2026-12-19) holding its steps as cards (Walk a way × count, Face, Jump, Pause), moved
   and reordered like any card, which are the movement's own lines (`Move code, count`). Its header shows a small map
   of where the walker ends up after the moves before it (the other actors where they stand), only a preview; clicking
@@ -38,7 +42,10 @@ the same `.s` commands through the script language (`design/script-language.md`)
 
 ## Build order
 
-1. The language side: the interact block and the standard behaviours as shared routines; the Patrat converted.
+1. **Built 2026-12-19:** the language side (`design/script-language.md`, "Pokémon interactions"): the `interaction`
+   block, the standard behaviours in global_10250.s (10251-10255, with a text bank of their own), named in
+   globals.json; Route 19's Patrat written with it (its Feed, Battle and B the standard ones; Pet the standard in its
+   list). The card editor's interaction card sits on this block; its Greeting is the cards before it.
 2. The card view over the script language's structure: cards, drag and drop, the command search, validation, folding,
    minimize, basic pickers.
 3. Richer pickers: species and items with icons, actors from the map, the movement grid.

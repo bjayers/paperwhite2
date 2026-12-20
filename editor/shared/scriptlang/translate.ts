@@ -9,7 +9,7 @@
 // Back: each statement its lines, a condition always as the stack's pushes and VMStackCmp with VMJumpIf CMP_STACK
 // (which jumps when the condition is false, Scrcmd_Vm_VMJumpIf), an if and its else with new labels.
 
-import { MENUS, isVarText, negate, splitTop, type AssignOp, type CmpOp, type Expr, type Script, type Stmt, type Sub } from "./lang.ts";
+import { INTERACTION_CALLS, MENUS, isVarText, negate, splitTop, type AssignOp, type CmpOp, type Expr, type Script, type Stmt, type Sub } from "./lang.ts";
 import { parseS, type SLine } from "./sfile.ts";
 import { SHORTCUTS, SHORTCUT_NAMES, messageArgs, shortcutArgs } from "./shortcuts.ts";
 import { showValue, storeValue, type ValueContext } from "./values.ts";
@@ -538,6 +538,9 @@ function mapBlocks(s: Stmt, f: (stmts: Stmt[]) => Stmt[]): Stmt {
     case "if": return { ...s, then: f(s.then), else: s.else && f(s.else) };
     case "menu": return { ...s, body: f(s.body) };
     case "switch": return { ...s, cases: s.cases.map((c) => ({ ...c, body: f(c.body) })), else: s.else && f(s.else) };
+    case "interaction":
+      return { ...s, entries: s.entries.map((e) => ({ ...e, body: f(e.body) })), feed: s.feed && f(s.feed),
+               battle: s.battle && f(s.battle), run: s.run && f(s.run) };
     default: return s;
   }
 }
@@ -548,6 +551,7 @@ function blocksOf(s: Stmt): Stmt[][] {
     case "if": return s.else ? [s.then, s.else] : [s.then];
     case "menu": return [s.body];
     case "switch": return [...s.cases.map((c) => c.body), ...(s.else ? [s.else] : [])];
+    case "interaction": return [...s.entries.map((e) => e.body), ...[s.feed, s.battle, s.run].filter((b): b is Stmt[] => !!b)];
     default: return [];
   }
 }
@@ -703,9 +707,163 @@ function mapValues(stmts: Stmt[], names: Names, ctx: ValueContext, way: "show" |
         const kinds = argKinds(s.name, names);
         return mapBlocks({ ...s, args: s.args.map((a, n) => turnArg(a, kinds[n])) }, (b) => mapValues(b, names, ctx, way));
       }
+      case "interaction":
+        return mapBlocks({ ...s, actor: turnArg(s.actor, "actor"), species: turnArg(s.species, "species"),
+                           entries: s.entries.map((e) => ({ ...e, line: turnArg(e.line, "message") })) }, (b) => mapValues(b, names, ctx, way));
       default: return s;
     }
   }
+}
+
+// ---- Interactions (docs/paperwhite2/design/script-blocks.md)
+
+const INTERACT_MACRO = "Interact";
+// The variables the layout uses: the menu's choice and entry, an action's unused result, the standard behaviours'
+// inputs (species, actor) and their result (1 when the Pokémon left)
+const CHOICE_VAR = "0x8000";
+const RESULT_VAR = "0x800c";
+const SPECIES_VAR = "0x8010";
+const ACTOR_VAR = "0x8013";
+const LEFT_VAR = "0x8012";
+/** The standard behaviours' global scripts (res/field/scripts/global_10250.s), by their names in an interaction, and
+ * their named globals (res/paperwhite2/scripts/globals.json). */
+const STANDARD_SCRIPTS: Record<string, number> = { feed: 10251, pet: 10252, battle: 10253, run_off: 10254, talk: 10255 };
+const STANDARD_GLOBALS: Record<string, string> = { feed: "interact_feed", pet: "interact_pet", battle: "interact_battle", run_off: "interact_run", talk: "interact_talk" };
+/** The ones after which the Pokémon may have left: a jump to the interaction's end follows them. */
+const STANDARD_LEAVES = new Set(["feed", "pet", "battle", "run_off"]);
+/** A section's standard, which a section that does only that leaves out. */
+const SECTION_STANDARD = { feed: "feed", battle: "battle", run: "run_off" } as const;
+const MASK_OPTIONS: [string, string][] = [["no_battle", "INTERACT_MASK_BATTLE"], ["no_feed", "INTERACT_MASK_FEED"]];
+const FLAG_OPTIONS: [string, string][] = [["stay", "INTERACT_MENU_STAY"], ["below", "INTERACT_MENU_BELOW"], ["above", "INTERACT_MENU_ABOVE"], ["like_talk", "INTERACT_MENU_LIKE_TALK"]];
+
+/** MENU_OPEN's mask for an interaction's options: what is offered, then the menu's own flags. */
+function interactionMask(options: string[]): string {
+  const offered = options.some((o) => o.startsWith("no_"))
+    ? ["INTERACT_MASK_BATTLE", "INTERACT_MASK_FEED", "INTERACT_MASK_INTERACT"].filter((m) => !MASK_OPTIONS.some(([o, mm]) => mm === m && options.includes(o)))
+    : ["INTERACT_MASK_ALL"];
+  return [...offered, ...FLAG_OPTIONS.filter(([o]) => options.includes(o)).map(([, f]) => f)].join(" | ");
+}
+
+/** The options a mask is written for, or null for one an interaction doesn't write. */
+function maskOptions(mask: string): string[] | null {
+  const tokens = mask.split("|").map((t) => t.trim());
+  const options = [...(tokens.includes("INTERACT_MASK_ALL") ? [] : MASK_OPTIONS.filter(([, m]) => !tokens.includes(m)).map(([o]) => o)),
+                   ...FLAG_OPTIONS.filter(([, f]) => tokens.includes(f)).map(([o]) => o)];
+  const ordered = ["stay", "below", "above", "like_talk", "no_battle", "no_feed"].filter((o) => options.includes(o));
+  return interactionMask(ordered) === tokens.join(" | ") ? ordered : null;
+}
+
+/** An Interact action's arguments after the action, where s is that action. */
+function interactArgs(s: Stmt | undefined, names: Names, action: string): string[] | null {
+  if (s?.k !== "call" || s.name !== names.toLang.get(INTERACT_MACRO) || s.args[0]?.trim() !== action) return null;
+  // (a variable's argument as the .s has it, not var(X))
+  return s.args.slice(1).map((a) => plainArg(a.trim()));
+}
+
+/** The label a jump on the menu's choice (or entry) being value goes to. */
+function choiceJump(s: Stmt | undefined, value: string): string | null {
+  if (s?.k !== "ifgoto" || s.cond.k !== "cmp" || s.cond.op !== "==" || s.cond.l.k !== "var" || s.cond.r.k !== "const") return null;
+  return parseInt(s.cond.l.text, 16) === parseInt(CHOICE_VAR, 16) && s.cond.r.text === value ? s.target : null;
+}
+
+const same = (list: string[], want: string[]) => list.length === want.length && list.every((a, n) => a === want[n]);
+
+/** The interactions among a script's statements, as compileScript lays them out, each as one statement. */
+function groupInteractions(stmts: Stmt[], names: Names, uses: Map<string, number>): Stmt[] {
+  const out: Stmt[] = [];
+  for (let i = 0; i < stmts.length; i++) {
+    const got = readInteraction(stmts, i, names, uses);
+    if (got) { out.push(got.stmt); i = got.last; continue; }
+    out.push(stmts[i]);
+  }
+  return out;
+}
+
+function readInteraction(stmts: Stmt[], first: number, names: Names, uses: Map<string, number>): { stmt: Stmt; last: number } | null {
+  let at = first;
+  const clear = interactArgs(stmts[at++], names, "INTERACT_ACTION_LIST_CLEAR");
+  if (!clear || !same(clear, ["0", "0", RESULT_VAR])) return null;
+  const lines: string[] = [];
+  for (;;) {
+    const add = interactArgs(stmts[at], names, "INTERACT_ACTION_LIST_ADD");
+    if (!add || add.length !== 3 || add[1] !== String(lines.length + 1) || add[2] !== RESULT_VAR) break;
+    lines.push(add[0]);
+    at++;
+  }
+  const open = interactArgs(stmts[at++], names, "INTERACT_ACTION_MENU_OPEN");
+  if (!open || open.length !== 3 || open[2] !== RESULT_VAR) return null;
+  const options = maskOptions(open[1]);
+  const species = interactArgs(stmts[at++], names, "INTERACT_ACTION_MENU_SPECIES");
+  if (!options || !species || species.length !== 3 || species[1] !== "0" || species[2] !== RESULT_VAR) return null;
+  const choose = stmts[at++];
+  if (choose?.k !== "label" || !same(interactArgs(stmts[at++], names, "INTERACT_ACTION_MENU_CHOOSE") ?? [], ["0", "0", CHOICE_VAR])) return null;
+  const feedAt = choiceJump(stmts[at++], "INTERACT_CHOICE_FEED");
+  const battleAt = choiceJump(stmts[at++], "INTERACT_CHOICE_BATTLE");
+  const interactAt = choiceJump(stmts[at++], "INTERACT_CHOICE_INTERACT");
+  if (!feedAt || !battleAt || !interactAt) return null;
+  // Each part up to the next part's label, ending with its jump back to the choice or on to the end
+  const upTo = (name: string): Stmt[] | null => {
+    for (let j = at; j < stmts.length; j++) {
+      const s = stmts[j];
+      if (s.k === "label" && s.name === name) { const part = stmts.slice(at, j); at = j + 1; return part; }
+    }
+    return null;
+  };
+  const run = upTo(feedAt);
+  const end = run?.[run.length - 1]?.k === "goto" ? (run[run.length - 1] as { target: string }).target : null;
+  const feed = upTo(battleAt);
+  const battle = upTo(interactAt);
+  if (!run || !end || !feed || !battle) return null;
+  if (!same(interactArgs(stmts[at++], names, "INTERACT_ACTION_GET_ENTRY") ?? [], ["0", "0", CHOICE_VAR])) return null;
+  const entryAt = lines.map((_, n) => choiceJump(stmts[at++], String(n + 1)));
+  if (entryAt.some((l) => !l) || stmts[at]?.k !== "goto" || (stmts[at] as { target: string }).target !== choose.name) return null;
+  at++;
+  const bodies: Stmt[][] = [];
+  if (lines.length && (stmts[at]?.k !== "label" || (stmts[at] as { name: string }).name !== entryAt[0])) return null;
+  if (lines.length) at++;
+  for (let n = 0; n < lines.length; n++) {
+    const body = upTo(n + 1 < lines.length ? entryAt[n + 1]! : end);
+    if (!body) return null;
+    bodies.push(body);
+  }
+  if (!lines.length && !upTo(end)) return null;
+  if (!same(interactArgs(stmts[at], names, "INTERACT_ACTION_MENU_CLOSE") ?? [], ["0", "0", RESULT_VAR])) return null;
+  const actor = open[0];
+  // A part without its last jump, its standard calls named, its jumps to the end as leave
+  const part = (body: Stmt[], back: string): Stmt[] | null => {
+    const last = body[body.length - 1];
+    if (last?.k !== "goto" || last.target !== back) return null;
+    const list: Stmt[] = [];
+    for (let k = 0; k < body.length - 1; k++) {
+      const s = body[k];
+      const std = s.k === "call" ? Object.keys(STANDARD_GLOBALS).find((n) => STANDARD_GLOBALS[n] === s.name) : undefined;
+      if (std && s.k === "call" && same(s.args.map((a) => plainArg(a.trim())), [species[0], actor])) {
+        const check = body[k + 1];
+        const leaves = check?.k === "ifgoto" && check.target === end && check.cond.k === "cmp" && check.cond.op === "=="
+          && check.cond.l.k === "var" && parseInt(check.cond.l.text, 16) === parseInt(LEFT_VAR, 16) && check.cond.r.k === "const" && check.cond.r.text === "1";
+        if (STANDARD_LEAVES.has(std) === leaves) {
+          list.push({ k: "call", name: std, args: [] });
+          if (leaves) k++;
+          continue;
+        }
+      }
+      if (s.k === "goto" && s.target === end) { list.push({ k: "leave" }); continue; }
+      if (s.k === "ifgoto" && s.target === end) { list.push({ k: "if", cond: s.cond, then: [{ k: "leave" }] }); continue; }
+      list.push(s);
+    }
+    return structure(list, uses);
+  };
+  const runPart = part(run, end);
+  const feedPart = part(feed, choose.name);
+  const battlePart = part(battle, end);
+  const entryParts = bodies.map((b) => part(b, choose.name));
+  if (!runPart || !feedPart || !battlePart || entryParts.some((b) => !b)) return null;
+  const standard = (list: Stmt[], name: string) => list.length === 1 && list[0].k === "call" && list[0].name === name && !list[0].args.length;
+  const stmt: Extract<Stmt, { k: "interaction" }> = { k: "interaction", actor, species: species[0], options, entries: lines.map((line, n) => ({ line, body: entryParts[n]! })) };
+  if (!standard(feedPart, SECTION_STANDARD.feed)) stmt.feed = feedPart;
+  if (!standard(battlePart, SECTION_STANDARD.battle)) stmt.battle = battlePart;
+  if (!standard(runPart, SECTION_STANDARD.run)) stmt.run = runPart;
+  return { stmt, last: at };
 }
 
 /** A file's script block translated: its statements after its label, its values as they show where there's a
@@ -725,7 +883,8 @@ export function decompileBlock(lines: SLine[], start: number, end: number, numbe
     if (before < 0 || !isPad(flat[at]) || !endsRun(flat.slice(0, at), names) || !/^(call|goto)$/.test(flat[before].k)) break;
     flat.splice(at);
   }
-  const body = tidy(structure(flat, new Map(uses)), names);
+  const left = new Map(uses);
+  const body = tidy(structure(groupInteractions(flat, names, left), left), names);
   const parts = splitSubs(body, uses, callUses(lines), names);
   const aliases = aliasValues(fileAliases(lines), ctx);
   const show = (stmts: Stmt[]) => showAliases(ctx ? mapValues(stmts, names, ctx, "show") : stmts, aliases, names);
@@ -876,6 +1035,7 @@ function showAliases(stmts: Stmt[], aliases: Map<string, AliasValue>, names: Nam
         const kinds = argKinds(s.name, names);
         return mapBlocks({ ...s, args: s.args.map((a, n) => arg(a, kinds[n])) }, (b) => showAliases(b, aliases, names));
       }
+      case "interaction": return mapBlocks(s, (b) => showAliases(b, aliases, names));
       default: return s;
     }
   });
@@ -916,6 +1076,7 @@ function storeAliases(stmts: Stmt[], aliases: Map<string, AliasValue>, names: Na
       case "if": return mapBlocks({ ...s, cond: expr(s.cond) }, (b) => storeAliases(b, aliases, names));
       case "switch": return mapBlocks({ ...s, on: expr(s.on) }, (b) => storeAliases(b, aliases, names));
       case "menu": return mapBlocks({ ...s, args: s.args.map(arg) }, (b) => storeAliases(b, aliases, names));
+      case "interaction": return mapBlocks(s, (b) => storeAliases(b, aliases, names));
       default: return s;
     }
   });
@@ -1001,10 +1162,20 @@ export function compileScript(script: Script, label: string, names: Names, taken
     pushExpr(cond);
     out.push(`    VMJumpIf CMP_STACK, ${target}`);
   };
+  // The interaction being written, for its standard calls and leave
+  let inter: { actor: string; species: string; end: string } | null = null;
   const emit = (stmts: Stmt[]) => {
     for (const s of stmts) {
       switch (s.k) {
         case "call": {
+          if (inter && INTERACTION_CALLS.includes(s.name) && !s.args.length) {
+            out.push(`    WorkSetConst ${SPECIES_VAR}, ${inter.species}`, `    WorkSetConst ${ACTOR_VAR}, ${inter.actor}`, `    RTCallGlobal ${STANDARD_SCRIPTS[s.name]}`);
+            if (STANDARD_LEAVES.has(s.name)) out.push(`    WorkCmpConst ${LEFT_VAR}, 1`, `    VMJumpIf CMP_EQ, ${inter.end}`);
+            break;
+          }
+          if (INTERACTION_CALLS.includes(s.name) && !s.args.length && !names.toMacro.has(s.name)) {
+            throw new CompileError(`${s.name}() runs an interaction's standard behaviour: it goes inside an interaction`);
+          }
           const global = names.globals.get(s.name);
           if (global) {
             if (s.args.length !== global.inputs.length) throw new CompileError(`${s.name} takes ${global.inputs.length} arguments`);
@@ -1060,6 +1231,43 @@ export function compileScript(script: Script, label: string, names: Names, taken
           out.push(`    ${SHOW_MACRO}`);
           break;
         case "switch": emit([switchIfs(s)]); break;
+        case "leave":
+          if (!inter) throw new CompileError("leave; ends an interaction: it goes inside one");
+          out.push(`    VMJump ${inter.end}`);
+          break;
+        case "interaction": {
+          if (inter) throw new CompileError("An interaction can't be inside another");
+          const choose = fresh(), feed = fresh(), battle = fresh(), interact = fresh();
+          const entries = s.entries.map(() => fresh());
+          const end = fresh();
+          const act = (action: string, ...args: string[]) => `    ${INTERACT_MACRO} ${action}, ${args.join(", ")}`;
+          out.push(act("INTERACT_ACTION_LIST_CLEAR", "0", "0", RESULT_VAR));
+          s.entries.forEach((e, n) => out.push(act("INTERACT_ACTION_LIST_ADD", plainArg(e.line), String(n + 1), RESULT_VAR)));
+          out.push(act("INTERACT_ACTION_MENU_OPEN", plainArg(s.actor), interactionMask(s.options), RESULT_VAR),
+                   act("INTERACT_ACTION_MENU_SPECIES", plainArg(s.species), "0", RESULT_VAR), `${choose}:`,
+                   act("INTERACT_ACTION_MENU_CHOOSE", "0", "0", CHOICE_VAR));
+          for (const [value, to] of [["INTERACT_CHOICE_FEED", feed], ["INTERACT_CHOICE_BATTLE", battle], ["INTERACT_CHOICE_INTERACT", interact]]) {
+            out.push(`    WorkCmpConst ${CHOICE_VAR}, ${value}`, `    VMJumpIf CMP_EQ, ${to}`);
+          }
+          inter = { actor: plainArg(s.actor), species: plainArg(s.species), end };
+          const callOf = (name: string): Stmt[] => [{ k: "call", name, args: [] }];
+          emit(s.run ?? callOf(SECTION_STANDARD.run));
+          out.push(`    VMJump ${end}`, `${feed}:`);
+          emit(s.feed ?? callOf(SECTION_STANDARD.feed));
+          out.push(`    VMJump ${choose}`, `${battle}:`);
+          emit(s.battle ?? callOf(SECTION_STANDARD.battle));
+          out.push(`    VMJump ${end}`, `${interact}:`, act("INTERACT_ACTION_GET_ENTRY", "0", "0", CHOICE_VAR));
+          entries.forEach((to, n) => out.push(`    WorkCmpConst ${CHOICE_VAR}, ${n + 1}`, `    VMJumpIf CMP_EQ, ${to}`));
+          out.push(`    VMJump ${choose}`);
+          s.entries.forEach((e, n) => {
+            out.push(`${entries[n]}:`);
+            emit(e.body);
+            out.push(`    VMJump ${choose}`);
+          });
+          inter = null;
+          out.push(`${end}:`, act("INTERACT_ACTION_MENU_CLOSE", "0", "0", RESULT_VAR));
+          break;
+        }
         case "blank": out.push(""); break;
         case "if": {
           const otherwise = fresh();

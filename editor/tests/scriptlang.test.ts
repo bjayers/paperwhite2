@@ -230,3 +230,48 @@ test("menus and switches: a menu's setup, options and show, and an if's else ifs
   assert.equal(printScript(decompileBlock(lines, 2, lines.length, 1, names, labelUses(lines), ctx)), written);
   assert.throws(() => parseScript("script 1 {\n    switch (var(0x8010)) {\n    }\n}\n"), /a case at least/);
 });
+
+test("interactions: the menu for an actor and a species, its entries and sections, standard where left out, as written", () => {
+  const written = `script 1 {
+    lock_all();
+    interaction(8, 504, stay, no_battle) {
+        entry(46) {
+            pet();
+        }
+        entry(47) {
+            if (var(0x8003) >= 2) {
+                leave;
+            }
+            talk();
+        }
+        on feed {
+            feed();
+            set_flag(513);
+        }
+        on run {
+            run_off();
+        }
+    }
+    unlock_all();
+    end();
+}
+`;
+  const script = parseScript(written);
+  assert.equal(printScript(script), written);
+  const ctx = valueContext(constants, []);
+  const out = compileScript(script, "Script_1", names, new Set(), ctx);
+  assert.ok(out.includes("    Interact INTERACT_ACTION_MENU_OPEN, 8, INTERACT_MASK_FEED | INTERACT_MASK_INTERACT | INTERACT_MENU_STAY, 0x800c"));
+  // The standard battle where it's left out: global 10253, with the jump to the end after it
+  assert.ok(out.join("\n").includes("    WorkSetConst 0x8013, 8\n    RTCallGlobal 10253\n    WorkCmpConst 0x8012, 1"));
+  // Read back: the same script, on run's standard left out
+  const lines = parseS(["    ScriptEntry Script_1", "", ...out].join("\n"));
+  assert.equal(printScript(decompileBlock(lines, 2, lines.length, 1, names, labelUses(lines), ctx)), written.replace(/        on run \{\n            run_off\(\);\n        \}\n/, ""));
+  // An interaction without entries, and one of each section
+  const bare = "script 1 {\n    interaction(3, 25) {\n    }\n    end();\n}\n";
+  const bareOut = compileScript(parseScript(bare), "Script_1", names, new Set(), ctx);
+  const bareLines = parseS(["    ScriptEntry Script_1", "", ...bareOut].join("\n"));
+  assert.equal(printScript(decompileBlock(bareLines, 2, bareLines.length, 1, names, labelUses(bareLines), ctx)), bare);
+  assert.throws(() => compileScript(parseScript("script 1 {\n    leave;\n    end();\n}\n"), "Script_1", names, new Set(), ctx), /goes inside one/);
+  assert.throws(() => compileScript(parseScript("script 1 {\n    pet();\n    end();\n}\n"), "Script_1", names, new Set(), ctx), /inside an interaction/);
+  assert.throws(() => parseScript("script 1 {\n    interaction(8, 504, fast) {\n    }\n}\n"), /no option fast/);
+});
