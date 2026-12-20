@@ -331,6 +331,8 @@ export function movementGroups(names: Names): { title: string; items: { value: s
 export interface PaletteItem {
   key: string;
   label: string;
+  /** Its name in the script language, as the Text view writes it (the bank's Short labels). */
+  code: string;
   sub?: string;
   cat: Category;
   make(): Card;
@@ -354,62 +356,68 @@ function blankArgs(name: string, names: Names, count?: number): string[] {
 export function palette(names: Names, steps: boolean): { title: string; items: PaletteItem[] }[] {
   if (steps) {
     return [{ title: "Movement steps", items: [
-      { key: "walk", label: "Walk", sub: "a tile a step, × count", cat: "actor", make: () => step("walk_up") },
-      { key: "face", label: "Face", sub: "turn without moving", cat: "actor", make: () => step("face_up") },
-      { key: "jump", label: "Jump", sub: "two tiles", cat: "actor", make: () => step("jump_up") },
-      { key: "pause", label: "Pause", sub: "frames", cat: "actor", make: () => step("wait_8f") },
-      { key: "emote", label: "Emote !", sub: "a ! over it", cat: "actor", make: () => step("emote_exclamation") },
-      { key: "walk_in_place", label: "Walk in place", cat: "actor", make: () => step("walk_in_place_up") },
-      { key: "hide", label: "Hide", cat: "actor", make: () => step("hide") },
-      { key: "show", label: "Show", cat: "actor", make: () => step("show") },
+      { key: "walk", label: "Walk", code: "walk_up", sub: "a tile a step, × count", cat: "actor", make: () => step("walk_up") },
+      { key: "face", label: "Face", code: "face_up", sub: "turn without moving", cat: "actor", make: () => step("face_up") },
+      { key: "jump", label: "Jump", code: "jump_up", sub: "two tiles", cat: "actor", make: () => step("jump_up") },
+      { key: "pause", label: "Pause", code: "wait_8f", sub: "frames", cat: "actor", make: () => step("wait_8f") },
+      { key: "emote", label: "Emote !", code: "emote_exclamation", sub: "a ! over it", cat: "actor", make: () => step("emote_exclamation") },
+      { key: "walk_in_place", label: "Walk in place", code: "walk_in_place_up", cat: "actor", make: () => step("walk_in_place_up") },
+      { key: "hide", label: "Hide", code: "hide", cat: "actor", make: () => step("hide") },
+      { key: "show", label: "Show", code: "show", cat: "actor", make: () => step("show") },
     ] }, ...movementGroups(names).map((g) => ({ title: g.title, items: g.items.map((m) => ({
-      key: `step:${m.value}`, label: m.label, sub: m.sub, cat: "actor" as const, make: () => step(m.value),
+      key: `step:${m.value}`, label: m.label, code: m.value, sub: m.sub, cat: "actor" as const, make: () => step(m.value),
     })) }))];
   }
-  const item = (key: string, label: string, cat: Category, make: () => Card, sub?: string): PaletteItem => ({ key, label, cat, make, sub });
+  // (code: its name in the language, as the Text view writes it)
+  const item = (key: string, label: string, code: string, cat: Category, make: () => Card, sub?: string): PaletteItem => ({ key, label, code, cat, make, sub });
   const cmd = (name: string, sub?: string): PaletteItem => {
     const def = COMMON[name];
     const label = (def?.full ?? name).replace(/\s*\{(\w+)\}/g, " …").replace(/ …(, …)+/g, " …").replace(/\s+/g, " ").trim();
-    return item(name, label, def?.cat ?? categoryOf(name, names), () => callCard(name, blankArgs(name, names)), sub);
+    return item(name, label, name, def?.cat ?? categoryOf(name, names), () => callCard(name, blankArgs(name, names)), sub);
   };
-  const box = (style: string) => item(`msgbox:${style}`, `Message box ${STYLE_WORDS[style].full}`, "msg", () => newMsgBox(style),
-    "shown, waited for and closed (or kept, or not waited for)");
-  const talk = item("talk", "Lock", "actor", () => ({ id: newId(), t: "talk" }), "pause everyone, the NPC talked to facing the player");
-  const run = item("run", "Run another script of this file", "flow", () => ({ id: newId(), t: "run", label: "", jump: false }), "and come back after it, or not");
-  const wild = item("wild", "Wild battle", "poke", () => ({ id: newId(), t: "wild", species: "", level: LEAD_LEVEL, flags: WILD_FLAGS, won: [], caught: [], ran: [] }),
+  // (a message box by its style's shortcut, or its command where it has none)
+  const box = (style: string) => {
+    const s = MSG_STYLES.find((m) => m.key === style);
+    return item(`msgbox:${style}`, `Message box ${STYLE_WORDS[style].full}`, s?.shortcut?.name ?? s?.command ?? style, "msg", () => newMsgBox(style),
+      "shown, waited for and closed (or kept, or not waited for)");
+  };
+  const talk = item("talk", "Lock", "lock_all + face_player", "actor", () => ({ id: newId(), t: "talk" }), "pause everyone, the NPC talked to facing the player");
+  const run = item("run", "Run another script of this file", "Script_N()", "flow", () => ({ id: newId(), t: "run", label: "", jump: false }), "and come back after it, or not");
+  const wild = item("wild", "Wild battle", "wild", "poke", () => ({ id: newId(), t: "wild", species: "", level: LEAD_LEVEL, flags: WILD_FLAGS, won: [], caught: [], ran: [] }),
     "won, caught and ran away; a loss blacks out");
   const actions = Object.entries(INTERACT_ACTIONS).map(([name, def]) => item(`interact:${name}`, def.full.replace(/\s*\{(\w+)\}/g, " …").replace(/\s+/g, " ").trim(),
-    "interact", () => callCard(INTERACT, withAction([], name)), "interact()"));
-  const move = item("move", "Move an actor", "actor", () => ({ id: newId(), t: "move", name: RUN_MOVEMENT, args: ["", "[]"], steps: [step("walk_up")] }), "its steps as cards");
-  const ifFlag = item("if:flag", "If a flag is set", "flow", () => ({ id: newId(), t: "if", cond: flagTest(true), then: [] }));
-  const ifElse = item("if:else", "If … otherwise", "flow", () => ({ id: newId(), t: "if", cond: flagTest(true), then: [], else: [] }));
-  const ifVar = item("if:var", "If a variable compares", "flow",
+    `interact(${name.replace(/^INTERACT_ACTION_/, "")})`, "interact", () => callCard(INTERACT, withAction([], name)), "interact()"));
+  const move = item("move", "Move an actor", RUN_MOVEMENT, "actor", () => ({ id: newId(), t: "move", name: RUN_MOVEMENT, args: ["", "[]"], steps: [step("walk_up")] }), "its steps as cards");
+  const ifFlag = item("if:flag", "If a flag is set", "if flag", "flow", () => ({ id: newId(), t: "if", cond: flagTest(true), then: [] }));
+  const ifElse = item("if:else", "If … otherwise", "if … else", "flow", () => ({ id: newId(), t: "if", cond: flagTest(true), then: [], else: [] }));
+  const ifVar = item("if:var", "If a variable compares", "if var", "flow",
     () => ({ id: newId(), t: "if", cond: { k: "cmp", op: "==", l: { k: "var", text: "" }, r: { k: "const", text: "0" } }, then: [] }));
-  const assign = item("var", "Variable =, +, −, ×, ÷", "data", () => ({ id: newId(), t: "assign", target: "", op: "=", value: "0" }));
-  const switchCard = item("switch", "Switch on a variable", "flow",
+  const assign = item("var", "Variable =, +, −, ×, ÷", "var =", "data", () => ({ id: newId(), t: "assign", target: "", op: "=", value: "0" }));
+  const switchCard = item("switch", "Switch on a variable", "switch", "flow",
     () => ({ id: newId(), t: "switch", on: { k: "var", text: "0x8000" }, cases: [{ id: newId(), value: "0", body: [] }] }));
-  const menu = item("menu", "Menu alone (its options)", "msg", () => ({ id: newId(), t: "menu", name: "menu", args: ["31", "1", "0", "1", `var(${RESULT_VAR})`],
+  const menu = item("menu", "Menu alone (its options)", "menu", "msg", () => ({ id: newId(), t: "menu", name: "menu", args: ["31", "1", "0", "1", `var(${RESULT_VAR})`],
     body: [callCard("option", ["", NO_HINT, "0"]), callCard("option", ["", NO_HINT, "1"])] }), "options, its choice into a variable");
-  const choice = item("choice", "Choice list", "msg", () => ({ id: newId(), t: "choice", name: "menu", args: ["31", "1", "0", "1", `var(${RESULT_VAR})`],
+  const choice = item("choice", "Choice list", "menu + option", "msg", () => ({ id: newId(), t: "choice", name: "menu", args: ["31", "1", "0", "1", `var(${RESULT_VAR})`],
     options: ["0", "1"].map((value) => ({ id: newId(), line: "", hint: NO_HINT, value, body: [] })), else: [] }), "options, each with its cards, and B");
-  const ask = item("ask", "Ask yes or no", "msg", () => ({ id: newId(), t: "ask", question: { id: newId(), t: "msgbox", style: "talk", args: [...MSG_STYLES[0].blank] },
+  const ask = item("ask", "Ask yes or no", "yes_no_box", "msg", () => ({ id: newId(), t: "ask", question: { id: newId(), t: "msgbox", style: "talk", args: [...MSG_STYLES[0].blank] },
     var: `var(${RESULT_VAR})`, close: { name: MSG_STYLES[0].close, args: [] }, test: "==0", yes: [], no: [], otherwise: false }), "a question, then Yes and No (B)");
-  const trainer = item("trainer", "Trainer battle", "poke", () => ({ id: newId(), t: "trainer", trainer: "", partner: NO_PARTNER, flags: TRAINER_FLAGS, won: [], lost: [] }),
+  const trainer = item("trainer", "Trainer battle", "trainer", "poke", () => ({ id: newId(), t: "trainer", trainer: "", partner: NO_PARTNER, flags: TRAINER_FLAGS, won: [], lost: [] }),
     "won; a loss blacks out (or goes on)");
-  const itemGift = item("gift:item", "Give an item", "poke", () => ({ id: newId(), t: "item_gift", item: "", count: "1" }), "its fanfare and message, or the bag's full");
-  const pokemonGift = item("gift:pokemon", "Give a Pokémon", "poke", () => ({ id: newId(), t: "pokemon_gift", args: POKEMON_GIFT_ARGS.map((a) => a.usual ?? (a.name === "level" ? "5" : "")) }),
+  const itemGift = item("gift:item", "Give an item", "item_gift", "poke", () => ({ id: newId(), t: "item_gift", item: "", count: "1" }), "its fanfare and message, or the bag's full");
+  const pokemonGift = item("gift:pokemon", "Give a Pokémon", "pokemon_gift", "poke", () => ({ id: newId(), t: "pokemon_gift", args: POKEMON_GIFT_ARGS.map((a) => a.usual ?? (a.name === "level" ? "5" : "")) }),
     "to the party or the PC, its fanfare and a nickname");
-  const probeIf = (key: ProbeKey, label: string) => item(`if:${key}`, label, "flow", () => ({ id: newId(), t: "if", ...probeOf({ key, holds: true }), then: [] }));
-  const interaction = item("interaction", "Pokémon interaction", "interact",
+  // (a condition on a command's result: that command's name)
+  const probeIf = (key: ProbeKey, label: string) => item(`if:${key}`, label, `if ${probeOf({ key, holds: true }).probe.name}`, "flow", () => ({ id: newId(), t: "if", ...probeOf({ key, holds: true }), then: [] }));
+  const interaction = item("interaction", "Pokémon interaction", "interaction", "interact",
     () => ({ id: newId(), t: "interaction", actor: "", species: "", options: [], entries: [{ id: newId(), line: "", body: [callCard("pet")] }] }), "Feed, Battle and Interact");
-  const comment = item("comment", "Comment", "custom", () => ({ id: newId(), t: "comment", text: "// " }));
-  const text = item("text", "Script text", "custom", () => ({ id: newId(), t: "text", text: "" }), "anything, in the script language");
-  const label = item("label", "Label", "flow", () => ({ id: newId(), t: "label", name: "" }));
-  const goTo = item("goto", "Go to a label", "flow", () => ({ id: newId(), t: "goto", target: "" }));
+  const comment = item("comment", "Comment", "//", "custom", () => ({ id: newId(), t: "comment", text: "// " }));
+  const text = item("text", "Script text", "asm / text", "custom", () => ({ id: newId(), t: "text", text: "" }), "anything, in the script language");
+  const label = item("label", "Label", "label:", "flow", () => ({ id: newId(), t: "label", name: "" }));
+  const goTo = item("goto", "Go to a label", "goto", "flow", () => ({ id: newId(), t: "goto", target: "" }));
   // (a camera move starts as the normal camera, 30 frames, its target to pick on the map)
-  const cameraMove = item("move_camera", "Move the camera", "actor", () => callCard("move_camera", ["9688", "0", "0xed000", "", "", "", "30"]),
+  const cameraMove = item("move_camera", "Move the camera", "move_camera", "actor", () => callCard("move_camera", ["9688", "0", "0xed000", "", "", "", "30"]),
     "to look at a tile, in degrees, tiles and frames");
-  const leave = item("leave", "Leave the interaction", "interact", () => ({ id: newId(), t: "leave" }));
+  const leave = item("leave", "Leave the interaction", "leave", "interact", () => ({ id: newId(), t: "leave" }));
   // (the Pokémon gift's global is its block's)
   const globals = [...names.globals.values()].filter((g) => g.name !== "pokemon_gift").map((g) => cmd(g.name, `global ${g.script}`));
   return [
@@ -426,7 +434,7 @@ export function palette(names: Names, steps: boolean): { title: string; items: P
       ...["wait_camera", "reset_camera", "ev_camera_return", "release_camera", "stop_camera_event"].map((c) => cmd(c))] },
     { title: "Warps", items: ["map_change_warp", "teleport_warp2", "teleport_warp", "quicksand_warp"].map((c) => cmd(c)) },
     { title: "Sound", items: [cmd("play_sound"), cmd("wait_sound"), cmd("play_fanfare"), cmd("wait_fanfare"), cmd("cry"), cmd("wait_cry")] },
-    { title: "Interaction", items: [interaction, ...INTERACTION_CALLS.map((c) => item(c, COMMON[INTERACTION_DEF[c] ?? c].full, "interact", () => callCard(c), `${c}(), inside an interaction`)), leave,
+    { title: "Interaction", items: [interaction, ...INTERACTION_CALLS.map((c) => item(c, COMMON[INTERACTION_DEF[c] ?? c].full, c, "interact", () => callCard(c), `${c}(), inside an interaction`)), leave,
       ...actions, ...globals.filter((g) => /^interact/.test(g.key))] },
     { title: "Global scripts", items: globals },
     { title: "Anything else", items: [comment, text] },

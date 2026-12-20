@@ -8,7 +8,7 @@ import { Names, type RefMovement } from "../shared/scriptlang/translate.ts";
 import { defaultCamera, type DefaultCamera } from "../src/modules/overworld/cameras.ts";
 import { CAMERA_FIELDS, boundAt, eventView, fromReadable, readable, targetOf, toReadable, writeReadable } from "../src/modules/scripts/cameraUnits.ts";
 import { newId, type Doc, type Step } from "../src/modules/scripts/cards.ts";
-import { addStep, sceneAt, sceneEvents, stepEffect, stepsTo, walk, type Place } from "../src/modules/scripts/mapPreview.ts";
+import { addStep, sceneAt, sceneEvents, stepEffect, stepPart, stepsTo, walk, type Place } from "../src/modules/scripts/mapPreview.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), "utf8"));
@@ -131,4 +131,14 @@ test("quick steps: a walk the same way adds to its count; a tile's walk across t
   // (the walk to a tile keeps the Move's speed: its last walk's)
   const to = stepsTo({ x: 0, z: 0, dir: "down" }, -2, 3, [step("walk_up_16f")], names);
   assert.deepEqual(to.map((s) => [s.name, s.count]), [["walk_up_16f", undefined], ["walk_left_16f", "2"], ["walk_down_16f", "3"]]);
+});
+
+test("a step chosen in a Move: the part of the walk it makes", () => {
+  const from: Place = { x: 5, z: 5, dir: "down" };
+  const steps = [step("walk_up", "3"), step("face_left"), step("walk_right", "2")];
+  assert.deepEqual(stepPart(from, steps, steps[0].id, names), [[5, 5], [5, 2]]);
+  assert.deepEqual(stepPart(from, steps, steps[2].id, names), [[5, 2], [7, 2]]);
+  // (a step that doesn't move it, or isn't the Move's: none)
+  assert.equal(stepPart(from, steps, steps[1].id, names), null);
+  assert.equal(stepPart(from, steps, "nope", names), null);
 });

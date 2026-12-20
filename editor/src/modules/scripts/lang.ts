@@ -6,7 +6,7 @@
 import { api } from "../../api.ts";
 import { INTERACTION_CALLS, INTERACTION_OPTIONS, INTERACTION_SECTIONS, LEAD_LEVEL, MENUS, ParseError, WILD_SECTIONS, parseScript, printScript, type Script } from "../../../shared/scriptlang/lang.ts";
 import { entryBlock, parseS, scriptBlocks, type SLine } from "../../../shared/scriptlang/sfile.ts";
-import { CompileError, Names, compileScript, decompileBlock, fileAliases, labelUses, replaceBlock, type RefCommand, type RefGlobal, type RefMovement } from "../../../shared/scriptlang/translate.ts";
+import { CompileError, Names, compileScript, decompileBlock, endAligned, fileAliases, labelUses, replaceBlock, type RefCommand, type RefGlobal, type RefMovement } from "../../../shared/scriptlang/translate.ts";
 import { scriptDifference } from "../../../shared/scriptlang/equiv.ts";
 import { valueContext, type ValueContext } from "../../../shared/scriptlang/values.ts";
 import type { Span } from "./commands.ts";
@@ -75,7 +75,9 @@ export function applyScript(fileText: string, number: number, draft: string, env
     if (e instanceof CompileError) return { ok: false, error: e.message };
     throw e;
   }
-  const text = replaceBlock(fileText, block.start, block.end, compiled);
+  // (the file's last script ends it with its closing alignment, which its cards and text leave out)
+  const closing = (t: string, end: number, count: number) => (end >= count ? endAligned(t) : t);
+  const text = closing(replaceBlock(fileText, block.start, block.end, compiled), block.end, lines.length);
   // A label the file still names that it no longer has (a sub renamed that another script calls)
   const lost = lostLabels(lines, parseS(text));
   if (lost.length) return { ok: false, error: `${lost.join(", ")}: another script of the file still names it (a sub renamed or taken out?)` };
@@ -83,8 +85,8 @@ export function applyScript(fileText: string, number: number, draft: string, env
   const newLines = parseS(text);
   const newBlock = entryBlock(newLines, number)!;
   const readBack = decompileBlock(newLines, newBlock.start, newBlock.end, number, env.names, labelUses(newLines), env.ctx);
-  const again = replaceBlock(text, newBlock.start, newBlock.end, compileScript(readBack, newBlock.label, env.names, takenLabels(newLines, newBlock), env.ctx,
-                                                                               fileAliases(newLines, newBlock.start, newBlock.end)));
+  const again = closing(replaceBlock(text, newBlock.start, newBlock.end, compileScript(readBack, newBlock.label, env.names, takenLabels(newLines, newBlock), env.ctx,
+                                                                                       fileAliases(newLines, newBlock.start, newBlock.end))), newBlock.end, newLines.length);
   const difference = scriptDifference(text, again, block.label, env.names, env.ctx);
   if (difference) {
     return { ok: false, error: "The script doesn't read back as it was written, so nothing was saved (please report this one)",

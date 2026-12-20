@@ -12,6 +12,7 @@ import { messageIds, messageTexts, scriptBank, valueContext } from "../shared/sc
 import { Python } from "../server/python.ts";
 import { afterOf, canDrop, containersOf, dragFolds, findCard, fromDoc, insertCard, moveCard, printDoc, probeWords, problems, slotOk, toDoc, withAfter, withStyle, type Card, type Doc } from "../src/modules/scripts/cards.ts";
 import { INTERACT_ACTIONS, defOf, movementGroups, palette, withAction } from "../src/modules/scripts/cardLabels.ts";
+import { UNDO_LIMIT, newHistory, record, travel } from "../src/modules/scripts/undo.ts";
 import { highlightLang } from "../src/modules/scripts/lang.ts";
 import { SHORTCUT_NAMES } from "../shared/scriptlang/shortcuts.ts";
 
@@ -368,4 +369,43 @@ test("the new blocks from the search, once filled, save through the language and
   assert.deepEqual(toDoc(back).body.map((c) => c.t), ["ask", "choice", "trainer", "item_gift", "pokemon_gift", "if", "if", "if", "call"]);
   // (a new Ask whose Yes is empty tests No first, so it has no empty part)
   assert.match(text, /yes_no_box\(var\(0x800c\)\);\n {4}close_message_box\(\);\n {4}if \(var\(0x800c\) != 0\) \{\n {8}say\(4\);/);
+});
+
+test("the bank's short labels: each command by its name in the script language", () => {
+  const items = palette(names, false).flatMap((g) => g.items);
+  for (const it of items) assert.ok(it.code.trim(), `${it.key}: no name`);
+  const code = new Map(items.map((it) => [it.key, it.code]));
+  assert.equal(code.get("set_flag"), "set_flag");
+  assert.equal(code.get("msgbox:talk"), "say");
+  assert.equal(code.get("move"), "apply_movement");
+  assert.equal(code.get("gift:item"), "item_gift");
+  assert.equal(code.get("interaction"), "interaction");
+  // (a command or a global by its own name, as the Text view writes it)
+  for (const it of items) { const c = it.make(); if (c.t === "call" && c.name === it.key) assert.equal(it.code, it.key); }
+});
+
+test("undo: each edit a step with the cards chosen then, one typing or drag one step, redo gone after an edit", () => {
+  const h = newHistory<string>("a");
+  assert.equal(record(h, "a", ["x"], null), true);
+  // (a typing in one field: one step, however many edits)
+  assert.equal(record(h, "b", [], "field:1:c"), true);
+  assert.equal(record(h, "bb", [], "field:1:c"), false);
+  assert.equal(record(h, "bbb", [], "field:1:c"), false);
+  // (the field again after leaving it: a new step)
+  assert.equal(record(h, "bbbb", [], "field:2:c"), true);
+  assert.deepEqual(h.undo.map((s) => s.doc), ["a", "b", "bbbb"]);
+  const back = travel(h, "now", ["y"], true)!;
+  assert.deepEqual(back, { doc: "bbbb", selected: [] });
+  assert.deepEqual(h.redo, [{ doc: "now", selected: ["y"] }]);
+  assert.deepEqual(travel(h, "bbbb", [], false), { doc: "now", selected: ["y"] });
+  travel(h, "now", [], true);
+  // An edit after an undo: nothing to redo
+  record(h, "bbbb", [], null);
+  assert.deepEqual(h.redo, []);
+  assert.equal(travel(newHistory<string>(""), "x", [], true), null);
+  // (the oldest steps go past the limit)
+  const long = newHistory<number>("");
+  for (let i = 0; i < UNDO_LIMIT + 5; i++) record(long, i, [], null);
+  assert.equal(long.undo.length, UNDO_LIMIT);
+  assert.equal(long.undo[0].doc, 5);
 });

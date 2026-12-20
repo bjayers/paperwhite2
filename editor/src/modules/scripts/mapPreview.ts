@@ -76,6 +76,16 @@ export function walk(from: Place, steps: Step[], names: Names): Walk {
   return { from, to: at, points: corners(points), unsure };
 }
 
+/** The tiles one step of a walk crosses (where it starts, where it ends), or null for a step that doesn't move it (a
+ * face, a pause) or isn't in the steps. */
+export function stepPart(from: Place, steps: Step[], id: string, names: Names): [number, number][] | null {
+  const at = steps.findIndex((s) => s.id === id);
+  if (at < 0) return null;
+  const a = walk(from, steps.slice(0, at), names).to;
+  const b = walk(from, steps.slice(0, at + 1), names).to;
+  return a.x === b.x && a.z === b.z ? null : [[a.x, a.z], [b.x, b.z]];
+}
+
 /** A path's points without those in the middle of a straight run. */
 function corners(points: [number, number][]): [number, number][] {
   const out: [number, number][] = [];

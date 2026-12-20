@@ -181,10 +181,13 @@ export function countRefs(cards: Card[], names: Names, ctx?: ValueContext): Map<
 /** A doc's counts: its body's and its routines'. */
 export const countDocRefs = (doc: Doc, names: Names, ctx?: ValueContext) => countRefs([...doc.body, ...doc.subs.flatMap((s) => s.body)], names, ctx);
 
-/** New cards with their empty NPC slots filled with an NPC's number (the NPC whose script it is). */
-export function fillActor(cards: Card[], names: Names, actor: number | null | undefined): Card[] {
+/** New cards with their empty NPC slots filled with an NPC's number (the NPC whose script it is), and a new
+ * interaction's empty species with that NPC's species (a walking Pokémon's), as a template's $species is. */
+export function fillActor(cards: Card[], names: Names, actor: number | null | undefined, species?: number | null): Card[] {
   if (actor === null || actor === undefined) return cards;
-  return mapSlots(cards, names, (kind, text) => (kind === "actor" && !text.trim() ? String(actor) : undefined));
+  const filled = mapSlots(cards, names, (kind, text) => (kind === "actor" && !text.trim() ? String(actor) : undefined));
+  if (species === null || species === undefined) return filled;
+  return filled.map((c) => (c.t === "interaction" && !c.species.trim() ? { ...c, species: String(species) } : c));
 }
 
 /** The species a script gives its NPC, where its model doesn't say (a model without a name, OBJ_CODE_128): its

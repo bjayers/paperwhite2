@@ -35,17 +35,29 @@ import { MiniMap, UnitField, startPlaces } from "./MapPreviews.tsx";
 import { sceneAt, sceneEvents, type Place, type SceneEvent } from "./mapPreview.ts";
 import { useZoneScene, type ZoneScene } from "./zoneScene.ts";
 import { scriptId } from "../world/world.ts";
+import { editKey, isTextField, newHistory, record, travel, type History } from "./undo.ts";
 import "./cards.css";
 
 export type LabelStyle = "short" | "full";
 
-/** What the view reports to its window: how many slots are left to fill, and a way to show the first. */
-export interface CardStatus { toFill: number; showFirst(): void; error: string | null }
+/** What the view reports to its window: how many slots are left to fill, and a way to show the first; its undo. */
+export interface CardStatus {
+  toFill: number;
+  showFirst(): void;
+  error: string | null;
+  canUndo: boolean;
+  canRedo: boolean;
+  undo(): void;
+  redo(): void;
+}
 
 // The cards of each draft as they were last shown, so the view comes back with its cards (and their folds) after the
 // Text view, and a card whose slot isn't filled yet (which may not parse as text) isn't lost
 const SHOWN = new Map<string, { text: string; doc: Doc }>();
 const NO_NPCS: MapNpc[] = [];
+
+// The drafts' undo (undo.ts), by draftKey
+const HISTORY = new Map<string, History<Doc>>();
 
 interface View {
   names: Names;
@@ -75,7 +87,8 @@ interface View {
   selected: ReadonlySet<string>;
   /** The cards inside a chosen block, chosen with it (Ctrl or Cmd on one lets it go). */
   chosenWith: ReadonlySet<string>;
-  select(id: string, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): void;
+  /** (inControl: a click in one of its slots or fields, which chooses it alone and never lets it go, Ctrl adding it) */
+  select(id: string, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }, inControl?: boolean): void;
   /** The map's NPCs, and the one whose script it is. */
   npcs: MapNpc[];
   self: number | null;
@@ -164,8 +177,17 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
   const emitted = useRef<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
+  // The draft's undo (kept while its text is what these cards printed)
+  const [, setHistoryShown] = useState(0);
+  const history = useCallback((): History<Doc> => {
+    let h = HISTORY.get(draftKey);
+    if (!h) { h = newHistory<Doc>(text); HISTORY.set(draftKey, h); }
+    return h;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
   // The draft read as cards, unless it's the text these cards printed
   useEffect(() => {
+    if (HISTORY.get(draftKey)?.text !== text) HISTORY.delete(draftKey);
     if (text === emitted.current && docRef.current) return;
     const shown = SHOWN.get(draftKey);
     emitted.current = text;
@@ -183,14 +205,25 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
     }
   }, [text, draftKey]);
 
-  const change = useCallback((next: Doc) => {
+  // The cards chosen, as an edit finds them (for its undo)
+  const selectedRef = useRef<ReadonlySet<string>>(new Set());
+  /** The cards shown and put in the draft (an edit, or a step undone or done again). */
+  const show = useCallback((next: Doc) => {
     docRef.current = next;
     setDoc(next);
     const printed = printDoc(next);
     emitted.current = printed;
     SHOWN.set(draftKey, { text: printed, doc: next });
     onChange(printed);
+    return printed;
   }, [draftKey, onChange]);
+  /** An edit: a step to undo, or part of the last one where it comes from the same typing or drag (key). */
+  const change = useCallback((next: Doc, key: string | null = null) => {
+    const before = docRef.current;
+    const h = history();
+    if (before && before !== next && record(h, before, selectedRef.current, key)) setHistoryShown((n) => n + 1);
+    h.text = show(next);
+  }, [history, show]);
 
   // Folds, the popover, the drag
   const [folded, setFolded] = useState<Set<string>>(new Set());
@@ -201,8 +234,22 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
   const landing = useRef<{ id: string; top: number } | null>(null);
   // The cards chosen, and the one a Shift+click runs from
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  selectedRef.current = selected;
   const anchor = useRef<string | null>(null);
   useEffect(() => { setSelected(new Set()); anchor.current = null; }, [draftKey]);
+
+  // Undo and redo: the cards back as they were, with the cards chosen then
+  const step = useCallback((back: boolean) => {
+    const h = history();
+    const to = docRef.current && travel(h, docRef.current, selectedRef.current, back);
+    if (!to) return;
+    h.text = show(to.doc);
+    setSelected(new Set(to.selected.filter((id) => findCard(to.doc, id))));
+    anchor.current = to.selected[to.selected.length - 1] ?? null;
+    setHistoryShown((n) => n + 1);
+  }, [history, show]);
+  const undo = useCallback(() => step(true), [step]);
+  const redo = useCallback(() => step(false), [step]);
 
   const found = useMemo<Problem[]>(() => (doc ? problems(doc, env.names, lines.length || undefined) : []), [doc, env, lines.length]);
   const bad = useMemo(() => new Set(found.map((p) => p.id)), [found]);
@@ -221,7 +268,32 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
       el.querySelector<HTMLElement>("input.sb-bad, input:placeholder-shown, button.sb-slot.sb-empty, button.sb-slot.sb-bad, textarea.invalid")?.focus();
     });
   }, [found]);
-  useEffect(() => { onStatus?.({ toFill: found.length, showFirst, error }); }, [found, showFirst, error, onStatus]);
+  // (a history its draft's text has left behind is let go)
+  const held = HISTORY.get(draftKey);
+  const h = held && held.text === text ? held : undefined;
+  const canUndo = !!h?.undo.length, canRedo = !!h?.redo.length;
+  useEffect(() => { onStatus?.({ toFill: found.length, showFirst, error, canUndo, canRedo, undo, redo }); }, [found, showFirst, error, onStatus, canUndo, canRedo, undo, redo]);
+  // Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z does again; in a text box or a number field with the caret they're the
+  // field's own (the browser's), and the field's typing is one step of the cards' once it's left
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      const root = scroller.current;
+      if (!root?.offsetParent) return;
+      const t = e.target as HTMLElement | null;
+      // (not a window over the cards')
+      if (t?.closest?.(".overlay, .fr-window, .scr-text-window, .code-colors")) return;
+      // (the app's own undo, of the file open in its tab, isn't the cards')
+      e.stopPropagation();
+      if (isTextField(t)) return;
+      e.preventDefault();
+      if (key === "y" || e.shiftKey) redo(); else undo();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [undo, redo]);
 
   const notes = useNotes().notes;
   const interact = useInteractConstants();
@@ -248,20 +320,22 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
     };
   }, [env, notes, interact]);
 
-  const edit = useCallback((id: string, fn: (c: Card) => Card) => { if (docRef.current) change(updateCard(docRef.current, id, fn)); }, [change]);
+  const edit = useCallback((id: string, fn: (c: Card) => Card) => { if (docRef.current) change(updateCard(docRef.current, id, fn), editKey(id)); }, [change]);
   const remove = useCallback((id: string) => { if (docRef.current) change(removeCard(docRef.current, id)); }, [change]);
   const openPop = useCallback((key: string, anchor: HTMLElement, render: () => ReactNode, wide?: boolean) => {
     setPop((p) => (p?.key === key ? null : { key, anchor, render, wide }));
   }, []);
   const closePop = useCallback(() => setPop(null), []);
+  // The species of the NPC whose script it is, for new interactions (and the templates)
+  const mySpecies = useMemo(() => selfSpecies ?? (self !== null && doc ? speciesIn(doc, self, env.ctx) : null), [selfSpecies, self, doc, env]);
   const openPalette = useCallback((anchor: HTMLElement, list: string, index: number, kind: ListKind) => {
     openPop(`palette:${list}:${index}`, anchor, () => (
       <Palette names={env.names} steps={kind === "steps"} onPick={(item) => {
         setPop(null);
-        if (docRef.current) change(insertCard(docRef.current, list, index, fillActor([item.make()], env.names, self)[0]));
+        if (docRef.current) change(insertCard(docRef.current, list, index, fillActor([item.make()], env.names, self, mySpecies)[0]));
       }} />
     ), true);
-  }, [openPop, env, change, self]);
+  }, [openPop, env, change, self, mySpecies]);
 
   // Dragging (the user's rules: cards.ts's dragFolds)
   const startDrag = useCallback((id: string, e: React.DragEvent) => {
@@ -345,9 +419,14 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
 
   // Choosing cards: a click on a card's empty part chooses it (again, or a click outside the cards, lets it go);
   // Ctrl or Cmd adds or takes one, Shift a run of its list from the last clicked
-  const select = useCallback((id: string, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) => {
+  const select = useCallback((id: string, e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }, inControl = false) => {
     const d = docRef.current;
     if (!d) return;
+    if (inControl && !e.shiftKey) {
+      anchor.current = id;
+      setSelected((s) => (s.has(id) && (s.size === 1 || e.ctrlKey || e.metaKey) ? s : e.ctrlKey || e.metaKey ? new Set(s).add(id) : new Set([id])));
+      return;
+    }
     if (e.shiftKey && anchor.current) {
       const from = findCard(d, anchor.current);
       const to = findCard(d, id);
@@ -521,7 +600,7 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
           ))}
         </div>
       </div>
-      <CardSide doc={doc} chosen={chosen} env={env} bank={bank} lines={lines} npcs={npcs} self={self} selfSpecies={selfSpecies ?? (self !== null ? speciesIn(doc, self, env.ctx) : null)} catOf={(c) => catOf(c, env.names)}
+      <CardSide doc={doc} chosen={chosen} labels={labels} env={env} bank={bank} lines={lines} npcs={npcs} self={self} selfSpecies={mySpecies} catOf={(c) => catOf(c, env.names)}
                 summary={summary} local={local} file={file} script={script} nameOf={nameOf} noted={book.notes} onOpenScript={onOpenScript}
                 insert={insertCards} addSteps={addSteps} startDrag={startNewDrag} endDrag={endDrag} deselect={deselect} info={sideInfo}
                 edit={edit} scene={scene} start={start} events={events} playerSet={!!player} setPlayer={setPlayer} />
@@ -609,9 +688,10 @@ function Row({ card, list, index, children, fold, extra, wrap }: { card: Card; l
     <div className={`sb-card${wrap ? " sb-wraps" : ""}${v.bad.has(card.id) ? " sb-has-bad" : ""}${v.drag?.id === card.id ? " sb-held" : ""}${v.selected.has(card.id) ? " sb-selected" : v.chosenWith.has(card.id) ? " sb-chosen-with" : ""}`}
          data-card={card.id} aria-selected={v.selected.has(card.id)}
          onClick={(e) => {
-           // (its empty part and its words: not a slot, a control or a field)
-           if ((e.target as HTMLElement).closest("button, input, textarea, select, a, label, .sb-grip, .sb-pop")) return;
-           v.select(card.id, e);
+           const t = e.target as HTMLElement;
+           // (not its grip, fold or delete; a slot, a control or a field chooses it too, and goes on working)
+           if (t.closest(".sb-grip, .sb-caret, .sb-del, .sb-pop") || !e.currentTarget.contains(t)) return;
+           v.select(card.id, e, !!t.closest("button, input, textarea, select, a, label"));
          }}
          onDragOver={(e) => {
            const r = e.currentTarget.getBoundingClientRect();

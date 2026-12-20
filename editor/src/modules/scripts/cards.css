@@ -272,3 +272,14 @@ span.sb-pill { color: var(--ok); }
 .sb-unit.sb-inexact .sb-input { border-style: dashed; }
 .sb-approx { color: var(--muted); align-self: center; margin-right: 2px; }
 .sb-args dd .muted { font-family: var(--mono); font-size: 11px; margin-left: 4px; }
+
+/* Round 5: the cards' words don't select (a Shift or Ctrl click chooses cards, not text), their fields do; a step's
+   place in its Move's list; the scripts' NPC sprites; the bank's command names; undo */
+.sb-doc { user-select: none; -webkit-user-select: none; }
+.sb-doc input, .sb-doc textarea, .sb-doc [contenteditable="true"] { user-select: text; -webkit-user-select: text; }
+.sb-steps li.sb-step-on { color: var(--text); font-weight: 600; background: color-mix(in srgb, #ffd84a 28%, transparent); border-radius: 4px; }
+.scr-script .sb-sprite { vertical-align: middle; margin-right: 6px; height: 18px; }
+.scr-script .scr-summary { margin-left: 6px; }
+.sb-bank-item .sb-code { font-family: var(--mono); font-size: 12px; }
+.sw-undo { display: inline-flex; gap: 2px; }
+.sw-undo button { min-width: 0; padding-left: 7px; padding-right: 7px; }

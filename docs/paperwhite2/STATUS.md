@@ -2,6 +2,26 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-20: script cards, round 5: undo, choosing by a slot, the file's closing alignment (ROM session, a helper)
+
+- **Undo and redo** in the cards (`undo.ts`): Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z, and ↶ ↷ in the toolbar. Each edit is a
+  step with the cards chosen then; one typing in a field (while it keeps the caret) or one press of the pointer (a
+  number's drag, a walk clicked on the map) is one step. With the caret in a text box or number field Ctrl+Z is the
+  browser's own, for that field; once it's left, Ctrl+Z undoes its typing whole. The app's Ctrl+Z (the file in its
+  tab) no longer fires over the cards. Per script, kept until its text changes elsewhere (Text view, Revert, Apply).
+- A click in a card's slot or field chooses the card (alone; Ctrl adds it) and the control still works; the cards'
+  words no longer select as text on Shift/Ctrl clicks. A step chosen in a Move shows the Move's map with that step's
+  part of the walk marked, and the steps list with its row marked.
+- The trailing `.balign 4, 0` (the file's end padding) no longer shows as a Script text card at the end of a file's last
+  script: `decompileBlock` leaves it out and Apply writes it back at the file's end (`endAligned`; only when the last
+  script is applied, so other scripts' applies don't touch the file's end). The round trip over every script still
+  holds for all 4079 (as before); a new test checks every file ending so.
+- Short labels show the bank's commands by their language names (`say`, `set_flag`, `apply_movement`); the Script
+  Editor's list of scripts shows the sprite of the NPC that runs each; a new interaction from the bank or the search
+  takes the NPC's species, as templates' `$species` does.
+- 348 editor tests (4 new, and a new interaction's species checked in an old one). Seen in headless Chromium on Floccesy Ranch: list sprites, short labels, a slot click
+  choosing its card, Ctrl+Z after typing, a step's preview, no `.balign` at the last script's end.
+
 ## 2026-12-20: script cards, round 4: the previews on the map (ROM session, a helper)
 
 - **Icons** for species and items in the cards' slots and pickers; a **Cry** card's ▶ plays its `cry.wav`. Music and
