@@ -16,6 +16,9 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   Berry!"), Pet from the list ("Patrat backed away warily."), B (it ran off, "Patrat scurried away!").
 - **For the card window** (step 2), the user's tweaks after mockup version 3 are in `design/script-blocks.md`: no
   folding above the held card and never of Ifs, number arrows and drag-to-change, a dropdown that closes on its button.
+- **A reference for writing scripts** (2026-12-20, the user asked): `docs/paperwhite2/scripting.md`, linked from the
+  editor README's Script Editor section. **To do once the card editor is finished (the user):** check that every
+  command the hack added is documented (the command reference's descriptions, scripting.md, plugins.md).
 
 ## 2026-12-19: a card editor for scripts, designed (ROM session)
 
