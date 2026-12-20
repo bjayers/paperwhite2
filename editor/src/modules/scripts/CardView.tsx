@@ -2,7 +2,8 @@
 // language's text (cards.ts), each a sentence with typed slots: texts with their preview and editing in place, flags
 // and variables by number with their names, species, items and sounds from the constants, choices as dropdowns, and
 // numbers with arrows that also change with a drag left or right. Blocks fold (Fold all, Unfold all); cards drag by
-// their grip, into and out of blocks; / or a + between cards opens the search of the commands. The view edits the
+// their grip, into and out of blocks; / or a + between cards opens the search of the commands. A Move shows its walk on
+// a small map of the zone, and Camera to its values in tiles, degrees and units (MapPreviews.tsx). The view edits the
 // same draft as the Text view, so the two stay in step and saving goes through the language's own checks.
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -29,6 +30,11 @@ import { PLAYER, PLAYER_MODEL, actorModel, modelName, type MapNpc } from "./npcs
 import { countOf, nextFree, useRefSummary, type RefKind, type RefSummary } from "./refs.ts";
 import { countDocRefs, fillActor, speciesIn } from "./slots.ts";
 import { CLOSING, fitInto } from "./templates.ts";
+import { CryButton, ItemIcon, SpeciesIcon, useItemIcons } from "./icons.tsx";
+import { MiniMap, UnitField, startPlaces } from "./MapPreviews.tsx";
+import { sceneAt, sceneEvents, type Place, type SceneEvent } from "./mapPreview.ts";
+import { useZoneScene, type ZoneScene } from "./zoneScene.ts";
+import { scriptId } from "../world/world.ts";
 import "./cards.css";
 
 export type LabelStyle = "short" | "full";
@@ -78,6 +84,10 @@ interface View {
   local: ReadonlyMap<string, number>;
   /** The next free flag or saved variable (refs.ts's ranges), or null. */
   newRef(kind: RefKind): number | null;
+  /** The zone's map and NPCs (null while it loads, or with no zone), where the actors start, and what moves them. */
+  scene: ZoneScene | null;
+  start: ReadonlyMap<number, Place>;
+  events: SceneEvent[];
 }
 
 /** A script of the file, for Run script's picker: its number, its label and its first message. */
@@ -121,7 +131,7 @@ function useInteractConstants(): Map<string, number> {
 }
 
 export function CardView({ text, onChange, env, bank, lines, labels, draftKey, onStatus, scripts = [], file = null, script = null, npcs = NO_NPCS, self = null,
-  selfSpecies = null, onOpenScript, sideInfo }: {
+  selfSpecies = null, onOpenScript, sideInfo, zone = null }: {
   /** The script in the language (the draft), and its change. */
   text: string;
   onChange(text: string): void;
@@ -145,6 +155,8 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
   onOpenScript?(file: string, script: number): void;
   /** About the script, in the sidebar's bank. */
   sideInfo?: ReactNode;
+  /** The zone whose map the previews show (the one it was opened from, else the first whose file it is). */
+  zone?: string | null;
 }) {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -409,6 +421,15 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
   const local = useMemo(() => (doc ? countDocRefs(doc, env.names, env.ctx) : new Map<string, number>()), [doc, env]);
   const newRef = useCallback((kind: RefKind) => (summary ? nextFree(kind, summary, local, kind === "flag" ? notes.flags : notes.vars) : null), [summary, local, notes]);
 
+  // The map previews: the zone, where the actors start (the player where the user put it, a Shift+click on a Move's
+  // map, else in front of this NPC) and the cards that move them
+  const { scene } = useZoneScene(zone, env.ctx.constants);
+  const [player, setPlayer] = useState<[number, number] | null>(null);
+  useEffect(() => setPlayer(null), [draftKey]);
+  const scriptNumber = file && script !== null ? scriptId(file, script) : null;
+  const start = useMemo(() => (scene ? startPlaces(scene, self, player, scriptNumber) : new Map<number, Place>()), [scene, self, player, scriptNumber]);
+  const events = useMemo(() => (doc ? sceneEvents(doc, env.ctx) : []), [doc, env]);
+
   /** Cards from the bank: after the cards chosen, else at the script's end before its closing cards; shown, flashing
    * (not chosen, so the bank stays for the next). */
   const insertCards = useCallback((made: Card[]) => {
@@ -455,6 +476,7 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
   const view: View = {
     names: env.names, env, bank, lines, labels, bad, folded: isFolded, toggleFold, edit, remove, openPop, closePop, openPalette,
     drag, startDrag, endDrag, over, dropAt, holdOpen, drop, names2: book, scripts, selected, chosenWith, select, npcs, self, summary, local, newRef,
+    scene, start, events,
   };
   const chosen = useMemo(() => (doc && selected.size ? chosenIn(doc, selected) : []), [doc, selected]);
   const nameOf = useCallback((kind: RefKind, n: number) => {
@@ -501,7 +523,8 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
       </div>
       <CardSide doc={doc} chosen={chosen} env={env} bank={bank} lines={lines} npcs={npcs} self={self} selfSpecies={selfSpecies ?? (self !== null ? speciesIn(doc, self, env.ctx) : null)} catOf={(c) => catOf(c, env.names)}
                 summary={summary} local={local} file={file} script={script} nameOf={nameOf} noted={book.notes} onOpenScript={onOpenScript}
-                insert={insertCards} addSteps={addSteps} startDrag={startNewDrag} endDrag={endDrag} deselect={deselect} info={sideInfo} />
+                insert={insertCards} addSteps={addSteps} startDrag={startNewDrag} endDrag={endDrag} deselect={deselect} info={sideInfo}
+                edit={edit} scene={scene} start={start} events={events} playerSet={!!player} setPlayer={setPlayer} />
       </div>
       {pop && <DocContext.Provider value={doc}><Popover anchor={pop.anchor} wide={pop.wide} onClose={closePop}>{pop.render()}</Popover></DocContext.Provider>}
     </ViewContext.Provider>
@@ -619,7 +642,7 @@ function CardNode({ card, list, index }: { card: Card; list: string; index: numb
     case "blank":
       return <div className="sb-blank" data-card={card.id}><button className="sb-del" title="Remove the blank line" onClick={() => v.remove(card.id)}>×</button></div>;
     case "call": case "talk":
-      return <Row card={card} list={list} index={index} wrap={!defOf(card) && card.t === "call" && card.args.length > 2}><CallSentence card={card} /></Row>;
+      return <Row card={card} list={list} index={index} wrap={card.t === "call" && (card.name === "move_camera" || card.args.length > 3 || (!defOf(card) && card.args.length > 2))}><CallSentence card={card} /></Row>;
     case "msgbox":
       return <Row card={card} list={list} index={index}><MsgBoxSentence card={card} /></Row>;
     case "run":
@@ -695,6 +718,7 @@ function CallSentence({ card }: { card: Extract<Card, { t: "call" | "talk" }> })
   const def = defOf(card);
   if (card.t === "talk") return <Verb>{L(v, def!.short, def!.full)}</Verb>;
   const name = card.name;
+  if (name === "move_camera" && card.args.length === 7) return <CameraSentence card={card} />;
   // (the card's own kinds over the command reference's: a parameter by its name, an Interact action's values)
   const isAction = name === INTERACT && !!def;
   // (an action's NPC, where it isn't a variable, is an NPC's slot with its sprite)
@@ -746,7 +770,35 @@ function CallSentence({ card }: { card: Extract<Card, { t: "call" | "talk" }> })
     if (quiet !== undefined && (card.args[n] === undefined || card.args[n].trim() === quiet)) continue;
     out.push(<Word key={`w${n}`}>{specs?.[n]?.name.replace(/_/g, " ") ?? `argument ${n + 1}`}</Word>, slot(n));
   }
+  // A cry's ▶ (the editor can't play the game's sequences: its music and sound effects have none)
+  if (name === "cry") {
+    const n = numberOf(card.args[0] ?? "", v.env.ctx);
+    out.push(<CryButton key="play" constant={n !== undefined ? v.names2.name("SPECIES_", n) : undefined} />);
+  }
   return <>{out}</>;
+}
+
+/** move_camera in words: its target's tile and height, its pitch and yaw in degrees, its distance in units and its
+ * time in frames (cameraUnits.ts), each written back in the game's units. */
+function CameraSentence({ card }: { card: Extract<Card, { t: "call" }> }) {
+  const v = useView();
+  const set = (n: number) => (value: string) => v.edit(card.id, (c) => {
+    const args = [...(c as typeof card).args];
+    args[n] = value;
+    return { ...c, args } as Card;
+  });
+  return (
+    <>
+      <Verb>{L(v, "Camera to", "Move the camera to look at")}</Verb>
+      <Word>tile</Word><UnitField field="x" value={card.args[3]} onChange={set(3)} />
+      <Word>,</Word><UnitField field="z" value={card.args[5]} onChange={set(5)} />
+      <Word>height</Word><UnitField field="y" value={card.args[4]} onChange={set(4)} step={0.5} />
+      <Word>pitch</Word><UnitField field="pitch" value={card.args[0]} onChange={set(0)} />
+      <Word>yaw</Word><UnitField field="yaw" value={card.args[1]} onChange={set(1)} />
+      <Word>{L(v, "dist.", "from")}</Word><UnitField field="distance" value={card.args[2]} onChange={set(2)} />
+      <Word>in</Word><UnitField field="frames" value={card.args[6]} onChange={set(6)} />
+    </>
+  );
 }
 
 /** A Var card: the variable, its operation, and a number or another variable. */
@@ -1370,6 +1422,7 @@ function MoveBlock({ card, list, index }: { card: Extract<Card, { t: "move" | "m
             <Verb>{L(v, "Move", "Move actor")}</Verb>
             <Slot spec={{ name: "actor", kind: "actor" }} value={card.args[0]} onChange={(actor) => v.edit(card.id, (c) => ({ ...c, args: [actor, ...(c as typeof card & { args: string[] }).args.slice(1)] }))} />
             {folded && <span className="muted small sb-steps-sum">{summary}</span>}
+            <MoveThumb id={card.id} />
           </>
         ) : (
           <>
@@ -1381,6 +1434,19 @@ function MoveBlock({ card, list, index }: { card: Extract<Card, { t: "move" | "m
       </Row>
       {!folded && <Branch list={`${card.id}/steps`} kind="steps" cards={card.steps} cat="actor" />}
     </div>
+  );
+}
+
+/** A Move's walk on a small map of the zone, in its header; a click chooses the Move (the sidebar shows it bigger). */
+function MoveThumb({ id }: { id: string }) {
+  const v = useView();
+  const at = useMemo(() => (v.scene ? sceneAt(v.start, v.events, id, v.names, true) : null), [v.scene, v.start, v.events, id, v.names]);
+  if (!v.scene || !at || at.actor === undefined || !v.start.has(at.actor)) return null;
+  return (
+    <span className="sb-thumb">
+      <MiniMap map={v.scene.map} places={at.places} hidden={at.hidden} walk={at.walk} actor={at.actor} width={64} height={22}
+               title="Where it walks: choose the Move to see it bigger" onClick={(e) => { e.stopPropagation(); v.select(id, { ctrlKey: false, metaKey: false, shiftKey: false }); }} />
+    </span>
   );
 }
 
@@ -1710,11 +1776,15 @@ function ConstSlot({ prefix, byNumber, only, value, onChange, title, names }: {
   const name = numbered && n !== undefined ? names.name(prefix, n) : value.startsWith(prefix) ? value : undefined;
   const label = !value.trim() ? title.replace(/_/g, " ") : name ? `${pretty(name, prefix)}${numbered ? ` #${n}` : ""}` : value;
   const choices = only ? names.byPrefix(prefix).filter((c) => only.includes(c.name)) : names.byPrefix(prefix);
+  // Species and items with their icons, in the slot and the picker
+  const items = useItemIcons(prefix === "ITEM_");
+  const icon = (constant: string | undefined) => (prefix === "SPECIES_" ? <SpeciesIcon constant={constant} />
+    : prefix === "ITEM_" ? <ItemIcon src={constant ? items.get(constant) : undefined} /> : null);
   return (
-    <PickButton label={label} empty={!value.trim()} title={`${title}: ${value || "empty"}`}
+    <PickButton label={<>{icon(name)}{label}</>} empty={!value.trim()} title={`${title}: ${value || "empty"}`}
                 render={() => (
                   <ListPicker search groups={[{ title: pretty(prefix.replace(/_$/, ""), ""), items: choices.map((c) => ({
-                    value: byNumber ? String(c.value) : c.name, label: pretty(c.name, prefix), sub: byNumber ? `#${c.value}` : c.name,
+                    value: byNumber ? String(c.value) : c.name, label: pretty(c.name, prefix), sub: byNumber ? `#${c.value}` : c.name, lead: icon(c.name) ?? undefined,
                   })) }]} chosen={value} onPick={onChange} typed={(t) => t} />
                 )} />
   );

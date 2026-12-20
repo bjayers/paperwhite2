@@ -1,4 +1,4 @@
-# Script blocks: a card editor for the field scripts (steps 1 to 5 built)
+# Script blocks: a card editor for the field scripts (built: steps 1 to 6)
 
 Agreed with the user 2026-12-18 to 19. Mockup: https://claude.ai/artifact/UiQ91BatGyMMmvow8Ntnuv (private to the
 user; version 3). The aim is less friction while writing NPC scripts, not a simpler language: everything compiles to
@@ -147,5 +147,29 @@ the same `.s` commands through the script language (`design/script-language.md`)
      use for a moment); trainer battles' and gifts' sections are labelled as Wild's (Won, Lost) or as an If's branches
      (Yes, No or B; If the bag is full); the item icons' constants (ITEM_ICON_) are left out of the items' picker, where
      they took the names of items sharing their numbers (421 showed as an icon coupon, not HM02).
-6. Richer pickers: species and items with icons, the Move block's map preview and the bigger quick-add grid (round 4),
-   and the greeting picked out as a section of the interaction card.
+6. **Built 2026-12-20, the previews on the map** (round 4 of 4, the last; `editor/README.md`, `scripting.md`):
+   - **Icons:** species and items in their slots and pickers; a Cry card's ▶ plays its `cry.wav`.
+   - **The Move's map:** a small top-down map in its header (the zone's tiles by kind, the actors where they stand at
+     that point, the walk to where it ends, facing its way); chosen, the bigger one on the Overworld Editor's map in
+     the sidebar with Walk, Face and Jump pads, Pause, ! and Undo step (a walk the same way adds to its count), a
+     click on a tile adding the walk there and Shift+click putting the player.
+   - **The camera:** Camera to (`move_camera`) in tiles, degrees, units and frames, written back in the game's units,
+     losslessly (a value whose rounding doesn't give it back stays as written, with ≈); the sidebar's view through the
+     game's camera, its click setting the target; the other camera commands as cards with the normal camera's view.
+     The math is the game's (`cameraUnits.ts`: FieldCameraCalc_EvCamera, FieldCameraApply_TransRot,
+     SetInitTgtBase), checked in `editor/tests/script-maps.test.ts`: the normal camera's values over a tile give the
+     zone's normal camera there exactly, and every value of the game's 241 camera moves shown exact converts back to
+     itself. Route 19's Bianca scene agrees: its target, tile (53, 698), is the middle of the trigger that runs it, one
+     tile north, at 0x1000f, which is that tile's ground height as the editor reads it.
+   - **Warps** as cards (the zone by name, the tile, the facing as a dropdown), the sidebar showing the zone they go to
+     with the tile to click.
+   - **Its own choices:** the distance in units, not tiles (the normal camera's 237 reads at once; a tile is 16); the
+     player starts in front of the NPC whose script it is, else on the middle of a trigger that runs the script, else
+     where a Shift+click puts it (kept while the script is open); every Move before the one shown counts, in page order,
+     both branches of an If as written; the walk to a clicked tile goes across first, then up or down, at the Move's
+     own speed; the previews show the zone in spring; the small map draws tiles by kind (a rendered picture of the
+     3D map for every Move would cost a WebGL context each).
+   - **Left:** music and sound effects have no ▶ (they are SSEQ sequences, which the editor has no synthesizer for;
+     cries are WAVs); the walk doesn't check collisions or follow `npc_path_find` and other scripted moves; a camera
+     move after a camera area changed the offset or field of view shows the zone's normal camera's; the greeting picked
+     out as a section of the interaction card is still to do.

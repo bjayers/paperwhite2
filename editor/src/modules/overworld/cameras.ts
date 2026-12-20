@@ -51,7 +51,7 @@ export async function cameraFileOf(zone: string, rails: string | null): Promise<
 }
 
 /** The camera that looks from a distance at pitch and yaw at a point, then at the point plus an offset. */
-function camera(target: number[], pitch: number, yaw: number, distance: number, offset: number[], fov: number): ViewCamera {
+export function camera(target: number[], pitch: number, yaw: number, distance: number, offset: number[], fov: number): ViewCamera {
   const p = angle(pitch), y = angle(yaw);
   const cos = Math.max(Math.abs(Math.cos(p)), 0x200 / FX) * Math.sign(Math.cos(p) || 1);
   const dir = [Math.sin(y) * cos, Math.sin(p), Math.cos(y) * cos];

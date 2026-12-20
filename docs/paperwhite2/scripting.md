@@ -211,6 +211,26 @@ These are cards over statements the language already has; the Text view shows th
 
   The time of day has no command (only the hour, `store0x_d1`, and the periods move with the season), so it has no If.
 
+## In the Blocks view: the camera, warps and moves on the map
+
+The cards show these in words and on the zone's map; the script keeps the game's units.
+
+- **`move_camera(pitch, yaw, distance, x, y, z, frames)`** (EvCameraMoveTo, `src/ov036/scrcmd_camera.c`): pitch and
+  yaw are 65536ths of a turn (9688 is 53.2°, the normal camera's pitch), the distance and the target fx32 (4096 a
+  unit, 16 units a tile), the frames the time the move takes, each angle turning the short way. A tile's centre is
+  tile × 16 + 8 units, so the target for tile (16, 10) at ground 0 is `0x108000, 0, 0xa8000`. The camera ends at the
+  target plus the distance along the pitch and yaw (south of the target at yaw 0), looking at the target plus the
+  camera's offset (the zone's normal camera's, 4 units up); the field of view stays. The card shows the tile, the
+  height in tiles, degrees, units and frames, and a click on its preview sets the target.
+- The target holds only once the camera is unbound from the player: `start_camera_event()`, `lock_camera()`, then
+  `move_camera(...)` and `wait_camera()`; `reset_camera(frames)` back to the normal camera over the player,
+  `release_camera()` and `stop_camera_event()` after. Bound, the game keeps the player as the target every frame.
+- **Warps:** `map_change_warp(zone, x, z, direction)` (and `teleport_warp`, `teleport_warp2` with a height in tiles
+  before z, `quicksand_warp` without a direction); the direction 0 up, 1 down, 2 left, 3 right.
+- **Moves on the map:** each Move's walk is worked out from the movements' descriptions, after the Moves and Place NPCs
+  before it, the NPCs starting where the zone's events put them and the player in front of the NPC talked to (or on
+  the trigger that runs the script). Only a preview: collisions and scripted moves of other kinds aren't followed.
+
 ## Pokémon interactions
 
 A Pokémon NPC's whole interaction menu (Feed, Battle and Interact over or under it; `design/pokemon-interaction.md`)

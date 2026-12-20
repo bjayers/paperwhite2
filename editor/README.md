@@ -362,6 +362,34 @@ language view, so the two stay in step and Apply and Save go through the same ch
   lacks) an item × a count, **the party** has (or lacks) a species, **the season** is (or isn't) spring, summer, autumn
   or winter: the command that reads it (`check_item_bag_number`, `poke_party_get_count_by_species`, `store0x_d2`) goes
   with the If, into 0x800c for new ones (43 of the game's read so). The time of day has no command, so no such If.
+- **On the map** (round 4; `MapPreviews.tsx`, `mapPreview.ts`, `cameraUnits.ts`, `zoneScene.ts`), on the zone the
+  script was opened from (else the first whose script file it is): a **Move**'s header has a small top-down map of its
+  walk (the zone's tiles by kind: blocked, water, grass, ground; the other actors as dots, the player yellow; the walk
+  from its ring to the walker's triangle, its way); chosen, the sidebar shows it on the Overworld Editor's map, straight
+  down, with the actors' sprites where they stand at that point of the script (the map's NPCs start on their tiles,
+  the player in front of the NPC whose script it is, else on the middle of a trigger that runs it; every Move and
+  Place NPC before it, in the cards' order, both branches of an If as written). Buttons add steps: **Walk**, **Face**
+  and **Jump** each way (a walk the same way as the last adds to its count, at the Move's own speed), **Pause**, **!**
+  and **Undo step**; a click on a tile adds the walk there (across, then up or down), **Shift**+click puts the player.
+  A step moves as its movement's description says ("Walks a tile up", "Jumps 2 tiles left", "Steps a tile up facing
+  left"); a count that's a variable counts once. Collisions aren't checked.
+- **The camera:** **Camera to** (`move_camera`, EvCameraMoveTo) shows its values in words: the target's **tile** x
+  and z (the tile whose centre it is: tile × 16 + 8 units), its **height** in tiles, **pitch** and **yaw** in degrees,
+  the **distance** in units (the normal camera's is 237) and the time in frames; each writes the game's units back
+  (angles in 65536ths of a turn, the rest fx32), and a value the shown number doesn't give back exactly (the game's
+  heights such as 0x1000f, the ground's own) shows with ≈ and stays as written until changed. Chosen, the sidebar
+  shows the zone through the game's camera as the command leaves it (the default camera's target offset and field of
+  view kept, as the game keeps them), the NPCs where they stand then; a click on the map sets the target to that tile
+  at its height. It warns where the camera is still bound to the player (no **Unbind camera** before it: the game then
+  keeps the player as the target). Camera start, end, Unbind, Bind, Wait, **Camera to normal** (`reset_camera`) and
+  **Camera back** (`ev_camera_return`) have cards too, the normal ones showing the zone's normal camera over the
+  player.
+- **Warps** (`map_change_warp`, `teleport_warp`, `teleport_warp2`, `quicksand_warp`): the zone by name, the tile and
+  the facing as a dropdown; chosen, the sidebar shows the zone it goes to with the player on its tile, and a click
+  sets the tile (a warp with a height takes the tile's).
+- **Icons:** species (their menu icon) and items (their bag icon) in their slots and pickers; a **Cry** card has a
+  **▶** that plays the species' `cry.wav`. The music and sound effects are sequences the editor can't play, so they
+  have none.
 - **Slots:** a text by its line, with its preview, and the file's lines to choose from with the chosen one editable in
   place (the Text Editor's editor) and **+ New line**; a flag by its number and a variable by its hex, each with its name
   beside it (the constant's or your note from the Flags & vars reference), which opens a search of the named ones;

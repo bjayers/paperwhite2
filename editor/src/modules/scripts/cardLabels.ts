@@ -42,6 +42,9 @@ export interface CardDef {
 export const POKEMON_PARAMS = ["SPECIES", "ITEM", "ABILITY", "REGION", "FATEFUL_ENCOUNTER", "SEX", "FORM", "NATURE", "IS_NICKNAMED", "ORIGIN_GAME",
   "MET_LEVEL", "OT_GENDER", "LEVEL", "ATTACK", "DEFENSE", "SPEED", "SP_ATTACK", "SP_DEFENSE", "N_POKEMON", "HP"].map((p) => `PKM_PARAM_${p}`);
 
+/** A facing by the game's numbers (include/constants/directions.h). */
+const DIR_SLOT: SlotKind = { choices: [["0", "↑ up"], ["1", "↓ down"], ["2", "← left"], ["3", "→ right"]] };
+
 export const COMMON: Record<string, CardDef> = {
   // Messages (the boxes themselves are Message box cards)
   [WAIT_MESSAGE]: { cat: "msg", short: "Wait for A", full: "Wait for A on the message" },
@@ -72,6 +75,20 @@ export const COMMON: Record<string, CardDef> = {
   set_var_flag_status: { cat: "data", short: "Var {1} = flag {0}", full: "Put flag {0}'s state in {1}" },
   set_var_eq_var2: { cat: "data", short: "Var {0} = {1}", full: "Set {0} to {1}" },
   store_random_number: { cat: "data", short: "Random {0} < {1}", full: "Put a random number below {1} in {0}" },
+  // The event camera (move_camera has a card of its own: CameraSentence)
+  start_camera_event: { cat: "actor", short: "Camera: start", full: "Take the camera for the event" },
+  stop_camera_event: { cat: "actor", short: "Camera: end", full: "Give the camera back to the field" },
+  lock_camera: { cat: "actor", short: "Unbind camera", full: "Unbind the camera from the player" },
+  release_camera: { cat: "actor", short: "Bind camera", full: "Bind the camera to the player again" },
+  wait_camera: { cat: "actor", short: "Wait: camera", full: "Wait for the camera's move to end" },
+  reset_camera: { cat: "actor", short: "Camera to normal in {0} frames", full: "Move the camera to the zone's normal camera in {0} frames" },
+  ev_camera_return: { cat: "actor", short: "Camera back in {0} frames", full: "Move the camera back to where it started in {0} frames" },
+  // Warps: the zone by name, the tile, the facing (the sidebar picks the tile on the zone's map)
+  map_change_warp: { cat: "flow", short: "Warp to {0} at {1}, {2} facing {3}", full: "Warp to {0}, tile {1}, {2}, facing {3}", slots: { 3: DIR_SLOT } },
+  warp: { cat: "flow", short: "Warp (no fade) to {0} at {1}, {2} facing {3}", full: "Warp without the map change's fade to {0}, tile {1}, {2}, facing {3}", slots: { 3: DIR_SLOT } },
+  teleport_warp: { cat: "flow", short: "Warp pad to {0} at {1}, {2} facing {3}", full: "Warp by the warp pad's effect to {0}, tile {1}, {2}, facing {3}", slots: { 3: DIR_SLOT } },
+  teleport_warp2: { cat: "flow", short: "Warp to {0} at {1}, {3} height {2} facing {4}", full: "Warp to {0}, tile {1}, {3} at height {2}, facing {4}", slots: { 4: DIR_SLOT } },
+  quicksand_warp: { cat: "flow", short: "Sink to {0} at {1}, {2}", full: "Sink through the quicksand to {0}, tile {1}, {2}" },
   // Sound
   play_sound: { cat: "sound", short: "Sound {0}", full: "Play sound {0}" },
   wait_sound: { cat: "sound", short: "Wait: sound", full: "Wait for the sound to end" },
@@ -389,6 +406,9 @@ export function palette(names: Names, steps: boolean): { title: string; items: P
   const text = item("text", "Script text", "custom", () => ({ id: newId(), t: "text", text: "" }), "anything, in the script language");
   const label = item("label", "Label", "flow", () => ({ id: newId(), t: "label", name: "" }));
   const goTo = item("goto", "Go to a label", "flow", () => ({ id: newId(), t: "goto", target: "" }));
+  // (a camera move starts as the normal camera, 30 frames, its target to pick on the map)
+  const cameraMove = item("move_camera", "Move the camera", "actor", () => callCard("move_camera", ["9688", "0", "0xed000", "", "", "", "30"]),
+    "to look at a tile, in degrees, tiles and frames");
   const leave = item("leave", "Leave the interaction", "interact", () => ({ id: newId(), t: "leave" }));
   // (the Pokémon gift's global is its block's)
   const globals = [...names.globals.values()].filter((g) => g.name !== "pokemon_gift").map((g) => cmd(g.name, `global ${g.script}`));
@@ -402,6 +422,9 @@ export function palette(names: Names, steps: boolean): { title: string; items: P
     { title: "Items and Pokémon", items: [itemGift, pokemonGift, trainer, wild, cmd("give_item"), cmd("take_item"),
       ...globals.filter((g) => /battle|item/.test(g.key) && !/^interact/.test(g.key)), cmd("start_trainer_battle"),
       cmd("get_pokemon_param"), cmd("get_party_count"), cmd("cry")] },
+    { title: "Camera", items: [cmd("start_camera_event"), cmd("lock_camera"), cameraMove,
+      ...["wait_camera", "reset_camera", "ev_camera_return", "release_camera", "stop_camera_event"].map((c) => cmd(c))] },
+    { title: "Warps", items: ["map_change_warp", "teleport_warp2", "teleport_warp", "quicksand_warp"].map((c) => cmd(c)) },
     { title: "Sound", items: [cmd("play_sound"), cmd("wait_sound"), cmd("play_fanfare"), cmd("wait_fanfare"), cmd("cry"), cmd("wait_cry")] },
     { title: "Interaction", items: [interaction, ...INTERACTION_CALLS.map((c) => item(c, COMMON[INTERACTION_DEF[c] ?? c].full, "interact", () => callCard(c), `${c}(), inside an interaction`)), leave,
       ...actions, ...globals.filter((g) => /^interact/.test(g.key))] },

@@ -19,6 +19,9 @@ import { PLAYER, actorModel, modelName, useNpcSprite, type MapNpc } from "./npcs
 import { countOf, nextFree, useRefUses, type RefKind, type RefSummary, type RefUse } from "./refs.ts";
 import { fillActor, ownSlots, refKey } from "./slots.ts";
 import { chosenCards, fillTemplate, placeholders, templateText, useTemplates, type Template } from "./templates.ts";
+import { CAMERA_COMMANDS, CameraPreview, MovePreview, NoZone, WARPS, WarpPreview } from "./MapPreviews.tsx";
+import { cardsInOrder, type Place, type SceneEvent } from "./mapPreview.ts";
+import type { ZoneScene } from "./zoneScene.ts";
 
 export function Icon({ cat }: { cat: Category }) {
   return (
@@ -66,6 +69,14 @@ export interface SideProps {
   deselect(): void;
   /** About the script, at the bank's top (the Script Editor's page: its zones, its trainer, what runs it). */
   info?: ReactNode;
+  /** Changes a card (the map previews' clicks and buttons). */
+  edit(id: string, fn: (c: Card) => Card): void;
+  /** The zone's map and NPCs, where the actors start, what moves them; the player put by the user (or not). */
+  scene: ZoneScene | null;
+  start: ReadonlyMap<number, Place>;
+  events: SceneEvent[];
+  playerSet: boolean;
+  setPlayer(at: [number, number] | null): void;
 }
 
 function remembered(key: string, fallback: string): string {
@@ -113,9 +124,10 @@ export function CardSide(p: SideProps) {
 /** A card's name, as its sentence starts. */
 function cardTitle(c: Card): string {
   const def = defOf(c);
-  if (def) return def.short.replace(/\s*\{\d+\}/g, "").replace(/\s*[→×]\s*$/, "").trim() || def.full;
+  // (the words before its first slot, less a dangling word: "Warp to {0}" is Warp, "Camera to normal in {0}" Camera to normal)
+  if (def) return def.short.split(/\s*\{\d+\}/)[0].replace(/\s*(in|at|of|to|by|from)?\s*[→×,]?\s*$/, "").trim() || def.full;
   switch (c.t) {
-    case "call": return c.name;
+    case "call": return c.name === "move_camera" ? "Move camera" : c.name;
     case "msgbox": return "Message box";
     case "run": return c.jump ? "Run script (no return)" : "Run script";
     case "move": return "Move";
@@ -196,6 +208,7 @@ function Preview(p: SideProps & { card: Card }) {
       })}
       {actors.map((a) => <NpcInfo key={a} {...p} actor={a} />)}
       {refs.map((r) => <RefInfo key={refKey(r.kind, r.n)} {...p} kind={r.kind} n={r.n} />)}
+      <MapInfo {...p} card={card} />
       {(card.t === "move" || card.t === "movement") && <MoveInfo {...p} card={card} />}
       <Reference card={card} names={names} />
       <TemplateMaker {...p} cards={[card]} />
@@ -254,6 +267,41 @@ function UseRow({ use, open }: { use: RefUse; open?(file: string, script: number
       <span className={`sb-how sb-how-${use.how}`}>{use.how === "event" || use.how === "code" ? use.command : `${use.command}`}</span>
     </li>
   );
+}
+
+/** A Move's walk, a camera command's view or a warp's landing, on the map (MapPreviews.tsx). */
+function MapInfo(p: SideProps & { card: Card }) {
+  const { card } = p;
+  const setArgs = (args: string[]) => p.edit(card.id, (c) => ({ ...c, args } as Card));
+  if (card.t === "move") {
+    return (
+      <section className="sb-side-section">
+        <h4>On the map</h4>
+        {p.scene ? <MovePreview scene={p.scene} start={p.start} events={p.events} card={card} names={p.env.names} playerSet={p.playerSet} setPlayer={p.setPlayer}
+                                setSteps={(steps) => p.edit(card.id, (c) => ({ ...c, steps } as Card))} /> : <NoZone />}
+      </section>
+    );
+  }
+  if (card.t !== "call") return null;
+  if (CAMERA_COMMANDS.has(card.name)) {
+    const order = cardsInOrder(p.doc);
+    const before = order.slice(0, order.findIndex((c) => c.id === card.id)).flatMap((c) => (c.t === "call" ? [c.name] : []));
+    return (
+      <section className="sb-side-section">
+        <h4>Through the game's camera</h4>
+        {p.scene ? <CameraPreview scene={p.scene} start={p.start} events={p.events} names={p.env.names} card={card} before={before} setArgs={setArgs} setPlayer={p.setPlayer} /> : <NoZone />}
+      </section>
+    );
+  }
+  if (WARPS[card.name]) {
+    return (
+      <section className="sb-side-section">
+        <h4>Where it lands</h4>
+        <WarpPreview card={card} constants={p.env.ctx.constants} setArgs={setArgs} />
+      </section>
+    );
+  }
+  return null;
 }
 
 /** A Move's steps as a list, and the movements to add to it. */

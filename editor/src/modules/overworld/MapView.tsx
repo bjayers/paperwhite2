@@ -63,6 +63,14 @@ export interface MapViewProps {
   onMoveRailPoint(index: number, x: number, z: number): void;
   /** Tiles washed in a color over the ground, under the entities (the Entree page's flower tiles); none if left out. */
   tileMarks?: { tiles: { x: number; z: number }[]; color: number; opacity?: number };
+  /** Lines over the ground through tiles' centers (the script cards' walks), the last point with an arrowhead. */
+  paths?: { points: [number, number][]; color: number; opacity?: number }[];
+  /** A spot to frame, its tile and how many tiles across the view shows; framed again whenever it changes. */
+  focus?: { x: number; z: number; tiles: number } | null;
+  /** The entities stay where they are (a preview): a drag on one pans as on the ground. */
+  fixed?: boolean;
+  /** Through the game's camera, the NPCs' sprites still show (the script cards' camera preview). */
+  viewSprites?: boolean;
 }
 
 export interface TileRect { x: number; z: number; width: number; depth: number }
@@ -181,6 +189,9 @@ class MapScene {
   chunks = new THREE.Group();
   overlay = new THREE.Group();
   marks = new THREE.Group();
+  /** The NPCs' sprites, apart from the marks so a camera preview can show them. */
+  figures = new THREE.Group();
+  focusKey = "";
   raycaster = new THREE.Raycaster();
   /** The tiles under the pointer: each overlay mesh's instances as global tiles. */
   tileMeshes: { mesh: THREE.InstancedMesh; drawn: THREE.InstancedMesh; tiles: { x: number; z: number; h: number }[] }[] = [];
@@ -226,7 +237,7 @@ class MapScene {
     this.scene.add(new THREE.AmbientLight(0xffffff, 1.6));
     const sun = new THREE.DirectionalLight(0xffffff, 1.4);
     sun.position.set(300, 800, 400);
-    this.scene.add(sun, this.chunks, this.overlay, this.marks);
+    this.scene.add(sun, this.chunks, this.overlay, this.marks, this.figures);
     const dom = this.renderer.domElement;
     dom.addEventListener("pointerdown", this.down);
     dom.addEventListener("pointermove", this.move);
@@ -262,6 +273,7 @@ class MapScene {
     const size = this.renderer.getSize(new THREE.Vector2());
     // A preview shows the map as the game draws it, without the editor's tiles and marks
     this.overlay.visible = this.marks.visible = !view;
+    this.figures.visible = !view || !!this.props.viewSprites;
     if (!view) {
       this.renderer.setScissorTest(false);
       this.renderer.setViewport(0, 0, size.x, size.y);
@@ -362,10 +374,12 @@ class MapScene {
     this.props = props;
     this.setOverhead(props.overhead);
     if (seasonChanged || modelsChanged) this.loadChunks(zoneChanged);
+    if (zoneChanged) this.focusKey = "";
+    this.applyFocus();
     // Only what changed: the overlay with the terrain or its look, the marks with the entities or the selection
     const overlayKey = [props.map, props.layer, props.overlay, props.rails, props.railLevel, props.ground];
     if (!same(overlayKey, this.overlayKey)) this.buildOverlay();
-    const marksKey = [props.map, props.entities, props.selected, props.layer, props.showModels, props.rails, props.railLevel, props.cameraAreas, props.tileMarks];
+    const marksKey = [props.map, props.entities, props.selected, props.layer, props.showModels, props.rails, props.railLevel, props.cameraAreas, props.tileMarks, props.paths];
     if (!same(marksKey, this.marksKey)) this.buildMarks();
     this.overlayKey = overlayKey;
     this.marksKey = marksKey;
@@ -566,6 +580,7 @@ class MapScene {
   buildMarks() {
     const { entities, selected, map, layer } = this.props;
     this.marks.clear();
+    this.figures.clear();
     this.entityMeshes = [];
     this.npcSprites.clear();
     this.ambientSprites.clear();
@@ -582,6 +597,7 @@ class MapScene {
         this.marks.add(quad);
       }
     }
+    for (const p of this.props.paths ?? []) this.addPath(p);
     for (const e of entities) {
       const isSelected = selected?.kind === e.kind && selected.index === e.index;
       if (e.railPart) {
@@ -674,7 +690,7 @@ class MapScene {
         sprite.visible = false;
         sprite.position.set((e.x + 0.5) * TILE, ground + 12, (e.z + 0.5) * TILE);
         if (e.model) spriteTexture(e.model, e.direction).then((t) => { if (t) { sprite.material.map = t; sprite.material.needsUpdate = true; sprite.visible = true; } });
-        this.marks.add(sprite);
+        this.figures.add(sprite);
         this.entityMeshes.push({ object: sprite, entity: e });
         this.npcSprites.set(e, sprite);
         // Its facing: a small arrow on its tile
@@ -702,6 +718,51 @@ class MapScene {
         }
       }
     }
+  }
+
+  /** A line through tiles' centers a little over the ground, with an arrowhead at its end. */
+  addPath(p: { points: [number, number][]; color: number; opacity?: number }) {
+    const { map } = this.props;
+    if (!p.points.length) return;
+    const at = ([x, z]: [number, number]) => new THREE.Vector3((x + 0.5) * TILE, (standingOn(map, x, z, 0)?.height ?? 0) + 3, (z + 0.5) * TILE);
+    const material = new THREE.LineBasicMaterial({ color: p.color, transparent: true, opacity: p.opacity ?? 1, depthTest: false });
+    // (a thick line: three side by side, as WebGL draws lines one pixel wide)
+    for (const d of [-0.8, 0, 0.8]) {
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(p.points.map((q) => at(q).add(new THREE.Vector3(d, 0, d)))), material);
+      line.renderOrder = 4;
+      this.marks.add(line);
+    }
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(3, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: p.color, depthTest: false }));
+    dot.position.copy(at(p.points[0]));
+    dot.renderOrder = 4;
+    this.marks.add(dot);
+    if (p.points.length > 1) {
+      const end = at(p.points[p.points.length - 1]), before = at(p.points[p.points.length - 2]);
+      const way = end.clone().sub(before).normalize();
+      const arrow = new THREE.ArrowHelper(way, end.clone().sub(way.clone().multiplyScalar(6)), 6, p.color, 6, 6);
+      arrow.renderOrder = 4;
+      this.marks.add(arrow);
+    }
+  }
+
+  /** Frames the focus, where it changed. */
+  applyFocus() {
+    const f = this.props.focus;
+    const key = f ? `${f.x},${f.z},${f.tiles}` : "";
+    if (key === this.focusKey) return;
+    this.focusKey = key;
+    if (!f) return;
+    const target = new THREE.Vector3((f.x + 0.5) * TILE, standingOn(this.props.map, f.x, f.z, 0)?.height ?? 0, (f.z + 0.5) * TILE);
+    this.controls.target.copy(target);
+    if (this.overhead) {
+      this.orthoHeight = f.tiles * TILE * 0.75;
+      this.ortho.zoom = 1;
+      this.placeOrtho(target);
+      this.resize();
+    } else {
+      this.perspective.position.set(target.x, target.y + f.tiles * TILE * 0.8, target.z + f.tiles * TILE * 0.5);
+    }
+    this.controls.update();
   }
 
   /** A camera area: a rect's tiles with an arrow the way its camera blends, or a circle's ring between its angles. */
@@ -854,7 +915,7 @@ class MapScene {
     sprite.userData.center = new THREE.Vector3(...center);
     sprite.userData.base = sprite.position.clone();
     if (e.model) spriteTexture(e.model, e.direction).then((t) => { if (t) { sprite.material.map = t; sprite.material.needsUpdate = true; sprite.visible = true; } });
-    this.marks.add(sprite);
+    this.figures.add(sprite);
     this.entityMeshes.push({ object: sprite, entity: e });
     this.npcSprites.set(e, sprite);
   }
@@ -929,6 +990,14 @@ class MapScene {
   /** Aims the raycaster from the camera through the pointer. */
   aim(ev: PointerEvent) {
     const rect = this.renderer.domElement.getBoundingClientRect();
+    const view = this.props.viewCamera;
+    if (view) {
+      // Through the game's camera: its 4:3 frame in the middle (render())
+      const h = Math.min(rect.height, (rect.width * 3) / 4), w = (h * 4) / 3;
+      const left = rect.left + (rect.width - w) / 2, top = rect.top + (rect.height - h) / 2;
+      this.raycaster.setFromCamera(new THREE.Vector2(((ev.clientX - left) / w) * 2 - 1, -((ev.clientY - top) / h) * 2 + 1), this.gameCamera);
+      return;
+    }
     const pointer = new THREE.Vector2(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(pointer, this.camera);
   }
@@ -1039,7 +1108,7 @@ class MapScene {
     if (onSelected?.railPart && onSelected.railPart.type === "line") return;
     // A camera area moves by its rectangle once chosen (rectEdit), never as an event
     if (onSelected?.kind === "camera") return;
-    if (onSelected && (onSelected.x !== null || onSelected.rail)) {
+    if (onSelected && (onSelected.x !== null || onSelected.rail) && !this.props.fixed) {
       this.dragging = onSelected;
       this.controls.enabled = false;
     }

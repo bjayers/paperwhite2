@@ -331,6 +331,8 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
     }
     return [...out.values()].sort((a, b) => a.id - b.id);
   }, [world, path, fromZone, initialFile, zonesOfFile]);
+  // The zone whose map the cards' previews show: the one it was opened from, else the first whose file it is
+  const mapZone = fromZone && initialFile === path ? fromZone : zonesOfFile[0]?.name ?? null;
   const self = path && entry ? selfOf(npcs, scriptId(path, entry.index), fromNpc) : null;
   const selfModel = self !== null ? npcs.find((n) => n.id === self)?.model : undefined;
   const selfSpecies = selfModel && constants ? speciesOfModel(selfModel, constants) : null;
@@ -502,7 +504,7 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
               {blocksOn ? (
                 <CardView text={langText} onChange={setLangText} env={env!} bank={bank} lines={lines} labels={labels} draftKey={draftKey} onStatus={setCardStatus}
                           scripts={fileScripts} file={path} script={entry!.index} npcs={npcs} self={self} selfSpecies={selfSpecies}
-                          onOpenScript={(f, n) => { setPath(f); setIndex(n); setGoTo(null); }} sideInfo={!windowed ? scriptInfo : undefined} />
+                          onOpenScript={(f, n) => { setPath(f); setIndex(n); setGoTo(null); }} sideInfo={!windowed ? scriptInfo : undefined} zone={mapZone} />
               ) : langOn ? (
                 <CodeEditor value={langText} onChange={setLangText} commands={commands} highlight={highlight}
                             onCaret={setCaret} goToLine={goTo?.line ?? null} key={`${path}:${index}:lang`} />

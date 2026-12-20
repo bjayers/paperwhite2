@@ -2,6 +2,30 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-20: script cards, round 4: the previews on the map (ROM session, a helper)
+
+- **Icons** for species and items in the cards' slots and pickers; a **Cry** card's ▶ plays its `cry.wav`. Music and
+  sound effects get none: they are SSEQ sequences and the editor has no synthesizer.
+- **The Move's map:** each Move's header has a small top-down map of its walk on the zone's tiles, the other actors
+  where they stand at that point (after the Moves and Place NPCs before it, in page order); chosen, the sidebar shows
+  it on the Overworld Editor's 3D map straight down, with Walk, Face and Jump pads (a walk the same way adds to the
+  count, at the Move's speed), Pause, !, Undo step, a click on a tile walking there and Shift+click placing the player.
+- **Camera to** (`move_camera`) in words: the target's tile and height, pitch and yaw in degrees, the distance in
+  units, the frames; written back in the game's units exactly, and a value that doesn't round back (the game's heights
+  such as 0x1000f) shows ≈ and stays as written. The sidebar shows the zone through the game's camera as the command
+  leaves it, NPCs in place, a click setting the target (it warns when the camera is still bound to the player).
+  Checked against the source and the game's scripts: the normal camera's values over a tile give the normal camera
+  exactly; every value of the game's 241 camera moves shown exact converts back; Route 19's Bianca scene's target is
+  the middle of its trigger, one tile north, at the ground's own height (0x1000f). The other camera commands and the
+  **warps** (zone by name, tile, facing; the sidebar's map of the zone they go to) are cards too.
+- `MapView` gained paths, a focus, fixed entities, NPC sprites through the game's camera and clicks through it (for
+  the previews; the Overworld Editor doesn't use them).
+- 344 editor tests (7 new, `tests/script-maps.test.ts`). Seen in headless Chromium: Route 19's Moves (header maps,
+  the sidebar's map, the pads, a tile click), Bianca's camera moves and Camera to normal, Aspertia's warp to its
+  Pokémon Center, the item picker's icons, the Patrat's cry.
+- Left: no ▶ for music and sound effects; the walks don't check collisions or follow `npc_path_find`; the greeting as a
+  section of the interaction card.
+
 ## 2026-12-20: script cards, round 3: blocks that condense the game's patterns (ROM session, a helper)
 
 - **Ask yes/no** and **Choice list** cards (the question, the yes/no window and the if on its answer, Yes and No or B;
