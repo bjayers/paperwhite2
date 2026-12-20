@@ -29,7 +29,7 @@ the same `.s` commands through the script language (`design/script-language.md`)
   each with its name beside it, which opens a search of the named ones (and "new flag"). Operations are the game's:
   `=`, `+`, `-`, `×`, `÷` and remainder, each with a number or another variable (`0x8008 = 0x4060` is `WorkSet`); an
   If compares a flag (set or clear) or a variable with a number or a variable (`WorkCmpConst`, `WorkCmpWork`). Fields
-  check what is typed (a variable must be 0x4000-0x40FF or 0x8000-0x8015) and a bad one blocks the save.
+  check what is typed (a variable must be 0x4000-0x41AE or 0x8000-0x8061, the game's ranges) and a bad one blocks the save.
 - **The interaction block** (`design/pokemon-interaction.md`): one card for a Pokémon NPC with sections Greeting,
   Interact list, Feed, Battle and B, each Standard (the shared behaviour) or Custom; Customize drops the standard's
   steps in to edit. Options as words (`greet` closes, keeps or doesn't wait; the menu hides or stays).

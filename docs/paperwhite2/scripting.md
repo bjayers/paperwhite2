@@ -36,7 +36,7 @@ sub step_aside {
 
 - **Commands** are lowercase with underscores (`lock_all()`), with all their arguments.
 - **Flags and variables:** `flag(510)` (`if (flag(510))`, `!flag(510)`), `set_flag(510)`, `clear_flag(510)`; a
-  variable is its hex number, `0x4060` or `var(0x4060)` (0x4000-0x40FF are saved, 0x8000-0x8015 are the script's own).
+  variable is its hex number, `0x4060` or `var(0x4060)` (0x4000-0x41AE are saved, 0x8000-0x8061 are the script's own).
   `0x4060 = 2;`, `+=`, `-=`, `*=`, `/=`, `%=`, and a variable from another: `0x8008 = var(0x4060);`. Comparisons:
   `==`, `!=`, `<`, `<=`, `>`, `>=`, joined with `&&` and `||`.
 - **Names for the file:** `alias hiker_talks = 0x4060;`, then `hiker_talks += 1;`.
