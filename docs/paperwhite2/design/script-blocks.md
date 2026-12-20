@@ -1,7 +1,7 @@
 # Script blocks: a card editor for the field scripts (design, not built)
 
 Agreed with the user 2026-12-18 to 19. Mockup: https://claude.ai/artifact/UiQ91BatGyMMmvow8Ntnuv (private to the
-user; version 2). The aim is less friction while writing NPC scripts, not a simpler language: everything compiles to
+user; version 3). The aim is less friction while writing NPC scripts, not a simpler language: everything compiles to
 the same `.s` commands through the script language (`design/script-language.md`), whose Text view stays one click away.
 
 ## Decided
@@ -15,9 +15,17 @@ the same `.s` commands through the script language (`design/script-language.md`)
   rest; a minimize button shrinks it to a bar at the bottom to see the map.
 - **Compact cards**, one line (about 26 px); every block folds (an accordion: all open by default), Fold all and
   Unfold all, and blocks fold while a card is dragged, the held card kept under the pointer, a folded block opening
-  when held over.
-- **Movement cards** show a small map of where the walker ends up after the moves before it (the other actors where
-  they stand); clicking it opens a bigger grid with arrow and face buttons.
+  when held over; the blocks the held card is in stay open, so it can move among its neighbours (a bug of version 2).
+  Cards drag by their grip only, so the typed fields take clicks.
+- **Move is a block** (the user, 2026-12-19) holding its steps as cards (Walk a way × count, Face, Jump, Pause), moved
+  and reordered like any card, which are the movement's own lines (`Move code, count`). Its header shows a small map
+  of where the walker ends up after the moves before it (the other actors where they stand), only a preview; clicking
+  it opens a bigger one with quick-add buttons that add step cards (a walk the same way adds to its count).
+- **Flags and variables are typed** (the user, 2026-12-19): a flag by its number, a variable by its hex (`0x4060`),
+  each with its name beside it, which opens a search of the named ones (and "new flag"). Operations are the game's:
+  `=`, `+`, `-`, `×`, `÷` and remainder, each with a number or another variable (`0x8008 = 0x4060` is `WorkSet`); an
+  If compares a flag (set or clear) or a variable with a number or a variable (`WorkCmpConst`, `WorkCmpWork`). Fields
+  check what is typed (a variable must be 0x4000-0x40FF or 0x8000-0x8015) and a bad one blocks the save.
 - **The interaction block** (`design/pokemon-interaction.md`): one card for a Pokémon NPC with sections Greeting,
   Interact list, Feed, Battle and B, each Standard (the shared behaviour) or Custom; Customize drops the standard's
   steps in to edit. Options as words (`greet` closes, keeps or doesn't wait; the menu hides or stays).
@@ -25,7 +33,8 @@ the same `.s` commands through the script language (`design/script-language.md`)
   Aspertia, Route 20, Floccesy, Virbank, Castelia and the global scripts, counted 2026-12-19): messages of each kind
   and what follows them, movement and its wait, flags and variables, if/else, choice lists and yes/no, global calls,
   start and end talking (pause and face, unpause), sounds and cries, items, battles, and the interaction's own.
-- **Labels:** full sentences for now; the mockup has a terser "Short" style to compare once the user works with it.
+- **Labels:** the terser "Short" style (the user, 2026-12-19: "Message", "Flag on", "Var", "Walk ↑ × 3"); full
+  sentences stay a setting.
 
 ## Build order
 
