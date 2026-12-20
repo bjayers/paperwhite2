@@ -36,6 +36,12 @@
 // A wild battle is a battle with a species at a level and what follows each way it can end, a loss blacking out by
 // itself: wild(504, four_fifths_lead) { on won { ... } on caught { ... } on ran { ... } }, the flags after the level
 // where they aren't 1, a section left out where nothing follows that way.
+//
+// A trainer battle is the game's scripted battle and what follows it: trainer(TRAINER_X) { on won { ... } }, a loss
+// blacking out by itself; with flags that let the player lose (trainer(TRAINER_X, 0, 1)), on lost { ... } too. A gift
+// is an item or a Pokémon given as the game gives them, with what happens where there's no room:
+// item_gift(ITEM_POTION, 1); or item_gift(ITEM_POTION, 1) { on no_room { ... } }, and pokemon_gift(species, level,
+// form, shiny, item, ball, ability, gender) the same, the arguments after the level where they aren't the usual.
 
 export type CmpOp = "<" | "==" | ">" | "<=" | ">=" | "!=";
 export type Expr =
@@ -75,6 +81,15 @@ export type Stmt =
   // A wild battle: the species, its level (a number, a variable or LEAD_LEVEL) and the battle's flags, then what
   // follows when the player won, caught it or ran (WILD_SECTIONS; empty for nothing more)
   | { k: "wild"; species: string; level: string; flags: string; won: Stmt[]; caught: Stmt[]; ran: Stmt[] }
+  // A trainer battle: the trainer, a second one (0 for none) and the battle's flags, then what follows a win, and a
+  // loss where the flags let the player lose (canLose; else a loss blacks out)
+  | { k: "trainer"; trainer: string; partner: string; flags: string; won: Stmt[]; lost: Stmt[] }
+  // An item given as the game gives one (global 2805: its fanfare and message, or the bag's full), then what follows
+  // where the bag had no room (absent: nothing more)
+  | { k: "item_gift"; item: string; count: string; noRoom?: Stmt[] }
+  // A Pokémon given (POKEMON_GIFT_ARGS, global 10860: the party, or the PC where it's full; the fanfare and the
+  // nickname), then what follows where neither had room
+  | { k: "pokemon_gift"; args: string[]; noRoom?: Stmt[] }
   | { k: "comment"; text: string }
   | { k: "blank" };
 
@@ -92,6 +107,23 @@ export const WILD_SECTIONS = ["won", "caught", "ran"] as const;
 export const LEAD_LEVEL = "four_fifths_lead";
 /** A wild battle's flags where they're left out. */
 export const WILD_FLAGS = "1";
+
+/** A trainer battle's flags where they're left out (a loss blacks out), and its second trainer's (none). */
+export const TRAINER_FLAGS = "0";
+export const NO_PARTNER = "0";
+/** Whether a trainer battle's flags let the player lose and go on (bit 0: the battle's BTL flag 0x100, the rival's
+ * first battle; EventTrainerBattleCall_Create). A variable's can't be told, and blacks out. */
+export const trainerCanLose = (flags: string) => {
+  const t = flags.trim();
+  const n = /^0x[0-9a-f]+$/i.test(t) ? parseInt(t, 16) : /^\d+$/.test(t) ? Number(t) : NaN;
+  return Number.isFinite(n) && n < 0x4000 && (n & 1) === 1;
+};
+/** A Pokémon gift's arguments, in their order, with the usual values of those after the level (as the game's gifts
+ * have them: no form, never shiny, no item, a Poké Ball, either ability, either gender). */
+export const POKEMON_GIFT_ARGS: { name: string; usual?: string }[] = [
+  { name: "species" }, { name: "level" }, { name: "form", usual: "0" }, { name: "shiny", usual: "0" }, { name: "item", usual: "0" },
+  { name: "ball", usual: "4" }, { name: "ability", usual: "2" }, { name: "gender", usual: "2" },
+];
 
 /** The menus' setup commands' names in the language, as menu statements. */
 export const MENUS = new Set(["menu", "menu_top_left", "menu_common"]);
@@ -235,6 +267,27 @@ function printStmts(stmts: Stmt[], depth: number, out: string[]) {
         out.push(`${pad}}`);
         break;
       }
+      case "trainer": {
+        const args = [s.trainer, s.partner, s.flags];
+        while (args.length > 1 && args[args.length - 1].trim() === (args.length === 3 ? TRAINER_FLAGS : NO_PARTNER)) args.pop();
+        out.push(`${pad}trainer(${args.join(", ")}) {`);
+        for (const [name, body] of [["won", s.won], ["lost", s.lost]] as const) {
+          if (!body.length) continue;
+          out.push(`${pad}${INDENT}on ${name} {`);
+          printStmts(body, depth + 2, out);
+          out.push(`${pad}${INDENT}}`);
+        }
+        out.push(`${pad}}`);
+        break;
+      }
+      case "item_gift": case "pokemon_gift": {
+        const args = s.k === "item_gift" ? [s.item, s.count] : giftArgs(s.args);
+        if (!s.noRoom) { out.push(`${pad}${s.k}(${args.join(", ")});`); break; }
+        out.push(`${pad}${s.k}(${args.join(", ")}) {`, `${pad}${INDENT}on no_room {`);
+        printStmts(s.noRoom, depth + 2, out);
+        out.push(`${pad}${INDENT}}`, `${pad}}`);
+        break;
+      }
       case "raw":
         out.push(`${pad}asm {`);
         for (const line of s.lines) out.push(line);
@@ -264,6 +317,13 @@ function printStmts(stmts: Stmt[], depth: number, out: string[]) {
       }
     }
   }
+}
+
+/** A Pokémon gift's arguments as written: those after the level left out where they're the usual, from the end. */
+export function giftArgs(args: string[]): string[] {
+  const out = [...args];
+  while (out.length > 2 && out[out.length - 1].trim() === POKEMON_GIFT_ARGS[out.length - 1].usual) out.pop();
+  return out;
 }
 
 export function printScript(script: Script): string {
@@ -589,6 +649,49 @@ function parseStmt(r: Reader): Stmt {
       seen.add(section!);
       s[section as "won"] = parseBlock(r);
     }
+    return s;
+  }
+  if (r.keyword("trainer")) {
+    r.expect("(");
+    const args = r.args().map((a) => a.trim());
+    if (!args.length || args.length > 3 || args.some((a) => !a)) r.fail("trainer(trainer, second, flags): a trainer, and a second one and the flags where they aren't 0", start);
+    r.expect("{");
+    const s: Extract<Stmt, { k: "trainer" }> = { k: "trainer", trainer: args[0], partner: args[1] ?? NO_PARTNER, flags: args[2] ?? TRAINER_FLAGS, won: [], lost: [] };
+    const seen = new Set<string>();
+    for (;;) {
+      r.gap();
+      if (r.eat("}")) break;
+      if (!r.keyword("on")) r.fail("expected on won { ... }, on lost { ... } or \"}\"");
+      const section = r.word();
+      if (section !== "won" && section !== "lost") r.fail("expected on won or on lost");
+      if (seen.has(section!)) r.fail(`on ${section} is there already`);
+      seen.add(section!);
+      s[section as "won"] = parseBlock(r);
+    }
+    return s;
+  }
+  for (const gift of ["item_gift", "pokemon_gift"] as const) {
+    if (!r.keyword(gift)) continue;
+    r.expect("(");
+    const args = r.args().map((a) => a.trim());
+    if (gift === "item_gift" && (args.length !== 2 || args.some((a) => !a))) r.fail("item_gift(item, count): an item and how many", start);
+    if (gift === "pokemon_gift" && (args.length < 2 || args.length > POKEMON_GIFT_ARGS.length || args.some((a) => !a))) {
+      r.fail(`pokemon_gift(${POKEMON_GIFT_ARGS.map((a) => a.name).join(", ")}): a species and a level at least`, start);
+    }
+    let noRoom: Stmt[] | undefined;
+    if (!r.eat(";")) {
+      r.expect("{");
+      for (;;) {
+        r.gap();
+        if (r.eat("}")) break;
+        if (!r.keyword("on") || r.word() !== "no_room") r.fail("expected on no_room { ... } or \"}\"");
+        if (noRoom) r.fail("on no_room is there already");
+        noRoom = parseBlock(r);
+      }
+    }
+    const s: Stmt = gift === "item_gift" ? { k: "item_gift", item: args[0], count: args[1] }
+      : { k: "pokemon_gift", args: POKEMON_GIFT_ARGS.map((a, n) => args[n] ?? a.usual!) };
+    if (noRoom) s.noRoom = noRoom;
     return s;
   }
   if (r.keyword("switch")) {

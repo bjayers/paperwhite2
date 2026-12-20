@@ -9,7 +9,7 @@
 // Back: each statement its lines, a condition always as the stack's pushes and VMStackCmp with VMJumpIf CMP_STACK
 // (which jumps when the condition is false, Scrcmd_Vm_VMJumpIf), an if and its else with new labels.
 
-import { INTERACTION_CALLS, LEAD_LEVEL, MENUS, WILD_SECTIONS, isVarText, negate, splitTop, type AssignOp, type CmpOp, type Expr, type Script, type Stmt, type Sub } from "./lang.ts";
+import { INTERACTION_CALLS, LEAD_LEVEL, MENUS, POKEMON_GIFT_ARGS, WILD_SECTIONS, isVarText, trainerCanLose, negate, splitTop, type AssignOp, type CmpOp, type Expr, type Script, type Stmt, type Sub } from "./lang.ts";
 import { parseS, type SLine } from "./sfile.ts";
 import { SHORTCUTS, SHORTCUT_NAMES, messageArgs, shortcutArgs } from "./shortcuts.ts";
 import { showValue, storeValue, type ValueContext } from "./values.ts";
@@ -542,6 +542,8 @@ function mapBlocks(s: Stmt, f: (stmts: Stmt[]) => Stmt[]): Stmt {
       return { ...s, entries: s.entries.map((e) => ({ ...e, body: f(e.body) })), feed: s.feed && f(s.feed),
                battle: s.battle && f(s.battle), run: s.run && f(s.run) };
     case "wild": return { ...s, won: f(s.won), caught: f(s.caught), ran: f(s.ran) };
+    case "trainer": return { ...s, won: f(s.won), lost: f(s.lost) };
+    case "item_gift": case "pokemon_gift": return s.noRoom ? { ...s, noRoom: f(s.noRoom) } : s;
     default: return s;
   }
 }
@@ -554,6 +556,8 @@ function blocksOf(s: Stmt): Stmt[][] {
     case "switch": return [...s.cases.map((c) => c.body), ...(s.else ? [s.else] : [])];
     case "interaction": return [...s.entries.map((e) => e.body), ...[s.feed, s.battle, s.run].filter((b): b is Stmt[] => !!b)];
     case "wild": return WILD_SECTIONS.map((w) => s[w]);
+    case "trainer": return [s.won, s.lost];
+    case "item_gift": case "pokemon_gift": return s.noRoom ? [s.noRoom] : [];
     default: return [];
   }
 }
@@ -971,6 +975,121 @@ function readWild(stmts: Stmt[], first: number, names: Names, uses: Map<string, 
   return { stmt, last: at + 3 };
 }
 
+// ---- Trainer battles and gifts (docs/paperwhite2/design/script-blocks.md, round 3): blocks over statements the
+// game's scripts already write, grouped once a script's values show and expanded back before they're stored, so they
+// read and write exactly as those statements do
+
+// The game's scripted trainer battle (124 of the game's scripts): the battle, its result in 0x8010, and on a win
+// (TrainerBattleIsVictory's 1) the scene's end, else the blackout (CallTrainerLose, which halts the script). Where the
+// flags let the player lose, the scene ends either way.
+const TRAINER_RESULT = "0x8010";
+const TRAINER_MACROS = { battle: "CallTrainerBattle", result: "TrainerBattleIsVictory", end: "CallTrainerBattleEnd", lose: "CallTrainerLose" };
+// An item gift: the game's own (196 of its scripts): 0x8000 and 0x8001 kept on the stack around global 2805, which
+// gives the item with its fanfare and message, or says the bag is full. With a no-room section the bag is checked
+// first, into 0x800c (which 2805 doesn't touch), and the section runs after the gift where it had no room.
+const ITEM_GIFT_SCRIPT = "2805";
+const ITEM_VARS = ["0x8000", "0x8001"];
+const GIFT_CHECK = "0x800c";
+const ITEM_MACROS = { push: "VMStackPush", pop: "VMStackPop", set: "WorkSet", call: "RTCallGlobal", check: "ItemCheckSpace" };
+// A Pokémon gift: the named global pokemon_gift (global_10850.s, 10860), its result 0x8012 (0 where neither the party
+// nor the PC had room)
+const POKEMON_GIFT = "pokemon_gift";
+const GIFT_RESULT = "0x8012";
+
+const varArg = (v: string) => `var(${v})`;
+const varTest = (v: string, op: CmpOp, value: string): Expr => ({ k: "cmp", op, l: { k: "var", text: v }, r: { k: "const", text: value } });
+
+/** A trainer battle's, an item gift's or a Pokémon gift's statements as the game's scripts write them (as they show),
+ * its sections' statements as they are; any other statement as it is. */
+export function expandBlock(s: Stmt, names: Names): Stmt[] {
+  const call = (macro: string, ...args: string[]): Stmt => ({ k: "call", name: names.toLang.get(macro) ?? snake(macro), args });
+  switch (s.k) {
+    case "trainer": {
+      const lost = trainerCanLose(s.flags) ? [call(TRAINER_MACROS.end), ...s.lost] : [call(TRAINER_MACROS.lose)];
+      return [call(TRAINER_MACROS.battle, s.trainer, s.partner, s.flags), call(TRAINER_MACROS.result, varArg(TRAINER_RESULT)),
+              { k: "if", cond: varTest(TRAINER_RESULT, "==", "1"), then: [call(TRAINER_MACROS.end), ...s.won], else: lost }];
+    }
+    case "item_gift": {
+      const give = [call(ITEM_MACROS.push, varArg(ITEM_VARS[0])), call(ITEM_MACROS.push, varArg(ITEM_VARS[1])),
+                    call(ITEM_MACROS.set, varArg(ITEM_VARS[0]), s.item), call(ITEM_MACROS.set, varArg(ITEM_VARS[1]), s.count),
+                    call(ITEM_MACROS.call, ITEM_GIFT_SCRIPT), call(ITEM_MACROS.pop, varArg(ITEM_VARS[1])), call(ITEM_MACROS.pop, varArg(ITEM_VARS[0]))];
+      if (!s.noRoom) return give;
+      return [call(ITEM_MACROS.check, s.item, s.count, varArg(GIFT_CHECK)), ...give, { k: "if", cond: varTest(GIFT_CHECK, "==", "0"), then: s.noRoom }];
+    }
+    case "pokemon_gift": {
+      const give: Stmt = { k: "call", name: POKEMON_GIFT, args: [...s.args] };
+      return s.noRoom ? [give, { k: "if", cond: varTest(GIFT_RESULT, "==", "0"), then: s.noRoom }] : [give];
+    }
+    default: return [s];
+  }
+}
+
+/** Statements with every trainer battle and gift expanded, at every depth. */
+export function expandBlocks(stmts: Stmt[], names: Names): Stmt[] {
+  return stmts.flatMap((s) => {
+    const out = expandBlock(s, names);
+    return out.length === 1 && out[0] === s ? [mapBlocks(s, (b) => expandBlocks(b, names))] : expandBlocks(out, names);
+  });
+}
+
+/** A tree's text with its objects' keys in order and undefined left out, to compare two. */
+const canonical = (x: unknown): string => JSON.stringify(x, (_, v) => (v && typeof v === "object" && !Array.isArray(v)
+  ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v));
+
+/** The trainer battle or gift that statements start at first, where it expands to them exactly: it and how many
+ * statements it takes, or null. */
+function readBlock(stmts: Stmt[], first: number, names: Names): { stmt: Stmt; used: number } | null {
+  const s = stmts[first];
+  if (s?.k !== "call") return null;
+  const lang = (macro: string) => names.toLang.get(macro) ?? snake(macro);
+  const candidates: { stmt: Stmt; used: number }[] = [];
+  const at = (n: number) => stmts[first + n];
+  if (s.name === lang(TRAINER_MACROS.battle) && s.args.length === 3) {
+    const test = at(2);
+    if (test?.k === "if") {
+      const [trainer, partner, flags] = s.args.map((a) => a.trim());
+      candidates.push({ stmt: { k: "trainer", trainer, partner, flags, won: test.then.slice(1), lost: trainerCanLose(flags) ? (test.else ?? []).slice(1) : [] }, used: 3 });
+    }
+  }
+  const setArgs = (n: number) => { const t = at(n); return t?.k === "call" && t.args.length === 2 ? t.args.map((a) => a.trim()) : null; };
+  if (s.name === lang(ITEM_MACROS.push) && setArgs(2) && setArgs(3)) {
+    candidates.push({ stmt: { k: "item_gift", item: setArgs(2)![1], count: setArgs(3)![1] }, used: 7 });
+  }
+  const noRoom = at(8);
+  if (s.name === lang(ITEM_MACROS.check) && s.args.length === 3 && noRoom?.k === "if") {
+    candidates.push({ stmt: { k: "item_gift", item: s.args[0].trim(), count: s.args[1].trim(), noRoom: noRoom.then }, used: 9 });
+  }
+  if (s.name === POKEMON_GIFT && s.args.length === POKEMON_GIFT_ARGS.length) {
+    const test = at(1);
+    const args = s.args.map((a) => a.trim());
+    if (test?.k === "if") candidates.push({ stmt: { k: "pokemon_gift", args, noRoom: test.then }, used: 2 });
+    candidates.push({ stmt: { k: "pokemon_gift", args }, used: 1 });
+  }
+  for (const c of candidates) {
+    if (canonical(expandBlock(c.stmt, names)) === canonical(stmts.slice(first, first + c.used))) return c;
+  }
+  return null;
+}
+
+/** Statements with the trainer battles and gifts among them, at every depth, as their blocks. */
+export function groupBlocks(stmts: Stmt[], names: Names): Stmt[] {
+  const inner = stmts.map((s) => mapBlocks(s, (b) => groupBlocks(b, names)));
+  const out: Stmt[] = [];
+  for (let i = 0; i < inner.length; i++) {
+    const got = readBlock(inner, i, names);
+    if (got) { out.push(got.stmt); i += got.used - 1; } else out.push(inner[i]);
+  }
+  return out;
+}
+
+/** A trainer battle's lost section only where its flags let the player lose. */
+function checkBlocks(s: Stmt) {
+  if (s.k === "trainer" && s.lost.length && !trainerCanLose(s.flags)) {
+    throw new CompileError(`trainer(${s.trainer}): on lost needs flags that let the player lose (1); with ${s.flags} a loss blacks out`);
+  }
+  blocksOf(s).forEach((b) => b.forEach(checkBlocks));
+}
+
 /** A file's script block translated: its statements after its label, its values as they show where there's a
  * context (a message by its line, flags and species by number). */
 export function decompileBlock(lines: SLine[], start: number, end: number, number: number, names: Names, uses = labelUses(lines),
@@ -992,7 +1111,7 @@ export function decompileBlock(lines: SLine[], start: number, end: number, numbe
   const body = tidy(structure(groupInteractions(flat, names, left), left), names);
   const parts = splitSubs(body, uses, callUses(lines), names);
   const aliases = aliasValues(fileAliases(lines), ctx);
-  const show = (stmts: Stmt[]) => showAliases(ctx ? mapValues(stmts, names, ctx, "show") : stmts, aliases, names);
+  const show = (stmts: Stmt[]) => groupBlocks(showAliases(ctx ? mapValues(stmts, names, ctx, "show") : stmts, aliases, names), names);
   const subs = parts.subs.map((sub) => ({ name: sub.name, body: show(sub.body) }));
   return subs.length ? { number, body: show(parts.body), subs } : { number, body: show(parts.body) };
 }
@@ -1213,6 +1332,9 @@ export class CompileError extends Error {}
  * aliases: the file's aliases outside this script. */
 export function compileScript(script: Script, label: string, names: Names, taken: Set<string>, ctx?: ValueContext,
                               aliases = new Map<string, string>()): string[] {
+  // (the trainer battles and gifts as the statements they are)
+  for (const s of [...script.body, ...(script.subs ?? []).flatMap((sub) => sub.body)]) checkBlocks(s);
+  script = { ...script, body: expandBlocks(script.body, names), ...(script.subs ? { subs: script.subs.map((sub) => ({ name: sub.name, body: expandBlocks(sub.body, names) })) } : {}) };
   // The aliases: the file's and this script's, which must agree
   const own = scriptAliases(script);
   const all = new Map(aliases);

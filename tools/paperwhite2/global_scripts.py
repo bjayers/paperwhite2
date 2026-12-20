@@ -144,6 +144,9 @@ HACK_SCRIPTS = {
     10254: "The interaction menu's standard B (run_off()): actor 0x8013 runs off away from the player and is gone; "
            "0x8012 is 1",
     10255: "The interaction menu's usual Talk (talk()): species 0x8010's cry and actor 0x8013's mood as a bubble",
+    10256: "A Pokémon gift (the script language's pokemon_gift, design/script-blocks.md): species 0x8010 at level 0x8011 "
+           "with form 0x8014, shiny 0x8015, item 0x8016, ball 0x8013, ability 0x8017 and gender 0x8018, to the party "
+           "with the fanfare and a nickname, or to the PC; 0x8012 is 1 when given, 0 where neither had room",
     10859: "The interaction menu's battle: the catch bonus by the mood of actor 0x8013 (Interact's "
            "CATCH_BONUS_FROM_MOOD), then Script_5's wild battle with species 0x8010; 0x8012 as Script_5's",
 }

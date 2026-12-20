@@ -198,6 +198,60 @@
             ],
             "result": "0x8012",
             "description": "A wild battle with the catch bonus of the actor's mood, as wild_battle's results (global_10850.s, Script_10)"
+        },
+        {
+            "name": "pokemon_gift",
+            "script": 10256,
+            "inputs": [
+                {
+                    "name": "species",
+                    "var": "0x8010",
+                    "kind": "species"
+                },
+                {
+                    "name": "level",
+                    "var": "0x8011",
+                    "kind": "number"
+                },
+                {
+                    "name": "form",
+                    "var": "0x8014",
+                    "kind": "number",
+                    "description": "Its form, 0 for the usual"
+                },
+                {
+                    "name": "shiny",
+                    "var": "0x8015",
+                    "kind": "number",
+                    "description": "0 never (as the game's gifts), 1 always, 2 by chance"
+                },
+                {
+                    "name": "item",
+                    "var": "0x8016",
+                    "kind": "item",
+                    "description": "The item it holds, 0 for none"
+                },
+                {
+                    "name": "ball",
+                    "var": "0x8013",
+                    "kind": "item",
+                    "description": "Its ball, 4 for a Poké Ball"
+                },
+                {
+                    "name": "ability",
+                    "var": "0x8017",
+                    "kind": "number",
+                    "description": "0 its first, 1 its second, 2 either, 3 its hidden one"
+                },
+                {
+                    "name": "gender",
+                    "var": "0x8018",
+                    "kind": "number",
+                    "description": "0 male, 1 female, 2 by the species' ratio"
+                }
+            ],
+            "result": "0x8012",
+            "description": "Gives a Pokémon as the game gives one: to the party with the fanfare and a nickname, or to the PC where the party is full; 0x8012 is 1 when given, 0 where neither had room (global_10250.s, Script_7). The script language's pokemon_gift block"
         }
     ]
 }

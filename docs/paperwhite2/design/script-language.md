@@ -72,6 +72,28 @@ the loss (CallWildLose, ActorsUnpauseAll, VMHalt); the end. Its labels must be n
 back. The game's own hand-written battles and the hack's earlier ones (route_19.s) are laid out otherwise and stay
 their commands.
 
+## Trainer battles and gifts (2026-12-20)
+
+Blocks over statements the game's own scripts write (`design/script-blocks.md`, round 3), so the game's read as them:
+
+- `trainer(trainer, second, flags) { on won { ... } on lost { ... } }`: CallTrainerBattle, TrainerBattleIsVictory into
+  0x8010 (1 a win, src/ov012/scrcmd_game_state.c), and an if on it: a win's part starts with CallTrainerBattleEnd;
+  the other is CallTrainerLose alone (the blackout, which halts the script), or, where the flags' bit 0 lets the player
+  lose (BTL flag 0x100, EventTrainerBattleCall_Create), CallTrainerBattleEnd and the lost part. The second trainer and
+  the flags print only where they aren't 0; `on lost` with flags that black out is an error.
+- `item_gift(item, count);` is the game's gift (VMStackPush 0x8000 and 0x8001, WorkSet each, RTCallGlobal 2805, the
+  pops), 2805 giving the item with its fanfare and message or saying the bag is full; with `{ on no_room { ... } }`,
+  ItemCheckSpace into 0x800c first (2805 doesn't touch it) and an if on it after.
+- `pokemon_gift(species, level, form, shiny, item, ball, ability, gender)` is the named global `pokemon_gift` (10256,
+  global_10250.s Script_7, new: PokePartyAddEx, or BoxAddEx where the party is full, with the fanfare and a nickname;
+  0x8012 1 when given), its arguments after the level left out where they're the usual (POKEMON_GIFT_ARGS); with
+  `{ on no_room { ... } }`, an if on 0x8012 being 0 after it.
+
+Unlike the wild battle and the interaction (laid out with labels, read from the flat statements), these are read once a
+script's statements are structured and its values show (`groupBlocks`) and written back to those statements before
+they're stored (`expandBlocks`), each read only where it expands to the statements exactly, so the round trip can't
+change. 39 trainer battles and 181 item gifts of the game read as the blocks; every script still round trips.
+
 ## The user's choices (2026-11-04)
 
 From three options (Frost's names in C style; lowercase with shortcuts; fewer parentheses) the user chose the second:

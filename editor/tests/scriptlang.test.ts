@@ -312,3 +312,75 @@ test("wild battles: the battle and what follows each end, the loss's blackout an
   assert.throws(() => parseScript("script 1 {\n    wild(25) {\n    }\n}\n"), /a species and a level/);
   assert.throws(() => parseScript("script 1 {\n    wild(25, 5) {\n        on lost {\n        }\n    }\n}\n"), /on won, on caught or on ran/);
 });
+
+test("trainer battles and gifts: the game's statements as blocks, with their sections, as written", () => {
+  const written = `script 1 {
+    lock_all();
+    trainer(TRAINER_RIVAL) {
+        on won {
+            set_flag(513);
+        }
+    }
+    trainer(TRAINER_RIVAL_2, 0, 1) {
+        on won {
+            say(3);
+        }
+        on lost {
+            heal_pokemon();
+        }
+    }
+    item_gift(ITEM_POTION, 2);
+    item_gift(638, 1) {
+        on no_room {
+            unlock_all();
+            end();
+        }
+    }
+    pokemon_gift(133, 10);
+    pokemon_gift(133, 10, 0, 2, 0, 4, 3) {
+        on no_room {
+            say(4);
+        }
+    }
+    unlock_all();
+    end();
+}
+`;
+  const script = parseScript(written);
+  assert.equal(printScript(script), written);
+  const ctx = valueContext(constants, []);
+  const out = compileScript(script, "Script_1", names, new Set(), ctx);
+  const text = out.join("\n");
+  // The game's own layouts: the trainer battle's result in 0x8010 and the blackout; 0x8000 and 0x8001 kept around 2805
+  assert.ok(text.includes("    CallTrainerBattle TRAINER_RIVAL, 0, 0\n    TrainerBattleIsVictory 0x8010\n"), text);
+  assert.ok(text.includes("    CallTrainerLose\n"));
+  assert.ok(text.includes("    VMStackPush 0x8000\n    VMStackPush 0x8001\n    WorkSet 0x8000, ITEM_POTION\n    WorkSet 0x8001, 2\n    RTCallGlobal 2805\n    VMStackPop 0x8001\n    VMStackPop 0x8000"));
+  assert.ok(text.includes("    ItemCheckSpace 638, 1, 0x800c\n"));
+  // (the Pokémon gift: its named global, every input set)
+  assert.ok(text.includes("    WorkSetConst 0x8010, SPECIES_EEVEE\n    WorkSetConst 0x8011, 10\n    WorkSetConst 0x8014, 0\n    WorkSetConst 0x8015, 0"));
+  assert.ok(text.includes("    WorkSetConst 0x8017, 3\n    WorkSetConst 0x8018, 2\n    RTCallGlobal 10256"));
+  const lines = parseS(["    ScriptEntry Script_1", "", ...out].join("\n"));
+  assert.equal(printScript(decompileBlock(lines, 2, lines.length, 1, names, labelUses(lines), ctx)), written);
+  // A loss's section only where the flags let the player lose
+  assert.throws(() => compileScript(parseScript("script 1 {\n    trainer(TRAINER_RIVAL) {\n        on lost {\n            heal_pokemon();\n        }\n    }\n    end();\n}\n"),
+    "Script_1", names, new Set(), ctx), /on lost needs flags/);
+  assert.throws(() => parseScript("script 1 {\n    trainer(TRAINER_RIVAL) {\n        on caught {\n        }\n    }\n}\n"), /on won or on lost/);
+  assert.throws(() => parseScript("script 1 {\n    item_gift(ITEM_POTION);\n}\n"), /an item and how many/);
+  assert.throws(() => parseScript("script 1 {\n    pokemon_gift(133) {\n    }\n}\n"), /a species and a level/);
+  assert.throws(() => parseScript("script 1 {\n    item_gift(ITEM_POTION, 1) {\n        on full {\n        }\n    }\n}\n"), /on no_room/);
+  // The game's own read as the blocks: its item gifts and its trainer battles laid out so
+  let gifts = 0, battles = 0;
+  for (const file of readdirSync(SCRIPTS).filter((f) => f.endsWith(".s"))) {
+    const t = readFileSync(join(SCRIPTS, file), "utf8");
+    const l = parseS(t);
+    const c = contextOf(t);
+    for (const b of scriptBlocks(l)) {
+      let printed: string;
+      try { printed = printScript(decompileBlock(l, b.start, b.end, b.number, names, labelUses(l), c)); } catch { continue; }
+      gifts += printed.match(/^ *item_gift\(/gm)?.length ?? 0;
+      battles += printed.match(/^ *trainer\(/gm)?.length ?? 0;
+    }
+  }
+  assert.ok(gifts > 150, `${gifts} item gifts`);
+  assert.ok(battles > 30, `${battles} trainer battles`);
+});

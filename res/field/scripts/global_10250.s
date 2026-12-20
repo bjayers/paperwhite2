@@ -12,6 +12,7 @@
     ScriptEntry Script_4
     ScriptEntry Script_5
     ScriptEntry Script_6
+    ScriptEntry Script_7
 #endif
     ScriptEntriesEnd
 
@@ -216,6 +217,61 @@ L_TalkShy:
 
 L_TalkAngry:
     Interact INTERACT_ACTION_EMOTE, 0x8013, INTERACT_EMOTE_ANGRY, 0x800c
+    RTEndGlobal
+
+// 10256, a Pokémon gift (the script language's pokemon_gift, design/script-blocks.md): species 0x8010 at level
+// 0x8011, form 0x8014, shiny 0x8015 (0 never, 1 always, 2 by chance), holding item 0x8016, in ball 0x8013, ability
+// 0x8017 (0 the first, 1 the second, 2 either, 3 the hidden one), gender 0x8018 (0 male, 1 female, 2 by the species'
+// ratio). To the party with the fanfare and a nickname, or to the PC where the party is full; 0x8012 is 1 when given,
+// 0 where neither had room
+Script_7:
+    PokePartyGetCount 0x800c, 0
+    WorkCmpConst 0x800c, 6
+    VMJumpIf CMP_EQ, L_GiftBox
+    PokePartyAddEx 0x800c, 0x8010, 0x8014, 0x8011, 0x8017, 0x8018, 0x8015, 0x8016, 0x8013
+    WordSetPlayerName 0
+    WordSetPokeSpecies 1, 0x8010
+    MEPlay SEQ_ME_POKEGET
+    SystemMsg Global10250_Text_GiftReceived, 0
+    MEWait
+    MsgWaitAdvance
+    SystemMsgClose
+    WordSetPokeSpecies 0, 0x8010
+    SystemMsg Global10250_Text_GiftNickname, 0
+    YesNoWin 0x800c
+    SystemMsgClose
+    WorkCmpConst 0x800c, 0
+    VMJumpIf CMP_NE, L_GiftDone
+    PokePartyGetCount 0x800c, 0
+    WorkSub 0x800c, 1
+    CallPokeNameInput 0x8012, 0x800c, 1
+
+L_GiftDone:
+    WorkSetConst 0x8012, 1
+    RTEndGlobal
+
+L_GiftBox:
+    BoxAddEx 0x800c, 0x8010, 0x8014, 0x8011, 0x8017, 0x8018, 0x8015, 0x8016, 0x8013
+    WorkCmpConst 0x800c, 0
+    VMJumpIf CMP_EQ, L_GiftNoRoom
+    WordSetPlayerName 0
+    WordSetPokeSpecies 1, 0x8010
+    MEPlay SEQ_ME_POKEGET
+    SystemMsg Global10250_Text_GiftReceived, 0
+    MEWait
+    MsgWaitAdvance
+    SystemMsg Global10250_Text_GiftToBox, 0
+    LastKeyWait
+    SystemMsgClose
+    WorkSetConst 0x8012, 1
+    RTEndGlobal
+
+L_GiftNoRoom:
+    WordSetPokeSpecies 0, 0x8010
+    SystemMsg Global10250_Text_GiftNoRoom, 0
+    LastKeyWait
+    SystemMsgClose
+    WorkSetConst 0x8012, 0
     RTEndGlobal
 
     .balign 4, 0

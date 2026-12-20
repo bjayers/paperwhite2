@@ -5,3 +5,7 @@ Global10250_Text_AngryBerry = {0101:0} looks offended!
 Global10250_Text_PetHappy = {0101:0} leaned into your hand.
 Global10250_Text_PetWary = {0101:0} backed away warily.
 Global10250_Text_RanOff = {0101:0} scurried away!
+Global10250_Text_GiftReceived = {0100:0} received\n{0101:1}!
+Global10250_Text_GiftNickname = Would you like to give a nickname to the\nnewly received {0101:0}?
+Global10250_Text_GiftToBox = {0101:1} was sent to the PC.
+Global10250_Text_GiftNoRoom = There's no room for {0101:0}\nin your party or the PC...
