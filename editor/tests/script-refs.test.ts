@@ -216,6 +216,11 @@ test("the cards chosen, a template fitted into a script, a new card's NPC", () =
   // A new Move takes the NPC whose script it is; a filled one stays
   const moves: Card[] = [{ id: newId(), t: "move", name: "apply_movement", args: ["", "[]"], steps: [] }, { id: newId(), t: "move", name: "apply_movement", args: ["4", "[]"], steps: [] }];
   assert.deepEqual(fillActor(moves, names, 8).map((c) => (c as { args: string[] }).args[0]), ["8", "4"]);
+  // A new interaction takes the NPC and its species (a walking Pokémon's); a species already there, or none known, stays
+  const meet = (species: string): Card => ({ id: newId(), t: "interaction", actor: "", species, options: [], entries: [] });
+  const met = fillActor([meet(""), meet("25")], names, 8, 504) as Extract<Card, { t: "interaction" }>[];
+  assert.deepEqual(met.map((c) => [c.actor, c.species]), [["8", "504"], ["8", "25"]]);
+  assert.equal((fillActor([meet("")], names, 8, null)[0] as { species: string }).species, "");
   assert.equal(mapSlots(moves, names, () => undefined), moves, "nothing changed: the same cards");
 });
 

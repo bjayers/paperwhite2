@@ -308,7 +308,8 @@ Other editors reuse it: `<TextBox text={...} />` is the window alone, `<MessageE
 
 The field scripts (`src/modules/scripts/`, `res/field/scripts/<file>.s`), a file whole or one of its scripts, by its
 number in the file's `ScriptEntry` table (the number the zones' events call it by): from its label to the next
-script's, with its own labels and movements. The text is highlighted: commands (in red when `field_script.inc` has no
+script's, with its own labels and movements. In the list of the file's scripts, each shows the overworld sprite of the
+map's NPC that runs it (a blank where none does). The text is highlighted: commands (in red when `field_script.inc` has no
 such macro), labels and the labels they jump to, constants, numbers, comments, and message IDs. Clicking a line shows
 its command's parameters, a **Go to** for a label it names, and a message ID's message from the text bank the file
 includes, editable, in the talk window. Save (Ctrl+S) writes the scripts and messages changed; the build assembles
@@ -338,7 +339,8 @@ language view, so the two stay in step and Apply and Save go through the same ch
   `get_party_count`'s mode are named dropdowns; each of the `interact()` command's actions is its own card ("Get mood
   of NPC 8 → 0x8003", "Show emote Happy over NPC 8", the action a dropdown, only its own slots; the emotes, marks and
   tiers by name, read from `include/paperwhite2/interact_actions.h`). Anything without a card (asm, aliases, and what
-  doesn't parse yet) is a **Script text** card, kept as written.
+  doesn't parse yet) is a **Script text** card, kept as written. The file's closing `.balign 4, 0` (its end padded to
+  4 bytes, as the dumper writes it) doesn't show at the end of its last script: Apply writes it back at the file's end.
 - **Blocks:** If with its else-ifs and otherwise (a flag set or clear, a variable compared with a number or another
   variable, or an expression), Switch with its cases, a choice list with its options, a **Move** with its steps as step
   cards (Walk, Run, Jump and the rest by kind, way and speed, × a count; Pause by frames; the step's name opens every
@@ -403,21 +405,32 @@ language view, so the two stay in step and Apply and Save go through the same ch
   it folds, and below it only the interactions and wild battles do (never an If, an Ask or a trainer battle); the
   blocks it's in stay open, a folded block opens when held over for half a second, and the card stays where it was let
   go.
-- **Choosing cards:** a click on a card's empty part (its words, not a slot) chooses it, with a clear highlight; a
-  click on it again, a click outside the cards or **Esc** lets it go (Esc with nothing chosen goes on to close the
+- **Choosing cards:** a click on a card's empty part (its words) chooses it, with a clear highlight, and so does a
+  click in one of its slots or fields, which goes on working (it chooses that card alone, Ctrl adding it, and never
+  lets it go); a click on its empty part again, a click outside the cards or **Esc** lets it go (Esc with nothing chosen goes on to close the
   window); **Ctrl**/**Cmd**+click adds or takes a card, **Shift**+click chooses a run of its list; **↑** and **↓**
   move the choice. A block chosen takes its cards with it (shown lighter); **Ctrl**/**Cmd**+click on one of them
-  lets it go: the block leaves the choice and its other cards stay chosen.
+  lets it go: the block leaves the choice and its other cards stay chosen. The cards' words don't select as text (a
+  Shift or Ctrl click chooses cards); their text boxes do.
+- **Undo** (round 5; `undo.ts`): **Ctrl+Z**, **Ctrl+Y** or **Ctrl+Shift+Z**, and **↶ ↷** in the toolbar. Every edit
+  is a step (a slot, an add, a delete, a drag, a template), with the cards chosen then; a typing in one field while it
+  keeps the caret, or one drag of a number (one press of the pointer), is one step. In a text box or number field with
+  the caret, Ctrl+Z is the field's own (the browser's); once it's left, Ctrl+Z undoes its typing whole. A script keeps
+  its history while it's open (and when you come back to it), until its text changes elsewhere (the Text view, Revert,
+  an Apply that tidies it).
 - **The sidebar** (`CardSide.tsx`) on the right, resizable by its edge (remembered) and folding to a thin strip
   (**›**, and **‹** back). With a card chosen, its **preview**: a text as the game's window shows it in its style
   (talk, event, info, shout), with the text to edit (the Text Editor's editor); its NPCs, each with its sprite, number
   and model ("this NPC" for the one whose script it is); its flags and variables, each with its name and its uses in
   this script (counted from the cards, unsaved) and everywhere else (file, script and line, a script a link that opens
-  it); a Move's steps as a list, with every movement to add; the command reference's description and arguments (or
+  it); a Move's steps as a list, with every movement to add (a step chosen shows its Move's map and list, its part of
+  the walk and its row marked); the command reference's description and arguments (or
   what a block does); **Save as template…**. Several cards chosen: their list and Save as template. With nothing
-  chosen, the **bank**: **Commands** (searched, grouped as the command search, the most used first), **Movements**
+  chosen, the **bank**: **Commands** (searched, grouped as the command search, the most used first; with **Short
+  labels** by their names in the script language, `say`, `set_flag`, `apply_movement`), **Movements**
   (grouped as the step picker; a click adds a Move of this NPC, a drag puts the step into a Move's steps) and
-  **Templates**; a click adds to the script's end before its closing cards (Unlock, End, Wait a moment, Return), a
+  **Templates**; a new interaction takes this NPC and its species (as a template's `$species`); a click adds to the
+  script's end before its closing cards (Unlock, End, Wait a moment, Return), a
   drag drops at a place; the card flashes where it lands. In the Script Editor's page, the script's zones, trainer and
   what runs it are under **This script** at the bank's top.
 - **Templates** (`templates.ts`) are in `res/paperwhite2/scripts/templates.json` (with its schema), saved with the

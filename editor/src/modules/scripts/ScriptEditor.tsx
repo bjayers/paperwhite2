@@ -28,7 +28,8 @@ import { SHORTCUT_NAMES } from "../../../shared/scriptlang/shortcuts.ts";
 import type { Reference } from "./lang.ts";
 import { useToolActive } from "../active.ts";
 import { CardView, type CardStatus, type LabelStyle } from "./CardView.tsx";
-import { selfOf, speciesOfModel, type MapNpc } from "./npcs.ts";
+import { modelName, selfOf, speciesOfModel, type MapNpc } from "./npcs.ts";
+import { NpcSprite } from "./CardSide.tsx";
 import { refsChanged } from "./refs.ts";
 
 const SCRIPTS = "res/field/scripts";
@@ -390,6 +391,19 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
                 )}
     </>
   );
+  /** The cards' Undo and Redo (Ctrl+Z, Ctrl+Y). */
+  const undoButtons = blocksOn && cardStatus && (
+    <span className="sw-undo">
+      <button className="small" onClick={cardStatus.undo} disabled={!cardStatus.canUndo} title="Undo the cards' last edit (Ctrl+Z)" aria-label="Undo">↶</button>
+      <button className="small" onClick={cardStatus.redo} disabled={!cardStatus.canRedo} title="Redo (Ctrl+Y or Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+    </span>
+  );
+  // The NPC that runs each script of the file, for its sprite in the list (the one the window was opened for first)
+  const npcOf = (n: number) => {
+    if (!path) return undefined;
+    const id = selfOf(npcs, scriptId(path, n), fromNpc);
+    return id === null ? undefined : npcs.find((x) => x.id === id);
+  };
   const pill = blocksOn && cardStatus && (toFill
     ? <button className="sb-pill" onClick={() => cardStatus.showFirst()} title="Show the first">{toFill} slot{toFill === 1 ? "" : "s"} to fill</button>
     : <span className="sb-pill">{langDirty ? "Ready to save" : "Saved"}</span>);
@@ -402,6 +416,7 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
           {scriptName && <span className="scr-name" title={scriptName}>{scriptName}</span>}
           <span className="spacer" />
           {entry && views}
+          {undoButtons}
           {labelSwitch}
           {pill}
           <button onClick={revert} disabled={!canSave} title="Back to the files as saved">Revert</button>
@@ -455,13 +470,14 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
                   <strong>Whole file</strong> <span className="muted">{text.split("\n").length} lines</span>
                 </button>
               )}
-              {entries.map((e) => (
+              {entries.map((e) => { const npc = npcOf(e.index); return (
                 <button key={e.index} className={`scr-script${e.index === index ? " selected" : ""}`} onClick={() => { setIndex(e.index); setGoTo(null); }}
-                        title={`${e.label}: script ID ${scriptId(path, e.index)}, Frost's ${scriptId(path, e.index) - 1}`}>
+                        title={`${e.label}: script ID ${scriptId(path, e.index)}, Frost's ${scriptId(path, e.index) - 1}${npc ? `; NPC ${npc.id} (${modelName(npc.model)}) runs it` : ""}`}>
+                  <NpcSprite model={npc?.model} />
                   <strong>{scriptId(path, e.index)}{drafts.has(`${path}:${e.index}`) && drafts.get(`${path}:${e.index}`)!.text !== drafts.get(`${path}:${e.index}`)!.from ? " •" : ""}</strong>
                   <span className="muted scr-summary">{summaries.get(e.index) ?? (e.line === null ? "no label" : "")}</span>
                 </button>
-              ))}
+              ); })}
               <button className="scr-script scr-add" onClick={newScript} title="A new script after the last, which the file's ScriptEntry table lists">+ New script</button>
             </div>
             <div className="scr-code">
@@ -475,6 +491,7 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
                       {langDirty && <span className="muted small">not applied</span>}
                     </>
                   )}
+                  {!windowed && undoButtons}
                   {!windowed && labelSwitch}
                   {!windowed && pill}
                   {langOn && <button onClick={() => setTextOpen(!textOpen)} disabled={!bank} className={textOpen ? "active" : ""}>Text file</button>}

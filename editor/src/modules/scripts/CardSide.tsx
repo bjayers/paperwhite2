@@ -13,7 +13,7 @@ import { MessageEditor } from "../text/TextEditor.tsx";
 import type { BoxLook } from "../text/TextBox.tsx";
 import { scriptId } from "../world/world.ts";
 import { CATEGORY_NAMES, ICONS, defOf, movementGroups, palette, stepParts, ARROWS, pauseFrames, type Category, type PaletteItem } from "./cardLabels.ts";
-import { MSG_STYLE, RUN_MOVEMENT, childLists, newId, printStep, type Card, type Doc, type ListKind, type Step } from "./cards.ts";
+import { MSG_STYLE, RUN_MOVEMENT, childLists, containersOf, findCard, newId, printStep, type Card, type Doc, type ListKind, type Step } from "./cards.ts";
 import type { LangEnv } from "./lang.ts";
 import { PLAYER, actorModel, modelName, useNpcSprite, type MapNpc } from "./npcs.ts";
 import { countOf, nextFree, useRefUses, type RefKind, type RefSummary, type RefUse } from "./refs.ts";
@@ -22,6 +22,7 @@ import { chosenCards, fillTemplate, placeholders, templateText, useTemplates, ty
 import { CAMERA_COMMANDS, CameraPreview, MovePreview, NoZone, WARPS, WarpPreview } from "./MapPreviews.tsx";
 import { cardsInOrder, type Place, type SceneEvent } from "./mapPreview.ts";
 import type { ZoneScene } from "./zoneScene.ts";
+import type { LabelStyle } from "./CardView.tsx";
 
 export function Icon({ cat }: { cat: Category }) {
   return (
@@ -50,6 +51,8 @@ export interface SideProps {
   npcs: MapNpc[];
   self: number | null;
   selfSpecies: number | null;
+  /** How the cards are labelled: the bank's commands by their names in the language (short) or in words. */
+  labels: LabelStyle;
   /** Category of a card, as its icon shows it. */
   catOf(c: Card): Category;
   summary: RefSummary | null;
@@ -182,8 +185,17 @@ const ABOUT: Partial<Record<Card["t"], string>> = {
 /** The message box look a style shows in. */
 const LOOKS: Record<string, BoxLook> = { talk: "talk", npc: "talk", event: "event", info: "bubble", sign: "event", shout: "yell", checker: "event", at: "event" };
 
+/** The Move (or named movement) a step card is in. */
+function moveOfStep(doc: Doc, id: string): Extract<Card, { t: "move" | "movement" }> | null {
+  const owner = containersOf(doc, id).at(-1);
+  const card = owner ? findCard(doc, owner)?.card : undefined;
+  return card && (card.t === "move" || card.t === "movement") ? card : null;
+}
+
 function Preview(p: SideProps & { card: Card }) {
   const { card, env } = p;
+  // A step shows its Move's map and steps, itself marked
+  const move = card.t === "step" ? moveOfStep(p.doc, card.id) : null;
   const names = env.names;
   const slots = useMemo(() => ownSlots(card, names), [card, names]);
   const actors = [...new Set(slots.filter((s) => s.kind === "actor" && s.text.trim()).map((s) => s.text.trim()))];
@@ -208,8 +220,9 @@ function Preview(p: SideProps & { card: Card }) {
       })}
       {actors.map((a) => <NpcInfo key={a} {...p} actor={a} />)}
       {refs.map((r) => <RefInfo key={refKey(r.kind, r.n)} {...p} kind={r.kind} n={r.n} />)}
-      <MapInfo {...p} card={card} />
+      <MapInfo {...p} card={move ?? card} step={move ? card.id : undefined} />
       {(card.t === "move" || card.t === "movement") && <MoveInfo {...p} card={card} />}
+      {move && <MoveInfo {...p} card={move} step={card.id} />}
       <Reference card={card} names={names} />
       <TemplateMaker {...p} cards={[card]} />
     </div>
@@ -270,14 +283,14 @@ function UseRow({ use, open }: { use: RefUse; open?(file: string, script: number
 }
 
 /** A Move's walk, a camera command's view or a warp's landing, on the map (MapPreviews.tsx). */
-function MapInfo(p: SideProps & { card: Card }) {
+function MapInfo(p: SideProps & { card: Card; step?: string }) {
   const { card } = p;
   const setArgs = (args: string[]) => p.edit(card.id, (c) => ({ ...c, args } as Card));
   if (card.t === "move") {
     return (
       <section className="sb-side-section">
         <h4>On the map</h4>
-        {p.scene ? <MovePreview scene={p.scene} start={p.start} events={p.events} card={card} names={p.env.names} playerSet={p.playerSet} setPlayer={p.setPlayer}
+        {p.scene ? <MovePreview scene={p.scene} start={p.start} events={p.events} card={card} names={p.env.names} playerSet={p.playerSet} setPlayer={p.setPlayer} step={p.step}
                                 setSteps={(steps) => p.edit(card.id, (c) => ({ ...c, steps } as Card))} /> : <NoZone />}
       </section>
     );
@@ -304,13 +317,13 @@ function MapInfo(p: SideProps & { card: Card }) {
   return null;
 }
 
-/** A Move's steps as a list, and the movements to add to it. */
-function MoveInfo(p: SideProps & { card: Extract<Card, { t: "move" | "movement" }> }) {
+/** A Move's steps as a list (the step chosen, if one is, marked), and the movements to add to it. */
+function MoveInfo(p: SideProps & { card: Extract<Card, { t: "move" | "movement" }>; step?: string }) {
   return (
     <section className="sb-side-section">
-      <h4>Steps</h4>
+      <h4>Steps{p.step && <span className="muted"> · of the {p.card.t === "move" ? "Move" : `movement ${p.card.name}`}</span>}</h4>
       <ol className="sb-steps">
-        {p.card.steps.map((s) => <li key={s.id}>{stepWords(s)}</li>)}
+        {p.card.steps.map((s) => <li key={s.id} className={s.id === p.step ? "sb-step-on" : undefined}>{stepWords(s)}</li>)}
         {!p.card.steps.length && <li className="muted">none yet</li>}
       </ol>
       <h4>Add a step</h4>
@@ -455,12 +468,12 @@ function Commands(p: SideProps) {
     if (!query) return groups.filter((g) => g.title !== "Every command");
     const seen = new Set<string>();
     return groups.map((g) => ({ ...g, items: g.items.filter((it) => {
-      if (seen.has(it.key) || !`${it.label} ${it.key} ${it.sub ?? ""}`.toLowerCase().includes(query)) return false;
+      if (seen.has(it.key) || !`${it.label} ${it.code} ${it.key} ${it.sub ?? ""}`.toLowerCase().includes(query)) return false;
       seen.add(it.key);
       return true;
     }).slice(0, 80) })).filter((g) => g.items.length);
   }, [groups, query]);
-  const make = (it: PaletteItem) => () => fillActor([it.make()], p.env.names, p.self);
+  const make = (it: PaletteItem) => () => fillActor([it.make()], p.env.names, p.self, p.selfSpecies);
   return (
     <>
       <input className="sb-search sb-side-search" placeholder="Search the commands" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the commands" />
@@ -469,9 +482,10 @@ function Commands(p: SideProps) {
           <div key={g.title}>
             <div className="sb-pop-group">{g.title}</div>
             {g.items.map((it) => (
-              <button key={`${g.title}:${it.key}`} className="sb-opt sb-bank-item" draggable title={it.sub}
+              <button key={`${g.title}:${it.key}`} className="sb-opt sb-bank-item" draggable
+                      title={p.labels === "short" ? [it.label, it.sub].filter(Boolean).join(": ") : it.sub}
                       onDragStart={(e) => p.startDrag(make(it), "cards", e)} onDragEnd={p.endDrag} onClick={() => p.insert(make(it)())}>
-                <Icon cat={it.cat} /><span className="sb-opt-label">{it.label}</span>
+                <Icon cat={it.cat} />{p.labels === "short" ? <span className="sb-opt-label sb-code">{it.code}</span> : <span className="sb-opt-label">{it.label}</span>}
               </button>
             ))}
           </div>

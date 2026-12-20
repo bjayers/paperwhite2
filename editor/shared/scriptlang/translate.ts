@@ -1096,6 +1096,24 @@ export function decompileBlock(lines: SLine[], start: number, end: number, numbe
                                ctx?: ValueContext): Script {
   // (its own label is the script's)
   const flat = inlineMovements(movementStatements(flatStatements(lines, start + 1, end, names), names), names, uses);
+  // The file's closing alignment, at the end of its last script, goes too: the original file's end padded to 4 bytes
+  // (field_script.py writes it where the file ended with zero padding), which putting the script back writes again
+  // (endAligned); not one inside an #ifdef or before more of the file
+  if (end >= lines.length) {
+    let at = flat.length - 1;
+    while (at >= 0 && flat[at].k === "blank") at--;
+    const last = flat[at];
+    if (last?.k === "raw") {
+      // (the last of its lines but blank ones, as data runs to the file's end with them)
+      const kept = [...last.lines];
+      while (kept.length && !kept[kept.length - 1].trim()) kept.pop();
+      if (kept.length && ALIGN4.test(kept[kept.length - 1])) {
+        kept.pop();
+        while (kept.length && !kept[kept.length - 1].trim()) kept.pop();
+        flat.splice(at, flat.length - at, ...(kept.length ? [{ k: "raw" as const, lines: kept }] : []));
+      }
+    }
+  }
   // The pad at its end that keeps the next script on an even address goes: it's written back as an alignment
   // (only straight after the script's end, where it's no data)
   for (;;) {
@@ -1538,6 +1556,17 @@ export function compileScript(script: Script, label: string, names: Names, taken
   const final = real[real.length - 1];
   if (endsRun(last, names) && (final?.k === "goto" || final?.k === "call")) out.push("    .balign 2, 0");
   return out;
+}
+
+/** A file's text ending with its closing alignment (.balign 4, 0) where its last line isn't one already: what putting
+ * its last script back writes, as decompileBlock leaves it out. Harmless where the end is aligned (every original file
+ * is), and before the blank lines it ends with. */
+export function endAligned(text: string): string {
+  const all = text.split("\n");
+  let end = all.length;
+  while (end > 0 && !all[end - 1].trim()) end--;
+  if (end > 0 && ALIGN4.test(all[end - 1])) return text;
+  return [...all.slice(0, end), "    .balign 4, 0", ...all.slice(end)].join("\n");
 }
 
 /** A file's text with one script block replaced by lines. */

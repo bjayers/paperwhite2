@@ -17,7 +17,7 @@ import { TILE, TILE_FLAG_COLLISION, TILE_FLAG_ENCOUNT, TILE_FLAG_WATER, standing
 import { ARROWS } from "./cardLabels.ts";
 import { boundAt, eventView, readable, targetOf, writeReadable, type CameraField } from "./cameraUnits.ts";
 import type { Card, Step } from "./cards.ts";
-import { DIR_NUMBERS, DIR_STEP, ahead, addStep, frameOf, opposite, sceneAt, stepsTo, walkName, type Dir, type Place, type SceneEvent, type Walk } from "./mapPreview.ts";
+import { DIR_NUMBERS, DIR_STEP, ahead, addStep, frameOf, opposite, sceneAt, stepPart, stepsTo, walkName, type Dir, type Place, type SceneEvent, type Walk } from "./mapPreview.ts";
 import { PLAYER, PLAYER_MODEL } from "./npcs.ts";
 import { useZoneScene, type ZoneScene } from "./zoneScene.ts";
 
@@ -174,11 +174,14 @@ const spanOf = (points: [number, number][]) => {
 const WAYS: Dir[] = ["up", "left", "right", "down"];
 
 /** A Move's walk on the map, bigger, with the buttons that add steps. */
-export function MovePreview({ scene, start, events, card, names, setSteps, playerSet, setPlayer }: {
+export function MovePreview({ scene, start, events, card, names, setSteps, playerSet, setPlayer, step }: {
   scene: ZoneScene; start: ReadonlyMap<number, Place>; events: SceneEvent[]; card: Extract<Card, { t: "move" }>; names: Names;
   setSteps(steps: Step[]): void; playerSet: boolean; setPlayer(at: [number, number] | null): void;
+  /** A step of it chosen, whose part of the walk is marked. */
+  step?: string;
 }) {
   const at = useMemo(() => sceneAt(start, events, card.id, names, true), [start, events, card.id, names]);
+  const part = useMemo(() => (at.walk && step ? stepPart(at.walk.from, card.steps, step, names) : null), [at.walk, card.steps, step, names]);
   const entities = useMemo(() => actorEntities(scene, at.places, at.hidden), [scene, at]);
   const walker = entities.find((e) => e.npcId === at.actor) ?? null;
   const first = useRef<{ x: number; z: number } | null>(null);
@@ -215,7 +218,7 @@ export function MovePreview({ scene, start, events, card, names, setSteps, playe
   return (
     <>
       <ScriptMap scene={scene} entities={entities} selected={walker} focus={focusKey}
-                 paths={at.walk ? [{ points: at.walk.points, color: 0xff9a3c }] : []}
+                 paths={at.walk ? [{ points: at.walk.points, color: 0xff9a3c }, ...(part ? [{ points: part, color: 0xfff27a }] : [])] : []}
                  onTile={(x, z) => at.walk && setSteps(stepsTo(at.walk.to, x, z, steps, names))}
                  onShiftTile={(x, z) => setPlayer([x, z])} />
       <p className="muted small">

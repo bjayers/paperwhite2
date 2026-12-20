@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseScript, printScript } from "../shared/scriptlang/lang.ts";
 import { scriptBlocks, parseS } from "../shared/scriptlang/sfile.ts";
-import { Names, compileScript, decompileBlock, labelUses, macroNames, replaceBlock, type RefCommand, type RefGlobal, type RefMovement } from "../shared/scriptlang/translate.ts";
+import { Names, compileScript, decompileBlock, endAligned, labelUses, macroNames, replaceBlock, type RefCommand, type RefGlobal, type RefMovement } from "../shared/scriptlang/translate.ts";
 import { scriptDifference } from "../shared/scriptlang/equiv.ts";
 import { messageIds, messageTexts, scriptBank, valueContext } from "../shared/scriptlang/values.ts";
 import { Python } from "../server/python.ts";
@@ -64,7 +64,9 @@ test("every script translates to the language and back, runs the same and reopen
         const again = printScript(parsed);
         if (again !== printed) { failures.push(`${where}: prints differently once parsed`); continue; }
         const back = compileScript(parsed, block.label, names, new Set(taken), ctx);
-        const rewritten = replaceBlock(text, block.start, block.end, back);
+        // (the file's last script ends it with its closing alignment, as Apply writes it)
+        const put = replaceBlock(text, block.start, block.end, back);
+        const rewritten = block.end >= lines.length ? endAligned(put) : put;
         const difference = scriptDifference(text, rewritten, block.label, names, ctx);
         if (difference) { failures.push(`${where}: ${difference.message} (${JSON.stringify(difference.a)} / ${JSON.stringify(difference.b)})`); continue; }
         // (and reopened, it reads as it did)
@@ -79,6 +81,35 @@ test("every script translates to the language and back, runs the same and reopen
   }
   assert.ok(count > 3000, `only ${count} scripts`);
   assert.deepEqual(failures.slice(0, 10), [], `${failures.length} of ${count} scripts`);
+});
+
+test("the file's closing alignment: left out of its last script, and written back at the file's end", () => {
+  let closed = 0;
+  for (const file of readdirSync(SCRIPTS).filter((f) => f.endsWith(".s")).sort()) {
+    const text = readFileSync(join(SCRIPTS, file), "utf8");
+    const lines = parseS(text);
+    const last = scriptBlocks(lines).sort((a, b) => b.end - a.end)[0];
+    if (!last || !/\.balign 4, 0\s*$/.test(text)) continue;
+    closed++;
+    const ctx = contextOf(text);
+    const script = decompileBlock(lines, last.start, last.end, last.number, names, labelUses(lines), ctx);
+    const printed = printScript(script);
+    assert.ok(!/\.balign 4, 0\s*\}\s*\}\s*$/.test(printed), `${file}: its last script still shows the closing alignment`);
+    const taken = new Set(lines.flatMap((l, i) => (l.kind === "label" && i < last.start ? [l.name] : [])));
+    const put = endAligned(replaceBlock(text, last.start, last.end, compileScript(parseScript(printed), last.label, names, taken, ctx)));
+    assert.match(put, /\n {4}\.balign 4, 0\n*$/, `${file}: the file doesn't end aligned`);
+  }
+  assert.ok(closed > 250, `only ${closed} files end their last script with the alignment`);
+  // (once only; one inside an #ifdef, or before more of the file, stays)
+  assert.equal(endAligned("a:\n    VMHalt\n    .balign 4, 0\n"), "a:\n    VMHalt\n    .balign 4, 0\n");
+  assert.equal(endAligned("a:\n    VMHalt\n"), "a:\n    VMHalt\n    .balign 4, 0\n");
+  const kept = "    .short 0\nScript_1:\n    VMHalt\n#ifdef X\n    .balign 4, 0\n#endif\n";
+  const kl = parseS(`    ScriptEntry Script_1\n${kept}`);
+  const kb = scriptBlocks(kl)[0];
+  assert.match(printScript(decompileBlock(kl, kb.start, kb.end, kb.number, names, labelUses(kl))), /\.balign 4, 0/);
+  const before = parseS("    ScriptEntry Script_1\nScript_1:\n    VMHalt\n    .balign 4, 0\nData_1:\n    .byte 1\n");
+  const bb = scriptBlocks(before)[0];
+  assert.match(printScript(decompileBlock(before, bb.start, bb.end, bb.number, names, labelUses(before))), /\.balign 4, 0/);
 });
 
 test("conditions and blocks written by hand translate as written", () => {
