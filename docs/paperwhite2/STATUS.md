@@ -11,6 +11,21 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
 - Built as `design/script-blocks.md` says, with the user's drag rules; what's left for step 3 is listed there. A
   variable's range in the cards' check is the game's (0x4000-0x41AE, 0x8000-0x8061), wider than the design's note.
 
+## 2026-12-20: script cards, step 3 round 1: condensing and readable values (ROM session, a helper)
+
+- One Message box card (eight styles, each with only its own slots; after it: wait and close, wait and keep, close
+  without waiting, no wait), Lock and Unlock, Run script (a call or a jump to the file's script N), the script
+  language's wild battle block (`wild(species, level) { on won / on caught / on ran }`, the blackout handled; 0x8008 and
+  0x8009 its scratch), get_pokemon_param's and get_party_count's values named, each `interact()` action its own card
+  in words, every movement grouped in the step picker, and the Text view knowing the new words. 324 editor tests.
+- Message boxes in the editor show `{be00}` as `\l` and `{be01}` as `\c`; the files keep the codes.
+- **Proven and fixed (follower dialogue):** printsys.c takes a page code's low byte as its stream command, 0 PAGE_SCROLL
+  and 1 PAGE_CLEAR, so `{be00}` scrolls and `{be01}` clears (the game's own texts use them so). The editor's preview had
+  them swapped (fixed by the helper), and so did `tools/paperwhite2/following_dialogue.py`, which packed Frost's [L] (the
+  next line after A) as a clear and [C] (a new page) as a scroll: the follower's two-part lines cleared the window
+  where they should have scrolled. Now [L] is `{be00}` and [C] `{be01}`. Not yet seen in game.
+- The wild battle block is tested in the language and the cards, not yet played in an emulator.
+
 ## 2026-12-19 (later): script cards, step 1: the interaction block (ROM session)
 
 - **The script language's `interaction` block** (`design/script-language.md`, "Pokémon interactions"): a Pokémon NPC's

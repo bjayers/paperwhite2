@@ -224,11 +224,11 @@ export function fitMessage(text: string, font: Advances, words: Record<number, s
 export const FOLLOWER_WORDS: Record<number, string> = { 0: "Snivy", 1: "Rosa", 2: "Route 20", 3: "Oran Berry" };
 
 /** The follower's dialogue's message (Frost's codes: [N] a new line, [L] the next line after A, [C] a new page after A,
- * and {nickname}, {player}, {location}, {item}) as the game's codes, as following_dialogue.py packs it. (It packs [L]
- * as {be01}, which clears the window, and [C] as {be00}, which scrolls: the other way round from what they say, a
- * question for the packer, so the preview shows what the game does with them.) */
+ * and {nickname}, {player}, {location}, {item}) as the game's codes, as following_dialogue.py packs it: [L] as {be00},
+ * which scrolls, and [C] as {be01}, which clears the window (printsys.c: the code's low byte is the stream command,
+ * 0 PAGE_SCROLL, 1 PAGE_CLEAR; the packer had them the other way round until 2026-12-20). */
 export function fromFollowerText(text: string): string {
-  return text.replace(/\[N\]/g, "\n").replace(/\[L\]/g, "{be01}\n").replace(/\[C\]/g, "{be00}\n")
+  return text.replace(/\[N\]/g, "\n").replace(/\[L\]/g, "{be00}\n").replace(/\[C\]/g, "{be01}\n")
     .replace(/\{nickname\}/g, "{0100:0}").replace(/\{player\}/g, "{0100:1}")
     .replace(/\{location\}/g, "{0100:2}").replace(/\{item\}/g, "{0100:3}");
 }

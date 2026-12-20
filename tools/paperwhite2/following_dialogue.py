@@ -26,7 +26,8 @@ the consumer's own fields:
 - a pickup rule names its pool. Its chance is its when's chance.
 
 A message is text with the codes of Frost's text editor: [N] a new line, [L] the next line after the player presses A
-(the game's {be01} and a new line), [C] a new page after it (the game's {be00} and a new line), and {nickname},
+(the game's {be00}, which scrolls, and a new line), [C] a new page after it (the game's {be01}, which clears the
+window, and a new line), and {nickname},
 {player}, {location} (the zone's place name) and {item} (the gift's), which the talk puts in with the game's word set.
 A message may run over many pages.
 
@@ -84,8 +85,8 @@ NEWLINE = 0xFFFE
 END = 0xFFFF
 CONTROL = 0xF000
 WORD = 0x0100
-SCROLL = 0xBE01
-CLEAR = 0xBE00
+SCROLL = 0xBE00
+CLEAR = 0xBE01
 CODES = {"[N]": [NEWLINE], "[L]": [CONTROL, SCROLL, 0, NEWLINE], "[C]": [CONTROL, CLEAR, 0, NEWLINE]}
 WORDS = {"{nickname}": 0, "{player}": 1, "{location}": 2, "{item}": 3}
 TEXT_WORDS_MAX = 1024
