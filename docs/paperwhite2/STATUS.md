@@ -2,6 +2,12 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-19: a card editor for scripts, designed (ROM session)
+
+- The user wants writing NPC scripts to have less friction: a Shortcuts-style card editor over the script language,
+  with the interaction block. Agreed points and the build order in `design/script-blocks.md`; a clickable mockup
+  (version 2: minimize, movement maps, folding, folding while dragging, short labels) is linked there. Not built yet.
+
 ## 2026-12-18 (eighth): the menu from the script's side (ROM session)
 
 - **The menu hides by itself** once a choice is made and comes back at the next `MENU_CHOOSE`, so reactions show
