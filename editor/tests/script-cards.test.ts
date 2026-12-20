@@ -7,10 +7,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseScript, printScript, type Script } from "../shared/scriptlang/lang.ts";
 import { scriptBlocks, parseS } from "../shared/scriptlang/sfile.ts";
-import { Names, decompileBlock, labelUses, macroNames, type RefCommand, type RefGlobal, type RefMovement } from "../shared/scriptlang/translate.ts";
+import { Names, compileScript, decompileBlock, labelUses, macroNames, replaceBlock, type RefCommand, type RefGlobal, type RefMovement } from "../shared/scriptlang/translate.ts";
 import { messageIds, messageTexts, scriptBank, valueContext } from "../shared/scriptlang/values.ts";
 import { Python } from "../server/python.ts";
-import { canDrop, containersOf, dragFolds, findCard, fromDoc, moveCard, printDoc, problems, slotOk, toDoc, type Card, type Doc } from "../src/modules/scripts/cards.ts";
+import { canDrop, containersOf, dragFolds, findCard, fromDoc, insertCard, moveCard, printDoc, problems, slotOk, toDoc, type Card, type Doc } from "../src/modules/scripts/cards.ts";
+import { palette } from "../src/modules/scripts/cardLabels.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const SCRIPTS = join(ROOT, "res/field/scripts");
@@ -178,4 +179,37 @@ test("slots: flags, variables, values and lines", () => {
   assert.equal(problems(text, names, 2).length, 3);
   // and it prints as written, so the Text view shows it
   assert.match(printDoc(text), /\n {4}asm \{\n\}/);
+});
+
+test("cards added from the search, once filled, save through the language and reopen as written", () => {
+  const file = readFileSync(join(SCRIPTS, "route_19.s"), "utf8");
+  const lines = parseS(file);
+  const bank = scriptBank(file)!;
+  const bankText = readFileSync(join(ROOT, `res/text/script/${bank}.txt`), "utf8");
+  const ctx = valueContext(constants, messageIds(bankText), messageTexts(bankText));
+  const block = scriptBlocks(lines).find((b) => b.number === 11)!;
+  let doc = toDoc(decompileBlock(lines, block.start, block.end, 11, names, labelUses(lines), ctx));
+  const items = new Map(palette(names, false).flatMap((g) => g.items).map((it) => [it.key, it]));
+  // Before the script's last card (its return), a Var, an If on a flag, a message and a Move
+  const at = doc.body.length - 1;
+  for (const key of ["move", "message:close", "if:flag", "var"]) doc = insertCard(doc, "body", at, items.get(key)!.make());
+  assert.ok(problems(doc, names, ctx.messages.length).length >= 4, "the new cards' slots are to fill");
+  const fill = (c: Card): Card => {
+    switch (c.t) {
+      case "move": return { ...c, args: ["0", c.args[1]] };
+      case "message": return { ...c, args: c.args.map((a, i) => (i === 1 ? "3" : i === 2 ? "0" : a)) };
+      case "if": return { ...c, cond: { k: "cmp", op: "==", l: { k: "flag", arg: "510" }, r: { k: "const", text: "1" } }, then: [{ ...items.get("say")!.make(), args: ["2"] } as Card] };
+      case "assign": return { ...c, target: "0x4060", op: "+=", value: "1" };
+      default: return c;
+    }
+  };
+  doc = { ...doc, body: doc.body.map((c, i) => (i >= at && i < at + 4 ? fill(c) : c)) };
+  assert.deepEqual(problems(doc, names, ctx.messages.length), []);
+  const text = printDoc(doc);
+  const taken = new Set(lines.flatMap((l, i) => (l.kind === "label" && (i < block.start || i >= block.end) ? [l.name] : [])));
+  const rewritten = replaceBlock(file, block.start, block.end, compileScript(parseScript(text), block.label, names, taken, ctx));
+  const newLines = parseS(rewritten);
+  const newBlock = scriptBlocks(newLines).find((b) => b.number === 11)!;
+  assert.equal(printScript(decompileBlock(newLines, newBlock.start, newBlock.end, 11, names, labelUses(newLines), ctx)), text);
+  assert.match(text, /\n {4}var\(0x4060\) \+= 1;\n {4}if \(flag\(510\) == 1\) \{\n {8}say\(2\);\n {4}\}\n {4}message\(MSGFILE_SCRIPT, 3, 0, 0, 0\);\n {4}wait_message\(\);\n {4}close_all_message_boxes\(\);\n {4}apply_movement\(0, \[walk_up\]\);\n/);
 });

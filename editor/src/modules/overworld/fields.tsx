@@ -158,7 +158,7 @@ function ScriptField({ onOpen, ...p }: { schema: Schema; value: JsonValue; path:
   return (
     <div className="ow-model">
       <div className="ow-model-field"><BaseField {...p} /></div>
-      <button onClick={onOpen} disabled={typeof p.value !== "number" || p.value <= 0} title="Its script below the map">Show script</button>
+      <button onClick={onOpen} disabled={typeof p.value !== "number" || p.value <= 0} title="Its script, in the script window over the map">Show script</button>
     </div>
   );
 }

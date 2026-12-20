@@ -314,8 +314,40 @@ them, so a mistake shows in the build's log.
 What can be written in its language view, with the Pokémon interaction block and the named globals:
 `docs/paperwhite2/scripting.md`.
 
+**Blocks** (beside **Script** and **.s**; `CardView.tsx`, `cards.ts`, `cardLabels.ts`; the design in
+`docs/paperwhite2/design/script-blocks.md`) shows the script as cards, one a command, over the same draft as the
+language view, so the two stay in step and Apply and Save go through the same checks:
+
+- **Cards** are one line: a grip, a fold for a block, the category's icon and colour, a sentence with typed slots, a
+  delete. **Short labels** ("Flag on", "Message", "Walk ↑ × 1") or **Sentences** (remembered). The common commands
+  have their own sentences (messages and what follows them, flags and variables, movement and its wait, talking's start
+  and end, sounds and cries, items, battles, global calls, the interaction's standards); any other command is its
+  language name and a slot for each argument, typed by the command reference. A message with its `wait_message()` and
+  `close_all_message_boxes()` is one card (then: wait and close, wait and keep, or no wait), as is `lock_all()` with
+  `face_player()` (Talk start). Anything without a card (asm, aliases, and what doesn't parse yet) is a **Script
+  text** card, kept as written.
+- **Blocks:** If with its else-ifs and otherwise (a flag set or clear, a variable compared with a number or another
+  variable, or an expression), Switch with its cases, a choice list with its options, a **Move** with its steps as step
+  cards (Walk, Run, Jump and the rest by kind, way and speed, × a count; Pause by frames; any other action by name), a
+  named movement, and the **interaction** with its Interact list's entries and Feed, Battle and B, each **Standard**
+  until **Customize** puts the standard call in to edit (**Use standard** takes it back out). Every block folds; **Fold
+  all** and **Unfold all**.
+- **Slots:** a text by its line, with its preview, and the file's lines to choose from with the chosen one editable in
+  place (the Text Editor's editor) and **+ New line**; a flag by its number and a variable by its hex, each with its name
+  beside it (the constant's or your note from the Flags & vars reference), which opens a search of the named ones;
+  species, items, sounds and other constants from a search; choices as dropdowns, which close when their button is
+  clicked again. Numbers have small up and down arrows and change with a drag left or right (Shift: by 10). A slot left
+  empty or wrong (a variable outside 0x4000-0x41AE and 0x8000-0x8061, the game's) is red, and the **N slots to fill**
+  pill blocks Save; clicking it shows the first.
+- **Adding:** `/`, a **+** between two cards (on hover) or an empty block opens the command search: grouped, the most
+  used first, every command while searching (in a Move, the steps).
+- **Dragging** is by the grip only, into and out of blocks, steps only among Moves. While a card is held nothing above
+  it folds, and below it only the interactions do (never an If); the blocks it's in stay open, a folded block opens
+  when held over for half a second, and the card stays where it was let go.
+
 Other editors reuse it: `<ScriptEditor file={...} script={...} embedded />` is one file (and script) without the file
-list, and `<CodeEditor value={...} onChange={...} commands={...} />` the highlighted text box alone.
+list, `<ScriptWindow file={...} script={...} onClose={...} />` the script window (below), and
+`<CodeEditor value={...} onChange={...} commands={...} />` the highlighted text box alone.
 
 ## The Overworld Editor
 
@@ -387,8 +419,12 @@ trainer's line of sight), Proxies (background events), Triggers, Warps and Level
 - **▶ Movement** plays the NPCs' move codes as the game runs them (`movement.ts`: random walks and turns, back and
   forth, loops and routes, spins; 30 frames a second, 8 a step; blocked by the leash, the tiles, a height step of 20
   units and the other NPCs, not the player), from their tiles, which stay marked.
-- **Scripts:** **Show script** opens the script over the lower half of the map, in the Script Editor, editable: a
-  zone's own or a global one (GLOBAL_SCRIPT_TABLE in `src/ov012/script_sys.c` gives the ranges).
+- **Scripts:** **Show script** opens the script in the **script window** over the map (`ScriptWindow.tsx`): the
+  file's scripts in a narrow list, the script as cards (**Blocks**) or as the language's text (**Text**), Short labels
+  or Sentences, the slots-to-fill pill, **Revert** and **Save** (Ctrl+S) in its header. **–** minimizes it to a bar at
+  the bottom, to see the map, and **Restore** brings it back as it was; **×** or Esc closes it; **Script Editor** opens
+  the script in the Script Editor's page. A zone's own scripts or a global one (GLOBAL_SCRIPT_TABLE in
+  `src/ov012/script_sys.c` gives the ranges).
 - **Seasons:** a zone whose area has seasons gets a **Season** choice, which shows the chunks the season puts in place
   (`res/field/map_replacements/`, as the game patches the matrix) with the season area's textures. Painting edits
   the chunks shown, so a season's own chunk has its own permissions.

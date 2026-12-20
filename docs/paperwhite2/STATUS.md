@@ -2,6 +2,15 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-20: script cards, step 2: the card view and the script window (ROM session)
+
+- **Blocks** in the Script Editor and the **script window** the Overworld Editor's Show script now opens (over the map,
+  minimizing to a bar): the script as one-line cards over the language's draft (`editor/src/modules/scripts/cards.ts`,
+  `cardLabels.ts`, `CardView.tsx`, `ScriptWindow.tsx`; `editor/README.md`), saved through the language's Apply. Every
+  script of the game reads as cards and back the same, with no slot to fill (`editor/tests/script-cards.test.ts`).
+- Built as `design/script-blocks.md` says, with the user's drag rules; what's left for step 3 is listed there. A
+  variable's range in the cards' check is the game's (0x4000-0x41AE, 0x8000-0x8061), wider than the design's note.
+
 ## 2026-12-19 (later): script cards, step 1: the interaction block (ROM session)
 
 - **The script language's `interaction` block** (`design/script-language.md`, "Pokémon interactions"): a Pokémon NPC's
