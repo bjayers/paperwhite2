@@ -253,6 +253,13 @@ export function printScript(script: Script): string {
   return out.join("\n") + "\n";
 }
 
+/** Statements printed as the script's body prints them, from the given depth (the card editor's Script text cards). */
+export function printStatements(stmts: Stmt[], depth = 0): string {
+  const out: string[] = [];
+  printStmts(stmts, depth, out);
+  return out.join("\n");
+}
+
 // ---- Parsing
 
 export class ParseError extends Error {
@@ -630,6 +637,25 @@ function parseStmt(r: Reader): Stmt {
   // (an option without a hint has none)
   if (name === "option" && args.length === 2) return { k: "call", name, args: [args[0], NO_HINT, args[1]] };
   return { k: "call", name, args };
+}
+
+/** Statements' text parsed, as a script's body (the card editor's Script text cards); a ParseError's line counts from
+ * the text's first. */
+export function parseStatements(text: string): Stmt[] {
+  const r = new Reader(text);
+  const body = parseStmts(r, false);
+  // (a } with nothing to close)
+  if (r.pos < text.length) r.fail("a \"}\" closes nothing here");
+  return body;
+}
+
+/** A condition's text parsed, as an if's. */
+export function parseCondition(text: string): Expr {
+  const r = new Reader(text);
+  const e = parseExpr(r);
+  r.gap();
+  if (r.pos < text.length) r.fail("expected the condition's end");
+  return e;
 }
 
 /** A script's text parsed: script N { ... }. */
