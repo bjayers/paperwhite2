@@ -32,6 +32,10 @@
 // with its options, its Interact list's entries and what Feed, Battle and B do, each the standard one where it's left
 // out: interaction(8, 504, stay) { entry(46) { pet(); } on feed { ... } on battle { ... } on run { ... } }. Inside it,
 // feed(), pet(), battle(), run_off() and talk() run the standard behaviours, and leave; ends the interaction.
+//
+// A wild battle is a battle with a species at a level and what follows each way it can end, a loss blacking out by
+// itself: wild(504, four_fifths_lead) { on won { ... } on caught { ... } on ran { ... } }, the flags after the level
+// where they aren't 1, a section left out where nothing follows that way.
 
 export type CmpOp = "<" | "==" | ">" | "<=" | ">=" | "!=";
 export type Expr =
@@ -68,6 +72,9 @@ export type Stmt =
       feed?: Stmt[]; battle?: Stmt[]; run?: Stmt[] }
   // An interaction's end, from inside it
   | { k: "leave" }
+  // A wild battle: the species, its level (a number, a variable or LEAD_LEVEL) and the battle's flags, then what
+  // follows when the player won, caught it or ran (WILD_SECTIONS; empty for nothing more)
+  | { k: "wild"; species: string; level: string; flags: string; won: Stmt[]; caught: Stmt[]; ran: Stmt[] }
   | { k: "comment"; text: string }
   | { k: "blank" };
 
@@ -78,6 +85,13 @@ export const INTERACTION_OPTIONS = ["stay", "below", "above", "like_talk", "no_b
 export const INTERACTION_SECTIONS = ["feed", "battle", "run"] as const;
 /** The standard behaviours an interaction's parts can call: feed(), pet(), battle(), run_off(), talk(). */
 export const INTERACTION_CALLS = ["feed", "pet", "battle", "run_off", "talk"];
+
+/** A wild battle's sections, in their order: what follows a win (it fainted), a catch, and running (or it fled). */
+export const WILD_SECTIONS = ["won", "caught", "ran"] as const;
+/** A wild battle's level that is four fifths of the party's lead's, as the hack's global wild battle has it. */
+export const LEAD_LEVEL = "four_fifths_lead";
+/** A wild battle's flags where they're left out. */
+export const WILD_FLAGS = "1";
 
 /** The menus' setup commands' names in the language, as menu statements. */
 export const MENUS = new Set(["menu", "menu_top_left", "menu_common"]);
@@ -207,6 +221,17 @@ function printStmts(stmts: Stmt[], depth: number, out: string[]) {
         };
         for (const e of s.entries) part(`entry(${e.line})`, e.body);
         for (const section of INTERACTION_SECTIONS) { const body = s[section]; if (body) part(`on ${section}`, body); }
+        out.push(`${pad}}`);
+        break;
+      }
+      case "wild": {
+        out.push(`${pad}wild(${[s.species, s.level, ...(s.flags === WILD_FLAGS ? [] : [s.flags])].join(", ")}) {`);
+        for (const section of WILD_SECTIONS) {
+          if (!s[section].length) continue;
+          out.push(`${pad}${INDENT}on ${section} {`);
+          printStmts(s[section], depth + 2, out);
+          out.push(`${pad}${INDENT}}`);
+        }
         out.push(`${pad}}`);
         break;
       }
@@ -544,6 +569,25 @@ function parseStmt(r: Reader): Stmt {
         continue;
       }
       r.fail("expected entry(line) { ... }, on feed { ... }, on battle { ... }, on run { ... } or \"}\"");
+    }
+    return s;
+  }
+  if (r.keyword("wild")) {
+    r.expect("(");
+    const args = r.args().map((a) => a.trim());
+    if (args.length < 2 || args.length > 3 || args.some((a) => !a)) r.fail("wild(species, level, flags): a species and a level, and the flags where they aren't 1", start);
+    r.expect("{");
+    const s: Extract<Stmt, { k: "wild" }> = { k: "wild", species: args[0], level: args[1], flags: args[2] ?? WILD_FLAGS, won: [], caught: [], ran: [] };
+    const seen = new Set<string>();
+    for (;;) {
+      r.gap();
+      if (r.eat("}")) break;
+      if (!r.keyword("on")) r.fail("expected on won { ... }, on caught { ... }, on ran { ... } or \"}\"");
+      const section = r.word();
+      if (!section || !(WILD_SECTIONS as readonly string[]).includes(section)) r.fail("expected on won, on caught or on ran");
+      if (seen.has(section!)) r.fail(`on ${section} is there already`);
+      seen.add(section!);
+      s[section as "won"] = parseBlock(r);
     }
     return s;
   }

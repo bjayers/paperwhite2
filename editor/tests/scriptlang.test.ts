@@ -275,3 +275,40 @@ test("interactions: the menu for an actor and a species, its entries and section
   assert.throws(() => compileScript(parseScript("script 1 {\n    pet();\n    end();\n}\n"), "Script_1", names, new Set(), ctx), /inside an interaction/);
   assert.throws(() => parseScript("script 1 {\n    interaction(8, 504, fast) {\n    }\n}\n"), /no option fast/);
 });
+
+test("wild battles: the battle and what follows each end, the loss's blackout and the lead's level laid out, as written", () => {
+  const written = `script 1 {
+    lock_all();
+    wild(504, four_fifths_lead) {
+        on won {
+            set_flag(513);
+        }
+        on caught {
+            set_flag(514);
+            if (var(0x4060) == 1) {
+                say(3);
+            }
+        }
+    }
+    wild(25, 12, var(0x8023)) {
+    }
+    unlock_all();
+    end();
+}
+`;
+  const script = parseScript(written);
+  assert.equal(printScript(script), written);
+  const ctx = valueContext(constants, []);
+  const out = compileScript(script, "Script_1", names, new Set(), ctx);
+  // The hack's global's sequence (global_10850.s, Script_5): the level, the battle, the result's jumps
+  assert.deepEqual(out.slice(2, 14), ["    PokePartyGetParam 0x8009, 0, 158", "    WorkDiv 0x8009, 5", "    WorkMul 0x8009, 4",
+    "    CallWildBattle SPECIES_PATRAT, 0x8009, 1", "    WildBattleGetResult 0x8008", "    PokePartyGetCount 0x8009, 2",
+    "    WorkCmpConst 0x8008, 0", "    VMJumpIf CMP_EQ, L_Script_1_1", "    WorkCmpConst 0x8009, 0", "    VMJumpIf CMP_EQ, L_Script_1_3",
+    "    WorkCmpConst 0x8008, 2", "    VMJumpIf CMP_EQ, L_Script_1_2"]);
+  assert.ok(out.join("\n").includes("L_Script_1_3:\n    CallWildLose\n    ActorsUnpauseAll\n    VMHalt\nL_Script_1_4:"));
+  assert.ok(out.includes("    CallWildBattle SPECIES_PIKACHU, 12, 0x8023"));
+  const lines = parseS(["    ScriptEntry Script_1", "", ...out].join("\n"));
+  assert.equal(printScript(decompileBlock(lines, 2, lines.length, 1, names, labelUses(lines), ctx)), written);
+  assert.throws(() => parseScript("script 1 {\n    wild(25) {\n    }\n}\n"), /a species and a level/);
+  assert.throws(() => parseScript("script 1 {\n    wild(25, 5) {\n        on lost {\n        }\n    }\n}\n"), /on won, on caught or on ran/);
+});

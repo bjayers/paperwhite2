@@ -54,6 +54,24 @@ end the interaction (all but `talk()`) a jump to the end when 0x8012 is 1. The s
 globals (`interact_gift`, `interact_join`, `interact_wild_battle`) are named in `res/paperwhite2/scripts/globals.json`,
 so they read as calls anywhere. Route 19's Patrat (route_19.s, script 13) is written this way.
 
+## Wild battles (2026-12-20)
+
+`wild(species, level, flags) { on won { ... } on caught { ... } on ran { ... } }` is a wild battle and what follows
+each way it ends (`design/script-blocks.md`, step 3), modelled on the hack's global wild battle (global_10850.s,
+Script_5). The level is a number, a variable, or `four_fifths_lead` (the global's: the lead's level, `/ 5 * 4`); the
+flags print only where they aren't 1; a section prints only where it has statements, and one left out does nothing
+more. What WildBattleGetResult gives (`GetWildBattleResultByCombined`, src/ov012/event_battle.c, its table
+`WILD_BATTLE_RESULT`): 0 for a catch, 2 for a win (it fainted), 1 for anything else (the player ran, it fled, a draw,
+a loss), so a loss is told by the party having none that can battle, as the global does.
+
+It compiles to a fixed layout, which reads back as the block: for `four_fifths_lead` PokePartyGetParam 0x8009, 0, 158
+then WorkDiv 0x8009, 5 and WorkMul 0x8009, 4; CallWildBattle species, level (0x8009), flags; WildBattleGetResult
+0x8008; PokePartyGetCount 0x8009, 2; jumps to the caught part on 0x8008 == 0, the loss on 0x8009 == 0 and the won part
+on 0x8008 == 2; then ran's part, caught's and won's, each CallWildBattleEnd, its statements and a jump to the end;
+the loss (CallWildLose, ActorsUnpauseAll, VMHalt); the end. Its labels must be named by nothing else for it to read
+back. The game's own hand-written battles and the hack's earlier ones (route_19.s) are laid out otherwise and stay
+their commands.
+
 ## The user's choices (2026-11-04)
 
 From three options (Frost's names in C style; lowercase with shortcuts; fewer parentheses) the user chose the second:

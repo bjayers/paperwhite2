@@ -9,7 +9,7 @@
 // Back: each statement its lines, a condition always as the stack's pushes and VMStackCmp with VMJumpIf CMP_STACK
 // (which jumps when the condition is false, Scrcmd_Vm_VMJumpIf), an if and its else with new labels.
 
-import { INTERACTION_CALLS, MENUS, isVarText, negate, splitTop, type AssignOp, type CmpOp, type Expr, type Script, type Stmt, type Sub } from "./lang.ts";
+import { INTERACTION_CALLS, LEAD_LEVEL, MENUS, WILD_SECTIONS, isVarText, negate, splitTop, type AssignOp, type CmpOp, type Expr, type Script, type Stmt, type Sub } from "./lang.ts";
 import { parseS, type SLine } from "./sfile.ts";
 import { SHORTCUTS, SHORTCUT_NAMES, messageArgs, shortcutArgs } from "./shortcuts.ts";
 import { showValue, storeValue, type ValueContext } from "./values.ts";
@@ -541,6 +541,7 @@ function mapBlocks(s: Stmt, f: (stmts: Stmt[]) => Stmt[]): Stmt {
     case "interaction":
       return { ...s, entries: s.entries.map((e) => ({ ...e, body: f(e.body) })), feed: s.feed && f(s.feed),
                battle: s.battle && f(s.battle), run: s.run && f(s.run) };
+    case "wild": return { ...s, won: f(s.won), caught: f(s.caught), ran: f(s.ran) };
     default: return s;
   }
 }
@@ -552,6 +553,7 @@ function blocksOf(s: Stmt): Stmt[][] {
     case "menu": return [s.body];
     case "switch": return [...s.cases.map((c) => c.body), ...(s.else ? [s.else] : [])];
     case "interaction": return [...s.entries.map((e) => e.body), ...[s.feed, s.battle, s.run].filter((b): b is Stmt[] => !!b)];
+    case "wild": return WILD_SECTIONS.map((w) => s[w]);
     default: return [];
   }
 }
@@ -710,6 +712,9 @@ function mapValues(stmts: Stmt[], names: Names, ctx: ValueContext, way: "show" |
       case "interaction":
         return mapBlocks({ ...s, actor: turnArg(s.actor, "actor"), species: turnArg(s.species, "species"),
                            entries: s.entries.map((e) => ({ ...e, line: turnArg(e.line, "message") })) }, (b) => mapValues(b, names, ctx, way));
+      case "wild":
+        return mapBlocks({ ...s, species: turnArg(s.species, "species"), level: s.level === LEAD_LEVEL ? s.level : turnArg(s.level, "number"),
+                           flags: turnArg(s.flags, "number") }, (b) => mapValues(b, names, ctx, way));
       default: return s;
     }
   }
@@ -768,11 +773,12 @@ function choiceJump(s: Stmt | undefined, value: string): string | null {
 
 const same = (list: string[], want: string[]) => list.length === want.length && list.every((a, n) => a === want[n]);
 
-/** The interactions among a script's statements, as compileScript lays them out, each as one statement. */
+/** The interactions and wild battles among a script's statements, as compileScript lays them out, each as one
+ * statement. */
 function groupInteractions(stmts: Stmt[], names: Names, uses: Map<string, number>): Stmt[] {
   const out: Stmt[] = [];
   for (let i = 0; i < stmts.length; i++) {
-    const got = readInteraction(stmts, i, names, uses);
+    const got = readInteraction(stmts, i, names, uses) ?? readWild(stmts, i, names, uses);
     if (got) { out.push(got.stmt); i = got.last; continue; }
     out.push(stmts[i]);
   }
@@ -864,6 +870,105 @@ function readInteraction(stmts: Stmt[], first: number, names: Names, uses: Map<s
   if (!standard(battlePart, SECTION_STANDARD.battle)) stmt.battle = battlePart;
   if (!standard(runPart, SECTION_STANDARD.run)) stmt.run = runPart;
   return { stmt, last: at };
+}
+
+// ---- Wild battles (docs/paperwhite2/design/script-blocks.md): the hack's global wild battle's sequence
+// (global_10850.s, Script_5) with its sections in place of its results
+
+// The variables the layout uses, as the global does: the lead's level worked out, the battle's result, the party's
+// count that can still battle
+const WILD_LEVEL_VAR = "0x8009";
+const WILD_RESULT_VAR = "0x8008";
+const WILD_PARTY_VAR = "0x8009";
+// WildBattleGetResult's results (GetWildBattleResultByCombined, src/ov012/event_battle.c): 0 caught, 2 won (it
+// fainted), 1 any other end (the player ran, it fled, a draw, a loss)
+const WILD_CAUGHT = "0";
+const WILD_WON = "2";
+/** PokePartyGetParam's level (PKM_PARAM_LEVEL), and PokePartyGetCount's mode for the Pokémon that can battle. */
+const PARAM_LEVEL = "158";
+const COUNT_CAN_BATTLE = "2";
+const WILD_MACROS = { lead: "PokePartyGetParam", battle: "CallWildBattle", result: "WildBattleGetResult", count: "PokePartyGetCount",
+                      end: "CallWildBattleEnd", lose: "CallWildLose", unpause: "ActorsUnpauseAll", halt: "VMHalt" };
+
+/** A wild battle's lines: the level worked out (for LEAD_LEVEL), the battle, its result's jumps, then the sections
+ * (ran first, then caught and won), each ending the battle's scene and going on after the block, and the loss's
+ * blackout, which ends the script. */
+function wildLines(s: Extract<Stmt, { k: "wild" }>, fresh: () => string, emit: (stmts: Stmt[]) => void, out: string[]) {
+  const caught = fresh(), won = fresh(), lost = fresh(), end = fresh();
+  const lead = s.level === LEAD_LEVEL;
+  if (lead) out.push(`    ${WILD_MACROS.lead} ${WILD_LEVEL_VAR}, 0, ${PARAM_LEVEL}`, `    WorkDiv ${WILD_LEVEL_VAR}, 5`, `    WorkMul ${WILD_LEVEL_VAR}, 4`);
+  out.push(`    ${WILD_MACROS.battle} ${plainArg(s.species)}, ${lead ? WILD_LEVEL_VAR : plainArg(s.level)}, ${plainArg(s.flags)}`,
+           `    ${WILD_MACROS.result} ${WILD_RESULT_VAR}`, `    ${WILD_MACROS.count} ${WILD_PARTY_VAR}, ${COUNT_CAN_BATTLE}`,
+           `    WorkCmpConst ${WILD_RESULT_VAR}, ${WILD_CAUGHT}`, `    VMJumpIf CMP_EQ, ${caught}`,
+           `    WorkCmpConst ${WILD_PARTY_VAR}, 0`, `    VMJumpIf CMP_EQ, ${lost}`,
+           `    WorkCmpConst ${WILD_RESULT_VAR}, ${WILD_WON}`, `    VMJumpIf CMP_EQ, ${won}`);
+  const part = (body: Stmt[], label?: string) => {
+    if (label) out.push(`${label}:`);
+    out.push(`    ${WILD_MACROS.end}`);
+    emit(body);
+    out.push(`    VMJump ${end}`);
+  };
+  part(s.ran);
+  part(s.caught, caught);
+  part(s.won, won);
+  out.push(`${lost}:`, `    ${WILD_MACROS.lose}`, `    ${WILD_MACROS.unpause}`, `    ${WILD_MACROS.halt}`, `${end}:`);
+}
+
+/** A wild battle laid out as wildLines writes it, from first, or null. */
+function readWild(stmts: Stmt[], first: number, names: Names, uses: Map<string, number>): { stmt: Stmt; last: number } | null {
+  const lang = (key: keyof typeof WILD_MACROS) => names.toLang.get(WILD_MACROS[key]);
+  /** A call's arguments as the .s has them, where s calls key's command. */
+  const callArgs = (s: Stmt | undefined, key: keyof typeof WILD_MACROS): string[] | null =>
+    (s?.k === "call" && s.name === lang(key) ? s.args.map((a) => plainArg(a)) : null);
+  const isVar = (text: string, v: string) => /^0x[0-9a-f]+$/i.test(text) && parseInt(text, 16) === parseInt(v, 16);
+  const assigns = (s: Stmt | undefined, op: AssignOp, value: string) => s?.k === "assign" && s.op === op && isVar(plainArg(s.target), WILD_LEVEL_VAR) && s.value.trim() === value;
+  /** The label a jump on variable v being value goes to. */
+  const jumpOn = (s: Stmt | undefined, v: string, value: string): string | null => {
+    if (s?.k !== "ifgoto" || s.cond.k !== "cmp" || s.cond.op !== "==" || s.cond.l.k !== "var" || s.cond.r.k !== "const") return null;
+    return isVar(s.cond.l.text, v) && s.cond.r.text === value ? s.target : null;
+  };
+  let at = first;
+  const leadArgs = callArgs(stmts[at], "lead");
+  const lead = !!leadArgs && same(leadArgs, [WILD_LEVEL_VAR, "0", PARAM_LEVEL]) && assigns(stmts[at + 1], "/=", "5") && assigns(stmts[at + 2], "*=", "4");
+  if (lead) at += 3;
+  const shown = stmts[at]?.k === "call" ? (stmts[at] as { args: string[] }).args.map((a) => a.trim()) : [];
+  const battle = callArgs(stmts[at++], "battle");
+  if (!battle || battle.length !== 3 || (lead && !isVar(battle[1], WILD_LEVEL_VAR))) return null;
+  const result = callArgs(stmts[at++], "result");
+  const count = callArgs(stmts[at++], "count");
+  if (!result || !isVar(result[0] ?? "", WILD_RESULT_VAR) || !count || !isVar(count[0] ?? "", WILD_PARTY_VAR) || count[1] !== COUNT_CAN_BATTLE) return null;
+  const caught = jumpOn(stmts[at++], WILD_RESULT_VAR, WILD_CAUGHT);
+  const lost = jumpOn(stmts[at++], WILD_PARTY_VAR, "0");
+  const won = jumpOn(stmts[at++], WILD_RESULT_VAR, WILD_WON);
+  if (!caught || !lost || !won || new Set([caught, lost, won]).size !== 3) return null;
+  // Each section: the battle's end, its statements, and the jump on past the block, up to the next one's label
+  const upTo = (name: string): Stmt[] | null => {
+    for (let j = at; j < stmts.length; j++) {
+      const s = stmts[j];
+      if (s.k === "label" && s.name === name) { const part = stmts.slice(at, j); at = j + 1; return part; }
+    }
+    return null;
+  };
+  const ran = upTo(caught);
+  const end = ran?.[ran.length - 1]?.k === "goto" ? (ran[ran.length - 1] as { target: string }).target : null;
+  const caughtPart = upTo(won);
+  const wonPart = upTo(lost);
+  if (!ran || !end || !caughtPart || !wonPart) return null;
+  const bare = (s: Stmt | undefined, key: keyof typeof WILD_MACROS) => callArgs(s, key)?.length === 0;
+  if (!bare(stmts[at], "lose") || !bare(stmts[at + 1], "unpause") || !bare(stmts[at + 2], "halt")) return null;
+  if (stmts[at + 3]?.k !== "label" || (stmts[at + 3] as { name: string }).name !== end) return null;
+  // (its labels named by nothing else: the jumps above, and the end by the three sections)
+  if ([caught, won, lost].some((l) => uses.get(l) !== 1) || uses.get(end) !== 3) return null;
+  const part = (body: Stmt[]): Stmt[] | null => {
+    const last = body[body.length - 1];
+    if (!bare(body[0], "end") || last?.k !== "goto" || last.target !== end || body.length < 2) return null;
+    return structure(body.slice(1, -1), uses);
+  };
+  const parts = [part(wonPart), part(caughtPart), part(ran)];
+  if (parts.some((p) => !p)) return null;
+  const stmt: Extract<Stmt, { k: "wild" }> = { k: "wild", species: shown[0], level: lead ? LEAD_LEVEL : shown[1], flags: shown[2],
+                                                won: parts[0]!, caught: parts[1]!, ran: parts[2]! };
+  return { stmt, last: at + 3 };
 }
 
 /** A file's script block translated: its statements after its label, its values as they show where there's a
@@ -1036,6 +1141,7 @@ function showAliases(stmts: Stmt[], aliases: Map<string, AliasValue>, names: Nam
         return mapBlocks({ ...s, args: s.args.map((a, n) => arg(a, kinds[n])) }, (b) => showAliases(b, aliases, names));
       }
       case "interaction": return mapBlocks(s, (b) => showAliases(b, aliases, names));
+      case "wild": return mapBlocks({ ...s, level: arg(s.level), flags: arg(s.flags) }, (b) => showAliases(b, aliases, names));
       default: return s;
     }
   });
@@ -1077,6 +1183,7 @@ function storeAliases(stmts: Stmt[], aliases: Map<string, AliasValue>, names: Na
       case "switch": return mapBlocks({ ...s, on: expr(s.on) }, (b) => storeAliases(b, aliases, names));
       case "menu": return mapBlocks({ ...s, args: s.args.map(arg) }, (b) => storeAliases(b, aliases, names));
       case "interaction": return mapBlocks(s, (b) => storeAliases(b, aliases, names));
+      case "wild": return mapBlocks({ ...s, level: arg(s.level), flags: arg(s.flags) }, (b) => storeAliases(b, aliases, names));
       default: return s;
     }
   });
@@ -1268,6 +1375,7 @@ export function compileScript(script: Script, label: string, names: Names, taken
           out.push(`${end}:`, act("INTERACT_ACTION_MENU_CLOSE", "0", "0", RESULT_VAR));
           break;
         }
+        case "wild": wildLines(s, fresh, emit, out); break;
         case "blank": out.push(""); break;
         case "if": {
           const otherwise = fresh();
