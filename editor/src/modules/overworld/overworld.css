@@ -24,11 +24,11 @@
 .ow-map-wrap.painting::after { content: ""; position: absolute; inset: 0; border: 5px solid #5cc8ff; pointer-events: none; z-index: 3; }
 .ow-map canvas { display: block; }
 .ow-empty { padding: 20px; }
-/* The script drawer lies over the lower half of the map, which keeps its size and view */
-.ow-script { position: absolute; left: 0; right: 0; bottom: 0; height: 52%; min-height: 260px; display: flex; flex-direction: column;
+/* A script shows in the script window (scripts/ScriptWindow.tsx); where an NPC's script number runs no script, a strip
+   over the map's foot says so */
+.ow-script { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column;
   background: var(--panel); border-top: 1px solid var(--border); box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.25); z-index: 2; }
 .ow-script-head { display: flex; align-items: center; gap: 10px; padding: 4px 10px; font-size: 13px; }
-.ow-script .scr-editor.embedded { flex: 1; min-height: 0; border: none; border-radius: 0; }
 .ow-side { border-left: 1px solid var(--border); overflow-y: auto; min-width: 0; }
 .ow-panel { padding: 10px 12px 40px; }
 .ow-panel h4 { margin: 12px 0 4px; font-size: 13px; }

@@ -4,8 +4,9 @@
 // text bank the file includes. A script shows in the script language too (lang.ts, LangSide.tsx;
 // docs/paperwhite2/design/script-language.md): written there, Apply puts it back into its block of the .s after the
 // checks, Restore takes it back to the original game's or the last commit's, and the sidebar documents the call at the
-// caret with its argument's choices. Reusable: <ScriptEditor file={...} script={...} embedded /> shows one file (and
-// one script) without the file list, for other editors' pages.
+// caret with its argument's choices. The Blocks view (CardView.tsx, docs/paperwhite2/design/script-blocks.md) shows the
+// same draft as cards. Reusable: <ScriptEditor file={...} script={...} embedded /> shows one file (and one script)
+// without the file list, for other editors' pages; with windowed, as the script window's inside (ScriptWindow.tsx).
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../api.ts";
@@ -26,6 +27,7 @@ import { messageIds, messageTexts } from "../../../shared/scriptlang/values.ts";
 import { SHORTCUT_NAMES } from "../../../shared/scriptlang/shortcuts.ts";
 import type { Reference } from "./lang.ts";
 import { useToolActive } from "../active.ts";
+import { CardView, type CardStatus, type LabelStyle } from "./CardView.tsx";
 
 const SCRIPTS = "res/field/scripts";
 
@@ -40,13 +42,35 @@ function useScriptFile(path: string | null) {
   return { text: doc?.text ?? null, dirty: doc?.dirty ?? false, saveError: doc?.saveError ?? null, error };
 }
 
-export function ScriptEditor({ file: initialFile, script: initialScript, embedded, constants, open: openFile }: {
+/** The script window's controls (ScriptWindow.tsx): its close and minimize, and its title as the script shown changes. */
+export interface Windowed {
+  onClose(): void;
+  onMinimize(): void;
+  onTitle?(title: string, name: string): void;
+}
+
+/** A remembered choice, read safely (a private window has no storage). */
+function remembered<T extends string>(key: string, values: readonly T[], fallback: T): T {
+  try {
+    const v = localStorage.getItem(key) as T | null;
+    return v && values.includes(v) ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function remember(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* private window */ }
+}
+
+export function ScriptEditor({ file: initialFile, script: initialScript, embedded, windowed, constants, open: openFile }: {
   /** A script file's path under res/field/scripts/. */
   file?: string;
   /** A script's number in the file, from 1. */
   script?: number;
   /** Without the file list, inside another editor. */
   embedded?: boolean;
+  /** As the script window (with embedded): its own header, Blocks or Text. */
+  windowed?: Windowed;
   /** For the files' numbers and the events that run the scripts. */
   constants?: Constants;
   /** Opens a data file in a tab, for the zone links. */
@@ -113,15 +137,23 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
   const { messages, text: bankText } = useBank(bank);
 
   // The script language's view of the chosen script: its translation, the user's draft of it, and what Apply did
-  const [mode, setMode] = useState<"lang" | "s">(() => {
-    try { return localStorage.getItem("script-mode") === "s" ? "s" : "lang"; } catch { return "lang"; }
-  });
+  // (Blocks, the language's Text, or the .s; the window remembers its own, Blocks first)
+  const modeKey = windowed ? "script-window-mode" : "script-mode";
+  const [mode, setModeState] = useState<"blocks" | "lang" | "s">(() => remembered(modeKey, windowed ? ["blocks", "lang"] : ["blocks", "lang", "s"], windowed ? "blocks" : "lang"));
+  const setMode = (m: "blocks" | "lang" | "s") => { setModeState(m); remember(modeKey, m); };
+  const [labels, setLabelsState] = useState<LabelStyle>(() => remembered("script-card-labels", ["short", "full"], "short"));
+  const setLabels = (l: LabelStyle) => { setLabelsState(l); remember("script-card-labels", l); };
+  const [cardStatus, setCardStatus] = useState<CardStatus | null>(null);
   const [reference, setReference] = useState<Reference | null>(null);
   useEffect(() => { loadReference().then(setReference, () => setReference({ commands: [], globals: [], movements: [] })); }, []);
   const env = useMemo(() => (commands && reference && constants
     ? langEnv(commands.keys(), reference, constants, bankText ? messageIds(bankText) : [], bankText ? messageTexts(bankText) : undefined) : null),
   [commands, reference, constants, bankText]);
-  const langOn = mode === "lang" && entry !== null && env !== null && text !== null;
+  const langOn = (mode === "lang" || mode === "blocks") && entry !== null && env !== null && text !== null;
+  const blocksOn = langOn && mode === "blocks";
+  // The cards' slots to fill block the save
+  const toFill = blocksOn && cardStatus ? cardStatus.toFill : 0;
+  const lines = useMemo(() => (messages ?? []).filter((m) => m.id).map((m) => m.text), [messages]);
   const shownLang = useMemo(() => (langOn ? showScript(text!, entry!.index, env!) : null), [langOn, text, entry, env]);
   const [drafts, setDrafts] = useState<Map<string, { from: string; text: string }>>(new Map());
   const draftKey = path && entry ? `${path}:${entry.index}` : "";
@@ -236,21 +268,22 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
   };
 
   const save = useCallback(async () => {
-    // (the language's draft applied first; nothing is saved where it can't be)
+    // (the cards' slots filled, and the language's draft applied first; nothing is saved where it can't be)
+    if (toFill) { cardStatus?.showFirst(); return; }
     if (langOn && langDirty && !apply()) return;
     for (const p of documents.dirtyPaths().filter((p) => p.startsWith(`${SCRIPTS}/`) || p.startsWith("res/text/") || p.startsWith("res/paperwhite2/scripts/"))) await documents.save(p);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [langOn, langDirty, langText, text, entry, env, path]);
+  }, [langOn, langDirty, langText, text, entry, env, path, toFill, cardStatus]);
 
   useEffect(() => {
     if (!toolActive) return;
-    if (embedded) return;
+    if (embedded && !windowed) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); e.stopPropagation(); save(); }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [save, embedded, toolActive]);
+  }, [save, embedded, windowed, toolActive]);
 
   // Where a label is: its script and its line in what is shown
   const goToLabel = (label: string) => {
@@ -279,25 +312,64 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
   const zonesOfFile = useMemo(() => (path && world ? world.zones.filter((z) => z.scripts === scriptConstantOf(path)) : []), [path, world]);
   const running = useMemo(() => (path && world && entry ? eventsRunning(world, path, scriptId(path, entry.index)) : []), [path, world, entry]);
 
+  const scriptName = entry ? summaries.get(entry.index) ?? "" : "";
+  const title = path && entry ? `Script ${scriptId(path, entry.index)}` : "Script";
+  useEffect(() => { windowed?.onTitle?.(title, scriptName); }, [windowed, title, scriptName]);
+  const revert = () => { unsaved.forEach((d) => documents.reload(d.path)); setDrafts(new Map()); };
+  const canSave = unsaved.length > 0 || langDirty;
+  /** The view's switch: Blocks, the language's text, and (outside the window) the .s. */
+  const views = (
+    <span className="view-switch">
+      <button className={mode === "blocks" ? "active" : ""} onClick={() => setMode("blocks")} title="The script as cards">Blocks</button>
+      <button className={mode === "lang" ? "active" : ""} onClick={() => setMode("lang")} title="The script in the script language">{windowed ? "Text" : "Script"}</button>
+      {!windowed && <button className={mode === "s" ? "active" : ""} onClick={() => setMode("s")} title="Its lines of the .s file, as the build reads them">.s</button>}
+    </span>
+  );
+  const labelSwitch = blocksOn && (
+    <span className="view-switch" title="How the cards are labelled">
+      <button className={labels === "full" ? "active" : ""} onClick={() => setLabels("full")}>Sentences</button>
+      <button className={labels === "short" ? "active" : ""} onClick={() => setLabels("short")}>Short labels</button>
+    </span>
+  );
+  const pill = blocksOn && cardStatus && (toFill
+    ? <button className="sb-pill" onClick={() => cardStatus.showFirst()} title="Show the first">{toFill} slot{toFill === 1 ? "" : "s"} to fill</button>
+    : <span className="sb-pill">{langDirty ? "Ready to save" : "Saved"}</span>);
+
   return (
     <div className={`scr-editor${embedded ? " embedded" : ""}`}>
+      {windowed && (
+        <header className="scr-window-head">
+          <span className="scr-title">{title}</span>
+          {scriptName && <span className="scr-name" title={scriptName}>{scriptName}</span>}
+          <span className="spacer" />
+          {entry && views}
+          {labelSwitch}
+          {pill}
+          <button onClick={revert} disabled={!canSave} title="Back to the files as saved">Revert</button>
+          <button className="primary" onClick={save} disabled={!canSave || toFill > 0}
+                  title={toFill ? "Fill the red slots first" : "Ctrl+S: the scripts and their messages (the draft applied first)"}>Save</button>
+          <button className="icon" onClick={windowed.onMinimize} title="Minimize: see the map" aria-label="Minimize">–</button>
+          <button className="icon" onClick={windowed.onClose} title="Close (Esc)" aria-label="Close">×</button>
+        </header>
+      )}
       {!embedded && (
         <header className="scr-header">
           <h2>Script Editor</h2>
           {path && <span className="scr-mono">{path}{dirty && " •"}</span>}
           <span className="spacer" />
           {unsaved.length > 0 && <span className="muted">{unsaved.length} unsaved</span>}
-          <button onClick={() => { unsaved.forEach((d) => documents.reload(d.path)); setDrafts(new Map()); }} disabled={!unsaved.length && !langDirty}>Revert</button>
-          <button className="primary" onClick={save} disabled={!unsaved.length && !langDirty} title="Ctrl+S: the scripts and their messages (a script's draft applied first)">Save</button>
+          <button onClick={revert} disabled={!canSave}>Revert</button>
+          <button className="primary" onClick={save} disabled={!canSave || toFill > 0}
+                  title={toFill ? "Fill the red slots first" : "Ctrl+S: the scripts and their messages (a script's draft applied first)"}>Save</button>
         </header>
       )}
       {saveError && <div className="scr-error scr-bar">{saveError}</div>}
-      <div className={`scr-body${embedded ? " embedded" : ""}`}>
+      <div className={`scr-body${embedded ? " embedded" : ""}${blocksOn ? " blocks" : ""}${windowed ? ` windowed${blocksOn ? "" : " with-side"}` : ""}`}>
         {!embedded && (
           <div className="scr-files">
             <input className="filter" placeholder={`Filter ${files.length} files by name or number…`} value={filter} onChange={(e) => setFilter(e.target.value)} />
             <label className="scr-sort">Sort
-              <select value={sort} onChange={(e) => { const v = e.target.value as "name" | "number"; setSort(v); try { localStorage.setItem("script-sort", v); } catch { /* private window */ } }}>
+              <select value={sort} onChange={(e) => { const v = e.target.value as "name" | "number"; setSort(v); remember("script-sort", v); }}>
                 <option value="name">by name</option>
                 <option value="number">by number</option>
               </select>
@@ -319,9 +391,11 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
         ) : error ? <p className="scr-error">{error}</p> : text === null ? <p className="muted">Reading…</p> : (
           <>
             <div className="scr-scripts">
-              <button className={`scr-script${index === null ? " selected" : ""}`} onClick={() => setIndex(null)}>
-                <strong>Whole file</strong> <span className="muted">{text.split("\n").length} lines</span>
-              </button>
+              {!windowed && (
+                <button className={`scr-script${index === null ? " selected" : ""}`} onClick={() => setIndex(null)}>
+                  <strong>Whole file</strong> <span className="muted">{text.split("\n").length} lines</span>
+                </button>
+              )}
               {entries.map((e) => (
                 <button key={e.index} className={`scr-script${e.index === index ? " selected" : ""}`} onClick={() => { setIndex(e.index); setGoTo(null); }}
                         title={`${e.label}: script ID ${scriptId(path, e.index)}, Frost's ${scriptId(path, e.index) - 1}`}>
@@ -334,43 +408,46 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
             <div className="scr-code">
               {path && (
                 <div className="scr-lang-bar">
-                  {entry && <span className="view-switch">
-                    <button className={mode === "lang" ? "active" : ""} onClick={() => { setMode("lang"); try { localStorage.setItem("script-mode", "lang"); } catch { /* private window */ } }}
-                            title="The script in the script language">Script</button>
-                    <button className={mode === "s" ? "active" : ""} onClick={() => { setMode("s"); try { localStorage.setItem("script-mode", "s"); } catch { /* private window */ } }}
-                            title="Its lines of the .s file, as the build reads them">.s</button>
-                  </span>}
-                  {langOn && (
+                  {entry && !windowed && views}
+                  {langOn && !windowed && (
                     <>
-                      <button className="primary" onClick={apply} disabled={!langDirty || !!parseError}
+                      <button className="primary" onClick={apply} disabled={!langDirty || !!parseError || toFill > 0}
                               title="Puts it into its block of the .s, after checking it reads and runs back as written">Apply</button>
                       {langDirty && <span className="muted small">not applied</span>}
-                      <button onClick={() => setTextOpen(!textOpen)} disabled={!bank} className={textOpen ? "active" : ""}>Text file</button>
-                      <span className="spacer" />
-                      <select value="" onChange={(e) => { const v = e.target.value as "HEAD" | "w2-original"; e.target.value = ""; if (v) void restore(v); }}
-                              title="Puts this script back as it was">
-                        <option value="">Restore…</option>
-                        <option value="HEAD">to the last commit</option>
-                        <option value="w2-original">to the original game</option>
-                      </select>
                     </>
                   )}
-                  {!langOn && <span className="spacer" />}
+                  {!windowed && labelSwitch}
+                  {!windowed && pill}
+                  {langOn && <button onClick={() => setTextOpen(!textOpen)} disabled={!bank} className={textOpen ? "active" : ""}>Text file</button>}
+                  <span className="spacer" />
+                  {langOn && (
+                    <select value="" onChange={(e) => { const v = e.target.value as "HEAD" | "w2-original"; e.target.value = ""; if (v) void restore(v); }}
+                            title="Puts this script back as it was">
+                      <option value="">Restore…</option>
+                      <option value="HEAD">to the last commit</option>
+                      <option value="w2-original">to the original game</option>
+                    </select>
+                  )}
                   <button onClick={() => setFlagsOpen(!flagsOpen)} className={flagsOpen ? "active" : ""} title="Every flag and variable, with its name, uses and notes">Flags & vars</button>
-                  <button onClick={() => setColorsOpen(!colorsOpen)} className={colorsOpen ? "active" : ""} title="The code's colors, in every script editor">Colors…</button>
+                  {windowed && entry && <button className="link" onClick={() => { navigate("scripts", { file: path, script: entry.index }); windowed.onClose(); }}
+                                                title="The Script Editor's page, with the whole file and its .s">Script Editor</button>}
+                  {!blocksOn && <button onClick={() => setColorsOpen(!colorsOpen)} className={colorsOpen ? "active" : ""} title="The code's colors, in every script editor">Colors…</button>}
                 </div>
               )}
-              {langOn && parseError && <div className="scr-error scr-bar">{parseError}</div>}
+              {langOn && parseError && !blocksOn && <div className="scr-error scr-bar">{parseError}</div>}
               {langOn && langNote && (
                 <div className={`${langNote.kind === "error" ? "scr-error" : "scr-ok"} scr-bar`}>{langNote.text}
                   {langNote.detail && <div className="small">{langNote.detail}</div>}
                   {langNote.reads && <details><summary className="small">How it reads back</summary><pre className="scr-reads">{langNote.reads}</pre></details>}
                 </div>
               )}
-              {langOn ? (
+              {windowed && !entry && <p className="muted scr-empty">Choose a script on the left.</p>}
+              {blocksOn ? (
+                <CardView text={langText} onChange={setLangText} env={env!} bank={bank} lines={lines} labels={labels} draftKey={draftKey} onStatus={setCardStatus} />
+              ) : langOn ? (
                 <CodeEditor value={langText} onChange={setLangText} commands={commands} highlight={highlight}
                             onCaret={setCaret} goToLine={goTo?.line ?? null} key={`${path}:${index}:lang`} />
-              ) : (
+              ) : !windowed && (
                 <CodeEditor value={shownText} onChange={change} commands={commands} firstLine={range?.start ?? 1}
                             onCaret={setCaret} goToLine={goTo?.line ?? null} key={`${path}:${index ?? "file"}`} />
               )}
@@ -379,60 +456,64 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
                 <div className="overlay" onMouseDown={() => setFlagsOpen(false)}>
                   <div className="fr-window" onMouseDown={(e) => e.stopPropagation()}>
                     <FlagReference compact open={openFile} onClose={() => setFlagsOpen(false)}
-                                   onInsert={langOn && langCaret?.call && langCaret.call.arg >= 0 ? insertArg : undefined} />
+                                   onInsert={langOn && !blocksOn && langCaret?.call && langCaret.call.arg >= 0 ? insertArg : undefined} />
                   </div>
                 </div>
               )}
               {langOn && textOpen && bank && (
                 <TextWindow bank={bank} onClose={() => setTextOpen(false)}
-                            onPick={(line) => { if (langCaret?.call && langCaret.call.arg >= 0) insertArg(String(line)); }} />
+                            onPick={(line) => { if (!blocksOn && langCaret?.call && langCaret.call.arg >= 0) insertArg(String(line)); }} />
               )}
             </div>
-            <div className="scr-side">
-              {zonesOfFile.length > 0 && (
-                <p className="muted scr-note">The file of {zonesOfFile.map((z, i) => (
-                  <span key={z.name}>{i ? ", " : ""}{openFile ? <button className="link" onClick={() => openFile(z.path)}>{zoneLabel(z.name)}</button> : zoneLabel(z.name)}</span>
-                ))}{text && textBankOf(text) && <> · <button className="link" onClick={() => navigate("text", { bank: textBankOf(text)! })}>its text</button></>}</p>
-              )}
-              {entry && (
-                <div className="scr-entry">
-                  <p className="scr-note"><strong>Script ID {scriptId(path, entry.index)}</strong> <span className="muted">(Frost's {scriptId(path, entry.index) - 1}) · <code>{entry.label}</code>, lines {range?.start}–{range?.end}</span></p>
-                  {sharedBy > 1 && <p className="notice warning scr-note">{sharedBy} entries of this file run <code>{entry.label}</code>: a change here changes all of them.</p>}
-                  {runsOnInto && <p className="muted scr-note">It doesn't end: it runs on into <code>{runsOnInto.label}</code>{runsOnInto.index !== null && <>, <button className="link" onClick={() => { setIndex(runsOnInto.index); setGoTo(null); }}>script {scriptId(path, runsOnInto.index)}</button></>}.</p>}
-                  {trainer && (
-                    <p className="scr-note">A trainer's script: it battles trainer {trainer.id}{trainer.constant && <> (<code>{trainer.constant}</code>)</>}{trainer.second ? ", as a pair's second" : ""}, the
-                      script number choosing the trainer; its defeat is flag {trainer.flag} (0x{trainer.flag.toString(16)}).{rebattle.has(trainer.id) && <> It battles again each time the player comes back: every map change resets its flag (<code>resetRebattleTrainers</code>).</>}{trainer.constant && <> <button className="link" onClick={() => navigate("trainers", { trainer: trainer.constant! })}>Open in the Trainer Editor</button></>}</p>
-                  )}
-                  {world ? (
-                    running.length ? (
-                      <ul className="scr-running">
-                        {running.map((ev) => (
-                          <li key={`${ev.zone}:${ev.kind}:${ev.index}`}>
-                            {openFile ? <button className="link" onClick={() => openFile(`res/field/events/${ev.zone}.json`)}>{zoneLabel(ev.zone)}</button> : zoneLabel(ev.zone)}: {eventLabel(ev)}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : <p className="muted scr-note">No NPC, background event, trigger or level script runs it (another script may call it).</p>
-                  ) : <p className="muted scr-note">Reading the zones' events…</p>}
-                </div>
-              )}
-              {langOn && env ? (
-                <LangSide call={langCaret?.call ?? null} word={langCaret?.word ?? null} named={named} env={env} bank={bank} onInsert={insertArg} onOpenText={() => setTextOpen(true)}
-                          onReplaceName={(name) => replaceSpan(name)} onAddStep={addStep} />
-              ) : caret ? (
-                <>
-                  <p className="muted scr-note">Line {caret.line}</p>
-                  {command ? (
-                    <div className="scr-help"><code>{command.name}</code> {command.params.length ? <span className="muted">({command.params.join(", ")})</span> : <span className="muted">no parameters</span>}</div>
-                  ) : caret.command && commands && !commands.has(caret.command) && !/:$/.test(caret.command) ? (
-                    <div className="scr-error scr-note">No command {caret.command} in field_script.inc.</div>
-                  ) : null}
-                  {isRef && <button className="link" onClick={() => goToLabel(caret.word)}>Go to {caret.word}</button>}
-                  {isMessage && bank && <MessageEditor path={bank} id={caret.word} />}
-                  {isMessage && !bank && <p className="muted scr-note">The file includes no text bank.</p>}
-                </>
-              ) : <p className="muted scr-note">Click a line: its command's parameters show here, and a message's ID shows the message in the talk window, to edit.</p>}
-            </div>
+            {!(windowed && blocksOn) && (
+              <div className="scr-side">
+                {zonesOfFile.length > 0 && !windowed && (
+                  <p className="muted scr-note">The file of {zonesOfFile.map((z, i) => (
+                    <span key={z.name}>{i ? ", " : ""}{openFile ? <button className="link" onClick={() => openFile(z.path)}>{zoneLabel(z.name)}</button> : zoneLabel(z.name)}</span>
+                  ))}{text && textBankOf(text) && <> · <button className="link" onClick={() => navigate("text", { bank: textBankOf(text)! })}>its text</button></>}</p>
+                )}
+                {entry && !windowed && (
+                  <div className="scr-entry">
+                    <p className="scr-note"><strong>Script ID {scriptId(path, entry.index)}</strong> <span className="muted">(Frost's {scriptId(path, entry.index) - 1}) · <code>{entry.label}</code>, lines {range?.start}–{range?.end}</span></p>
+                    {sharedBy > 1 && <p className="notice warning scr-note">{sharedBy} entries of this file run <code>{entry.label}</code>: a change here changes all of them.</p>}
+                    {runsOnInto && <p className="muted scr-note">It doesn't end: it runs on into <code>{runsOnInto.label}</code>{runsOnInto.index !== null && <>, <button className="link" onClick={() => { setIndex(runsOnInto.index); setGoTo(null); }}>script {scriptId(path, runsOnInto.index)}</button></>}.</p>}
+                    {trainer && (
+                      <p className="scr-note">A trainer's script: it battles trainer {trainer.id}{trainer.constant && <> (<code>{trainer.constant}</code>)</>}{trainer.second ? ", as a pair's second" : ""}, the
+                        script number choosing the trainer; its defeat is flag {trainer.flag} (0x{trainer.flag.toString(16)}).{rebattle.has(trainer.id) && <> It battles again each time the player comes back: every map change resets its flag (<code>resetRebattleTrainers</code>).</>}{trainer.constant && <> <button className="link" onClick={() => navigate("trainers", { trainer: trainer.constant! })}>Open in the Trainer Editor</button></>}</p>
+                    )}
+                    {world ? (
+                      running.length ? (
+                        <ul className="scr-running">
+                          {running.map((ev) => (
+                            <li key={`${ev.zone}:${ev.kind}:${ev.index}`}>
+                              {openFile ? <button className="link" onClick={() => openFile(`res/field/events/${ev.zone}.json`)}>{zoneLabel(ev.zone)}</button> : zoneLabel(ev.zone)}: {eventLabel(ev)}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : <p className="muted scr-note">No NPC, background event, trigger or level script runs it (another script may call it).</p>
+                    ) : <p className="muted scr-note">Reading the zones' events…</p>}
+                  </div>
+                )}
+                {blocksOn ? (
+                  <p className="muted scr-note">Each card is a command; click a slot to pick its value. The Script view shows the same draft as text.</p>
+                ) : langOn && env ? (
+                  <LangSide call={langCaret?.call ?? null} word={langCaret?.word ?? null} named={named} env={env} bank={bank} onInsert={insertArg} onOpenText={() => setTextOpen(true)}
+                            onReplaceName={(name) => replaceSpan(name)} onAddStep={addStep} />
+                ) : caret ? (
+                  <>
+                    <p className="muted scr-note">Line {caret.line}</p>
+                    {command ? (
+                      <div className="scr-help"><code>{command.name}</code> {command.params.length ? <span className="muted">({command.params.join(", ")})</span> : <span className="muted">no parameters</span>}</div>
+                    ) : caret.command && commands && !commands.has(caret.command) && !/:$/.test(caret.command) ? (
+                      <div className="scr-error scr-note">No command {caret.command} in field_script.inc.</div>
+                    ) : null}
+                    {isRef && <button className="link" onClick={() => goToLabel(caret.word)}>Go to {caret.word}</button>}
+                    {isMessage && bank && <MessageEditor path={bank} id={caret.word} />}
+                    {isMessage && !bank && <p className="muted scr-note">The file includes no text bank.</p>}
+                  </>
+                ) : <p className="muted scr-note">Click a line: its command's parameters show here, and a message's ID shows the message in the talk window, to edit.</p>}
+              </div>
+            )}
           </>
         )}
       </div>

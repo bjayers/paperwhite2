@@ -13,7 +13,7 @@ import type { ToolProps } from "../types.ts";
 import { navigate, useToolParams } from "../../navigation.ts";
 import { DocForm, schemaAt, useHeld } from "../followers/DocForm.tsx";
 import { defaultFor, type FormContext } from "../schema-form/form.tsx";
-import { ScriptEditor } from "../scripts/ScriptEditor.tsx";
+import { ScriptWindow } from "../scripts/ScriptWindow.tsx";
 import { loadWorld, rebattleTrainers, resolveScript, trainerOfScript, zoneLabel, type World } from "../world/world.ts";
 import { KIND_LISTS, KIND_NAMES, entitiesOf, positionEdits, railEdits, type Entity, type EntityKind } from "./entities.ts";
 import { loadRails, oppositeRailDir, railDirOf, railEntities, railLevels, railToWorld, resizeAttributes, setRailTile, sidesAt,
@@ -146,6 +146,7 @@ export function OverworldEditor({ constants, open }: ToolProps) {
   const history = useRef<{ undo: string[][]; redo: string[][] }>({ undo: [], redo: [] });
   const record = useCallback((paths: string[]) => { history.current.undo.push(paths); history.current.redo = []; }, []);
   const [scriptOpen, setScriptOpen] = useState(false);
+  const closeScript = useCallback(() => setScriptOpen(false), []);
   const { docs } = useDocuments();
   const params = useToolParams("overworld");
 
@@ -1033,21 +1034,18 @@ export function OverworldEditor({ constants, open }: ToolProps) {
                          onSelect={select} onMove={move} onAdd={add} onPaint={onPaint}
                          cameraAreas={cameraAreas} viewCamera={viewCamera} onRect={onRect} drawRect={drawing ? chosen : null}
                          rails={rails} railLevel={railLevel} ground={ground} onMoveRailPoint={moveRailPoint} onMoveRail={moveRail} onAddRail={(place, h) => add(0, 0, h, place)} onPaintRail={onPaintRail} />}
-            {/* Over the map, so the map's view doesn't change when it opens */}
-            {scriptOpen && chosen?.script !== undefined && (
-              <div className="ow-script">
+            {/* A script it runs: in the script window over the map (a bar at the bottom when minimized) */}
+            {scriptOpen && chosen?.script !== undefined && script && (
+              <ScriptWindow key={`${script.file}:${script.entry}`} file={script.file} script={script.entry} constants={constants} open={open} onClose={closeScript} />
+            )}
+            {scriptOpen && chosen?.script !== undefined && !script && (
+              <div className="ow-script ow-script-none">
                 <div className="ow-script-head">
                   <strong>Script {chosen.script}</strong>
-                  {script ? (
-                    <>
-                      <span className="muted">{script.file.slice(script.file.lastIndexOf("/") + 1)}, entry {script.entry}</span>
-                      <button className="link" onClick={() => navigate("scripts", { file: script.file, script: script.entry })}>open in the Script Editor</button>
-                    </>
-                  ) : <span className="muted">runs no script</span>}
+                  <span className="muted">runs no script</span>
                   <span className="spacer" />
-                  <button className="icon" onClick={() => setScriptOpen(false)} title="Close">×</button>
+                  <button className="icon" onClick={closeScript} title="Close">×</button>
                 </div>
-                {script && <ScriptEditor key={`${script.file}:${script.entry}`} file={script.file} script={script.entry} embedded constants={constants} open={open} />}
               </div>
             )}
           </div>

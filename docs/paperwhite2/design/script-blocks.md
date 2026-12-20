@@ -1,4 +1,4 @@
-# Script blocks: a card editor for the field scripts (design, not built)
+# Script blocks: a card editor for the field scripts (steps 1 and 2 built)
 
 Agreed with the user 2026-12-18 to 19. Mockup: https://claude.ai/artifact/UiQ91BatGyMMmvow8Ntnuv (private to the
 user; version 3). The aim is less friction while writing NPC scripts, not a simpler language: everything compiles to
@@ -46,6 +46,18 @@ the same `.s` commands through the script language (`design/script-language.md`)
    block, the standard behaviours in global_10250.s (10251-10255, with a text bank of their own), named in
    globals.json; Route 19's Patrat written with it (its Feed, Battle and B the standard ones; Pet the standard in its
    list). The card editor's interaction card sits on this block; its Greeting is the cards before it.
-2. The card view over the script language's structure: cards, drag and drop, the command search, validation, folding,
-   minimize, basic pickers.
-3. Richer pickers: species and items with icons, actors from the map, the movement grid.
+2. **Built 2026-12-20:** the card view over the script language's structure (`editor/src/modules/scripts/cards.ts`,
+   `cardLabels.ts`, `CardView.tsx`, `ScriptWindow.tsx`; `editor/README.md`, The Script Editor): a script's statements as
+   cards and back, losslessly (every script of the game, `editor/tests/script-cards.test.ts`), saved through the
+   language's own translation; the common commands' sentences in both label styles and a generic card for the rest;
+   the If, Switch, choice list, Move (steps as cards), named movement and interaction blocks; drag and drop by the
+   grip with the fold rules above; the command search; typed slots (texts with preview and editing in place, flags and
+   variables with their names, constants by search, dropdowns, numbers with arrows and drag); the slots to fill
+   blocking the save; Fold all and Unfold all; the script window over the Overworld Editor with its minimize; Blocks in
+   the Script Editor's page too. Its own choices: a variable's range is the game's, 0x4000-0x41AE (EVENT_WORK_COUNT)
+   and 0x8000-0x8061 (the script's 0x62 `localWork`), not 0x40FF and 0x8015, since the game's scripts use the whole
+   range; a message's line may be a variable, as the game's scripts have it.
+3. Richer pickers: species and items with icons, actors from the map (an NPC's slot is its number for now), the Move
+   block's map preview and the bigger quick-add grid, "new flag" (the next free one, named), the interaction's
+   `interact(INTERACT_ACTION_...)` calls as cards of their own (they show as generic cards), and the greeting picked
+   out as a section of the interaction card.
