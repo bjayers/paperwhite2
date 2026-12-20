@@ -281,8 +281,11 @@ script file's messages), and the rest, `res/text/system/`. A bank lists its mess
 filtered by text or ID; **Search** finds a text in every bank. A message is edited with its line breaks as real ones,
 and shown in the talk window as the game draws it: the bottom balloon of `talkmsgwin.c` (30 by 4 tiles, the frame of
 `res/graphics/winframe/05.png` in `00.pal`), the game's own font 0 and its palette, printed a letter a frame. A click
-is the A button: it finishes the text up to the next wait, or goes on after one. `{be01}` waits and the next line
-scrolls, `{be00}` waits and starts a new box, `{ff00:n}` colors (1 red, 2 blue, 0 back), and a script's words
+is the A button: it finishes the text up to the next wait, or goes on after one. The two page breaks show as `\l`
+(`{be00}`: waits for A, then the next line scrolls in; `STRCMD_STREAM_PAGE_SCROLL`) and `\c` (`{be01}`: waits for A,
+then a new box; `PAGE_CLEAR`) in every message box of the editor (this page's, and the Script Editor's and the cards'
+through `MessageEditor`), typed so too, and the files keep the codes (`message.ts`, `toCodeEditable`; a compressed
+message, stored with `\c` first, keeps its codes). `{ff00:n}` colors (1 red, 2 blue, 0 back), and a script's words
 (`{0100:n}` and the like) show as `Word0`; a line that runs past the window is reported. Save (Ctrl+S) writes every
 changed bank; Ctrl+Z and Ctrl+Y undo and redo outside the text box. A message shows its line and, where no `\from`
 line stands for several, its number in the bank, which code and data use.
@@ -322,16 +325,29 @@ language view, so the two stay in step and Apply and Save go through the same ch
   delete. **Short labels** ("Flag on", "Message", "Walk ↑ × 1") or **Sentences** (remembered). The common commands
   have their own sentences (messages and what follows them, flags and variables, movement and its wait, talking's start
   and end, sounds and cries, items, battles, global calls, the interaction's standards); any other command is its
-  language name and a slot for each argument, typed by the command reference. A message with its `wait_message()` and
-  `close_all_message_boxes()` is one card (then: wait and close, wait and keep, or no wait), as is `lock_all()` with
-  `face_player()` (Talk start). Anything without a card (asm, aliases, and what doesn't parse yet) is a **Script
-  text** card, kept as written.
+  language name and a slot for each argument, typed by the command reference. **Message box** is one card for every
+  message: a style (the NPC talked to's bubble, another NPC's, the event box, the info box, a sign, a shout, a
+  checkered box, a box at a place), only that style's own slots (an NPC, x and y, a window), the text, and what follows
+  (wait and close, wait and keep, no wait, or close at once where the text waits itself; a sign waits by itself, so
+  close or keep); its ⋯ sets the window's position and frame, which show on the card only where they aren't the usual.
+  It is the language's shortcut (`say`, `say_npc`, `say_event`, `say_bubble`, `say_sign`) or the style's command with
+  the wait (`wait_message()` or `wait_for_button()`) and close after it, as written, and a new or changed one is the
+  shortcut where there is one. `lock_all()` with `face_player()` is **Lock** (and `unlock_all()` **Unlock**); a call
+  of another script of the file (`Script_8();`) or a jump to one is **Run script** with a picker of the file's scripts
+  (number and first message) and **then come back** (a call) or not (a jump); `get_pokemon_param`'s parameter and
+  `get_party_count`'s mode are named dropdowns; each of the `interact()` command's actions is its own card ("Get mood
+  of NPC 8 → 0x8003", "Show emote Happy over NPC 8", the action a dropdown, only its own slots; the emotes, marks and
+  tiers by name, read from `include/paperwhite2/interact_actions.h`). Anything without a card (asm, aliases, and what
+  doesn't parse yet) is a **Script text** card, kept as written.
 - **Blocks:** If with its else-ifs and otherwise (a flag set or clear, a variable compared with a number or another
   variable, or an expression), Switch with its cases, a choice list with its options, a **Move** with its steps as step
-  cards (Walk, Run, Jump and the rest by kind, way and speed, × a count; Pause by frames; any other action by name), a
-  named movement, and the **interaction** with its Interact list's entries and Feed, Battle and B, each **Standard**
-  until **Customize** puts the standard call in to edit (**Use standard** takes it back out). Every block folds; **Fold
-  all** and **Unfold all**.
+  cards (Walk, Run, Jump and the rest by kind, way and speed, × a count; Pause by frames; the step's name opens every
+  action of `movements.json`, grouped: walk, run, face, step and turn, jump and hop, in place, emotes, pauses, show and
+  hide, facing and animation, special, unnamed), a named movement, the **interaction** with its Interact list's
+  entries and Feed, Battle and B, each **Standard** until **Customize** puts the standard call in to edit (**Use
+  standard** takes it back out), and the **Wild battle** (`wild(...)`): its species and level (a number or a
+  variable, or four fifths of the lead's), its sections **Won**, **Caught** and **Ran away**, a loss's blackout
+  handled by itself, its flags in its ⋯. Every block folds; **Fold all** and **Unfold all**.
 - **Slots:** a text by its line, with its preview, and the file's lines to choose from with the chosen one editable in
   place (the Text Editor's editor) and **+ New line**; a flag by its number and a variable by its hex, each with its name
   beside it (the constant's or your note from the Flags & vars reference), which opens a search of the named ones;
@@ -342,8 +358,11 @@ language view, so the two stay in step and Apply and Save go through the same ch
 - **Adding:** `/`, a **+** between two cards (on hover) or an empty block opens the command search: grouped, the most
   used first, every command while searching (in a Move, the steps).
 - **Dragging** is by the grip only, into and out of blocks, steps only among Moves. While a card is held nothing above
-  it folds, and below it only the interactions do (never an If); the blocks it's in stay open, a folded block opens
-  when held over for half a second, and the card stays where it was let go.
+  it folds, and below it only the interactions and wild battles do (never an If); the blocks it's in stay open, a
+  folded block opens when held over for half a second, and the card stays where it was let go.
+- **Text view:** the language's words are highlighted as known: the blocks' (`interaction`, `entry`, `on` and its
+  sections, `leave`, `wild`, `four_fifths_lead`), the interaction's standard calls (`pet()`, `feed()`, `battle()`,
+  `run_off()`, `talk()`) and its options; only a call of nothing the language knows is red.
 
 Other editors reuse it: `<ScriptEditor file={...} script={...} embedded />` is one file (and script) without the file
 list, `<ScriptWindow file={...} script={...} onClose={...} />` the script window (below), and

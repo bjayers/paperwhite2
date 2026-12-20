@@ -4,7 +4,7 @@
 // and the call under the caret, for the sidebar.
 
 import { api } from "../../api.ts";
-import { MENUS, ParseError, parseScript, printScript, type Script } from "../../../shared/scriptlang/lang.ts";
+import { INTERACTION_CALLS, INTERACTION_OPTIONS, INTERACTION_SECTIONS, LEAD_LEVEL, MENUS, ParseError, WILD_SECTIONS, parseScript, printScript, type Script } from "../../../shared/scriptlang/lang.ts";
 import { entryBlock, parseS, scriptBlocks, type SLine } from "../../../shared/scriptlang/sfile.ts";
 import { CompileError, Names, compileScript, decompileBlock, fileAliases, labelUses, replaceBlock, type RefCommand, type RefGlobal, type RefMovement } from "../../../shared/scriptlang/translate.ts";
 import { scriptDifference } from "../../../shared/scriptlang/equiv.ts";
@@ -179,8 +179,11 @@ export function outline(fileText: string, number: number, draft: string): Outlin
 
 // ---- Highlighting and the caret's call
 
-const KEYWORDS = new Set(["script", "if", "else", "goto", "asm", "sub", "alias", "switch", "case", "movement"]);
+const KEYWORDS = new Set(["script", "if", "else", "goto", "asm", "sub", "alias", "switch", "case", "movement", "interaction", "entry", "on", "leave",
+  "wild", LEAD_LEVEL]);
 const BUILTINS = new Set(["var", "flag", "const"]);
+/** The words after on: an interaction's sections and a wild battle's. */
+const SECTIONS = new Set<string>([...INTERACTION_SECTIONS, ...WILD_SECTIONS]);
 const TOKEN = /\/\/.*|0x[0-9A-Fa-f]+|-?\d+|[A-Za-z_]\w*|"(?:[^"\\]|\\.)*"|\S/g;
 
 /** A line of the language's colors: comments, keywords, commands (unknown ones marked; a routine's call as a label's
@@ -200,10 +203,14 @@ export function highlightLang(line: string, known: (name: string) => boolean, na
     else if (word.startsWith('"')) kind = "string";
     else if (/^(0x[0-9A-Fa-f]+|-?\d+)$/.test(word)) kind = "number";
     else if (KEYWORDS.has(word)) kind = "directive";
+    // (on feed, on caught: a section's word)
+    else if (SECTIONS.has(word) && /\bon\s+$/.test(line.slice(0, m.index))) kind = "directive";
+    // (an interaction's options)
+    else if (INTERACTION_OPTIONS.includes(word) && /^\s*interaction\s*\(/.test(line)) kind = "constant";
     else if (/^[A-Za-z_]/.test(word)) {
       const call = line.slice(m.index + word.length).trimStart().startsWith("(");
       if (call && names?.routines.has(word)) kind = "ref";
-      else if (call) kind = BUILTINS.has(word) || MENUS.has(word) || word === "option" || known(word) ? "command" : "unknown";
+      else if (call) kind = BUILTINS.has(word) || MENUS.has(word) || word === "option" || INTERACTION_CALLS.includes(word) || known(word) ? "command" : "unknown";
       else if (/^\s*sub\s+$/.test(line.slice(0, m.index))) kind = "ref";
       else if (names?.aliases.has(word)) kind = "constant";
       else if (/^(L|Script|Movement|Conditions|Data)_\w+$/.test(word)) kind = "ref";

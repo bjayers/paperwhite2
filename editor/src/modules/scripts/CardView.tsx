@@ -6,19 +6,21 @@
 // same draft as the Text view, so the two stay in step and saving goes through the language's own checks.
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { INTERACTION_OPTIONS, INTERACTION_SECTIONS, NO_HINT, parseScript, type AssignOp, type Expr } from "../../../shared/scriptlang/lang.ts";
+import { INTERACTION_OPTIONS, INTERACTION_SECTIONS, LEAD_LEVEL, NO_HINT, WILD_FLAGS, WILD_SECTIONS, parseScript, type AssignOp, type Expr } from "../../../shared/scriptlang/lang.ts";
 import type { Names } from "../../../shared/scriptlang/translate.ts";
 import { numberOf } from "../../../shared/scriptlang/values.ts";
+import { api } from "../../api.ts";
 import { MessageEditor, addMessage } from "../text/TextEditor.tsx";
 import { useNotes } from "../flags/notes.ts";
 import {
-  argSpecs, blockIds, canDrop, childLists, conditionForm, conditionOf, conditionText, countCards, dragFolds, findCard, flagIsSet, insertCard, isVariable,
-  moveCard, newId, printDoc, printStep, problems, removeCard, slotOk, textStatements, toDoc, updateCard, type ArgSpec, type Card, type Doc, type ListKind,
-  type Problem, type SlotKind, type Step,
+  MSG_STYLE, MSG_STYLES, afterOf, argSpecs, blockIds, canDrop, childLists, conditionForm, conditionOf, conditionText, countCards, dragFolds, findCard, flagIsSet,
+  insertCard, isVariable, moveCard, newId, printDoc, printStep, problems, removeCard, slotOk, textStatements, toDoc, updateCard, withAfter, withStyle,
+  type ArgSpec, type Card, type Doc, type ListKind, type Problem, type SlotKind, type Step,
 } from "./cards.ts";
 import {
-  AFTER, ARROWS, CATEGORY_NAMES, COMPARISONS, DIRS, ICONS, INTERACTION_OPTION_WORDS, OPS, SECTION_CALL, SECTION_WORDS, STEP_VERBS, categoryOf, defOf,
-  palette, pauseFrames, pausesOf, speedsOf, stepName, stepParts, tokens, type Category, type PaletteItem,
+  AFTER, ARROWS, CATEGORY_NAMES, COMPARISONS, DIRS, ICONS, INTERACT, INTERACT_ACTIONS, INTERACT_HEADER, INTERACTION_OPTION_WORDS, OPS, POSITIONS,
+  SECTION_CALL, SECTION_WORDS, SIGN_AFTER, STEP_VERBS, STYLE_WORDS, WILD_WORDS, categoryOf, defOf, movementGroups, palette, pauseFrames, pausesOf,
+  speedsOf, stepName, stepParts, tokens, withAction, type Category, type PaletteItem,
 } from "./cardLabels.ts";
 import type { LangEnv } from "./lang.ts";
 import "./cards.css";
@@ -55,7 +57,11 @@ interface View {
   holdOpen(id: string): () => void;
   drop: { list: string; index: number } | null;
   names2: NameBook;
+  scripts: FileScript[];
 }
+
+/** A script of the file, for Run script's picker: its number, its label and its first message. */
+export interface FileScript { number: number; label: string; summary: string }
 
 interface DragState { id: string; folds: Set<string> }
 
@@ -69,7 +75,27 @@ interface NameBook {
 const ViewContext = createContext<View | null>(null);
 const useView = () => useContext(ViewContext)!;
 
-export function CardView({ text, onChange, env, bank, lines, labels, draftKey, onStatus }: {
+// The Interact command's constants (INTERACT_ACTION_*, its emotes, marks and tiers), read once from its header, which
+// the build's constants don't cover
+let interactConstants: Promise<Map<string, number>> | null = null;
+function loadInteractConstants(): Promise<Map<string, number>> {
+  interactConstants ??= api.scan(INTERACT_HEADER, "^#define INTERACT_\\w+ ", { limit: 500 }).then((lines) => {
+    const out = new Map<string, number>();
+    for (const l of lines) {
+      const m = /^#define (\w+) (0x[0-9a-f]+|\d+)\b/i.exec(l.text);
+      if (m) out.set(m[1], m[2].startsWith("0x") ? parseInt(m[2], 16) : Number(m[2]));
+    }
+    return out;
+  }, () => new Map());
+  return interactConstants;
+}
+function useInteractConstants(): Map<string, number> {
+  const [got, setGot] = useState<Map<string, number>>(new Map());
+  useEffect(() => { loadInteractConstants().then(setGot); }, []);
+  return got;
+}
+
+export function CardView({ text, onChange, env, bank, lines, labels, draftKey, onStatus, scripts = [] }: {
   /** The script in the language (the draft), and its change. */
   text: string;
   onChange(text: string): void;
@@ -80,6 +106,8 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
   /** The draft's file and script, for its cards' memory. */
   draftKey: string;
   onStatus?(status: CardStatus): void;
+  /** The file's scripts, for Run script. */
+  scripts?: FileScript[];
 }) {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -143,13 +171,14 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
   useEffect(() => { onStatus?.({ toFill: found.length, showFirst, error }); }, [found, showFirst, error, onStatus]);
 
   const notes = useNotes().notes;
+  const interact = useInteractConstants();
   const book = useMemo<NameBook>(() => {
     const cache = new Map<string, { name: string; value: number }[]>();
     const byValue = new Map<string, Map<number, string>>();
     const byPrefix = (prefix: string) => {
       let list = cache.get(prefix);
       if (!list) {
-        list = [...env.ctx.constants].filter(([n]) => n.startsWith(prefix)).map(([name, value]) => ({ name, value })).sort((a, b) => a.value - b.value);
+        list = [...env.ctx.constants, ...interact].filter(([n]) => n.startsWith(prefix)).map(([name, value]) => ({ name, value })).sort((a, b) => a.value - b.value);
         cache.set(prefix, list);
       }
       return list;
@@ -163,7 +192,7 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
       },
       notes,
     };
-  }, [env, notes]);
+  }, [env, notes, interact]);
 
   const edit = useCallback((id: string, fn: (c: Card) => Card) => { if (docRef.current) change(updateCard(docRef.current, id, fn)); }, [change]);
   const remove = useCallback((id: string) => { if (docRef.current) change(removeCard(docRef.current, id)); }, [change]);
@@ -248,7 +277,7 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
 
   const view: View = {
     names: env.names, env, bank, lines, labels, bad, folded: isFolded, toggleFold, edit, remove, openPop, closePop, openPalette,
-    drag, startDrag, endDrag, over, dropAt, holdOpen, drop, names2: book,
+    drag, startDrag, endDrag, over, dropAt, holdOpen, drop, names2: book, scripts,
   };
 
   if (error && !doc) {
@@ -344,8 +373,9 @@ function catOf(c: Card, names: Names): Category {
   switch (c.t) {
     case "call": return categoryOf(c.name, names);
     case "assign": return "data";
-    case "if": case "switch": case "goto": case "label": case "ifgoto": return "flow";
-    case "menu": return "msg";
+    case "if": case "switch": case "goto": case "label": case "ifgoto": case "run": return "flow";
+    case "menu": case "msgbox": return "msg";
+    case "wild": return "poke";
     case "interaction": case "leave": return "interact";
     case "move": case "movement": case "step": case "talk": return "actor";
     default: return "custom";
@@ -395,8 +425,13 @@ function CardNode({ card, list, index }: { card: Card; list: string; index: numb
   switch (card.t) {
     case "blank":
       return <div className="sb-blank" data-card={card.id}><button className="sb-del" title="Remove the blank line" onClick={() => v.remove(card.id)}>×</button></div>;
-    case "call": case "message": case "talk":
+    case "call": case "talk":
       return <Row card={card} list={list} index={index} wrap={!defOf(card) && card.t === "call" && card.args.length > 2}><CallSentence card={card} /></Row>;
+    case "msgbox":
+      return <Row card={card} list={list} index={index}><MsgBoxSentence card={card} /></Row>;
+    case "run":
+      return <Row card={card} list={list} index={index}><RunSentence card={card} /></Row>;
+    case "wild": return <WildBlock card={card} list={list} index={index} />;
     case "assign":
       return <Row card={card} list={list} index={index}><AssignSentence card={card} /></Row>;
     case "leave":
@@ -458,12 +493,14 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 // ---- Commands
 
 /** A call's sentence: a common command's words with its slots, or its name and a slot for each argument. */
-function CallSentence({ card }: { card: Extract<Card, { t: "call" | "message" | "talk" }> }) {
+function CallSentence({ card }: { card: Extract<Card, { t: "call" | "talk" }> }) {
   const v = useView();
   const def = defOf(card);
   if (card.t === "talk") return <Verb>{L(v, def!.short, def!.full)}</Verb>;
-  const name = card.t === "message" ? "message" : card.name;
-  const specs = argSpecs(name, v.names);
+  const name = card.name;
+  // (the card's own kinds over the command reference's: a parameter by its name, an Interact action's values)
+  const specs = argSpecs(name, v.names)?.map((s, n) => (def?.slots?.[n] ? { ...s, kind: def.slots[n] } : s)) ?? null;
+  const isAction = name === INTERACT && !!def;
   const setArg = (n: number, value: string) => v.edit(card.id, (c) => {
     const args = [...(c as { args: string[] }).args];
     // (arguments left out before it take their usual values)
@@ -488,18 +525,23 @@ function CallSentence({ card }: { card: Extract<Card, { t: "call" | "message" | 
   const shown = new Set(parts.flatMap((t) => ("slot" in t ? [t.slot] : [])));
   const out: ReactNode[] = [];
   let verb = true;
+  // An Interact action's words before its first slot are its action's dropdown
+  const lead = isAction ? parts.findIndex((t) => !("word" in t)) : -1;
+  if (isAction) {
+    const words = parts.slice(0, lead < 0 ? parts.length : lead).map((t) => (t as { word: string }).word).join(" ");
+    out.push(<Choice key="action" value={words} verb chosen={card.args[0].trim()} search
+                     options={Object.entries(INTERACT_ACTIONS).map(([a, d]) => ({ value: a, label: L(v, d.short, d.full).replace(/\s*\{\d+\}/g, " …").replace(/\s+/g, " "), sub: a.replace(/^INTERACT_ACTION_/, "") }))}
+                     onPick={(a) => v.edit(card.id, (c) => ({ ...c, args: withAction((c as typeof card).args, a) }))} />);
+    verb = false;
+  }
   parts.forEach((t, i) => {
+    if (isAction && i < (lead < 0 ? parts.length : lead)) return;
     if ("word" in t) { out.push(verb ? <Verb key={i}>{t.word}</Verb> : <Word key={i}>{t.word}</Word>); return; }
     verb = false;
-    if ("after" in t && card.t === "message") {
-      const after = AFTER.find((a) => a.value === card.after)!;
-      out.push(<Choice key={i} value={L(v, after.short, after.full)}
-                       options={AFTER.map((a) => ({ value: a.value, label: L(v, a.short, a.full) }))} chosen={card.after}
-                       onPick={(value) => v.edit(card.id, (c) => ({ ...c, after: value as never }))} />);
-    } else if ("slot" in t) out.push(slot(t.slot));
+    if ("slot" in t) out.push(slot(t.slot));
   });
   // The arguments the sentence doesn't show: the quiet ones where they aren't their usual value, and any others
-  for (let n = 0; n < count; n++) {
+  for (let n = isAction ? 1 : 0; n < count; n++) {
     if (shown.has(n)) continue;
     const quiet = def.quiet?.[n];
     if (quiet !== undefined && (card.args[n] === undefined || card.args[n].trim() === quiet)) continue;
@@ -523,7 +565,159 @@ function AssignSentence({ card }: { card: Extract<Card, { t: "assign" }> }) {
   );
 }
 
+/** A Message box card: its style, its own slots (an NPC, a place), its text, and what follows it; the window's position
+ * and frame show where they aren't the usual, and its ⋯ sets them. */
+function MsgBoxSentence({ card }: { card: Extract<Card, { t: "msgbox" }> }) {
+  const v = useView();
+  const style = MSG_STYLE.get(card.style)!;
+  const after = afterOf(card);
+  const afters = style.waits ? SIGN_AFTER : AFTER;
+  const chosen = afters.find((a) => a.value === after) ?? afters[0];
+  const styleWords = STYLE_WORDS[card.style];
+  const quietShown = boxQuiet(card).filter((q) => q.shown);
+  const text = <BoxSlot key="line" card={card} n={style.line} />;
+  const own = (
+    <>
+      {style.npc !== undefined && <BoxSlot card={card} n={style.npc} />}
+      {style.x !== undefined && <><Word>x</Word><BoxSlot card={card} n={style.x} /><Word>y</Word><BoxSlot card={card} n={style.y!} /></>}
+      {style.window !== undefined && <><Word>{L(v, "window", "as window")}</Word><BoxSlot card={card} n={style.window} /></>}
+    </>
+  );
+  const stylePick = (
+    <Choice value={L(v, styleWords.short, styleWords.full)} chosen={card.style}
+            options={MSG_STYLES.map((s) => ({ value: s.key, label: L(v, STYLE_WORDS[s.key].short, STYLE_WORDS[s.key].full) }))}
+            onPick={(key) => v.edit(card.id, (c) => (key === (c as typeof card).style ? c : withStyle(c as typeof card, key)))} />
+  );
+  const afterPick = (
+    <Choice value={L(v, chosen.short, chosen.full)} chosen={after} options={afters.map((a) => ({ value: a.value, label: L(v, a.short, a.full) }))}
+            onPick={(value) => v.edit(card.id, (c) => withAfter(c as typeof card, value as never))} />
+  );
+  const extras = quietShown.map((q) => <span key={q.n} className="sb-keep"><Word>{q.word}</Word><BoxSlot card={card} n={q.n} /></span>);
+  const more = <PickButton label="⋯" quiet title="The window's position and frame" render={() => <MsgBoxOptions id={card.id} />} />;
+  return v.labels === "short"
+    ? <><Verb>Message</Verb>{stylePick}{own}{text}{extras}{afterPick}{more}</>
+    : <><Verb>Show</Verb>{text}{stylePick}{own}{extras}<Word>then</Word>{afterPick}{more}</>;
+}
+
+/** A message box's arguments that show only where they aren't their usual value: the message file, the position, the
+ * frame. */
+function boxQuiet(card: Extract<Card, { t: "msgbox" }>): { n: number; word: string; shown: boolean }[] {
+  const style = MSG_STYLE.get(card.style)!;
+  const out: { n: number; word: string; shown: boolean }[] = [];
+  const add = (n: number | undefined, word: string) => {
+    if (n === undefined || (n === style.window)) return;
+    out.push({ n, word, shown: card.args[n] !== undefined && card.args[n].trim() !== style.blank[n] });
+  };
+  if (style.line === 1) add(0, "file");
+  add(style.position, "at");
+  add(style.frame, "frame");
+  return out;
+}
+
+/** One argument of a message box, by its place in its style's command (its position as a dropdown). */
+function BoxSlot({ card, n }: { card: Extract<Card, { t: "msgbox" }>; n: number }) {
+  const v = useView();
+  const style = MSG_STYLE.get(card.style)!;
+  const specs = argSpecs(style.command, v.names);
+  const spec: ArgSpec = n === style.position ? { name: "position", kind: { choices: POSITIONS } } : n === style.npc ? { name: "NPC", kind: "actor" }
+    : specs?.[n] ?? { name: `argument ${n + 1}`, kind: "value" };
+  return <Slot spec={spec} value={card.args[n]} onChange={(value) => v.edit(card.id, (c) => {
+    const box = c as typeof card;
+    const args = [...box.args];
+    for (let i = args.length; i < n; i++) args[i] = style.blank[i] ?? "";
+    args[n] = value;
+    // (a box at a place's close names its window)
+    const close = box.close && n === style.window && box.close.name === style.close ? { ...box.close, args: [value] } : box.close;
+    return { ...box, args, ...(close ? { close } : {}) };
+  })} />;
+}
+
+/** A message box's ⋯: its window's position and frame (and message file), whatever their values. */
+function MsgBoxOptions({ id }: { id: string }) {
+  const card = useDocCard(id);
+  if (!card || card.t !== "msgbox") return null;
+  const quiet = boxQuiet(card);
+  return (
+    <div className="sb-pop-body">
+      {!quiet.length && <p className="muted small sb-pop-note">This style has no position or frame.</p>}
+      {quiet.map((q) => (
+        <div key={q.n} className="sb-pop-field"><span className="sb-word">{q.word === "at" ? "position" : q.word}</span><BoxSlot card={card} n={q.n} /></div>
+      ))}
+    </div>
+  );
+}
+
+/** A Run script card: the file's script, called (coming back after it) or jumped to. */
+function RunSentence({ card }: { card: Extract<Card, { t: "run" }> }) {
+  const v = useView();
+  const script = v.scripts.find((s) => s.label === card.label);
+  const number = script?.number ?? /^Script_(\d+)$/.exec(card.label)?.[1];
+  return (
+    <>
+      <Verb>{L(v, "Run script", "Run the file's script")}</Verb>
+      <PickButton label={card.label ? <><span className="sb-q">{number ?? card.label}</span> {script?.summary ? preview(script.summary) : ""}</> : "script"}
+                  empty={!card.label} text wide title={card.label || "Pick a script of this file"}
+                  render={() => (
+                    <ListPicker search groups={[{ title: "This file's scripts", items: v.scripts.map((s) => ({
+                      value: s.label, label: s.summary ? preview(s.summary) : "(no message)", lead: <span className="sb-q">{s.number}</span>,
+                    })) }]} chosen={card.label} onPick={(label) => v.edit(card.id, (c) => ({ ...c, label }))} />
+                  )} />
+      <Choice value={card.jump ? L(v, "no return", "and don't come back (a jump)") : L(v, "then come back", "and come back after it (a call)")}
+              chosen={card.jump ? "jump" : "call"} options={[{ value: "call", label: "come back after it (a call)" }, { value: "jump", label: "don't come back (a jump)" }]}
+              onPick={(w) => v.edit(card.id, (c) => ({ ...c, jump: w === "jump" }))} />
+    </>
+  );
+}
+
 // ---- Blocks
+
+function WildBlock({ card, list, index }: { card: Extract<Card, { t: "wild" }>; list: string; index: number }) {
+  const v = useView();
+  const folded = v.folded(card.id);
+  const lead = card.level === LEAD_LEVEL;
+  return (
+    <div className="sb-block">
+      <Row card={card} list={list} index={index} fold>
+        <Verb>{L(v, "Wild battle", "A wild battle with")}</Verb>
+        <Slot spec={{ name: "species", kind: "species" }} value={card.species} onChange={(species) => v.edit(card.id, (c) => ({ ...c, species }))} />
+        <Word>{L(v, "Lv", "at level")}</Word>
+        <Choice value={lead ? L(v, "4/5 lead's", "four fifths of the lead's") : L(v, "set", "a set level")} quiet chosen={lead ? "lead" : "set"}
+                options={[{ value: "lead", label: "four fifths of the lead's level (as the global wild battle)" }, { value: "set", label: "a level or a variable" }]}
+                onPick={(w) => v.edit(card.id, (c) => ({ ...c, level: w === "lead" ? LEAD_LEVEL : lead ? "5" : (c as typeof card).level }))} />
+        {!lead && <ValueField value={card.level} onChange={(level) => v.edit(card.id, (c) => ({ ...c, level }))} title="The level, or a variable holding it" />}
+        {card.flags.trim() !== WILD_FLAGS && <><Word>flags</Word><ValueField value={card.flags} onChange={(flags) => v.edit(card.id, (c) => ({ ...c, flags }))} /></>}
+        <span className="muted small">{L(v, "loss: blackout", "a loss blacks out")}</span>
+        <PickButton label="⋯" quiet title="The battle's flags" render={() => <WildOptions id={card.id} />} />
+      </Row>
+      {folded ? <Folded text={`Won, Caught, Ran away: ${plural(countCards([card]) - 1, "card")} folded`} /> : (
+        <div className="sb-inner sb-rail-poke">
+          {WILD_SECTIONS.map((s) => (
+            <div key={s} className="sb-section">
+              <div className="sb-section-label" title={WILD_WORDS[s].empty}>{WILD_WORDS[s].label}</div>
+              <div className="sb-section-body">
+                <CardList list={`${card.id}/${s}`} kind="cards" cards={card[s]} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A wild battle's ⋯: its flags, whatever their value. */
+function WildOptions({ id }: { id: string }) {
+  const v = useView();
+  const card = useDocCard(id);
+  if (!card || card.t !== "wild") return null;
+  return (
+    <div className="sb-pop-body">
+      <div className="sb-pop-field"><span className="sb-word">flags</span>
+        <ValueField value={card.flags} onChange={(flags) => v.edit(id, (c) => ({ ...c, flags }))} title="The battle's flags" /></div>
+      <p className="muted small sb-pop-note">CallWildBattle's flags: 1 as the game's own battles and the global wild battle have them.</p>
+    </div>
+  );
+}
 
 function IfBlock({ card, list, index }: { card: Extract<Card, { t: "if" }>; list: string; index: number }) {
   const v = useView();
@@ -721,7 +915,11 @@ function StepSentence({ card }: { card: Step }) {
     };
     return (
       <>
-        <Choice value={verb.label} verb chosen={p.verb} options={STEP_VERBS.map((s) => ({ value: s.verb, label: s.label }))} onPick={(verb) => pick({ verb })} />
+        <Choice value={verb.label} verb chosen={card.name} search options={[]} onPick={setName}
+                groups={[{ title: `${ARROWS[p.dir]} ${p.dir}`, items: STEP_VERBS.flatMap((s) => {
+                  const name = stepName({ verb: s.verb, dir: p.dir, speed: "" });
+                  return v.names.movements.has(name) ? [{ value: name, label: s.label, sub: name }] : [];
+                }) }, ...movementGroups(v.names)]} />
         <Choice value={`${ARROWS[p.dir]} ${L(v, "", p.dir)}`.trim()} chosen={p.dir} options={DIRS.map((d) => ({ value: d, label: `${ARROWS[d]} ${d}` }))} onPick={(dir) => pick({ dir })} />
         {speeds.length > 1 && (
           <Choice value={p.speed || L(v, "normal", "normal speed")} chosen={p.speed}
@@ -745,8 +943,7 @@ function StepSentence({ card }: { card: Step }) {
     <>
       <Verb>Step</Verb>
       <PickButton label={card.name || "step"} empty={!card.name} mono title={v.names.movements.get(card.name)?.description}
-                  render={() => <ListPicker search groups={[{ title: "Movement actions", items: [...v.names.movements.values()].map((m) => ({ value: m.name, label: m.name, sub: m.description })) }]}
-                                            chosen={card.name} onPick={setName} />} />
+                  render={() => <ListPicker search groups={movementGroups(v.names)} chosen={card.name} onPick={setName} />} />
       {count}
     </>
   );
@@ -929,8 +1126,16 @@ function Slot({ spec, value, onChange }: { spec: ArgSpec; value: string | undefi
   if (kind === "value") return <ValueField value={text} onChange={onChange} title={spec.name} />;
   if (kind === "number" || kind === "actor") return <NumberInput value={text} onChange={onChange} title={spec.name} bad={!slotOk(text, kind)} placeholder={kind === "actor" ? "NPC" : spec.name} />;
   if (kind === "text") return <TextInput value={text} onChange={onChange} mono placeholder={spec.name} bad={!text.trim()} />;
+  if (typeof kind === "object" && "choices" in kind) {
+    // (a value the choices don't name shows as itself, and stays)
+    const named = kind.choices.find(([value]) => value === text.trim());
+    return <Choice value={named ? named[1] : text || spec.name} chosen={text.trim()} quiet options={kind.choices.map(([value, label]) => ({ value, label, sub: value }))}
+                   onPick={onChange} />;
+  }
   const prefix = kind === "species" ? "SPECIES_" : kind === "item" ? "ITEM_" : kind === "sound" ? "SEQ_" : kind === "msgfile" ? "MSGFILE_" : kind.prefix;
-  return <ConstSlot prefix={prefix} byNumber={kind === "species"} value={text} onChange={onChange} title={spec.name} names={v.names2} />;
+  const byNumber = kind === "species" || (typeof kind === "object" && !!kind.byNumber);
+  const only = typeof kind === "object" ? kind.only : undefined;
+  return <ConstSlot prefix={prefix} byNumber={byNumber} only={only} value={text} onChange={onChange} title={spec.name} names={v.names2} />;
 }
 
 /** A constant's pretty name: SPECIES_PATRAT is Patrat. */
@@ -940,15 +1145,18 @@ const pretty = (name: string, prefix: string) => {
 };
 
 /** A species, an item, a sound or any constant by its name (a species by its number, as the language writes it). */
-function ConstSlot({ prefix, byNumber, value, onChange, title, names }: { prefix: string; byNumber: boolean; value: string; onChange(v: string): void; title: string; names: NameBook }) {
+function ConstSlot({ prefix, byNumber, only, value, onChange, title, names }: {
+  prefix: string; byNumber: boolean; only?: string[]; value: string; onChange(v: string): void; title: string; names: NameBook;
+}) {
   const v = useView();
   const n = numberOf(value, v.env.ctx);
   const name = byNumber && n !== undefined ? names.name(prefix, n) : value.startsWith(prefix) ? value : undefined;
   const label = !value.trim() ? title.replace(/_/g, " ") : name ? `${pretty(name, prefix)}${byNumber ? ` #${n}` : ""}` : value;
+  const choices = only ? names.byPrefix(prefix).filter((c) => only.includes(c.name)) : names.byPrefix(prefix);
   return (
     <PickButton label={label} empty={!value.trim()} title={`${title}: ${value || "empty"}`}
                 render={() => (
-                  <ListPicker search groups={[{ title: pretty(prefix.replace(/_$/, ""), ""), items: names.byPrefix(prefix).map((c) => ({
+                  <ListPicker search groups={[{ title: pretty(prefix.replace(/_$/, ""), ""), items: choices.map((c) => ({
                     value: byNumber ? String(c.value) : c.name, label: pretty(c.name, prefix), sub: byNumber ? `#${c.value}` : c.name,
                   })) }]} chosen={value} onPick={onChange} typed={(t) => t} />
                 )} />
@@ -1116,11 +1324,15 @@ function TextInput({ value, onChange, mono, placeholder, bad }: { value: string;
 }
 
 /** A dropdown's button: its list opens under it, and closes when it's clicked again. */
-function Choice({ value, options, chosen, onPick, mono, verb, quiet }: {
-  value: string; options: { value: string; label: string }[]; chosen: string; onPick(v: string): void; mono?: boolean; verb?: boolean; quiet?: boolean;
+function Choice({ value, options, chosen, onPick, mono, verb, quiet, search, groups }: {
+  value: string; options: ListItem[]; chosen: string; onPick(v: string): void; mono?: boolean; verb?: boolean; quiet?: boolean;
+  /** A search over a long list. */
+  search?: boolean;
+  /** The options in groups, in place of options. */
+  groups?: { title: string; items: ListItem[] }[];
 }) {
-  return <PickButton label={value} mono={mono} verb={verb} quiet={quiet}
-                     render={() => <ListPicker groups={[{ title: "", items: options }]} chosen={chosen} onPick={onPick} />} />;
+  return <PickButton label={value} mono={mono} verb={verb} quiet={quiet} wide={search}
+                     render={() => <ListPicker search={search} groups={groups ?? [{ title: "", items: options }]} chosen={chosen} onPick={onPick} />} />;
 }
 
 let buttons = 0;

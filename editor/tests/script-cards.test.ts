@@ -10,8 +10,10 @@ import { scriptBlocks, parseS } from "../shared/scriptlang/sfile.ts";
 import { Names, compileScript, decompileBlock, labelUses, macroNames, replaceBlock, type RefCommand, type RefGlobal, type RefMovement } from "../shared/scriptlang/translate.ts";
 import { messageIds, messageTexts, scriptBank, valueContext } from "../shared/scriptlang/values.ts";
 import { Python } from "../server/python.ts";
-import { canDrop, containersOf, dragFolds, findCard, fromDoc, insertCard, moveCard, printDoc, problems, slotOk, toDoc, type Card, type Doc } from "../src/modules/scripts/cards.ts";
-import { palette } from "../src/modules/scripts/cardLabels.ts";
+import { afterOf, canDrop, containersOf, dragFolds, findCard, fromDoc, insertCard, moveCard, printDoc, problems, slotOk, toDoc, withAfter, withStyle, type Card, type Doc } from "../src/modules/scripts/cards.ts";
+import { INTERACT_ACTIONS, defOf, movementGroups, palette, withAction } from "../src/modules/scripts/cardLabels.ts";
+import { highlightLang } from "../src/modules/scripts/lang.ts";
+import { SHORTCUT_NAMES } from "../shared/scriptlang/shortcuts.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const SCRIPTS = join(ROOT, "res/field/scripts");
@@ -112,7 +114,7 @@ const SAMPLE = `script 1 {
 
 test("the cards put runs together and print them back", () => {
   const doc = docOf(SAMPLE);
-  assert.deepEqual(doc.body.map((c) => c.t), ["talk", "if", "if", "message", "interaction", "move", "call", "interaction", "call", "call"]);
+  assert.deepEqual(doc.body.map((c) => c.t), ["talk", "if", "if", "msgbox", "interaction", "move", "call", "interaction", "call", "call"]);
   assert.equal(printDoc(doc), SAMPLE);
 });
 
@@ -123,7 +125,7 @@ test("while a card is dragged, only the large blocks below it fold, and never on
   // The first If held: both interactions are below it and fold; the Ifs never do
   assert.deepEqual([...dragFolds(doc, ifs[0])], interactions);
   // The message card held: the interaction after it folds, nothing above it does
-  const message = doc.body.find((c) => c.t === "message")!.id;
+  const message = doc.body.find((c) => c.t === "msgbox")!.id;
   assert.deepEqual([...dragFolds(doc, message)], interactions);
   // The Move (between the two) held: only the second folds
   const move = doc.body.find((c) => c.t === "move")!.id;
@@ -137,7 +139,7 @@ test("while a card is dragged, only the large blocks below it fold, and never on
 test("cards move between lists, steps only between movements, and no block into itself", () => {
   let doc = docOf(SAMPLE);
   const [first] = doc.body.filter((c) => c.t === "if");
-  const say2 = idOf(doc, (c) => c.t === "call" && c.name === "say" && c.args[0] === "2");
+  const say2 = idOf(doc, (c) => c.t === "msgbox" && c.args[1] === "2");
   // Into the first If's branch, after its say
   doc = moveCard(doc, say2, `${first.id}/then`, 1);
   assert.equal(printDoc(doc).includes("        say(1);\n        say(2);\n"), true);
@@ -192,13 +194,13 @@ test("cards added from the search, once filled, save through the language and re
   const items = new Map(palette(names, false).flatMap((g) => g.items).map((it) => [it.key, it]));
   // Before the script's last card (its return), a Var, an If on a flag, a message and a Move
   const at = doc.body.length - 1;
-  for (const key of ["move", "message:close", "if:flag", "var"]) doc = insertCard(doc, "body", at, items.get(key)!.make());
+  for (const key of ["move", "msgbox:npc", "if:flag", "var"]) doc = insertCard(doc, "body", at, items.get(key)!.make());
   assert.ok(problems(doc, names, ctx.messages.length).length >= 4, "the new cards' slots are to fill");
   const fill = (c: Card): Card => {
     switch (c.t) {
       case "move": return { ...c, args: ["0", c.args[1]] };
-      case "message": return { ...c, args: c.args.map((a, i) => (i === 1 ? "3" : i === 2 ? "0" : a)) };
-      case "if": return { ...c, cond: { k: "cmp", op: "==", l: { k: "flag", arg: "510" }, r: { k: "const", text: "1" } }, then: [{ ...items.get("say")!.make(), args: ["2"] } as Card] };
+      case "msgbox": return withAfter({ ...c, args: c.args.map((a, i) => (i === 1 ? "3" : i === 2 ? "0" : a)) }, "keep");
+      case "if": return { ...c, cond: { k: "cmp", op: "==", l: { k: "flag", arg: "510" }, r: { k: "const", text: "1" } }, then: [{ ...items.get("msgbox:talk")!.make(), args: ["MSGFILE_SCRIPT", "2", "0", "0"] } as Card] };
       case "assign": return { ...c, target: "0x4060", op: "+=", value: "1" };
       default: return c;
     }
@@ -211,5 +213,93 @@ test("cards added from the search, once filled, save through the language and re
   const newLines = parseS(rewritten);
   const newBlock = scriptBlocks(newLines).find((b) => b.number === 11)!;
   assert.equal(printScript(decompileBlock(newLines, newBlock.start, newBlock.end, 11, names, labelUses(newLines), ctx)), text);
-  assert.match(text, /\n {4}var\(0x4060\) \+= 1;\n {4}if \(flag\(510\) == 1\) \{\n {8}say\(2\);\n {4}\}\n {4}message\(MSGFILE_SCRIPT, 3, 0, 0, 0\);\n {4}wait_message\(\);\n {4}close_all_message_boxes\(\);\n {4}apply_movement\(0, \[walk_up\]\);\n/);
+  assert.match(text, /\n {4}var\(0x4060\) \+= 1;\n {4}if \(flag\(510\) == 1\) \{\n {8}say\(2\);\n {4}\}\n {4}message\(MSGFILE_SCRIPT, 3, 0, 0, 0\);\n {4}wait_for_button\(\);\n {4}apply_movement\(0, \[walk_up\]\);\n/);
+});
+
+const bodyOf = (lines: string) => `script 1 {\n${lines.split("\n").map((l) => `    ${l}`).join("\n")}\n}\n`;
+const box = (doc: Doc, n = 0) => doc.body.filter((c) => c.t === "msgbox")[n] as Extract<Card, { t: "msgbox" }>;
+
+test("message boxes: every style, its shortcut or its command with what follows, as one card and back", () => {
+  const sample = bodyOf([
+    "say(3);", "say(4, 1);", "say_npc(8, 5);", "say_event(6, 1);", "say_sign(7);",
+    "message2(MSGFILE_SCRIPT, 8, 0, 0);", "wait_message();", "close_all_message_boxes();",
+    "message(MSGFILE_SCRIPT, 9, 3, 0, 0);", "close_all_message_boxes();",
+    "angry_message(10, 2);", "wait_message();",
+    "show_message_at(11, 2, 3, 4);", "close_show_message_at(4);",
+    "bubble_message(12, 2);", "yes_no_box(var(0x8000));", "end();",
+  ].join("\n"));
+  const doc = docOf(sample);
+  assert.equal(printDoc(doc), sample);
+  assert.deepEqual(doc.body.map((c) => (c.t === "msgbox" ? `${c.style}:${afterOf(c)}` : c.t)),
+    ["talk:close", "talk:close", "npc:close", "event:close", "sign:close", "talk:close", "npc:closenow", "shout:keep", "at:closenow", "info:none", "call", "call"]);
+  // A style changed keeps its line (and its NPC or place), and is the new style's shortcut where it has one
+  assert.deepEqual(fromDoc({ ...doc, body: [withStyle(box(doc), "event")] }).body, [{ k: "call", name: "say_event", args: ["3"] }]);
+  assert.deepEqual(fromDoc({ ...doc, body: [withStyle(box(doc, 2), "talk")] }).body, [{ k: "call", name: "say", args: ["5"] }]);
+  // What follows chosen: the commands written out where the shortcut no longer says it
+  assert.deepEqual(fromDoc({ ...doc, body: [withAfter(box(doc), "keep")] }).body,
+    [{ k: "call", name: "message2", args: ["MSGFILE_SCRIPT", "3", "0", "0"] }, { k: "call", name: "wait_for_button", args: [] }]);
+  assert.deepEqual(fromDoc({ ...doc, body: [withAfter(withAfter(box(doc), "none"), "close")] }).body, [{ k: "call", name: "say", args: ["3"] }]);
+  // A sign waits itself: kept open is no close; a box at a place's close names its window
+  assert.deepEqual(fromDoc({ ...doc, body: [withAfter(box(doc, 4), "keep")] }).body, [{ k: "call", name: "bordered_message", args: ["7", "2"] }]);
+  assert.deepEqual(fromDoc({ ...doc, body: [withAfter(box(doc, 8), "close")] }).body.map((s) => (s as { name: string }).name), ["show_message_at", "wait_message", "close_show_message_at"]);
+});
+
+test("run script, wild battles and the Interact actions read as their own cards", () => {
+  const sample = bodyOf([
+    "Script_8();", "goto Script_2;", "wild(504, four_fifths_lead) {", "    on caught {", "        set_flag(513);", "    }", "}",
+    "interact(INTERACT_ACTION_EMOTE, 8, INTERACT_EMOTE_HAPPY, var(0x800c));", "get_pokemon_param(var(0x8009), 0, 158);", "end();",
+  ].join("\n"));
+  const doc = docOf(sample);
+  assert.equal(printDoc(doc), sample);
+  assert.deepEqual(doc.body.slice(0, 2).map((c) => c.t === "run" && `${c.label}:${c.jump}`), ["Script_8:false", "Script_2:true"]);
+  const wild = doc.body[2] as Extract<Card, { t: "wild" }>;
+  assert.deepEqual([wild.species, wild.level, wild.flags, wild.won.length, wild.caught.length, wild.ran.length], ["504", "four_fifths_lead", "1", 0, 1, 0]);
+  assert.deepEqual([...dragFolds(doc, doc.body[0].id)], [wild.id]);
+  assert.equal(defOf(doc.body[3]), INTERACT_ACTIONS.INTERACT_ACTION_EMOTE);
+  // Another action keeps the NPC, the rest its usual values
+  assert.deepEqual(withAction((doc.body[3] as { args: string[] }).args, "INTERACT_ACTION_GET_MOOD"), ["INTERACT_ACTION_GET_MOOD", "8", "0", ""]);
+  assert.ok(defOf(doc.body[4])?.slots?.[2]);
+  // A new run card's script and a wild battle's species are slots to fill
+  const items = new Map(palette(names, false).flatMap((g) => g.items).map((it) => [it.key, it]));
+  const blank = insertCard(insertCard(doc, "body", 0, items.get("run")!.make()), "body", 0, items.get("wild")!.make());
+  assert.deepEqual(problems(blank, names).map((p) => p.what).sort(), ["script", "species"]);
+});
+
+test("the movement steps' picker has every action of the reference, grouped", () => {
+  const groups = movementGroups(names);
+  assert.equal(groups.flatMap((g) => g.items).length, names.movements.size);
+  const titles = groups.map((g) => g.title);
+  for (const t of ["Walk", "Run", "Face", "Jump and hop", "Emotes", "Pauses"]) assert.ok(titles.includes(t), t);
+  assert.ok(groups.find((g) => g.title === "Emotes")!.items.some((m) => m.value === "emote_exclamation"));
+  assert.equal(titles[titles.length - 1], "Unnamed");
+});
+
+test("the Text view knows the blocks' words: none of an interaction's or a wild battle's is unknown", () => {
+  const known = (name: string) => names.toMacro.has(name) || names.globals.has(name) || SHORTCUT_NAMES.has(name);
+  const text = `script 1 {
+    interaction(8, 504, stay, like_talk) {
+        entry(46) {
+            pet();
+            leave;
+        }
+        on feed {
+            feed();
+            run_off();
+            battle();
+            talk();
+        }
+    }
+    wild(504, four_fifths_lead) {
+        on won {
+            end();
+        }
+        on ran {
+            no_such_command();
+        }
+    }
+}`;
+  const unknown = text.split("\n").flatMap((l) => highlightLang(l, known).filter((s) => s.kind === "unknown").map((s) => s.text));
+  assert.deepEqual(unknown, ["no_such_command"]);
+  const kinds = new Map(highlightLang("        on caught {", known).map((s) => [s.text, s.kind]));
+  assert.equal(kinds.get("caught"), "directive");
 });

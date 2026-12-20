@@ -311,6 +311,8 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
   }, [files, filter, sort, constants]);
   const zonesOfFile = useMemo(() => (path && world ? world.zones.filter((z) => z.scripts === scriptConstantOf(path)) : []), [path, world]);
   const running = useMemo(() => (path && world && entry ? eventsRunning(world, path, scriptId(path, entry.index)) : []), [path, world, entry]);
+  // The file's scripts, for the cards' Run script
+  const fileScripts = useMemo(() => entries.map((e) => ({ number: e.index, label: e.label, summary: summaries.get(e.index) ?? "" })), [entries, summaries]);
 
   const scriptName = entry ? summaries.get(entry.index) ?? "" : "";
   const title = path && entry ? `Script ${scriptId(path, entry.index)}` : "Script";
@@ -443,7 +445,8 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
               )}
               {windowed && !entry && <p className="muted scr-empty">Choose a script on the left.</p>}
               {blocksOn ? (
-                <CardView text={langText} onChange={setLangText} env={env!} bank={bank} lines={lines} labels={labels} draftKey={draftKey} onStatus={setCardStatus} />
+                <CardView text={langText} onChange={setLangText} env={env!} bank={bank} lines={lines} labels={labels} draftKey={draftKey} onStatus={setCardStatus}
+                          scripts={fileScripts} />
               ) : langOn ? (
                 <CodeEditor value={langText} onChange={setLangText} commands={commands} highlight={highlight}
                             onCaret={setCaret} goToLine={goTo?.line ?? null} key={`${path}:${index}:lang`} />

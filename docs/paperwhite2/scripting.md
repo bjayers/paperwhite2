@@ -62,8 +62,58 @@ Each shows its window, waits for a key and closes it:
 | `say_sign(line)` | a sign (a position too) |
 
 For a message that stays up, write its command alone: `message(MSGFILE_SCRIPT, line, npc, 0, 0);` returns once the
-text is printed; then `wait_message();` waits for A, and `close_all_message_boxes();` closes it. A text's own `{be01}`
-at its end also waits for A.
+text is printed; then `wait_message();` waits for A, and `close_all_message_boxes();` closes it. A text's own page
+break at its end also waits for A.
+
+The other windows have commands of their own: `message2(MSGFILE_SCRIPT, line, position, frame)` (the NPC talked to),
+`event_grey_message(line, position)`, `bubble_message(line, position)` (the info box), `bordered_message(line,
+position)` (a sign: it waits for A itself), `angry_message(line, position)` (a shout), `checker_message(line, x, y,
+frame)` and `show_message_at(line, x, y, window)` (closed by `close_show_message_at(window)`). A position is 0 auto, 1
+the top, 2 the bottom, 3 to 6 the corners (top left, bottom left, top right, bottom right).
+
+In the Blocks view all of these are one **Message box** card: the style, its own slots, the text and what follows
+(wait and close, wait and keep, no wait, or close at once where the text waits itself).
+
+**In a text** (the Text Editor, and a message edited from a script), the two page breaks show as `\l` and `\c`, and
+are typed so; the file keeps the game's codes:
+
+| In the editor | In the file | What it does |
+| --- | --- | --- |
+| a line break | `\n` | the next line |
+| `\l` | `{be00}` | waits for A, then the next line scrolls in (after a box's second line, mid-sentence) |
+| `\c` | `{be01}` | waits for A, then a new box (a new sentence or thought) |
+
+## Other scripts of the file
+
+`Script_8();` runs the file's script 8 and comes back after it (`VMCall`); `goto Script_8;` goes on there and doesn't
+come back (`VMJump`). The Blocks view shows both as a **Run script** card, with the file's scripts to pick from.
+
+## Wild battles
+
+A battle with a wild Pokémon and what follows each way it can end, the hack's global wild battle's sequence
+(global_10850.s, Script_5) written in place:
+
+```c
+wild(504, four_fifths_lead) {      // Patrat, at four fifths of the lead's level
+    on won {                        // it fainted
+        set_flag(513);
+    }
+    on caught {
+        set_flag(514);
+    }
+    on ran {                        // the player ran, or it fled
+        say(12);
+    }
+}
+```
+
+- **`wild(species, level, flags)`:** the level a number (`wild(504, 12)`), a variable (`var(0x8023)`), or
+  `four_fifths_lead`; the flags after it where they aren't 1 (the game's own battles' and the global's).
+- **`on won`, `on caught`, `on ran`:** what follows; one left out does nothing more. Each ends the battle's scene
+  first (`wild_battle_end()`).
+- **A loss** blacks out by itself (`wild_battle_lose()`, then the script ends), as the global does.
+- It uses 0x8008 (the result) and 0x8009 (the level, then the party's count), as the global does. The standalone
+  commands (`start_wild_battle`, `battle_store_result`, ...) and `wild_battle(species)` still work.
 
 ## Pokémon interactions
 
@@ -127,7 +177,12 @@ script 13 {
   left (it ran off, joined or was battled).
 - **Everything else** about the Pokémon is the `interact(...)` command's actions (`paperwhite2/interact_actions.h`):
   its mood (`INTERACT_ACTION_GET_MOOD`, `ADD_MOOD`), marks (`GET_MARKS`, `SET_MARK`), emotes (`EMOTE`), and more.
-  Moods to compare with: `INTERACT_MOOD_UPSET`, `_FRIENDLY`, `_HAPPY`, `_FOND`, `_BEST`.
+  Moods to compare with: `INTERACT_MOOD_UPSET`, `_FRIENDLY`, `_HAPPY`, `_FOND`, `_BEST`. The Blocks view shows each
+  action as its own card, in words ("Get mood of NPC 8 → 0x8003", "Show emote Happy over NPC 8", "Add mood to NPC 8
+  1"), with only its own slots and the action as a dropdown.
+- **A party Pokémon's details:** `get_pokemon_param(var(0x8009), slot, 158)` puts party slot `slot`'s level (158,
+  `PKM_PARAM_LEVEL`) in 0x8009; the card names the parameter (species, item, ability, level, the stats and the rest the
+  command reads).
 
 ## Named globals
 
@@ -137,7 +192,7 @@ sets its inputs' variables and calls the script; the result is in the variable g
 | Call | Script | Result |
 | --- | --- | --- |
 | `random_item(count, first)` | 10853 | 0x8012: 1 when given |
-| `wild_battle(species)` | 10854 | 0x8012: 1, 2 or 3 by the result |
+| `wild_battle(species)` | 10854 | 0x8012: 1 caught, 2 won (it fainted), 3 ran (or it fled); a loss blacks out |
 | `zone_reload()` | 2823 | 0x8000: 1 when it reloaded |
 | `interact_feed(species, npc)`, `interact_pet`, `interact_battle`, `interact_run`, `interact_talk` | 10251-10255 | 0x8012: 1 when the Pokémon left (the standards, outside a block) |
 | `interact_gift(item)` | 10857 | 0x8012: 1 when given (0 for a random berry) |

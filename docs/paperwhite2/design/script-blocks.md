@@ -1,4 +1,4 @@
-# Script blocks: a card editor for the field scripts (steps 1 and 2 built)
+# Script blocks: a card editor for the field scripts (steps 1 to 3 built)
 
 Agreed with the user 2026-12-18 to 19. Mockup: https://claude.ai/artifact/UiQ91BatGyMMmvow8Ntnuv (private to the
 user; version 3). The aim is less friction while writing NPC scripts, not a simpler language: everything compiles to
@@ -57,7 +57,40 @@ the same `.s` commands through the script language (`design/script-language.md`)
    the Script Editor's page too. Its own choices: a variable's range is the game's, 0x4000-0x41AE (EVENT_WORK_COUNT)
    and 0x8000-0x8061 (the script's 0x62 `localWork`), not 0x40FF and 0x8015, since the game's scripts use the whole
    range; a message's line may be a variable, as the game's scripts have it.
-3. Richer pickers: species and items with icons, actors from the map (an NPC's slot is its number for now), the Move
-   block's map preview and the bigger quick-add grid, "new flag" (the next free one, named), the interaction's
-   `interact(INTERACT_ACTION_...)` calls as cards of their own (they show as generic cards), and the greeting picked
+3. **Built 2026-12-20, readability and condensing** (round 1 of 4 the user approved, the list as given):
+   - **Message codes:** the editor's message boxes (the Text Editor's, the cards' text picker and the Script Editor's,
+     through `MessageEditor`) show `{be00}` as `\l` (waits for A, then scrolls a line: `STRCMD_STREAM_PAGE_SCROLL`) and
+     `{be01}` as `\c` (waits, then a new box: `PAGE_CLEAR`), typed so too; the files keep the codes. A compressed
+     message (stored with `\c` first) keeps its codes. This found the editor's preview had the two the wrong way round
+     (`message.ts` read `{be01}` as the scroll): fixed by the decomp's printsys.c, and the game's texts agree (`{be00}`
+     mid-sentence after a box's second line, `{be01}` between sentences); fitting a message now adds `{be00}`, and the
+     Entralink dialogue's Wait and New page buttons swapped to match.
+   - **One Message box card** for every message (the styles: the NPC talked to's bubble, another NPC's, the event box,
+     the info box, a sign, a shout, a checkered box, a box at a place), only the style's own slots shown (an NPC, x and
+     y, a window), position and frame in a ⋯ and on the card where they aren't the usual; then what follows. It is
+     whatever statements those were, losslessly: the language's shortcut (remembering how many arguments were
+     written), or the command, a wait (`wait_message()` or `wait_for_button()`) and a close (the style's own or
+     `close_all_message_boxes()`), each as written; a new card, or one whose style or wait changes, is the shortcut
+     where it can be. Its own choice: a fourth "what follows", **close at once** (the text waits itself), since 374
+     of the game's messages are a message then a close with no wait, and three choices couldn't say them.
+   - **Lock** and **Unlock** for Talk start and Talk end.
+   - **Run script** for `Script_N();` (VMCall, 471) and `goto Script_N;` (VMJump, 2): the file's scripts to pick by
+     number and first message, and "then come back" (a call) or not (a jump).
+   - **Wild battle** in the language (`wild(species, level) { on won { } on caught { } on ran { } }`,
+     `design/script-language.md`) and as a block card: the hack's global's sequence written in place, a loss's
+     blackout by itself, the level a number, a variable or four fifths of the lead's (`four_fifths_lead`), the flags
+     in its ⋯. Its own choices: it folds while a card is dragged below it, as the interaction does; no existing
+     hand-written battle is read as one (the game's and the hack's differ from the global's layout, and stay their
+     commands).
+   - **Named dropdowns:** `get_pokemon_param`'s parameter (the 20 the command reads, `stats_list`), `get_party_count`'s
+     mode, and each `interact()` action as its own card in words, the action a dropdown and only its own slots; the
+     emotes, marks and tiers by name, read from `include/paperwhite2/interact_actions.h` (the build's constants don't
+     cover it). The result variable of an action whose result means nothing (0x800c) shows only where it isn't that.
+   - **Movements:** a step's name opens every action of `movements.json`, grouped (this way's walk, run, jump and face
+     first; then walk, run, face, step and turn, jump and hop, in place, emotes, pauses, show and hide, facing and
+     animation, special, unnamed); the + in a Move offers the same groups.
+   - **Text view:** `interaction`, `entry`, `on` and its sections, `leave`, `wild`, the standard calls and the options
+     are known words, not red.
+4. Richer pickers: species and items with icons, actors from the map (an NPC's slot is its number for now), the Move
+   block's map preview and the bigger quick-add grid, "new flag" (the next free one, named), and the greeting picked
    out as a section of the interaction card.

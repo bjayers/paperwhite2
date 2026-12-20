@@ -80,6 +80,7 @@
 .sb-rail-flow { border-color: color-mix(in srgb, var(--c-flow) 45%, var(--border)); }
 .sb-rail-actor { border-color: color-mix(in srgb, var(--c-actor) 45%, var(--border)); }
 .sb-rail-interact { border-color: color-mix(in srgb, var(--c-interact) 45%, var(--border)); }
+.sb-rail-poke { border-color: color-mix(in srgb, var(--c-poke) 45%, var(--border)); }
 .sb-rail-custom { border-color: color-mix(in srgb, var(--c-custom) 45%, var(--border)); }
 .sb-branch { display: flex; align-items: center; gap: 6px; min-height: 24px; margin-left: -14px; padding-left: 4px; color: var(--muted); }
 .sb-branch .sb-verb { color: var(--muted); font-size: 12px; }
@@ -145,6 +146,8 @@
 .sb-opt-sub { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; padding-left: 8px; }
 .sb-pop-note { margin: 4px 8px 8px; }
 .sb-pop-row { display: flex; gap: 6px; padding: 0 8px 8px; justify-content: flex-end; }
+.sb-pop-field { display: grid; grid-template-columns: 64px auto; align-items: center; gap: 6px; padding: 4px 10px; justify-items: start; }
+.sb-pop-field:first-child { padding-top: 8px; } .sb-pop-field:last-child { padding-bottom: 8px; }
 .sb-line-edit { padding: 0 8px 8px; border-top: 1px solid var(--border); }
 .sb-check { display: flex; gap: 6px; align-items: center; padding: 2px 10px; }
 .sb-pop-body > .sb-check:last-child { padding-bottom: 10px; }

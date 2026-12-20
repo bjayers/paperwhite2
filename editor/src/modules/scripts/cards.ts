@@ -1,14 +1,15 @@
 // The card editor's model (docs/paperwhite2/design/script-blocks.md): a script's statements in the script language
 // (shared/scriptlang/lang.ts) as cards and back, losslessly, so the cards save through the language's own translation
 // and nothing changes in how the .s is written. A card is a statement, or a run of them the game's scripts write
-// together (a message, its wait and its close; pausing everyone and facing the player); a block's cards hold its
+// together (a message box of any style, its wait and its close, or the language's shortcut for the three; pausing
+// everyone and facing the player; running another script of the file, called or jumped to); a block's cards hold its
 // branches' cards; a Move holds its steps as cards. Anything without a card of its own (asm, aliases) is a Script text
 // card: its text, kept as written. Also the checks of the cards' slots (an empty or bad one blocks the save), and the
 // rules of dragging: which blocks fold while a card is held, and moving a card from one list to another.
 
-import { INTERACTION_CALLS, INTERACTION_SECTIONS, MENUS, NO_HINT, ParseError, isVarText, parseCondition, parseStatements, printExpr,
+import { INTERACTION_CALLS, INTERACTION_SECTIONS, LEAD_LEVEL, MENUS, NO_HINT, ParseError, WILD_SECTIONS, isVarText, parseCondition, parseStatements, printExpr,
   printScript, printStatements, splitTop, type AssignOp, type Expr, type Script, type Stmt } from "../../../shared/scriptlang/lang.ts";
-import { SHORTCUT_NAMES } from "../../../shared/scriptlang/shortcuts.ts";
+import { SHORTCUT_NAMES, messageArgs, shortcutArgs } from "../../../shared/scriptlang/shortcuts.ts";
 import type { Names, RefArg } from "../../../shared/scriptlang/translate.ts";
 
 let lastId = 0;
@@ -19,13 +20,17 @@ export interface Step { id: string; t: "step"; name: string; count?: string }
 export interface Entry { id: string; line: string; body: Card[] }
 export interface Case { id: string; value: string; body: Card[] }
 export type Section = (typeof INTERACTION_SECTIONS)[number];
+export type WildSection = (typeof WILD_SECTIONS)[number];
 
 export type Card =
   | { id: string; t: "call"; name: string; args: string[] }
-  // message(...), then wait_message() and close_all_message_boxes() where they follow: "close", "keep" or "none"
-  | { id: string; t: "message"; args: string[]; after: After }
+  // A message box: its style's command (MSG_STYLES) with its arguments, and the wait and the close after it where they
+  // follow; short: written as the style's shortcut, with that many arguments (say(3) is 1), where it still is one
+  | { id: string; t: "msgbox"; style: string; args: string[]; wait?: string; close?: CloseCall; short?: number }
   // lock_all() then face_player()
   | { id: string; t: "talk" }
+  // Another script of the file run: called, coming back after it (Script_8();), or jumped to (goto Script_8;)
+  | { id: string; t: "run"; label: string; jump: boolean }
   // A command that runs a movement written in it: apply_movement(actor, [steps])
   | { id: string; t: "move"; name: string; args: string[]; steps: Step[] }
   // movement NAME = [steps];
@@ -37,6 +42,7 @@ export type Card =
   | { id: string; t: "menu"; name: string; args: string[]; body: Card[] }
   | { id: string; t: "interaction"; actor: string; species: string; options: string[]; entries: Entry[]; feed?: Card[]; battle?: Card[]; run?: Card[] }
   | { id: string; t: "leave" }
+  | { id: string; t: "wild"; species: string; level: string; flags: string; won: Card[]; caught: Card[]; ran: Card[] }
   | { id: string; t: "label"; name: string }
   | { id: string; t: "goto"; target: string }
   | { id: string; t: "ifgoto"; cond: Expr; target: string }
@@ -45,7 +51,11 @@ export type Card =
   // Script text: statements as written, kept verbatim until they parse
   | { id: string; t: "text"; text: string };
 
-export type After = "close" | "keep" | "none";
+/** What follows a message box: a wait for A and its close ("close"), the wait alone ("keep"), nothing ("none"), or the
+ * close alone ("closenow", where the text waits itself with a page break at its end). */
+export type After = "close" | "keep" | "none" | "closenow";
+/** A message box's close: a command and its arguments (a box at a place is closed by its window's number). */
+export interface CloseCall { name: string; args: string[] }
 
 /** A script as cards: its body and its routines'. */
 export interface Doc {
@@ -55,14 +65,148 @@ export interface Doc {
 }
 
 // The commands the cards put together (the command reference's names for them)
-export const MESSAGE = "message";
 export const WAIT_MESSAGE = "wait_message";
+export const WAIT_BUTTON = "wait_for_button";
 export const CLOSE_MESSAGES = "close_all_message_boxes";
 export const PAUSE_ALL = "lock_all";
 export const FACE_PLAYER = "face_player";
 export const RUN_MOVEMENT = "apply_movement";
+/** The waits a message box's card takes in: MsgWaitAdvance and LastKeyWait. */
+export const WAITS = [WAIT_MESSAGE, WAIT_BUTTON];
+
+/** A message box's style: the command that shows it, the language's shortcut for it shown, waited for and closed
+ * (shortcuts.ts) with that shortcut's wait and close, its arguments' places, and its own close. Places, by the
+ * commands' handlers (src/ov036/scrcmd_msg.c): a talk window's position and frame, a box's position, a box at a
+ * place's corner and window number (its close's argument), a checkered box's corner and frame. */
+export interface MsgStyle {
+  key: string;
+  command: string;
+  shortcut?: { name: string; wait?: string; close: string };
+  line: number;
+  npc?: number;
+  position?: number;
+  frame?: number;
+  x?: number;
+  y?: number;
+  window?: number;
+  /** A new card's arguments, its line empty. */
+  blank: string[];
+  close: string;
+  /** It waits for A itself (a sign): its card's choices are to close it or keep it. */
+  waits?: boolean;
+}
+
+export const MSG_STYLES: MsgStyle[] = [
+  { key: "talk", command: "message2", shortcut: { name: "say", wait: WAIT_BUTTON, close: "close_message_box" }, line: 1, position: 2, frame: 3,
+    blank: ["MSGFILE_SCRIPT", "", "0", "0"], close: "close_message_box" },
+  { key: "npc", command: "message", shortcut: { name: "say_npc", wait: WAIT_BUTTON, close: "close_message_box" }, line: 1, npc: 2, position: 3, frame: 4,
+    blank: ["MSGFILE_SCRIPT", "", "", "0", "0"], close: "close_message_box" },
+  { key: "event", command: "event_grey_message", shortcut: { name: "say_event", wait: WAIT_BUTTON, close: "close_event_grey_message" }, line: 0, position: 1,
+    blank: ["", "2"], close: "close_event_grey_message" },
+  { key: "info", command: "bubble_message", shortcut: { name: "say_bubble", wait: WAIT_BUTTON, close: "close_bubble_message" }, line: 0, position: 1,
+    blank: ["", "2"], close: "close_bubble_message" },
+  { key: "sign", command: "bordered_message", shortcut: { name: "say_sign", close: "close_bordered_message" }, line: 0, position: 1,
+    blank: ["", "2"], close: "close_bordered_message", waits: true },
+  { key: "shout", command: "angry_message", line: 0, position: 1, blank: ["", "2"], close: CLOSE_MESSAGES },
+  { key: "checker", command: "checker_message", line: 0, x: 1, y: 2, frame: 3, blank: ["", "0", "0", "0"], close: "close_checker_message" },
+  { key: "at", command: "show_message_at", line: 0, x: 1, y: 2, window: 3, blank: ["", "1", "1", "1"], close: "close_show_message_at" },
+];
+export const MSG_STYLE = new Map(MSG_STYLES.map((s) => [s.key, s]));
+const STYLE_OF_COMMAND = new Map(MSG_STYLES.map((s) => [s.command, s]));
+const STYLE_OF_SHORTCUT = new Map(MSG_STYLES.flatMap((s) => (s.shortcut ? [[s.shortcut.name, s] as const] : [])));
+
+/** A style's own close's arguments for a card's: a box at a place's window number, else none. */
+const closeArgs = (style: MsgStyle, args: string[]) => (style.window !== undefined ? [args[style.window] ?? ""] : []);
+
+/** What follows a message box, as its card's choice. */
+export function afterOf(c: Extract<Card, { t: "msgbox" }>): After {
+  if (MSG_STYLE.get(c.style)?.waits) return c.close ? "close" : "keep";
+  return c.wait ? (c.close ? "close" : "keep") : c.close ? "closenow" : "none";
+}
+
+/** A message box's card with what follows it chosen: the wait and the close it had kept, else its style's (its
+ * shortcut's where it has one). */
+export function withAfter(c: Extract<Card, { t: "msgbox" }>, after: After): Extract<Card, { t: "msgbox" }> {
+  const style = MSG_STYLE.get(c.style)!;
+  const wait = c.wait ?? style.shortcut?.wait ?? WAIT_MESSAGE;
+  const close = c.close ?? { name: style.shortcut?.close ?? style.close, args: closeArgs(style, c.args) };
+  const { wait: _w, close: _c, ...rest } = c;
+  void _w; void _c;
+  if (style.waits) return after === "close" ? { ...rest, ...(c.wait ? { wait: c.wait } : {}), close } : { ...rest, ...(c.wait ? { wait: c.wait } : {}) };
+  return { ...rest, ...(after === "close" || after === "keep" ? { wait } : {}), ...(after === "close" || after === "closenow" ? { close } : {}) };
+}
+
+/** A message box's card in another style: its line (and NPC, place or position, where both have one) kept, what
+ * follows it the same, written as the new style's shortcut where it can be. */
+export function withStyle(c: Extract<Card, { t: "msgbox" }>, key: string): Extract<Card, { t: "msgbox" }> {
+  const from = MSG_STYLE.get(c.style)!;
+  const to = MSG_STYLE.get(key)!;
+  const args = [...to.blank];
+  for (const part of ["line", "npc", "position", "x", "y"] as const) {
+    const a = from[part], b = to[part];
+    // (a position only where it was set: a bubble's usual one, auto, isn't a box's, the bottom)
+    if (a !== undefined && b !== undefined && c.args[a] !== undefined && (part !== "position" || c.args[a].trim() !== from.blank[a])) args[b] = c.args[a];
+  }
+  const after = afterOf(c);
+  const next: Extract<Card, { t: "msgbox" }> = { id: c.id, t: "msgbox", style: key, args, ...(to.shortcut ? { short: 1 } : {}) };
+  return withAfter(next, to.waits ? (after === "keep" || after === "none" ? "keep" : "close") : from.waits ? (after === "close" ? "close" : "keep") : after);
+}
+
+/** A new message box's card: shown, waited for and closed, as its style's shortcut where it has one. */
+export function newMsgBox(key = "talk"): Card {
+  const style = MSG_STYLE.get(key)!;
+  return withAfter({ id: newId(), t: "msgbox", style: key, args: [...style.blank], ...(style.shortcut ? { short: 1 } : {}) }, "close");
+}
 
 const call = (s: Stmt | undefined, name: string) => s?.k === "call" && s.name === name && s.args.length === 0;
+/** A script of the file's label, which a call or a jump runs as Run script. */
+export const SCRIPT_LABEL = /^Script_\d+$/;
+
+/** The message box a statement starts, with the wait and the close after it, and how many statements it takes. */
+function readMsgBox(stmts: Stmt[], i: number): { card: Card; used: number } | null {
+  const s = stmts[i];
+  if (s.k !== "call") return null;
+  const id = newId();
+  const byShortcut = STYLE_OF_SHORTCUT.get(s.name);
+  if (byShortcut) {
+    const args = messageArgs(SHORTCUT_NAMES.get(s.name)!, s.args);
+    if (typeof args === "string") return null;
+    const { wait, close } = byShortcut.shortcut!;
+    return { card: { id, t: "msgbox", style: byShortcut.key, args, ...(wait ? { wait } : {}), close: { name: close, args: [] }, short: s.args.length }, used: 1 };
+  }
+  const style = STYLE_OF_COMMAND.get(s.name);
+  if (!style) return null;
+  let used = 1;
+  const next = stmts[i + used];
+  const wait = next?.k === "call" && WAITS.includes(next.name) && !next.args.length ? next.name : undefined;
+  if (wait) used++;
+  const after = stmts[i + used];
+  const own = closeArgs(style, s.args);
+  const close = after?.k === "call" && ((after.name === CLOSE_MESSAGES && !after.args.length)
+    || (after.name === style.close && after.args.length === own.length && after.args.every((a, n) => a.trim() === own[n].trim())))
+    ? { name: after.name, args: [...after.args] } : undefined;
+  if (close) used++;
+  return { card: { id, t: "msgbox", style: style.key, args: [...s.args], ...(wait ? { wait } : {}), ...(close ? { close } : {}) }, used };
+}
+
+/** A message box's statements: its shortcut where it was written as one and still is one, else its command, wait and
+ * close. */
+function msgBoxStmts(c: Extract<Card, { t: "msgbox" }>): Stmt[] {
+  const style = MSG_STYLE.get(c.style)!;
+  const sc = style.shortcut;
+  const shortcut = sc && SHORTCUT_NAMES.get(sc.name);
+  if (c.short !== undefined && shortcut && c.wait === sc.wait && c.close?.name === sc.close && !c.close.args.length) {
+    const trimmed = shortcutArgs(shortcut, c.args);
+    if (trimmed) {
+      const n = Math.min(shortcut.params.length, Math.max(trimmed.length, c.short));
+      return [{ k: "call", name: sc.name, args: shortcut.params.slice(0, n).map((p) => c.args[p.arg]) }];
+    }
+  }
+  const out: Stmt[] = [{ k: "call", name: style.command, args: [...c.args] }];
+  if (c.wait) out.push({ k: "call", name: c.wait, args: [] });
+  if (c.close) out.push({ k: "call", name: c.close.name, args: [...c.close.args] });
+  return out;
+}
 
 /** A movement's [steps] as step cards, or null where its text isn't only steps written as they print. */
 export function stepsOf(text: string): Step[] | null {
@@ -90,11 +234,14 @@ export function toCards(stmts: Stmt[]): Card[] {
     const id = newId();
     switch (s.k) {
       case "call": {
-        if (s.name === MESSAGE) {
-          const wait = call(stmts[i + 1], WAIT_MESSAGE);
-          const close = wait && call(stmts[i + 2], CLOSE_MESSAGES);
-          out.push({ id, t: "message", args: [...s.args], after: close ? "close" : wait ? "keep" : "none" });
-          i += close ? 2 : wait ? 1 : 0;
+        const box = readMsgBox(stmts, i);
+        if (box) {
+          out.push(box.card);
+          i += box.used - 1;
+          break;
+        }
+        if (SCRIPT_LABEL.test(s.name) && !s.args.length) {
+          out.push({ id, t: "run", label: s.name, jump: false });
           break;
         }
         if (s.name === PAUSE_ALL && !s.args.length && call(stmts[i + 1], FACE_PLAYER)) {
@@ -127,8 +274,11 @@ export function toCards(stmts: Stmt[]): Card[] {
         break;
       }
       case "leave": out.push({ id, t: "leave" }); break;
+      case "wild":
+        out.push({ id, t: "wild", species: s.species, level: s.level, flags: s.flags, won: toCards(s.won), caught: toCards(s.caught), ran: toCards(s.ran) });
+        break;
       case "label": out.push({ id, t: "label", name: s.name }); break;
-      case "goto": out.push({ id, t: "goto", target: s.target }); break;
+      case "goto": out.push(SCRIPT_LABEL.test(s.target) ? { id, t: "run", label: s.target, jump: true } : { id, t: "goto", target: s.target }); break;
       case "ifgoto": out.push({ id, t: "ifgoto", cond: s.cond, target: s.target }); break;
       case "comment": out.push({ id, t: "comment", text: s.text }); break;
       case "blank": out.push({ id, t: "blank" }); break;
@@ -157,10 +307,10 @@ export function toStmts(cards: Card[], bad?: (card: Card) => Stmt): Stmt[] {
   for (const c of cards) {
     switch (c.t) {
       case "call": out.push({ k: "call", name: c.name, args: [...c.args] }); break;
-      case "message":
-        out.push({ k: "call", name: MESSAGE, args: [...c.args] });
-        if (c.after !== "none") out.push({ k: "call", name: WAIT_MESSAGE, args: [] });
-        if (c.after === "close") out.push({ k: "call", name: CLOSE_MESSAGES, args: [] });
+      case "msgbox": out.push(...msgBoxStmts(c)); break;
+      case "run": out.push(c.jump ? { k: "goto", target: c.label } : { k: "call", name: c.label, args: [] }); break;
+      case "wild":
+        out.push({ k: "wild", species: c.species, level: c.level, flags: c.flags, won: toStmts(c.won, bad), caught: toStmts(c.caught, bad), ran: toStmts(c.ran, bad) });
         break;
       case "talk": out.push({ k: "call", name: PAUSE_ALL, args: [] }, { k: "call", name: FACE_PLAYER, args: [] }); break;
       case "move": out.push({ k: "call", name: c.name, args: c.args.map((a, n) => (n === 1 ? printSteps(c.steps) : a)) }); break;
@@ -238,6 +388,7 @@ export function childLists(c: Card): CardList[] {
     case "interaction": return [...c.entries.map((e) => ({ key: `${c.id}/entry:${e.id}`, kind: "cards" as const, cards: e.body })),
                                 ...INTERACTION_SECTIONS.flatMap((s) => (c[s] ? [{ key: `${c.id}/${s}`, kind: "cards" as const, cards: c[s]! }] : []))];
     case "move": case "movement": return [{ key: `${c.id}/steps`, kind: "steps", cards: c.steps }];
+    case "wild": return WILD_SECTIONS.map((s) => ({ key: `${c.id}/${s}`, kind: "cards" as const, cards: c[s] }));
     default: return [];
   }
 }
@@ -255,6 +406,7 @@ function withList(c: Card, key: string, cards: Card[]): Card {
       if (part.startsWith("entry:")) return { ...c, entries: c.entries.map((e) => (`entry:${e.id}` === part ? { ...e, body: cards } : e)) };
       return { ...c, [part]: cards };
     case "move": case "movement": return { ...c, steps: cards as Step[] };
+    case "wild": return { ...c, [part]: cards };
     default: return c;
   }
 }
@@ -346,8 +498,8 @@ export function removeCard(doc: Doc, id: string): Doc {
 
 // ---- Folding
 
-/** The large blocks, which fold while a card is dragged below them. */
-export const isLarge = (c: Card) => c.t === "interaction";
+/** The large blocks, which fold while a card is dragged below them: an interaction, a wild battle. */
+export const isLarge = (c: Card) => c.t === "interaction" || c.t === "wild";
 /** Whether a card is a block that folds (its lists, or a Script text card's text). */
 export const folds = (c: Card) => childLists(c).length > 0 || c.t === "text" || c.t === "if" || c.t === "switch";
 
@@ -389,7 +541,10 @@ export function countCards(cards: Card[]): number {
 /** What a slot holds, for its picker and its check. */
 export type SlotKind =
   | "message" | "flag" | "var" | "value" | "number" | "actor" | "species" | "item" | "sound" | "msgfile" | "text"
-  | { prefix: string };
+  // A constant by its name (or by its number, byNumber), only some of its prefix's where only names them
+  | { prefix: string; byNumber?: boolean; only?: string[] }
+  // One of a few values, each with its words
+  | { choices: [string, string][] };
 
 export interface ArgSpec { name: string; kind: SlotKind; optional?: boolean; default?: string }
 
@@ -498,7 +653,13 @@ export function problems(doc: Doc, names: Names, lines?: number): Problem[] {
     for (const c of cards) {
       switch (c.t) {
         case "call": args(c.id, c.name, c.args); break;
-        case "message": args(c.id, MESSAGE, c.args); break;
+        case "msgbox": args(c.id, MSG_STYLE.get(c.style)!.command, c.args); break;
+        case "run": if (!NAME.test(c.label)) out.push({ id: c.id, what: "script" }); break;
+        case "wild":
+          if (!slotOk(c.species, "species")) out.push({ id: c.id, what: "species" });
+          if (c.level !== LEAD_LEVEL && !slotOk(c.level, "value")) out.push({ id: c.id, what: "level" });
+          if (!slotOk(c.flags, "value")) out.push({ id: c.id, what: "flags" });
+          break;
         case "move": args(c.id, c.name, c.args, [1]); break;
         case "step": if (!c.name.trim()) out.push({ id: c.id, what: "step" }); break;
         case "assign":

@@ -4,9 +4,9 @@
 // groups, the most used first (counted over the hack's own scripts, 2026-12-19). Any other command is a generic card:
 // its name and a slot for each argument, typed by the command reference.
 
-import { INTERACTION_CALLS, NO_HINT, type AssignOp, type Expr } from "../../../shared/scriptlang/lang.ts";
+import { INTERACTION_CALLS, LEAD_LEVEL, NO_HINT, WILD_FLAGS, type AssignOp, type Expr } from "../../../shared/scriptlang/lang.ts";
 import type { Names } from "../../../shared/scriptlang/translate.ts";
-import { CLOSE_MESSAGES, MESSAGE, RUN_MOVEMENT, WAIT_MESSAGE, newId, type After, type Card, type Step } from "./cards.ts";
+import { CLOSE_MESSAGES, MSG_STYLES, RUN_MOVEMENT, WAIT_MESSAGE, newId, newMsgBox, type After, type Card, type SlotKind, type Step } from "./cards.ts";
 
 export type Category = "msg" | "flow" | "actor" | "data" | "poke" | "sound" | "interact" | "custom";
 
@@ -27,32 +27,32 @@ export const CATEGORY_NAMES: Record<Category, string> = {
   interact: "Interaction", custom: "Script text",
 };
 
-/** A common command's card: its category, and its sentence in each style, {N} being argument N's slot ({after}: a
- * message's wait and close). Arguments in quiet show only where they differ from the value given. */
+/** A common command's card: its category, and its sentence in each style, {N} being argument N's slot. Arguments in
+ * quiet show only where they differ from the value given; slots: an argument's kind where the card knows better than
+ * the command reference (a parameter's number by its name). */
 export interface CardDef {
   cat: Category;
   short: string;
   full: string;
   quiet?: Record<number, string>;
+  slots?: Record<number, SlotKind>;
 }
 
+/** The Pokémon parameters PokePartyGetParam reads (stats_list, src/ov012/scrcmd_pokemon.c); any other gives 0. */
+export const POKEMON_PARAMS = ["SPECIES", "ITEM", "ABILITY", "REGION", "FATEFUL_ENCOUNTER", "SEX", "FORM", "NATURE", "IS_NICKNAMED", "ORIGIN_GAME",
+  "MET_LEVEL", "OT_GENDER", "LEVEL", "ATTACK", "DEFENSE", "SPEED", "SP_ATTACK", "SP_DEFENSE", "N_POKEMON", "HP"].map((p) => `PKM_PARAM_${p}`);
+
 export const COMMON: Record<string, CardDef> = {
-  // Messages
-  say: { cat: "msg", short: "Message {0}", full: "Say {0} in the NPC's bubble", quiet: { 1: "0", 2: "0" } },
-  say_npc: { cat: "msg", short: "Message {1} NPC {0}", full: "Say {1} in NPC {0}'s bubble", quiet: { 2: "0", 3: "0" } },
-  say_event: { cat: "msg", short: "Event box {0}", full: "Show {0} in the grey event box", quiet: { 1: "2" } },
-  say_bubble: { cat: "msg", short: "Info box {0}", full: "Show {0} in the info box", quiet: { 1: "2" } },
-  say_sign: { cat: "msg", short: "Sign {0}", full: "Show {0} on a sign", quiet: { 1: "2" } },
-  [MESSAGE]: { cat: "msg", short: "Message {1} NPC {2} {after}", full: "Show {1} from NPC {2}, then {after}", quiet: { 0: "MSGFILE_SCRIPT", 3: "0", 4: "0" } },
+  // Messages (the boxes themselves are Message box cards)
   [WAIT_MESSAGE]: { cat: "msg", short: "Wait for A", full: "Wait for A on the message" },
   [CLOSE_MESSAGES]: { cat: "msg", short: "Close messages", full: "Close every message window" },
   close_message_box: { cat: "msg", short: "Close message", full: "Close the message window" },
   yes_no_box: { cat: "msg", short: "Yes/No → {0}", full: "Ask yes or no, the answer into {0}" },
   option: { cat: "msg", short: "Option {0} → {2}", full: "An option, {0}, giving {2}", quiet: { 1: NO_HINT } },
   // Actors
-  talk: { cat: "actor", short: "Talk start", full: "Start talking: pause everyone, face the player" },
+  talk: { cat: "actor", short: "Lock", full: "Lock: pause everyone, the NPC talked to facing the player" },
   lock_all: { cat: "actor", short: "Pause all", full: "Pause every actor" },
-  unlock_all: { cat: "actor", short: "Talk end", full: "End talking: everyone moves again" },
+  unlock_all: { cat: "actor", short: "Unlock", full: "Unlock: everyone moves again" },
   face_player: { cat: "actor", short: "Face player", full: "Turn the NPC talked to towards the player" },
   [RUN_MOVEMENT]: { cat: "actor", short: "Move {0} {1}", full: "Move actor {0} by {1}" },
   wait_movement: { cat: "actor", short: "Wait: moves", full: "Wait for the movements to end" },
@@ -85,6 +85,10 @@ export const COMMON: Record<string, CardDef> = {
   start_trainer_battle: { cat: "poke", short: "Battle trainer {0}", full: "Battle trainer {0}", quiet: { 1: "0", 2: "0" } },
   wild_battle: { cat: "poke", short: "Wild battle {0}", full: "A wild battle with {0}" },
   random_item: { cat: "poke", short: "Random item ×{0} from {1}", full: "Give {0} random items from {1} on" },
+  get_pokemon_param: { cat: "poke", short: "Get {2} of party slot {1} → {0}", full: "Put the {2} of the Pokémon in party slot {1} in {0}",
+                       slots: { 2: { prefix: "PKM_PARAM_", byNumber: true, only: POKEMON_PARAMS } } },
+  get_party_count: { cat: "poke", short: "Party count {1} → {0}", full: "Put the party's count of {1} in {0}",
+                     slots: { 1: { choices: [["0", "filled slots"], ["1", "Pokémon, not eggs"], ["2", "Pokémon that can battle"], ["3", "eggs"], ["5", "empty slots"]] } } },
   // The interaction's standard behaviours
   feed: { cat: "interact", short: "Standard feed", full: "Feed: the standard reaction to the berry" },
   pet: { cat: "interact", short: "Standard pet", full: "Pet: the standard welcome, wariness or running off" },
@@ -95,13 +99,83 @@ export const COMMON: Record<string, CardDef> = {
 // (talk() inside an interaction is the standard talk; the card "talk" is the talk's start)
 const INTERACTION_DEF: Record<string, string> = { talk: "talk_standard" };
 
-/** The card's definition: a common command's, or null for a generic card. */
+// ---- The Interact command's actions (include/paperwhite2/interact_actions.h), each its own card: its arguments are the
+// action, arg1, arg2 and the variable for the result ({0} to {3}); the words before the first slot are the action's
+// dropdown. The result's variable of an action whose result means nothing is quiet (0x800c, the layout's own).
+
+export const INTERACT = "interact";
+/** Where the actions' and their values' constants are, which the editor reads (the header isn't in include/constants). */
+export const INTERACT_HEADER = "include/paperwhite2/interact_actions.h";
+const NPC: SlotKind = "value";
+const UNUSED = "var(0x800c)";
+const action = (short: string, full: string, quiet: Record<number, string> = {}, slots: Record<number, SlotKind> = {}): CardDef =>
+  ({ cat: "interact", short, full, quiet, slots: { 1: NPC, ...slots } });
+
+export const INTERACT_ACTIONS: Record<string, CardDef> = {
+  INTERACT_ACTION_GET_MOOD: action("Get mood of NPC {1} → {3}", "Put NPC {1}'s mood in {3}", { 2: "0" }),
+  INTERACT_ACTION_ADD_MOOD: action("Add mood to NPC {1} {2}", "Change NPC {1}'s mood by {2}", { 3: UNUSED }, { 2: "number" }),
+  INTERACT_ACTION_FEED_MOOD: action("Mood by berry of NPC {1} {2}", "Change NPC {1}'s mood by a berry's tier, {2}", { 3: UNUSED }, { 2: { prefix: "INTERACT_REACTION_" } }),
+  INTERACT_ACTION_EMOTE: action("Show emote {2} over NPC {1}", "Show the {2} bubble over NPC {1} and wait for it", { 3: UNUSED }, { 2: { prefix: "INTERACT_EMOTE_" } }),
+  INTERACT_ACTION_GET_MARKS: action("Get marks of NPC {1} → {3}", "Put NPC {1}'s marks in {3}", { 2: "0" }),
+  INTERACT_ACTION_SET_MARK: action("Mark NPC {1} {2}", "Give NPC {1} the mark {2}", { 3: UNUSED }, { 2: { prefix: "INTERACT_MARK_" } }),
+  INTERACT_ACTION_CLEAR_MARK: action("Unmark NPC {1} {2}", "Take the mark {2} from NPC {1}", { 3: UNUSED }, { 2: { prefix: "INTERACT_MARK_" } }),
+  INTERACT_ACTION_BERRY_REACTION: action("Berry reaction of {1} to {2} → {3}", "Put how species {1} takes berry {2} in {3}", {}, { 1: "value", 2: "value" }),
+  INTERACT_ACTION_GET_SCORE: action("Get berry score → {3}", "Put the last berry's score in {3}", { 1: "0", 2: "0" }),
+  INTERACT_ACTION_GET_BERRY: action("Get berry fed → {3}", "Put the berry fed by the last Feed in {3}", { 1: "0", 2: "0" }),
+  INTERACT_ACTION_SET_CATCH_BONUS: action("Catch bonus {1} %", "Make the next battle's catch bonus {1} percent", { 2: "0", 3: UNUSED }, { 1: "number" }),
+  INTERACT_ACTION_CATCH_BONUS_FROM_MOOD: action("Catch bonus by mood of NPC {1} → {3}", "Make the next battle's catch bonus NPC {1}'s mood's, its percent in {3}", { 2: "0" }),
+  INTERACT_ACTION_ACTOR_IN_FRONT: action("Get NPC in front → {3}", "Put the NPC in front of the player in {3}", { 1: "0", 2: "0" }),
+  INTERACT_ACTION_MENU_OPEN: action("Open menu by NPC {1} with {2}", "Open the interaction menu by NPC {1}, offering {2}", { 3: UNUSED }, { 2: "text" }),
+  INTERACT_ACTION_MENU_SPECIES: action("Menu species {1}", "The menu is for species {1}", { 2: "0", 3: UNUSED }, { 1: "value" }),
+  INTERACT_ACTION_MENU_CHOOSE: action("Wait for menu choice → {3}", "Wait for a choice in the menu, into {3}", { 1: "0", 2: "0" }),
+  INTERACT_ACTION_MENU_HIDE: action("Hide menu", "Hide the menu's buttons", { 1: "0", 2: "0", 3: UNUSED }),
+  INTERACT_ACTION_MENU_SHOW: action("Show menu", "Show the menu's buttons again", { 1: "0", 2: "0", 3: UNUSED }),
+  INTERACT_ACTION_MENU_CLOSE: action("Close menu", "Close the interaction menu", { 1: "0", 2: "0", 3: UNUSED }),
+  INTERACT_ACTION_GET_ENTRY: action("Get entry chosen → {3}", "Put the Interact list's entry chosen in {3}", { 1: "0", 2: "0" }),
+  INTERACT_ACTION_LIST_CLEAR: action("Clear the list", "Empty the Interact list", { 1: "0", 2: "0", 3: UNUSED }),
+  INTERACT_ACTION_LIST_ADD: action("Add to list {1} as {2}", "Add {1} to the Interact list, giving {2}", { 3: UNUSED }, { 1: "message", 2: "number" }),
+};
+
+/** An Interact action's card with another action: the NPC kept where both take one, the rest their usual values. */
+export function withAction(args: string[], next: string): string[] {
+  const def = INTERACT_ACTIONS[next];
+  const before = INTERACT_ACTIONS[args[0]?.trim()];
+  const out = [next, "", "", ""].map((a, n) => (n === 0 ? a : def?.quiet?.[n] ?? ""));
+  if (def?.slots?.[1] === NPC && before?.slots?.[1] === NPC && !def.quiet?.[1]) out[1] = args[1] ?? "";
+  return out;
+}
+
+/** The card's definition: a common command's, an Interact action's, or null for a generic card. */
 export function defOf(c: Card): CardDef | null {
   if (c.t === "talk") return COMMON.talk;
-  if (c.t === "message") return COMMON[MESSAGE];
+  if (c.t === "call" && c.name === INTERACT && c.args.length === 4) return INTERACT_ACTIONS[c.args[0].trim()] ?? null;
   if (c.t === "call" || c.t === "move") return COMMON[(c.t === "call" && INTERACTION_DEF[c.name]) || c.name] ?? null;
   return null;
 }
+
+// ---- Message boxes: each style's words, what follows it, the windows' positions
+
+export const STYLE_WORDS: Record<string, { short: string; full: string }> = {
+  talk: { short: "NPC talked to", full: "in the bubble of the NPC talked to" },
+  npc: { short: "NPC", full: "in the bubble of NPC" },
+  event: { short: "event box", full: "in the grey event box" },
+  info: { short: "info box", full: "in the info box" },
+  sign: { short: "sign", full: "on a sign" },
+  shout: { short: "shout", full: "as a shout" },
+  checker: { short: "checkered box", full: "in a checkered box at" },
+  at: { short: "box at", full: "in a box at" },
+};
+
+/** The windows' positions (MSG_WIN_POS_*, include/field/scrcmd_msg.h). */
+export const POSITIONS: [string, string][] = [["0", "auto"], ["1", "top"], ["2", "bottom"], ["3", "top left"], ["4", "bottom left"],
+  ["5", "top right"], ["6", "bottom right"]];
+
+/** A wild battle's sections as its card shows them. */
+export const WILD_WORDS: Record<string, { label: string; empty: string }> = {
+  won: { label: "Won", empty: "It fainted: nothing more" },
+  caught: { label: "Caught", empty: "Caught: nothing more" },
+  ran: { label: "Ran away", empty: "The player ran (or it fled): nothing more" },
+};
 
 /** The category of a command without a card of its own, by the part of the game its handler is in. */
 export function categoryOf(name: string, names: Names): Category {
@@ -140,6 +214,12 @@ export const AFTER: { value: After; short: string; full: string }[] = [
   { value: "close", short: "wait, close", full: "wait for A and close it" },
   { value: "keep", short: "wait, keep", full: "wait for A and keep it open" },
   { value: "none", short: "no wait", full: "go on without waiting" },
+  { value: "closenow", short: "close (text waits)", full: "close it, its text waiting for A at its end" },
+];
+/** What follows a sign, which waits for A itself. */
+export const SIGN_AFTER: { value: After; short: string; full: string }[] = [
+  { value: "close", short: "close", full: "close it" },
+  { value: "keep", short: "keep", full: "keep it open" },
 ];
 
 /** A variable's operations, as the Var card shows them. */
@@ -201,6 +281,34 @@ export function pausesOf(names: Names): string[] {
   return [...names.movements.keys()].map(pauseFrames).filter((f): f is string => f !== null).sort((a, b) => Number(a) - Number(b));
 }
 
+/** The movement groups, each by its actions' names: the first group whose test a name passes takes it. */
+const MOVEMENT_GROUPS: { title: string; test: RegExp }[] = [
+  { title: "Walk", test: /^walk_(up|down|left|right)/ },
+  { title: "Run", test: /^run_/ },
+  { title: "Face", test: /^face_/ },
+  { title: "Step and turn", test: /^step_/ },
+  { title: "Jump and hop", test: /^(jump|hop)_/ },
+  { title: "In place", test: /^(walk_in_place|bob_in_place|jump_in_place)/ },
+  { title: "Emotes", test: /^emote_/ },
+  { title: "Pauses", test: /^(wait_\d+f|idle_)/ },
+  { title: "Show, hide and fly", test: /^(hide|show|unhide|rise|fall|fly_)/ },
+  { title: "Facing and animation", test: /^(lock_facing|unlock_facing|pause_animation|resume_animation|set_animation|animation_|reset_draw_offset)/ },
+  { title: "Unnamed", test: /^action_\d+$/ },
+];
+
+/** Every movement action of the reference, grouped (walk, run, face, jump, emotes, pauses, the special ones...), each
+ * group in the reference's order; any the groups don't name go under Special. */
+export function movementGroups(names: Names): { title: string; items: { value: string; label: string; sub?: string }[] }[] {
+  const groups = [...MOVEMENT_GROUPS.map((g) => ({ title: g.title, items: [] as { value: string; label: string; sub?: string }[] })), { title: "Special", items: [] }];
+  for (const m of names.movements.values()) {
+    const at = MOVEMENT_GROUPS.findIndex((g) => g.test.test(m.name));
+    groups[at < 0 ? groups.length - 1 : at].items.push({ value: m.name, label: m.name.replace(/_/g, " "), sub: m.description });
+  }
+  // (the unnamed last)
+  const unnamed = groups.splice(MOVEMENT_GROUPS.length - 1, 1);
+  return [...groups, ...unnamed].filter((g) => g.items.length);
+}
+
 // ---- The add-command search
 
 export interface PaletteItem {
@@ -237,9 +345,9 @@ export function palette(names: Names, steps: boolean): { title: string; items: P
       { key: "walk_in_place", label: "Walk in place", cat: "actor", make: () => step("walk_in_place_up") },
       { key: "hide", label: "Hide", cat: "actor", make: () => step("hide") },
       { key: "show", label: "Show", cat: "actor", make: () => step("show") },
-    ] }, { title: "Every movement action", items: [...names.movements.values()].map((m) => ({
-      key: `step:${m.name}`, label: m.name, sub: m.description, cat: "actor" as const, make: () => step(m.name),
-    })) }];
+    ] }, ...movementGroups(names).map((g) => ({ title: g.title, items: g.items.map((m) => ({
+      key: `step:${m.value}`, label: m.label, sub: m.sub, cat: "actor" as const, make: () => step(m.value),
+    })) }))];
   }
   const item = (key: string, label: string, cat: Category, make: () => Card, sub?: string): PaletteItem => ({ key, label, cat, make, sub });
   const cmd = (name: string, sub?: string): PaletteItem => {
@@ -247,9 +355,14 @@ export function palette(names: Names, steps: boolean): { title: string; items: P
     const label = (def?.full ?? name).replace(/\s*\{(\w+)\}/g, " …").replace(/ …(, …)+/g, " …").replace(/\s+/g, " ").trim();
     return item(name, label, def?.cat ?? categoryOf(name, names), () => callCard(name, blankArgs(name, names)), sub);
   };
-  const message = (after: After) => item(`message:${after}`, `Message, ${AFTER.find((a) => a.value === after)!.full}`, "msg",
-    () => ({ id: newId(), t: "message", args: blankArgs(MESSAGE, names, 5), after }), "message(), the window stays as you choose");
-  const talk = item("talk", "Start talking", "actor", () => ({ id: newId(), t: "talk" }), "pause everyone, face the player");
+  const box = (style: string) => item(`msgbox:${style}`, `Message box ${STYLE_WORDS[style].full}`, "msg", () => newMsgBox(style),
+    "shown, waited for and closed (or kept, or not waited for)");
+  const talk = item("talk", "Lock", "actor", () => ({ id: newId(), t: "talk" }), "pause everyone, the NPC talked to facing the player");
+  const run = item("run", "Run another script of this file", "flow", () => ({ id: newId(), t: "run", label: "", jump: false }), "and come back after it, or not");
+  const wild = item("wild", "Wild battle", "poke", () => ({ id: newId(), t: "wild", species: "", level: LEAD_LEVEL, flags: WILD_FLAGS, won: [], caught: [], ran: [] }),
+    "won, caught and ran away; a loss blacks out");
+  const actions = Object.entries(INTERACT_ACTIONS).map(([name, def]) => item(`interact:${name}`, def.full.replace(/\s*\{(\w+)\}/g, " …").replace(/\s+/g, " ").trim(),
+    "interact", () => callCard(INTERACT, withAction([], name)), "interact()"));
   const move = item("move", "Move an actor", "actor", () => ({ id: newId(), t: "move", name: RUN_MOVEMENT, args: ["", "[]"], steps: [step("walk_up")] }), "its steps as cards");
   const ifFlag = item("if:flag", "If a flag is set", "flow", () => ({ id: newId(), t: "if", cond: flagTest(true), then: [] }));
   const ifElse = item("if:else", "If … otherwise", "flow", () => ({ id: newId(), t: "if", cond: flagTest(true), then: [], else: [] }));
@@ -269,15 +382,16 @@ export function palette(names: Names, steps: boolean): { title: string; items: P
   const leave = item("leave", "Leave the interaction", "interact", () => ({ id: newId(), t: "leave" }));
   const globals = [...names.globals.values()].map((g) => cmd(g.name, `global ${g.script}`));
   return [
-    { title: "Most used", items: [cmd("say"), message("close"), ifFlag, move, cmd("wait_movement"), cmd("set_flag"), assign, talk, cmd("unlock_all"), cmd("end"), cmd("play_sound"), cmd("give_item")] },
-    { title: "Messages", items: [cmd("say"), cmd("say_npc"), cmd("say_event"), cmd("say_bubble"), cmd("say_sign"), message("close"), message("keep"), message("none"),
-      cmd(WAIT_MESSAGE), cmd(CLOSE_MESSAGES), cmd("yes_no_box"), menu, cmd("option")] },
-    { title: "Flow", items: [ifFlag, ifVar, ifElse, switchCard, cmd("call_global_script"), cmd("wait_moment"), cmd("return_after_delay"), cmd("end"), cmd("return"), label, goTo] },
+    { title: "Most used", items: [box("talk"), ifFlag, move, cmd("wait_movement"), cmd("set_flag"), assign, talk, cmd("unlock_all"), cmd("end"), cmd("play_sound"), cmd("give_item")] },
+    { title: "Messages", items: [...MSG_STYLES.map((s) => box(s.key)), cmd(WAIT_MESSAGE), cmd(CLOSE_MESSAGES), cmd("yes_no_box"), menu, cmd("option")] },
+    { title: "Flow", items: [ifFlag, ifVar, ifElse, switchCard, run, cmd("call_global_script"), cmd("wait_moment"), cmd("return_after_delay"), cmd("end"), cmd("return"), label, goTo] },
     { title: "Actors", items: [talk, cmd("unlock_all"), cmd("lock_all"), cmd("face_player"), move, cmd("wait_movement"), cmd("remove_npc"), cmd("add_npc"), cmd("set_npc_position")] },
     { title: "Flags and variables", items: [cmd("set_flag"), cmd("clear_flag"), assign, cmd("set_var_flag_status"), cmd("store_random_number")] },
-    { title: "Items and Pokémon", items: [cmd("give_item"), cmd("take_item"), ...globals.filter((g) => /battle|item/.test(g.key) && !/^interact/.test(g.key)), cmd("start_trainer_battle"), cmd("cry")] },
+    { title: "Items and Pokémon", items: [cmd("give_item"), cmd("take_item"), wild, ...globals.filter((g) => /battle|item/.test(g.key) && !/^interact/.test(g.key)), cmd("start_trainer_battle"),
+      cmd("get_pokemon_param"), cmd("get_party_count"), cmd("cry")] },
     { title: "Sound", items: [cmd("play_sound"), cmd("wait_sound"), cmd("play_fanfare"), cmd("wait_fanfare"), cmd("cry"), cmd("wait_cry")] },
-    { title: "Interaction", items: [interaction, ...INTERACTION_CALLS.map((c) => item(c, COMMON[INTERACTION_DEF[c] ?? c].full, "interact", () => callCard(c), `${c}(), inside an interaction`)), leave, cmd("interact"), ...globals.filter((g) => /^interact/.test(g.key))] },
+    { title: "Interaction", items: [interaction, ...INTERACTION_CALLS.map((c) => item(c, COMMON[INTERACTION_DEF[c] ?? c].full, "interact", () => callCard(c), `${c}(), inside an interaction`)), leave,
+      ...actions, ...globals.filter((g) => /^interact/.test(g.key))] },
     { title: "Global scripts", items: globals },
     { title: "Anything else", items: [comment, text] },
     { title: "Every command", items: [...names.commands.values()].map((c) => cmd(c.name, c.description)) },
