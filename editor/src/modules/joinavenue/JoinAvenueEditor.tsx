@@ -350,7 +350,7 @@ function PersonPage({ index, rows, bank, shops, goods, constants, usedModels, or
               );
             })}
           </div>
-          <p className="muted ja-note">{"{0100:0}"} is their name. {"{be01}"} waits for A and scrolls on, {"{be00}"} waits for A and starts a new box.</p>
+          <p className="muted ja-note">{"{0100:0}"} is their name. {"{be00}"} waits for A and scrolls on, {"{be01}"} waits for A and starts a new box.</p>
         </section>
       )}
 

@@ -94,7 +94,7 @@ interface Printer {
   x: number;
   color: number;
   state: "typing" | "scroll" | "clear" | "done";
-  /** Just after {be00} cleared the box: the line break that follows it (every one has one) starts the new box. */
+  /** Just after {be01} cleared the box: the line break that follows it (every one has one) starts the new box. */
   cleared: boolean;
   /** How far a line ran past the window, for a warning. */
   overflow: number;

@@ -11,7 +11,7 @@ import {
   appendMessage, ID_REFERENCE_GLOBS, lastMessage, listBanks, messageNumber, newMessageId, parseBank, removeLastMessage, setMessage,
   MISC, STORY, type Bank, type Message,
 } from "./banks.ts";
-import { fromEditable, toEditable } from "./message.ts";
+import { fromCodeEditable, toCodeEditable } from "./message.ts";
 import { TextBox } from "./TextBox.tsx";
 import type { Constants } from "../../../shared/schema.ts";
 import { navigate, useToolParams } from "../../navigation.ts";
@@ -31,10 +31,13 @@ export function useBank(path: string | null): { messages: Message[] | null; text
   return { messages, text: doc?.text ?? null, dirty: doc?.dirty ?? false, error };
 }
 
-/** Changes one message of a held bank, as one undo step. */
+/** Changes one message of a held bank, as one undo step, from its text box's form (toCodeEditable's: line breaks, and
+ * the page breaks as \l and \c). */
 export function editMessage(path: string, line: number, editable: string) {
   const doc = documents.get(path);
-  if (doc) documents.editText(path, setMessage(doc.text, line, fromEditable(editable)));
+  if (!doc) return;
+  const stored = parseBank(doc.text).find((m) => m.line === line)?.text ?? "";
+  documents.editText(path, setMessage(doc.text, line, fromCodeEditable(editable, stored)));
 }
 
 /** Adds an empty message after a held bank's last one, as one undo step, and returns its line. */
@@ -83,14 +86,15 @@ export function MessageEditor({ path, line, id }: { path: string; line?: number;
     <div className="txt-message-editor">
       <div className="muted txt-where">{path.slice(path.lastIndexOf("/") + 1)}, line {message.line}: <code>{message.id}</code>
         {dirty && <> · unsaved <button className="link" onClick={() => documents.save(path)}>save</button></>}</div>
-      <textarea className="txt-edit" value={toEditable(message.text)} rows={Math.max(3, toEditable(message.text).split("\n").length + 1)}
+      <textarea className="txt-edit" value={toCodeEditable(message.text)} rows={Math.max(3, toCodeEditable(message.text).split("\n").length + 1)}
                 onChange={(e) => editMessage(path, message.line, e.target.value)} spellCheck />
       <TextBox text={message.text} />
+      <p className="muted txt-help small">{"\\l waits for A, then scrolls a line · \\c waits for A, then a new box"}</p>
     </div>
   );
 }
 
-const CODES_HELP = "{be01}: wait for A, then the next line scrolls · {be00}: wait for A, then a new box · " +
+const CODES_HELP = "\\l: wait for A, then the next line scrolls in ({be00}) · \\c: wait for A, then a new box ({be01}) · " +
   "{ff00:1} red, {ff00:2} blue, {ff00:0} back · {0100:n} a word the script fills in · a line break is a new line";
 
 export function TextEditor({ bank: initialBank, line: initialLine, constants, open: openFile }: {
@@ -286,7 +290,7 @@ export function TextEditor({ bank: initialBank, line: initialLine, constants, op
                     <button key={m.line} className={`txt-line${m.line === chosen ? " selected" : ""}${m.id ? "" : " other"}`}
                             onClick={() => m.id && setChosen(m.line)} ref={m.line === chosen ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}>
                       <span className="txt-number">{m.line}</span>
-                      <span className="txt-text">{m.id ? m.text.replace(/\\n/g, " ⏎ ") : m.text}</span>
+                      <span className="txt-text">{m.id ? toCodeEditable(m.text).replace(/\n/g, " ⏎ ") : m.text}</span>
                     </button>
                   ))}
                 </div>
@@ -297,8 +301,8 @@ export function TextEditor({ bank: initialBank, line: initialLine, constants, op
                     <div className="muted txt-where">Line {message.line}
                       {messages && messageNumber(messages, message.line) !== null && <>, message {messageNumber(messages, message.line)}</>}
                       : <code>{message.id}</code></div>
-                    <textarea className="txt-edit" value={toEditable(message.text)}
-                              rows={Math.max(4, toEditable(message.text).split("\n").length + 1)}
+                    <textarea className="txt-edit" value={toCodeEditable(message.text)}
+                              rows={Math.max(4, toCodeEditable(message.text).split("\n").length + 1)}
                               onChange={(e) => editMessage(path, message.line, e.target.value)} spellCheck />
                     <TextBox text={message.text} />
                     <p className="muted txt-help">{CODES_HELP}</p>

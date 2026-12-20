@@ -4,7 +4,10 @@
 // messages, most of them shown in windows other than the talk window.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TEXT_WIDTH, checkMessage, fitMessage, parseMessage } from "../src/modules/text/message.ts";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { parseBank } from "../src/modules/text/banks.ts";
+import { TEXT_WIDTH, checkMessage, fitMessage, fromCodeEditable, parseMessage, toCodeEditable } from "../src/modules/text/message.ts";
 
 /** A font of 6-pixel letters: 38 to a line. */
 const font = { glyph: () => ({ advance: 6 }) };
@@ -12,11 +15,11 @@ const lineWidth = (line: string) => parseMessage(line).filter((t) => t.kind === 
 
 test("lines that scroll away unread", () => {
   assert.deepEqual(checkMessage("One\nTwo\nThree", font).map((p) => p.message),
-    ["Line 1 scrolls away before the player presses A: end line 1 or 2 with a wait ({be01})."]);
-  // The game's way: a wait at the end of every second line, then two lines that scroll in
-  assert.deepEqual(checkMessage("One\nTwo{be01}\nThree\nFour{be01}\nFive", font), []);
-  // A new page empties the window
-  assert.deepEqual(checkMessage("One\nTwo{be00}\nThree\nFour", font), []);
+    ["Line 1 scrolls away before the player presses A: end line 1 or 2 with a wait ({be00})."]);
+  // The game's way: a wait that scrolls on ({be00}) at the end of every second line, then two lines that scroll in
+  assert.deepEqual(checkMessage("One\nTwo{be00}\nThree\nFour{be00}\nFive", font), []);
+  // A new page ({be01}) empties the window
+  assert.deepEqual(checkMessage("One\nTwo{be01}\nThree\nFour", font), []);
   assert.deepEqual(checkMessage("One{be01}\nTwo\nThree", font), []);
 });
 
@@ -38,11 +41,39 @@ test("fitting a message to the window", () => {
   const lines = fitted.split("\n");
   assert.ok(lines.length > 2);
   for (const line of lines) assert.ok(lineWidth(line) <= TEXT_WIDTH, line);
-  assert.equal(fitted.replace(/\{be01\}/g, "").replace(/\n/g, " "), text);
+  assert.equal(fitted.replace(/\{be00\}/g, "").replace(/\n/g, " "), text);
   // Codes and the waits already there are kept; a fitting message is left as it is
-  assert.equal(fitMessage("One\nTwo{be01}\nThree", font), "One\nTwo{be01}\nThree");
-  assert.equal(fitMessage("One\nTwo\nThree", font), "One\nTwo{be01}\nThree");
-  assert.equal(fitMessage("{ff00:1}Red{ff00:0} words\nTwo\nThree", font), "{ff00:1}Red{ff00:0} words\nTwo{be01}\nThree");
+  assert.equal(fitMessage("One\nTwo{be00}\nThree", font), "One\nTwo{be00}\nThree");
+  assert.equal(fitMessage("One\nTwo\nThree", font), "One\nTwo{be00}\nThree");
+  assert.equal(fitMessage("{ff00:1}Red{ff00:0} words\nTwo\nThree", font), "{ff00:1}Red{ff00:0} words\nTwo{be00}\nThree");
   // The text files' form stays in it
-  assert.equal(fitMessage("One\\nTwo\\nThree", font), "One\\nTwo{be01}\\nThree");
+  assert.equal(fitMessage("One\\nTwo\\nThree", font), "One\\nTwo{be00}\\nThree");
+});
+
+test("the page breaks as \\l and \\c in the text boxes, the files keeping their codes", () => {
+  const stored = "Hey, Trainer!\\nThe move I recommend{be00}\\nis Skill Swap!{be01}\\nIt switches \\{be00\\} Abilities.";
+  const shown = toCodeEditable(stored);
+  assert.equal(shown, "Hey, Trainer!\nThe move I recommend\\l\nis Skill Swap!\\c\nIt switches \\{be00\\} Abilities.");
+  assert.equal(fromCodeEditable(shown, stored), stored);
+  // Typed in: \l and \c become the codes, a line break \n
+  assert.equal(fromCodeEditable("One\nTwo\\l\nThree\\c", ""), "One\\nTwo{be00}\\nThree{be01}");
+  // In the preview, {be00} scrolls and {be01} clears (STRCMD_STREAM_PAGE_SCROLL and _CLEAR)
+  assert.deepEqual(parseMessage("{be00}{be01}").map((t) => t.kind), ["scroll", "clear"]);
+  // A compressed message (stored with \c first) keeps its codes, so its \c stays the mark
+  const packed = "\\cCheren{be01}";
+  assert.equal(toCodeEditable(packed), "\\cCheren{be01}");
+  assert.equal(fromCodeEditable(toCodeEditable(packed), packed), packed);
+  // Every message of every text file comes back as it was
+  const root = join(import.meta.dirname, "../../res/text");
+  let count = 0;
+  for (const dir of readdirSync(root)) {
+    for (const file of readdirSync(join(root, dir)).filter((f) => f.endsWith(".txt"))) {
+      for (const m of parseBank(readFileSync(join(root, dir, file), "utf8"))) {
+        if (!m.id) continue;
+        count++;
+        if (fromCodeEditable(toCodeEditable(m.text), m.text) !== m.text) assert.fail(`${dir}/${file} line ${m.line}`);
+      }
+    }
+  }
+  assert.ok(count > 10000, `only ${count} messages`);
 });

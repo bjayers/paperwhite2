@@ -1,7 +1,9 @@
 // A message as the text files write it (docs/data.md, Text) and as the game prints it: characters, line breaks, and
-// control codes {TTTT:a,b}. The ones the preview acts on: {be01} waits for A, then the next line scrolls the box;
-// {be00} waits for A, then clears it; {ff00:n} colors the letters that follow (0 the window's, 1 red, 2 blue, 255 back
-// to the window's); {01xx:n} and {02xx:n} are words and numbers a script fills in (word set buffer n).
+// control codes {TTTT:a,b}. The ones the preview acts on: {be00} waits for A, then the next line scrolls the box
+// (STRCMD_STREAM_PAGE_SCROLL, src/system/printsys.c); {be01} waits for A, then clears it (STRCMD_STREAM_PAGE_CLEAR);
+// {ff00:n} colors the letters that follow (0 the window's, 1 red, 2 blue, 255 back to the window's); {01xx:n} and
+// {02xx:n} are words and numbers a script fills in (word set buffer n). In the editors' text boxes the two page breaks
+// show as \l and \c (toCodeEditable), the files keeping the codes.
 
 export type Token =
   | { kind: "char"; code: number }
@@ -38,8 +40,8 @@ export function parseMessage(text: string): Token[] {
       if (match) {
         const type = parseInt(match[1], 16);
         const args = match[2] ? match[2].split(",").map((a) => Number(a.trim())) : [];
-        if (type === 0xbe01) tokens.push({ kind: "scroll" });
-        else if (type === 0xbe00) tokens.push({ kind: "clear" });
+        if (type === 0xbe00) tokens.push({ kind: "scroll" });
+        else if (type === 0xbe01) tokens.push({ kind: "clear" });
         else if (type === 0xff00) tokens.push({ kind: "color", color: args[0] ?? 0 });
         else if (type === 0xffff) tokens.push({ kind: "end" });
         else if (type >> 8 === 0x01 || type >> 8 === 0x02) tokens.push({ kind: "word", type, index: args[0] ?? 0 });
@@ -78,6 +80,42 @@ export function fromEditable(text: string): string {
   return text.replace(/\r?\n/g, "\\n");
 }
 
+/** The page breaks as the editors' text boxes show them: \l for {be00} (waits for A, then scrolls a line) and \c for
+ * {be01} (waits for A, then clears the window). */
+export const PAGE_CODES: Record<string, string> = { "{be00}": "\\l", "{be01}": "\\c" };
+const PAGE_LETTERS: Record<string, string> = { l: "{be00}", c: "{be01}" };
+
+/** Whether a message is stored compressed: the text files mark one with \c first, so its page breaks keep their codes
+ * in the text box (a \c there would be read as that mark). */
+const compressed = (stored: string) => stored.startsWith("\\c");
+
+/** A message for editing in a text box with its page breaks as \l and \c (toEditable's form otherwise). */
+export function toCodeEditable(text: string): string {
+  if (compressed(text)) return toEditable(text);
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\\" && text[i + 1] === "n") { out += "\n"; i++; }
+    else if (text[i] === "\\" && text[i + 1] !== undefined) { out += text[i] + text[i + 1]; i++; }
+    else if (text[i] === "{" && PAGE_CODES[text.slice(i, i + 6)]) { out += PAGE_CODES[text.slice(i, i + 6)]; i += 5; }
+    else out += text[i];
+  }
+  return out;
+}
+
+/** Back to the file's form from toCodeEditable's, for the message stored as stored (whether it's compressed). */
+export function fromCodeEditable(editable: string, stored: string): string {
+  if (compressed(stored)) return fromEditable(editable);
+  let out = "";
+  for (let i = 0; i < editable.length; i++) {
+    const c = editable[i];
+    if (c === "\\" && PAGE_LETTERS[editable[i + 1]]) { out += PAGE_LETTERS[editable[i + 1]]; i++; }
+    else if (c === "\\" && editable[i + 1] !== undefined) { out += c + editable[i + 1]; i++; }
+    else if (c === "\r" && editable[i + 1] === "\n") continue;
+    else out += c === "\n" ? "\\n" : c;
+  }
+  return out;
+}
+
 // ---- Fitting a message to the talk window ----------------------------------------------------------------------------
 
 /** How wide a line of the field's talk window is, in pixels: its 30 tiles less the text's 8-pixel margin
@@ -92,7 +130,8 @@ export interface MessageProblem {
   message: string;
 }
 
-const WAIT = "{be01}";
+// (a wait that scrolls on, as the game's own messages break a sentence over a box's lines)
+const WAIT = "{be00}";
 
 function width(tokens: Token[], font: Advances, words: Record<number, string>): number {
   let w = 0;
@@ -145,9 +184,9 @@ export function checkMessage(text: string, font: Advances | null, words: Record<
 }
 
 /** The message fitted to the window as the game's own messages are: each line too wide broken at its last space that
- * fits, and a wait ({be01}) added at the end of a box's second line wherever a line would scroll away unread. Codes
- * and the line breaks and waits already there are kept; a word wider than the window stays as it is. The message
- * comes back in its own form (real line breaks, or the text files' \n). */
+ * fits, and a wait that scrolls on ({be00}) added at the end of a box's second line wherever a line would scroll away
+ * unread. Codes and the line breaks and waits already there are kept; a word wider than the window stays as it is. The
+ * message comes back in its own form (real line breaks, or the text files' \n). */
 export function fitMessage(text: string, font: Advances, words: Record<number, string> = {}): string {
   const escaped = !text.includes("\n") && text.includes("\\n");
   const measure = (s: string) => width(parseMessage(s), font, words);
@@ -175,7 +214,7 @@ export function fitMessage(text: string, font: Advances, words: Record<number, s
       box.push({ index: i, seen: false });
     }
     if (line.includes(WAIT)) box.forEach((b) => { b.seen = true; });
-    if (line.includes("{be00}")) cleared = true;
+    if (line.includes("{be01}")) cleared = true;
   });
   const out = lines.join("\n");
   return escaped ? fromEditable(out) : out;
@@ -185,7 +224,9 @@ export function fitMessage(text: string, font: Advances, words: Record<number, s
 export const FOLLOWER_WORDS: Record<number, string> = { 0: "Snivy", 1: "Rosa", 2: "Route 20", 3: "Oran Berry" };
 
 /** The follower's dialogue's message (Frost's codes: [N] a new line, [L] the next line after A, [C] a new page after A,
- * and {nickname}, {player}, {location}, {item}) as the game's codes, as following_dialogue.py packs it. */
+ * and {nickname}, {player}, {location}, {item}) as the game's codes, as following_dialogue.py packs it. (It packs [L]
+ * as {be01}, which clears the window, and [C] as {be00}, which scrolls: the other way round from what they say, a
+ * question for the packer, so the preview shows what the game does with them.) */
 export function fromFollowerText(text: string): string {
   return text.replace(/\[N\]/g, "\n").replace(/\[L\]/g, "{be01}\n").replace(/\[C\]/g, "{be00}\n")
     .replace(/\{nickname\}/g, "{0100:0}").replace(/\{player\}/g, "{0100:1}")

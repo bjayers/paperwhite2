@@ -18,8 +18,8 @@ export interface DialogueInsert {
 
 /** The codes every message uses. A page with its own words (a player's name) adds its own, with words for the preview. */
 export const DIALOGUE_INSERTS: DialogueInsert[] = [
-  { label: "Wait", code: "{be01}\n", title: "Waits for A, then the next line scrolls in ({be01} and a line break)" },
-  { label: "New page", code: "{be00}\n", title: "Waits for A, then clears the window for the next line ({be00} and a line break)" },
+  { label: "Wait", code: "{be00}\n", title: "Waits for A, then the next line scrolls in ({be00} and a line break)" },
+  { label: "New page", code: "{be01}\n", title: "Waits for A, then clears the window for the next line ({be01} and a line break)" },
 ];
 
 const NO_WORDS: Record<number, string> = {};
