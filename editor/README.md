@@ -311,6 +311,9 @@ its command's parameters, a **Go to** for a label it names, and a message ID's m
 includes, editable, in the talk window. Save (Ctrl+S) writes the scripts and messages changed; the build assembles
 them, so a mistake shows in the build's log.
 
+What can be written in its language view, with the Pokémon interaction block and the named globals:
+`docs/paperwhite2/scripting.md`.
+
 Other editors reuse it: `<ScriptEditor file={...} script={...} embedded />` is one file (and script) without the file
 list, and `<CodeEditor value={...} onChange={...} commands={...} />` the highlighted text box alone.
 
