@@ -29,6 +29,7 @@
 #include "paperwhite2/interact.h"
 #include "paperwhite2/interact_actions.h"
 #include "paperwhite2/screen_shadow.h"
+#include "paperwhite2/wanderers.h"
 #include "pml/item.h"
 #include "save/bag.h"
 #include "system/game_data.h"
@@ -1207,12 +1208,16 @@ static BOOL WaitEmote(VM *vm, void *data) {
     return TRUE;
 }
 
+// Over the actor, or a friendly wanderer met (its actor ID from WANDERER_ACTOR_FIRST, paperwhite2/wanderers.h)
 static BOOL StartEmote(FieldScriptEnv *env, u32 actorId, u32 bubble) {
     MMSys *system = GetScrEnvActorSys(env);
     FieldActor *actor = FindFieldActor(system, actorId);
 
-    if (actor == NULL || !FollowingTalk_GetBubble(system, bubble, &sEmote.bubble) ||
-        !FollowingEffects_EmoteBegin(actor, sEmote.bubble.emote)) {
+    if (!FollowingTalk_GetBubble(system, bubble, &sEmote.bubble)) {
+        return FALSE;
+    }
+    if (actor != NULL ? !FollowingEffects_EmoteBegin(actor, sEmote.bubble.emote)
+                      : !PaperWhite2_WanderersEmote(actorId, sEmote.bubble.emote)) {
         return FALSE;
     }
     sEmote.actor = actor;
@@ -1352,6 +1357,10 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         return FALSE;
     case INTERACT_ACTION_CATCH_BONUS_FROM_MOOD:
         *result = PaperWhite2_Interact_CatchBonusFromMood(arg1);
+        return FALSE;
+    case INTERACT_ACTION_WANDERER_END:
+        PaperWhite2_WanderersEndMeeting(arg1);
+        *result = TRUE;
         return FALSE;
     }
     *result = 0;

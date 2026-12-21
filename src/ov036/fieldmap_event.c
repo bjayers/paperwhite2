@@ -468,12 +468,12 @@ GameEvent *FieldEventProvider_Grid(GameSystem *gsys, void *data) {
     EncountSystem_CancelPhenomenonIfActorHit(encounter);
     event = FieldEventProvider_Grid_CheckForEvent(gsys, data, &scriptCalled, &menuOpened);
 #ifdef PAPERWHITE2
+    // Paper White 2: a wanderer the player touched, or that touched the player, starts its battle, and A at a
+    // friendly one meets it, before the follower's A (paperwhite2_wanderers.c)
+    event = PaperWhite2_WanderersGridEvent(gsys, data, event);
     // Paper White 2: the Following Pokémon's scene notes a menu these checks opened, and with no event A in front of
     // the follower talks to it (follower-grid-event)
     event = PaperWhite2_FollowingGridEvent(gsys, data, event, &scriptCalled, menuOpened);
-    // Paper White 2: a wanderer the player touched, or that touched the player, starts its battle
-    // (paperwhite2_wanderers.c)
-    event = PaperWhite2_WanderersGridEvent(gsys, data, event);
 #endif
     if (event != NULL) {
         CasteliaRush *rush;

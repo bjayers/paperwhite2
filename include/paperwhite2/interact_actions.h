@@ -45,7 +45,8 @@
 #define INTERACT_ACTION_GET_MARKS 9
 #define INTERACT_ACTION_SET_MARK 10
 #define INTERACT_ACTION_CLEAR_MARK 11
-// Bubble arg2 (INTERACT_EMOTE_*) over actor arg1, waited for. Returns FALSE when it can't show
+// Bubble arg2 (INTERACT_EMOTE_*) over actor arg1 (or a friendly wanderer met, paperwhite2/wanderers.h), waited for.
+// Returns FALSE when it can't show
 #define INTERACT_ACTION_EMOTE 12
 // The ID of the actor in front of the player, or 0xffff (the debug menu's test)
 #define INTERACT_ACTION_ACTOR_IN_FRONT 13
@@ -60,6 +61,11 @@
 // stays open
 #define INTERACT_ACTION_MENU_HIDE 17
 #define INTERACT_ACTION_MENU_SHOW 18
+// A friendly wanderer's meeting ends as arg1 (INTERACT_WANDERER_*) says (paperwhite2/wanderers.h): it stays, it runs
+// off (sinks away now), it joined (gone now), or its battle once the script ends, with the catch bonus the script set
+// or enraged (its stats raised at the battle's start, paperwhite2/enraged_battle.h). Without the action it stays.
+// Returns TRUE
+#define INTERACT_ACTION_WANDERER_END 22
 
 // The choices of MENU_OPEN's mask, and where the menu goes when the script decides
 #define INTERACT_MASK_BATTLE 0x1
@@ -72,6 +78,13 @@
 #define INTERACT_MENU_STAY 0x800
 // Feed offered again after a berry (MENU_OPEN)
 #define INTERACT_MENU_REPEAT_FEED 0x1000
+
+// WANDERER_END's endings
+#define INTERACT_WANDERER_STAYS 0
+#define INTERACT_WANDERER_RUNS_OFF 1
+#define INTERACT_WANDERER_JOINED 2
+#define INTERACT_WANDERER_BATTLE 3
+#define INTERACT_WANDERER_ATTACKS 4
 
 // LIST_ADD's value's flag for an entry that can be chosen again
 #define INTERACT_ENTRY_REPEAT 0x100

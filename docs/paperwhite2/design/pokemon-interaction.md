@@ -138,7 +138,11 @@ What follows is the proposed default of the shared routines. Any NPC's script ca
 - **Flee chance:** some species or NPCs run instead (a sound, the NPC walks or flies off and is gone until the area
   changes).
 - **The mood counts:** fed a liked berry and petted, the battle gets the **catch bonus** (section 7.1). Angered, it
-  might get the first move or a stat raise? (Vanilla mechanics; to decide: a stat raise is a battle effect.)
+  may attack **enraged** (built 2026-12-21 for the friendly wanderers): its Attack and Sp. Atk +1 as the battle starts,
+  with the usual stat-rise messages (`paperwhite2/enraged_battle.h`). The user approved it as an exception to vanilla
+  battle mechanics: "it's using existing mechanics to add more flavour and personality to Pokémon interactions, a
+  pillar of this hack" (as Gen 7's totem Pokémon start raised). For now only a friendly wanderer's script uses it
+  (Interact's `WANDERER_END`); an NPC's would need an action of its own.
 - **Worth it?** Yes: it is the normal way to catch, made better by the other options.
 
 ### 4.2 Talk
@@ -447,6 +451,12 @@ wary, a run or fly-off for fleeing.
 
 ## 9. Docile wanderers
 
+**Built 2026-12-21 as friendly wanderers** (encounters.md, "Wanderers: a rare friendly one", has the reactions): 1
+passive one in 100, a note over it, its menu Feed, Battle and Interact (Pet and Talk), one shared global script
+(10257). Its likes are the species'; its temper isn't its nature yet. Rewards: a berry or item gift, the catch bonus,
+joining at the most mood; an angered one may attack, enraged (its Attack and Sp. Atk raised at the battle's start,
+the user's approved exception to vanilla battle mechanics, section 4.1). The design as first written:
+
 The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on contact. Rarely one is **docile**:
 
 - **Chosen when it spawns,** at a small chance (1 in 20 to start?), and **shown:** it doesn't chase the player, and a
@@ -476,8 +486,8 @@ The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on con
 3. The Pokédex's Likes and Dislikes: two rows, or one that toggles (section 6.1)?
 4. The tiers' bounds, mood changes and messages, and the mood table (section 6.3).
 5. The catch bonus's sizes (section 6.3).
-6. An angered Pokémon in battle: vanilla, or a small edge for it?
-7. The docile wanderers' chance.
+6. ~~An angered Pokémon in battle~~: enraged, +1 Attack and Sp. Atk (the user, 2026-12-21, section 4.1).
+7. The docile wanderers' chance: 1 in 100 of the passive ones (the user, 2026-12-21), to playtest.
 8. The new emotes.
 9. The pet and feed pose: one or two, and how many directions.
 10. Each species' likes (section 6.1).
@@ -501,7 +511,7 @@ The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on con
    page") and the editor columns. The Pokédex's Likes and Dislikes rows moved to phase 3 (the user, 2026-12-16); their
    save bits are in.
 3. **Phase 3** (the user's decisions or art): the Pokédex's Likes and Dislikes rows (built 2026-12-20, 6.1), docile
-   wanderers, the pet and feed pose (and the follower's recall during it), new bubbles, the real hexagons and panels,
+   wanderers (built 2026-12-21 as friendly ones, section 9), the pet and feed pose (and the follower's recall during it), new bubbles, the real hexagons and panels,
    the final numbers.
 4. **The hexagon rework, built** 2026-12-18: the three choices in a row over or under the pair (section 2.1), the
    Interact list (2.4), hidden choices and a lone one made at once, Route 19's Patrat with Pet, Talk and Play. Still

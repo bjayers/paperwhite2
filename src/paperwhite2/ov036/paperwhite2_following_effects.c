@@ -175,6 +175,10 @@ typedef struct {
     BOOL active;
     u32 frame;
     FieldActor *actor;
+    // Or, for a bubble over a billboard that no actor owns (a wanderer's, FollowingEffects_EmoteBeginQuad), the actor
+    // system and the billboard's index in the field's scene
+    MMSys *quadSystem;
+    u16 quad;
     u8 bottomInset[2];
     // The bind and the first submit mustn't be in the same scan: the first draw after the bind is skipped
     u8 hold;
@@ -1149,6 +1153,7 @@ void FollowingEffects_EmoteEnd(void) {
 
     sEmote.active = FALSE;
     sEmote.actor = NULL;
+    sEmote.quadSystem = NULL;
     sEmote.hold = FALSE;
     sEmote.pending = FALSE;
     if (sEmote.resources[0] == NULL && sEmote.resources[1] == NULL) {
@@ -1161,8 +1166,25 @@ void FollowingEffects_EmoteEnd(void) {
     }
 }
 
-BOOL FollowingEffects_EmoteBegin(FieldActor *actor, u32 emote) {
-    MMSys *system = actor->actorSystem;
+// The field's billboard of index in its scene, where it's in use
+static BillboardActor *GetSceneQuad(MMSys *system, u32 index, BillboardActorScene **scene) {
+    FieldBillboardActor *fieldBillboard = FldActSys_GetFieldBillboardActor(system);
+    BillboardActorSys *billboards;
+
+    if (fieldBillboard == NULL) {
+        return NULL;
+    }
+    billboards = FieldBillboardActor_GetBillboardActorSys(fieldBillboard);
+    if (billboards == NULL || billboards->scene == NULL || index >= billboards->scene->setup.actorCount) {
+        return NULL;
+    }
+    *scene = billboards->scene;
+    return &(*scene)->actors[index];
+}
+
+// The bubble's frames loaded and its scene made from the body's quad, over actor (or, with none, the scene's billboard
+// quadIndex)
+static BOOL BeginEmote(MMSys *system, FieldActor *actor, u32 quadIndex, u32 emote) {
     BillboardActorScene *scene;
     BillboardActor *quad;
     u32 i;
@@ -1174,7 +1196,7 @@ BOOL FollowingEffects_EmoteBegin(FieldActor *actor, u32 emote) {
         GFL_ArcToolGetDataMax(system->actorConfigArc) <= FOLLOWING_EMOTE_FILE + emote + 1) {
         return FALSE;
     }
-    quad = GetQuad(actor, &scene);
+    quad = actor != NULL ? GetQuad(actor, &scene) : GetSceneQuad(system, quadIndex, &scene);
     if (quad == NULL) {
         return FALSE;
     }
@@ -1222,8 +1244,21 @@ BOOL FollowingEffects_EmoteBegin(FieldActor *actor, u32 emote) {
     sEmote.hold = TRUE;
     sEmote.active = TRUE;
     sEmote.actor = actor;
-    FollowingEffects_EmoteFrame(actor, 0);
+    if (actor == NULL) {
+        sEmote.quadSystem = system;
+        sEmote.quad = (u16)quadIndex;
+    }
+    sEmote.billboard.material = 0;
+    sEmote.frame = 0;
     return TRUE;
+}
+
+BOOL FollowingEffects_EmoteBegin(FieldActor *actor, u32 emote) {
+    return BeginEmote(actor->actorSystem, actor, 0, emote);
+}
+
+BOOL FollowingEffects_EmoteBeginQuad(MMSys *system, u32 quadIndex, u32 emote) {
+    return BeginEmote(system, NULL, quadIndex, emote);
 }
 
 void FollowingEffects_EmoteFrame(FieldActor *actor, u32 frame) {
@@ -1232,7 +1267,10 @@ void FollowingEffects_EmoteFrame(FieldActor *actor, u32 frame) {
     }
     sEmote.billboard.material = frame & 1;
     sEmote.frame = frame;
-    sEmote.actor = actor;
+    // (a bubble over a billboard keeps it)
+    if (sEmote.quadSystem == NULL) {
+        sEmote.actor = actor;
+    }
 }
 
 static void DrawEmote(G3DCamera *camera, G3DLight *lights) {
@@ -1251,7 +1289,7 @@ static void DrawEmote(G3DCamera *camera, G3DLight *lights) {
     VecFx32 playerPoint;
     const VecFx32 *playerNear;
 
-    if (!sEmote.active || sEmote.actor == NULL || camera == NULL || sEmote.pending) {
+    if (!sEmote.active || (sEmote.actor == NULL && sEmote.quadSystem == NULL) || camera == NULL || sEmote.pending) {
         return;
     }
     if (sEmote.hold) {
@@ -1259,17 +1297,19 @@ static void DrawEmote(G3DCamera *camera, G3DLight *lights) {
         return;
     }
     actor = sEmote.actor;
-    body = GetQuad(actor, &scene);
+    body = actor != NULL ? GetQuad(actor, &scene) : GetSceneQuad(sEmote.quadSystem, sEmote.quad, &scene);
     if (body == NULL) {
         return;
     }
     // The body's quad is put back to the field's feet after its submit. The bubble follows the submitted pose: the
     // registry's Y with the two-pixel lift, and a bob that landed on the live quad after that, without a second foot
-    // line of its own
+    // line of its own (a billboard no actor owns is where its owner put it)
     pose.position = body->pos;
     pose.scaleX = body->scaleX;
     pose.scaleY = body->scaleY;
-    FollowingRender_EffectPose(actor, &body->pos, &pose);
+    if (actor != NULL) {
+        FollowingRender_EffectPose(actor, &body->pos, &pose);
+    }
     GFL_G3DCameraGetLookatPos(camera, &view.eye);
     GFL_G3DCameraGetLookatTarget(camera, &view.target);
     view.projection = GFL_G3DCameraGetProjectionType(camera);
@@ -1280,7 +1320,7 @@ static void DrawEmote(G3DCamera *camera, G3DLight *lights) {
     sEmote.billboard.scaleY = large ? pose.scaleY / 2 : pose.scaleY;
     size = large ? 64 : 32;
     top = 0;
-    if (sFx.white != NULL && sFx.whiteId == actor->config.rscIndices.res1 && sFx.outlineSize == size &&
+    if (actor != NULL && sFx.white != NULL && sFx.whiteId == actor->config.rscIndices.res1 && sFx.outlineSize == size &&
         body->face < sFx.outlineFrames) {
         top = body->flipT ? size - 1 - sFx.outlineBottom[body->face] : sFx.outlineTop[body->face];
         if (top >= size) {

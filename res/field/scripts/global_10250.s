@@ -13,6 +13,7 @@
     ScriptEntry Script_5
     ScriptEntry Script_6
     ScriptEntry Script_7
+    ScriptEntry Script_8
 #endif
     ScriptEntriesEnd
 
@@ -278,6 +279,212 @@ L_GiftNoRoom:
     SystemMsgClose
     WorkSetConst 0x8012, 0
     RTEndGlobal
+
+// 10257, a friendly wanderer met (docs/paperwhite2/encounters.md, "Wanderers: a rare friendly one"), started by the
+// wanderers' code (paperwhite2/wanderers.h) with its Pokémon in 0x8020-0x8026: species, level, actor ID, form, shiny,
+// ability and sex. Its memory started at a friendly mood at the first meeting. Feed, Battle and Interact (Pet and
+// Talk), each once a meeting; WANDERER_END says how it ends. Feed and Talk are the standard ones; Pet is, but that it
+// joins with its own Pokémon (the gift routine, Script_7) and its gift after a liked berry is a berry or an item, half
+// each. A hated berry, or B or Pet once it is angered or upset, and it attacks half the time (its battle enraged, its
+// Attack and Sp. Atk raised at the start) or else runs off. B while it's friendly and not angered: a note, and it stays
+// to be met again. Battle: its catch bonus by its mood
+Script_8:
+    ActorsPauseAll
+    WordSetPokeSpecies 0, 0x8020
+    SystemMsg Global10250_Text_WandererGreeting, 2
+    LastKeyWait
+    SystemMsgClose
+    PokeDexRegist 0, 0x8020
+    Interact INTERACT_ACTION_LIST_CLEAR, 0, 0, 0x800c
+    Interact INTERACT_ACTION_LIST_ADD, Global10250_Text_WandererEntryPet, 1, 0x800c
+    Interact INTERACT_ACTION_LIST_ADD, Global10250_Text_WandererEntryTalk, 2, 0x800c
+    Interact INTERACT_ACTION_MENU_OPEN, 0x8022, INTERACT_MASK_ALL, 0x800c
+    Interact INTERACT_ACTION_MENU_SPECIES, 0x8020, 0, 0x800c
+
+L_WandererChoose:
+    Interact INTERACT_ACTION_MENU_CHOOSE, 0, 0, 0x8000
+    WorkCmpConst 0x8000, INTERACT_CHOICE_FEED
+    VMJumpIf CMP_EQ, L_WandererFeed
+    WorkCmpConst 0x8000, INTERACT_CHOICE_BATTLE
+    VMJumpIf CMP_EQ, L_WandererBattle
+    WorkCmpConst 0x8000, INTERACT_CHOICE_INTERACT
+    VMJumpIf CMP_EQ, L_WandererInteract
+    VMJump L_WandererRun
+
+L_WandererFeed:
+    WorkSet 0x8010, 0x8020
+    WorkSet 0x8013, 0x8022
+    RTCallGlobal 10251
+    Interact INTERACT_ACTION_GET_MARKS, 0x8022, 0, 0x8004
+    WorkAnd 0x8004, INTERACT_MARK_ANGERED
+    WorkCmpConst 0x8004, 0
+    VMJumpIf CMP_NE, L_WandererUpset
+    VMJump L_WandererChoose
+
+L_WandererInteract:
+    Interact INTERACT_ACTION_GET_ENTRY, 0, 0, 0x8000
+    WorkCmpConst 0x8000, 1
+    VMJumpIf CMP_EQ, L_WandererPet
+    WorkCmpConst 0x8000, 2
+    VMJumpIf CMP_EQ, L_WandererTalk
+    VMJump L_WandererChoose
+
+L_WandererTalk:
+    Interact INTERACT_ACTION_SET_MARK, 0x8022, INTERACT_MARK_TALKED, 0x800c
+    WorkSet 0x8010, 0x8020
+    WorkSet 0x8013, 0x8022
+    RTCallGlobal 10255
+    VMJump L_WandererChoose
+
+L_WandererPet:
+    WordSetPokeSpecies 0, 0x8020
+    Interact INTERACT_ACTION_GET_MOOD, 0x8022, 0, 0x8003
+    WorkCmpConst 0x8003, INTERACT_MOOD_UPSET
+    VMJumpIf CMP_LE, L_WandererUpset
+    Interact INTERACT_ACTION_GET_MARKS, 0x8022, 0, 0x8004
+    WorkAnd 0x8004, INTERACT_MARK_ANGERED
+    WorkCmpConst 0x8004, 0
+    VMJumpIf CMP_NE, L_WandererUpset
+    WorkCmpConst 0x8003, INTERACT_MOOD_FRIENDLY
+    VMJumpIf CMP_LT, L_WandererPetWary
+    Interact INTERACT_ACTION_ADD_MOOD, 0x8022, 1, 0x800c
+    Interact INTERACT_ACTION_GET_MARKS, 0x8022, 0, 0x8004
+    Interact INTERACT_ACTION_SET_MARK, 0x8022, INTERACT_MARK_PETTED, 0x800c
+    Interact INTERACT_ACTION_EMOTE, 0x8022, INTERACT_EMOTE_HEART, 0x800c
+    SystemMsg Global10250_Text_PetHappy, 2
+    LastKeyWait
+    SystemMsgClose
+    Interact INTERACT_ACTION_GET_MOOD, 0x8022, 0, 0x8003
+    WorkCmpConst 0x8003, INTERACT_MOOD_BEST
+    VMJumpIf CMP_GE, L_WandererJoin
+
+// The first pet after a liked berry: a berry (global 10857's random one) or one of eight items, half each
+L_WandererGift:
+    WorkAnd 0x8004, INTERACT_MARK_FED_LIKED | INTERACT_MARK_PETTED
+    WorkCmpConst 0x8004, INTERACT_MARK_FED_LIKED
+    VMJumpIf CMP_NE, L_WandererChoose
+    WorkSetConst 0x8010, 0
+    Random 0x8027, 2
+    WorkCmpConst 0x8027, 0
+    VMJumpIf CMP_EQ, L_WandererGiftGive
+    Random 0x8027, 8
+    WorkSetConst 0x8010, ITEM_POKE_BALL
+    WorkCmpConst 0x8027, 1
+    VMJumpIf CMP_NE, L_WandererGift2
+    WorkSetConst 0x8010, ITEM_GREAT_BALL
+
+L_WandererGift2:
+    WorkCmpConst 0x8027, 2
+    VMJumpIf CMP_NE, L_WandererGift3
+    WorkSetConst 0x8010, ITEM_POTION
+
+L_WandererGift3:
+    WorkCmpConst 0x8027, 3
+    VMJumpIf CMP_NE, L_WandererGift4
+    WorkSetConst 0x8010, ITEM_SUPER_POTION
+
+L_WandererGift4:
+    WorkCmpConst 0x8027, 4
+    VMJumpIf CMP_NE, L_WandererGift5
+    WorkSetConst 0x8010, ITEM_HONEY
+
+L_WandererGift5:
+    WorkCmpConst 0x8027, 5
+    VMJumpIf CMP_NE, L_WandererGift6
+    WorkSetConst 0x8010, ITEM_TINY_MUSHROOM
+
+L_WandererGift6:
+    WorkCmpConst 0x8027, 6
+    VMJumpIf CMP_NE, L_WandererGift7
+    WorkSetConst 0x8010, ITEM_PEARL
+
+L_WandererGift7:
+    WorkCmpConst 0x8027, 7
+    VMJumpIf CMP_NE, L_WandererGiftGive
+    WorkSetConst 0x8010, ITEM_STARDUST
+
+L_WandererGiftGive:
+    RTCallGlobal 10857
+    VMJump L_WandererChoose
+
+L_WandererPetWary:
+    Interact INTERACT_ACTION_EMOTE, 0x8022, INTERACT_EMOTE_ELLIPSIS, 0x800c
+    SystemMsg Global10250_Text_PetWary, 2
+    LastKeyWait
+    SystemMsgClose
+    VMJump L_WandererChoose
+
+// At the most mood it asks to come along: its own species, level, form, shininess, ability and sex, in a Poké Ball
+// (declined, or no room: the gift instead)
+L_WandererJoin:
+    WordSetPokeSpecies 0, 0x8020
+    SystemMsg Global10250_Text_WandererWantsToJoin, 0
+    YesNoWin 0x800c
+    SystemMsgClose
+    WorkCmpConst 0x800c, 0
+    VMJumpIf CMP_NE, L_WandererGift
+    WorkSet 0x8010, 0x8020
+    WorkSet 0x8011, 0x8021
+    WorkSet 0x8014, 0x8023
+    WorkSet 0x8015, 0x8024
+    WorkSetConst 0x8016, 0
+    WorkSetConst 0x8013, ITEM_POKE_BALL
+    WorkSet 0x8017, 0x8025
+    WorkSet 0x8018, 0x8026
+    RTCallGlobal 10256
+    WorkCmpConst 0x8012, 1
+    VMJumpIf CMP_NE, L_WandererGift
+    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
+    Interact INTERACT_ACTION_WANDERER_END, INTERACT_WANDERER_JOINED, 0, 0x800c
+    VMJump L_WandererEnd
+
+L_WandererBattle:
+    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
+    Interact INTERACT_ACTION_CATCH_BONUS_FROM_MOOD, 0x8022, 0, 0x800c
+    Interact INTERACT_ACTION_WANDERER_END, INTERACT_WANDERER_BATTLE, 0, 0x800c
+    VMJump L_WandererEnd
+
+// B: angered, it's upset; below friendly, it runs off; else a note, and it stays to be met again
+L_WandererRun:
+    Interact INTERACT_ACTION_GET_MARKS, 0x8022, 0, 0x8004
+    WorkAnd 0x8004, INTERACT_MARK_ANGERED
+    WorkCmpConst 0x8004, 0
+    VMJumpIf CMP_NE, L_WandererUpset
+    Interact INTERACT_ACTION_GET_MOOD, 0x8022, 0, 0x8003
+    WorkCmpConst 0x8003, INTERACT_MOOD_FRIENDLY
+    VMJumpIf CMP_LT, L_WandererRunOff
+    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
+    Interact INTERACT_ACTION_EMOTE, 0x8022, INTERACT_EMOTE_NOTE, 0x800c
+    Interact INTERACT_ACTION_WANDERER_END, INTERACT_WANDERER_STAYS, 0, 0x800c
+    VMJump L_WandererEnd
+
+// Angered or upset: it attacks half the time, else it runs off
+L_WandererUpset:
+    Random 0x8027, 2
+    WorkCmpConst 0x8027, 0
+    VMJumpIf CMP_NE, L_WandererRunOff
+    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
+    WordSetPokeSpecies 0, 0x8020
+    PVPlay 0x8020, 0
+    Interact INTERACT_ACTION_EMOTE, 0x8022, INTERACT_EMOTE_ANGRY, 0x800c
+    SystemMsg Global10250_Text_WandererAttacks, 2
+    LastKeyWait
+    SystemMsgClose
+    Interact INTERACT_ACTION_WANDERER_END, INTERACT_WANDERER_ATTACKS, 0, 0x800c
+    VMJump L_WandererEnd
+
+L_WandererRunOff:
+    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
+    Interact INTERACT_ACTION_WANDERER_END, INTERACT_WANDERER_RUNS_OFF, 0, 0x800c
+    WordSetPokeSpecies 0, 0x8020
+    SystemMsg Global10250_Text_RanOff, 2
+    LastKeyWait
+    SystemMsgClose
+
+L_WandererEnd:
+    FinishAllEvents
+    ActorsUnpauseAll
+    VMHalt
 
     .balign 4, 0
 Movement_RunUp:

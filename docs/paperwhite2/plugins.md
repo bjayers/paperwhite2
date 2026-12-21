@@ -1705,8 +1705,29 @@ route's population", has the design and its numbers).
 - **Repel:** while one is on, a wanderer weaker than the first Pokémon that can battle wanders as a passive one does
   and never walks into the player (who can still walk into it), as a Repel keeps a step's away. None goes onto the
   tile behind the player, where the follower walks.
+- **Friendly ones** (2026-12-21, the user's design; `encounters.md`, "Wanderers: a rare friendly one", has the
+  reactions): 1 passive one in 100 (`WANDERER_FRIENDLY_PERCENT`, rolled at its spawn) is friendly, kept in its record
+  (`friendly`, `met`, `noteNext`, `gender`; the record 84 bytes, the store +128). It wanders at random, never away
+  from nor into the player, lives 20 seconds longer, and while it stands a music note (the field's own
+  `EMOTION_BUBBLE_NOTE` at its feet, silent) pops over it every 4 seconds, holding it still for 40 frames. A step into
+  it, or A in front of it (`Wanderers_CheckTalk`, the grid event's check, now before the follower's A), touches it:
+  the two face each other, a note (with its sound) and its cry, then global script 10257 (`SCRID_WANDERER_FRIENDLY`,
+  `global_10250.s`) with its species, level, actor ID, form, shininess, ability and sex in 0x8020-0x8026. Its actor
+  ID in the interaction's memory and commands is `WANDERER_ACTOR_FIRST` (0xf000) plus its record's index; its first
+  meeting starts that memory afresh at mood 2 (`PaperWhite2_Interact_Reset`). The interaction's bubbles show over its
+  billboard (`FollowingEffects_EmoteBeginQuad`, the follower's bubble over a scene billboard no actor owns). The
+  script ends the meeting with `Interact INTERACT_ACTION_WANDERER_END` (22): it stays (back to wandering, and met again
+  on the next touch with its used choices greyed), runs off (it sinks away at once, while the script's message shows),
+  joined (gone), or its battle once the script is done (the wanderer's own, `store->battle`, with the catch bonus the
+  script set), or enraged: friendly no more, its battle with `PaperWhite2_Interact_SetEnraged`, which
+  `PaperWhite2_EnragedBattle_Start` (`src/paperwhite2/ov167/paperwhite2_enraged_battle.c`, from
+  `BtlServerFlow_InitWork`) turns into an event item raising each foe's Attack and Sp. Atk by 1 as it first comes in
+  (`ENRAGED_STAT_STAGES`), with the usual stat-rise animation and messages. This is the user's approved exception to
+  vanilla battle mechanics (2026-12-21: "it's using existing mechanics to add more flavour and personality to Pokémon
+  interactions, a pillar of this hack"), on the precedent of Gen 7's totem Pokémon. After its battle it's as any
+  wanderer's: the player ran, it stays (still friendly after a menu battle, an ordinary passive one after an attack).
 - **Not yet:** the zone's switch, a "!" for an aggressive one noticing the player, a sparkle sound, the sparkle's
-  height by the sprite; keeping them past a soft reset (they aren't saved).
+  height by the sprite; keeping them past a soft reset (they aren't saved); a debug toggle for friendly ones.
 
 ### Roaming legendaries
 
@@ -4017,7 +4038,7 @@ bubble shows and back after.
   `include/paperwhite2/interact_actions.h` (MENU_OPEN, MENU_CHOOSE, which waits, MENU_CLOSE, GET_BERRY,
   BERRY_REACTION, GET_SCORE, GET_MOOD, ADD_MOOD, FEED_MOOD, GET_MARKS, SET_MARK, CLEAR_MARK, EMOTE, which waits,
   ACTOR_IN_FRONT, SET_CATCH_BONUS, CATCH_BONUS_FROM_MOOD, MENU_SPECIES, MENU_HIDE, MENU_SHOW, GET_ENTRY, LIST_CLEAR,
-  LIST_ADD; INTERACT_MENU_BELOW and INTERACT_MENU_ABOVE in the mask force the row's place). Signed values are `INTERACT_VALUE_ZERO` (100) plus the value.
+  LIST_ADD, WANDERER_END (a friendly wanderer's meeting, Wanderers above); INTERACT_MENU_BELOW and INTERACT_MENU_ABOVE in the mask force the row's place). Signed values are `INTERACT_VALUE_ZERO` (100) plus the value.
 - **The memory** (`src/paperwhite2/main/paperwhite2_interact_memory.c`, ARM9 main): each actor's mood (-8 to 8) and
   marks (fed, fed a liked berry, petted, talked, angered, gone, two for the script), 32 at once, cleared when the zone
   differs from the last (`ZoneChange_OnMapChange`, `ZoneChange_OnFieldLoad`, the field's seamless change); a battle's
@@ -4031,11 +4052,13 @@ bubble shows and back after.
   berry's item page has a Flavours section (five strengths and the chart as a preview, `berry_flavours.json`), and the
   Pokémon Editor a Berry flavours card per species (liked, disliked, favourite berry, `species_flavours.json`; a
   species with none has no entry).
-- **Bubbles** are the follower's (`FollowingTalk_GetBubble`, `FollowingEffects_EmoteBegin`), over any actor.
+- **Bubbles** are the follower's (`FollowingTalk_GetBubble`, `FollowingEffects_EmoteBegin`), over any actor, or over
+  a friendly wanderer met (`FollowingEffects_EmoteBeginQuad`).
 - **Places:** the hexagons' middles over the pair (86, 72), (128, 48), (170, 72) and under it (86, 112), (128, 128),
   (170, 112) (`sButtonPlaces`; closer together than at first, as the user's mockup, so the lists keep 17 pixels off
   the screen's edges), assuming the camera keeps the player near the screen's middle. The lists' wide hexagon is at
   its button's height, its outer end on the button's.
+- **A friendly wanderer's meeting** (2026-12-21): global script 10257 in the same file, Wanderers above.
 - **The standard behaviours** (2026-12-19): `res/field/scripts/global_10250.s`, global scripts 10251-10255 (its row of
   `GLOBAL_SCRIPT_TABLE` given a text bank of its own, `global_10250.txt`, under PAPERWHITE2), each taking the species
   in 0x8010 and the actor in 0x8013 and setting 0x8012 to 1 when the Pokémon left: Feed (its favourite: a heart and a

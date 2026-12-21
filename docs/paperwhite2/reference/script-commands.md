@@ -396,6 +396,7 @@ leaves the area.
 | 19 | `GET_ENTRY` | | | the value of the Interact list's entry chosen last | Get entry chosen → … |
 | 20 | `LIST_CLEAR` | | | empties the Interact list | Clear the list |
 | 21 | `LIST_ADD` | a text line of the map | a value (1-15), with `\| INTERACT_ENTRY_REPEAT` for one chosen again and again | adds an entry (12 at most); the count | Add to list … as … |
+| 22 | `WANDERER_END` | an ending, `INTERACT_WANDERER_*`: `STAYS` 0, `RUNS_OFF` 1, `JOINED` 2, `BATTLE` 3, `ATTACKS` 4 | | a friendly wanderer's meeting (global script 10257) ends so: it stays; it sinks away now; it's gone now; its battle once the script ends (with the catch bonus set), or enraged (its Attack and Sp. Atk +1 at the start); 1. The wanderer's actor ID (0xf000 and on) works as an NPC's in the other actions | none (global script 10257 only) |
 
 - **Mask** (MENU_OPEN's arg2, joined with `|`): choices `INTERACT_MASK_BATTLE` 0x1, `_FEED` 0x2, `_INTERACT` 0x4,
   `_ALL` 0x7; placement `INTERACT_MENU_BELOW` 0x100, `_ABOVE` 0x200, `_LIKE_TALK` 0x400 (where a talk bubble over the

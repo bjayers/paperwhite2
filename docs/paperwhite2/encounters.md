@@ -283,6 +283,60 @@ the player, and only those near the screen are drawn.
   no wanderer was drawn there; this save's ranch (December, afternoon) never showed the user's 10 or more with
   wanderers, so the crowded spot itself wasn't reproduced.
 
+## Wanderers: a rare friendly one
+
+The user's design of 2026-12-21 (code: `src/paperwhite2/ov036/paperwhite2_wanderers.c`, its script global 10257 in
+`res/field/scripts/global_10250.s`, the enraged battle in `src/paperwhite2/ov167/paperwhite2_enraged_battle.c`;
+plugins.md, Wanderers, "Friendly ones", has the mechanics). 1 passive wanderer in 100 is friendly
+(`WANDERER_FRIENDLY_PERCENT`, rolled at its spawn and kept in its record). It doesn't keep away from the player (it
+wanders at random, never into the player), lives 20 seconds longer, and a music note pops over it every 4 seconds
+(the field's own note bubble). Touching it, or A in front of it, opens the Pokémon interaction menu
+(design/pokemon-interaction.md) instead of a battle: a note and its cry, "The wild [Pokémon] seems friendly!", then
+Feed, Battle and Interact (Pet and Talk), each used once a meeting, greyed after. Its first meeting starts its mood at
+friendly (2), so Pet is welcome without a berry first; it remembers the meeting (mood, what was used) while it's out,
+until the zone changes.
+
+| Choice | Its mood or the berry | Reaction |
+| --- | --- | --- |
+| Feed | favourite | heart, mood +8, drops a random berry |
+| Feed | loves / likes | heart, +7 / happy, +4 |
+| Feed | neutral | eaten, ellipsis |
+| Feed | dislikes | refused, sad, -1 (now below friendly) |
+| Feed | hates | refused, angry, -3, angered: **half the time it attacks** (below), else it runs off |
+| Pet | friendly (2) or more | heart, +1; at the most (8) it asks to come along (Yes: it joins, its own species, level, form, shininess, sex and hidden ability if it had it, in a Poké Ball, to the party or the PC); the first pet after a liked berry, when it doesn't join, a gift: a random berry, or one of Poké Ball, Great Ball, Potion, Super Potion, Honey, Tiny Mushroom, Pearl, Stardust, half each |
+| Pet | below friendly | wary, ellipsis |
+| Pet | angered, or upset (-3 or less) | half the time it attacks, else it runs off |
+| Talk | any | its cry and its mood as a bubble (angry, ellipsis, note, heart) |
+| Battle | any | its own wild battle, with the catch bonus of its mood (×1.5 from 2, ×2 from 5, ×2.5 at 8) |
+| B | friendly and not angered | a note; it stays, and touching it again reopens the menu with the used choices greyed |
+| B | below friendly | it runs off (sinks away, gone) |
+| B | angered | half the time it attacks, else it runs off |
+
+- **It attacks:** "[Pokémon] attacked in a rage!" with its cry and an angry bubble, then its battle, without a catch
+  bonus and **enraged**: as it comes in its Attack and Sp. Atk rise by 1 (`ENRAGED_STAT_STAGES`), with the battle's
+  usual stat-rise animation and "The wild [Pokémon]'s Attack rose!". A battle change, but the user's approved exception
+  to vanilla battle mechanics (2026-12-21: "it's using existing mechanics to add more flavour and personality to
+  Pokémon interactions, a pillar of this hack"), on the precedent of Gen 7's totem Pokémon, whose aura raises their
+  stats as the battle starts. After it, it's an ordinary passive wanderer.
+- **After its battle,** as any wanderer's: beaten, caught or fled, gone; the player ran, it stays (still friendly
+  after a menu battle).
+- **Gone:** joined or ran off (it sinks into its grass, or goes in its dust, as the meeting's message shows). It also
+  goes at its time out, as any wanderer.
+- **Memory:** the record 8 bytes larger (84; the store +128 bytes of ARM9 main's BSS); the battle overlay's event item
+  a few hundred bytes; no heap.
+- **Proven in py-desmume** (2026-12-21, the user's save, Route 19, the records made friendly by a memory poke): the
+  note over a friendly Spearow; A in front of it and a step into it each opened the meeting (note, cry, greeting, the
+  menu); Feed (a Chesto Berry, neutral: the ellipsis bubble over it) then greyed; Pet (a heart, mood 3), then greyed in
+  the list; B left it standing with a note, and touching it again showed Feed greyed; Battle set the catch bonus to
+  150 and started its battle; angered (poked), B made it attack: "Spearow attacked in a rage!", then "The wild
+  Spearow's Attack rose!" and "The wild Spearow's Special Attack rose!" at the battle's start; running from that battle
+  left it out, no longer friendly; at mood 7 (poked) Pet asked to join, and Yes sent Spearow to the PC and removed it;
+  below friendly (poked), B made it sink away with "Spearow scurried away!".
+- **To flesh out (the user plans to revisit the reactions):** species-specific gifts (its wild held item), a hint
+  in Talk at its liked flavour, its nature as a temper (design section 9), new bubbles (hungry, scared), the run-off
+  as a dash away rather than sinking, a debug toggle that makes every passive wanderer friendly, and the 1 in 100
+  chance itself.
+
 ## To test
 
 - **Route 20, grass, spring day, party around Lv. 30:** `encounters.py odds route_20 grass spring day WEATHER_SUNNY 24 30`

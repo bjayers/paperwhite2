@@ -35,6 +35,9 @@ s32 PaperWhite2_Interact_TierMood(u32 tier);
 // change or a field's load (ZoneChange_OnMapChange, ZoneChange_OnFieldLoad, fieldmap.c); a battle's field reload is
 // in the same zone, so it keeps it
 void PaperWhite2_Interact_OnZoneChange(u32 zoneId);
+// A new meeting with an actor: its memory starts afresh (no marks, no entries chosen) at a mood (a wanderer's ID is
+// reused by the next wanderer in its record, paperwhite2/wanderers.h)
+void PaperWhite2_Interact_Reset(u32 actorId, s32 mood);
 s32 PaperWhite2_Interact_GetMood(u32 actorId);
 // Changes the mood within its range and returns it
 s32 PaperWhite2_Interact_AddMood(u32 actorId, s32 amount);
@@ -62,7 +65,13 @@ void PaperWhite2_Interact_SetCatchBonus(u32 percent);
 u32 PaperWhite2_Interact_CatchBonusFromMood(u32 actorId);
 // The catch rate (FX32) with the bonus
 u32 PaperWhite2_Interact_ApplyCatchBonus(u32 rate);
-// As every field opens (ZoneChange_OnFieldLoad): the bonus cleared, and the memory kept unless the zone differs
+// Whether the foe of the battle the field starts next is enraged: a friendly wanderer upset into attacking
+// (paperwhite2/wanderers.h), whose stats rise as it comes in (paperwhite2/enraged_battle.h). Set as its battle starts,
+// cleared as every field opens, as the catch bonus is
+void PaperWhite2_Interact_SetEnraged(BOOL enraged);
+BOOL PaperWhite2_Interact_IsEnraged(void);
+// As every field opens (ZoneChange_OnFieldLoad): the bonus and the rage cleared, and the memory kept unless the zone
+// differs
 void PaperWhite2_Interact_OnFieldLoad(u32 zoneId);
 
 // The script command, Interact action, arg1, arg2, result (src/paperwhite2/ov012/paperwhite2_interact_commands.c)

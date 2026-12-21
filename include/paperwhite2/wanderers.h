@@ -10,10 +10,11 @@
 // docs/paperwhite2/encounters.md, "Wanderers: kept, and the route's population"). A zone's population is placed over
 // the area round the player, sparse, as data that outlives the field (ARM9 main's store,
 // src/paperwhite2/main/paperwhite2_wanderer_store.c): menus, battles and the Bag keep them. Only those near the screen
-// are drawn, as the ambients are, without an actor. Touching one starts a single battle with it
+// are drawn, as the ambients are, without an actor. Touching one starts a single battle with it; a rare friendly one
+// (a passive one) shows a music note now and then, and touching or talking to it opens the interaction menu instead
 
-// The most on one screen at once: a spawn keeps to fewer within a screen's tiles round it, and no more are drawn near the
-// screen while this many are
+// The most on one screen at once: a spawn keeps to fewer within a screen's tiles round it, and no more are drawn near
+// the screen while this many are
 #define WANDERERS_MAX 3
 // The most drawn at once (each with its own palette, paperwhite2/actor_palettes.h)
 #define WANDERER_ACTORS 5
@@ -22,6 +23,12 @@
 
 // None, for a wanderer's actor slot or the store's battle
 #define WANDERER_NONE (-1)
+
+// A friendly wanderer's meeting (docs/paperwhite2/encounters.md, "Wanderers: a rare friendly one"): its script, the
+// global script of the interaction menu's standard behaviours' file (res/field/scripts/global_10250.s), and its actor
+// ID in the interaction's memory and commands, this plus its record's index (no map actor has one this high)
+#define SCRID_WANDERER_FRIENDLY 10257
+#define WANDERER_ACTOR_FIRST 0xf000
 
 // A wanderer, kept in main from its spawn to its going: its Pokémon, where it is and what it does, and, while it's
 // drawn, its billboard and effects (forgotten when the field goes, made again when it comes back)
@@ -69,6 +76,12 @@ typedef struct {
     // Frames left of its sprite's load, and of its keeping away from the player after the player ran from its battle
     u16 loadTimer;
     u16 calm;
+    // A friendly one (a passive one, rarely): its music note's frames to the next, whether it was met (its memory of
+    // the interaction menu started), and its sex as rolled at its spawn (for joining)
+    u16 noteNext;
+    u8 friendly;
+    u8 met;
+    u8 gender;
 } Wanderer;
 
 // The zone's wanderers, in main so that they outlive the field's overlay (a battle unloads it): whether there is a
@@ -95,6 +108,12 @@ BOOL PaperWhite2_WanderersCheckGridCollision(const FieldActor *actor, s16 x, s16
 GameEvent *PaperWhite2_WanderersGridEvent(GameSystem *gsys, Field *field, GameEvent *event);
 // Whether a drawn wanderer draws, or waits for, an object code's sprite (which an actor's going doesn't unload then)
 BOOL PaperWhite2_WanderersUseObjCode(u16 objCode);
+// A friendly wanderer's meeting, for the interaction menu's commands (paperwhite2_interact_commands.c): a bubble over
+// the wanderer of an actor ID (WANDERER_ACTOR_FIRST and on), a follower bubble's file
+// (FollowingEffects_EmoteBeginQuad), FALSE where it isn't drawn; and how the meeting ends (INTERACT_WANDERER_*,
+// paperwhite2/interact_actions.h), which a leave or a join carries out at once and a battle once the script is done
+BOOL PaperWhite2_WanderersEmote(u32 actorId, u32 emote);
+void PaperWhite2_WanderersEndMeeting(u32 outcome);
 
 // A drawn wanderer for the debug menu's readout: FALSE past the last
 typedef struct {

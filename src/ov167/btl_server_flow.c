@@ -39,6 +39,7 @@
 #ifdef PAPERWHITE2
 #include "constants/pokemon.h"
 #include "paperwhite2/battle_handlers.h"
+#include "paperwhite2/enraged_battle.h"
 #include "paperwhite2/entralink_battle.h"
 #include "paperwhite2/entralink_run_party.h"
 #include "paperwhite2/pokemon_forms.h"
@@ -116,6 +117,8 @@ void BtlServerFlow_InitWork(BtlServerFlow *flow) {
     // Paper White 2: an Entralink run battle's buffs and bosses' protections, an event item of their own
     // (paperwhite2_entralink_battle.c)
     EntralinkBattle_Start(flow);
+    // Paper White 2: an enraged wanderer's stats raised as it comes in (paperwhite2/enraged_battle.h)
+    PaperWhite2_EnragedBattle_Start(flow);
 #endif
 }
 

@@ -53,6 +53,8 @@ static u32 sMemoryNext;
 static u16 sZone = NO_ZONE;
 // The catch bonus of the next battle, a percent of the catch rate; 0 for none
 static u16 sCatchBonus;
+// Whether the next battle's foe starts enraged (its stats raised as it comes in)
+static u8 sEnraged;
 
 const u8 *PaperWhite2_Berry_GetStrengths(u32 item) {
     u32 i;
@@ -171,6 +173,15 @@ static InteractMemory *GetMemory(u32 actorId) {
     return memory;
 }
 
+void PaperWhite2_Interact_Reset(u32 actorId, s32 mood) {
+    InteractMemory *memory = GetMemory(actorId);
+
+    memory->marks = 0;
+    memory->usedEntries = 0;
+    memory->mood = 0;
+    PaperWhite2_Interact_AddMood(actorId, mood);
+}
+
 s32 PaperWhite2_Interact_GetMood(u32 actorId) {
     InteractMemory *memory = FindMemory(actorId);
 
@@ -269,7 +280,16 @@ u32 PaperWhite2_Interact_ApplyCatchBonus(u32 rate) {
     return sCatchBonus > 100 ? rate * sCatchBonus / 100 : rate;
 }
 
+void PaperWhite2_Interact_SetEnraged(BOOL enraged) {
+    sEnraged = (u8)enraged;
+}
+
+BOOL PaperWhite2_Interact_IsEnraged(void) {
+    return sEnraged;
+}
+
 void PaperWhite2_Interact_OnFieldLoad(u32 zoneId) {
     sCatchBonus = 0;
+    sEnraged = FALSE;
     PaperWhite2_Interact_OnZoneChange(zoneId);
 }

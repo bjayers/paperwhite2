@@ -2,6 +2,25 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: wanderers: a rare friendly one, with the interaction menu (ROM session, a helper)
+
+- **The user's design:** 1 passive wanderer in 100 is friendly: a music note pops over it now and then, and touching
+  it (or A in front of it) opens the Pokémon interaction menu instead of a battle; its mood decides a gift, the catch
+  bonus, or, angered, an attack that starts its battle enraged. Built as `encounters.md`, "Wanderers: a rare friendly
+  one" (the reactions table), and plugins.md, Wanderers, "Friendly ones" (the mechanics).
+- **Code:** `paperwhite2_wanderers.c` (the roll, the note, the A check before the follower's, the meeting's event, the
+  endings), global script 10257 in `global_10250.s` (Feed and Talk the standard ones, its own Pet with gifts and
+  joining, Battle, B, the attack), `Interact INTERACT_ACTION_WANDERER_END` (22), the follower's bubbles over a scene
+  billboard (`FollowingEffects_EmoteBeginQuad`), `PaperWhite2_Interact_Reset` and the enraged flag in ARM9 main, and
+  `src/paperwhite2/ov167/paperwhite2_enraged_battle.c` (+1 Attack and Sp. Atk as the foe comes in, the battle's own
+  stat-rise messages). The boosts are the user's approved exception to vanilla battle mechanics (2026-12-21).
+- **Proven in py-desmume** (the user's save, Route 19, records made friendly by a memory poke; 11 shots in the
+  scratchpad's `friendly/`): the note, A and a step each opening the meeting, Feed's and Pet's bubbles over the
+  wanderer and their greying, B keeping it, a second meeting with Feed greyed, Battle with the 150 % catch bonus, the
+  rage attack with "Attack rose!" and "Special Attack rose!" at the battle's start, joining to the PC, running off.
+- **For the user:** a friendly one is rare (1 in 100 passive ones); there's no debug toggle yet. The reactions are
+  provisional, to revisit (encounters.md lists what could be fleshed out).
+
 ## 2026-12-21: the Habitat Dex's grid lists the special methods' Pokémon, as completion counts them (ROM session)
 
 - **The user's decision:** Pokémon found only by special methods stay required for the stamps and the habitat NPCs,
