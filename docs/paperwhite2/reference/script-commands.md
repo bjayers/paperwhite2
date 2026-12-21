@@ -395,17 +395,22 @@ leaves the area.
 | 18 | `MENU_SHOW` | | | shows them again | Show menu |
 | 19 | `GET_ENTRY` | | | the value of the Interact list's entry chosen last | Get entry chosen → … |
 | 20 | `LIST_CLEAR` | | | empties the Interact list | Clear the list |
-| 21 | `LIST_ADD` | a text line of the map | a value | adds an entry (12 at most); the count | Add to list … as … |
+| 21 | `LIST_ADD` | a text line of the map | a value (1-15), with `\| INTERACT_ENTRY_REPEAT` for one chosen again and again | adds an entry (12 at most); the count | Add to list … as … |
 
 - **Mask** (MENU_OPEN's arg2, joined with `|`): choices `INTERACT_MASK_BATTLE` 0x1, `_FEED` 0x2, `_INTERACT` 0x4,
   `_ALL` 0x7; placement `INTERACT_MENU_BELOW` 0x100, `_ABOVE` 0x200, `_LIKE_TALK` 0x400 (where a talk bubble over the
-  NPC wouldn't be), and `INTERACT_MENU_STAY` 0x800 (the menu stays up after a choice; normally it hides until the next
-  MENU_CHOOSE). Feed isn't shown while the bag has no berries, nor Interact while the list is empty.
+  NPC wouldn't be), `INTERACT_MENU_STAY` 0x800 (the menu stays up after a choice; normally it hides until the next
+  MENU_CHOOSE), and `INTERACT_MENU_REPEAT_FEED` 0x1000 (Feed again and again). Feed isn't shown while the bag has no
+  berries, nor Interact while the list is empty.
+- **Once a meeting:** the menu uses Feed and each entry once for the NPC, in its memory (until the area changes):
+  picking a berry sets its `FED` mark, which greys Feed unless the mask has `INTERACT_MENU_REPEAT_FEED`; picking an
+  entry greys it unless it was added with `INTERACT_ENTRY_REPEAT` (`LIST_ADD`'s value 0x100), and Interact greys
+  once all are. A greyed button or row refuses with a shake and a beep. `CLEAR_MARK` of `FED` offers Feed again.
 - **Choices** `INTERACT_CHOICE_*`: 0 `BATTLE`, 1 `FEED` (after a berry is picked: GET_BERRY), 2 `INTERACT` (after an
   entry is picked: GET_ENTRY), 4 `RUN` (B).
 - **Reactions** `INTERACT_REACTION_*`, best first: 0 `FAVOURITE`, 1 `LOVES`, 2 `LIKES`, 3 `NEUTRAL`, 4 `DISLIKES`,
   5 `HATES`.
-- **Marks** `INTERACT_MARK_*` (bits): 0x1 `FED`, 0x2 `FED_LIKED`, 0x4 `PETTED`, 0x8 `TALKED`, 0x10 `ANGERED`,
+- **Marks** `INTERACT_MARK_*` (bits): 0x1 `FED` (set as a berry is picked, which uses Feed up), 0x2 `FED_LIKED`, 0x4 `PETTED`, 0x8 `TALKED`, 0x10 `ANGERED`,
   0x20 `GONE` (it won't appear again until the area changes: caught, beaten or fled), 0x40 `SCRIPT_1` and 0x80
   `SCRIPT_2` (yours: nothing in the game reads them).
 - **Emotes** `INTERACT_EMOTE_*`: 1 `HEART`, 2 `HAPPY`, 3 `SAD`, 4 `ANGRY`, 5 `NOTE`, 6 `POISON`, 7 `ELLIPSIS`.

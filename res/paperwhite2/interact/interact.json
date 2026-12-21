@@ -1,6 +1,6 @@
 {
     "$schema": "interact.schema.json",
-    "_comment": "Provisional (design/pokemon-interaction.md, section 6.3): the user is still deciding the numbers.",
+    "_comment": "Tuned 2026-12-21 for each action once a meeting (design/pokemon-interaction.md, section 6.3): one berry it loves and a pet reach the most mood (joining); a basic berry it likes and a pet, the middle step.",
     "tiers": {
         "loves": 25,
         "likes": 10,
@@ -10,9 +10,9 @@
     "mood": {
         "least": -8,
         "most": 8,
-        "favourite": 4,
-        "loves": 3,
-        "likes": 2,
+        "favourite": 8,
+        "loves": 7,
+        "likes": 4,
         "neutral": 0,
         "dislikes": -1,
         "hates": -3

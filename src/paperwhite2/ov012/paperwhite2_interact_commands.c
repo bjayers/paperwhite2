@@ -45,7 +45,9 @@
 // on the right, the user's art (res/paperwhite2/interact/menu.png) as sprites, the selected one flashing and then
 // pulsing by its colours. A choice the script doesn't offer isn't shown, and with one alone it is chosen at once. Feed
 // and Interact open a list beside the pair (the berries, or the entries the script added): the hexagon widened, its
-// text on the message BG over it, the hexagons hidden meanwhile
+// text on the message BG over it, the hexagons hidden meanwhile. Feed and each entry are used once for the actor, in
+// its memory until the area changes, unless the script lets them repeat; a used one stays greyed and refuses with the
+// shake and beep of a move that can't be made, so that the menu keeps its shape and says what was done
 
 // The choices, left to right
 enum {
@@ -220,6 +222,8 @@ enum {
 typedef struct {
     u16 message;
     u16 value;
+    // Whether it can be chosen again (INTERACT_ENTRY_REPEAT)
+    BOOL repeats;
 } InteractEntry;
 
 // A button's colours over time: its look, and the VBlanks its pulse and flash started at
@@ -259,8 +263,10 @@ typedef struct {
     BmpWin *above;
     BmpWin *below;
     u16 *result;
-    // The species the menu is for (MENU_SPECIES), for the C-Gear's berry page
+    // The species the menu is for (MENU_SPECIES), for the C-Gear's berry page, and the actor, whose memory says what
+    // was used
     u16 species;
+    u16 actorId;
     u8 place;
     u16 mask;
     // Whether the script has the menu up (it hides after a choice, MENU_OPEN), which a bubble's end puts back
@@ -355,6 +361,40 @@ static u32 GetOnlyChoice(InteractMenu *menu) {
         }
     }
     return only;
+}
+
+// Whether an entry of the list was chosen before and doesn't repeat
+static BOOL IsEntryUsed(InteractMenu *menu, u32 row) {
+    return !sEntries[row].repeats && PaperWhite2_Interact_IsEntryUsed(menu->actorId, sEntries[row].value);
+}
+
+// Whether a choice was used up: Feed once a berry was chosen (unless it repeats), Interact once every entry was
+static BOOL IsUsedUp(InteractMenu *menu, u32 button) {
+    u32 i;
+
+    if (button == BUTTON_FEED) {
+        return !(menu->mask & INTERACT_MENU_REPEAT_FEED) &&
+               (PaperWhite2_Interact_GetMarks(menu->actorId) & INTERACT_MARK_FED);
+    }
+    if (button == BUTTON_INTERACT) {
+        for (i = 0; i < sEntryCount; i++) {
+            if (!IsEntryUsed(menu, i)) {
+                return FALSE;
+            }
+        }
+        return TRUE;
+    }
+    return FALSE;
+}
+
+// Whether a choice can be made: offered and not used up
+static BOOL CanChoose(InteractMenu *menu, u32 button) {
+    return IsOffered(menu, button) && !IsUsedUp(menu, button);
+}
+
+// A button's look while it isn't selected: still, or greyed once used up
+static u32 GetRestLook(InteractMenu *menu, u32 button) {
+    return IsUsedUp(menu, button) ? LOOK_GREYED : LOOK_STILL;
 }
 
 // A colour part of the way (of whole) from one RGB555 colour to another, channel by channel
@@ -525,7 +565,7 @@ static void CreateSprites(InteractMenu *menu, ArcTool *itemArc) {
         menu->buttons[i][BUTTON_ACTOR_ICON] = CreateSprite(menu, menu->chars[PIECE_ICON_FEED + i], menu->palettes[i],
                                                            place->x + ICON_OFFSET, place->y + ICON_OFFSET, 0);
         SetButtonVisible(menu, i, FALSE);
-        SetButtonLook(menu, i, LOOK_STILL, FALSE);
+        SetButtonLook(menu, i, GetRestLook(menu, i), FALSE);
     }
     menu->berryIcon = CreateSprite(menu, menu->berryChars, menu->berryPalette, 0, 0, 0);
     ClActor_SetVisible(menu->berryIcon, FALSE);
@@ -606,6 +646,7 @@ static void OpenMenu(FieldScriptEnv *env, u32 actorId, u32 mask) {
     menu->env = env;
     menu->place = GetPlace(env, actorId, mask);
     menu->mask = mask;
+    menu->actorId = actorId;
     menu->shown = TRUE;
     menu->cursor = CURSOR_NONE;
     menu->shaking = SHAKE_NONE;
@@ -653,7 +694,7 @@ static void ClosePanel(InteractMenu *menu) {
     if (menu->panel != NULL) {
         DeletePanel(menu);
         for (i = 0; i < BUTTON_COUNT; i++) {
-            SetButtonLook(menu, i, i == menu->cursor ? LOOK_SELECTED_A : LOOK_STILL, FALSE);
+            SetButtonLook(menu, i, i == menu->cursor ? LOOK_SELECTED_A : GetRestLook(menu, i), FALSE);
         }
         ShowButtons();
     }
@@ -807,9 +848,11 @@ static void DrawPanelText(InteractMenu *menu) {
     if (menu->panelKind == PANEL_BERRIES) {
         PrintBerry(menu);
     } else {
+        // (an entry used up in the dimmer letters)
         LoadRowText(menu, menu->row);
         PrintCentred(menu, menu->panel, menu->expandBuf,
-                     (TEXT_HEIGHT * 8 - GFL_FontGetCharHeight(font)) / 2 + ENTRY_DROP, TEXT_COLOR);
+                     (TEXT_HEIGHT * 8 - GFL_FontGetCharHeight(font)) / 2 + ENTRY_DROP,
+                     IsEntryUsed(menu, menu->row) ? NEIGHBOUR_COLOR : TEXT_COLOR);
     }
     if (others) {
         LoadRowText(menu, StepRow(menu, -1));
@@ -824,9 +867,20 @@ static void DrawPanelText(InteractMenu *menu) {
     BmpWin_Transfer(menu->below);
 }
 
+// The list's row shown, and the list greyed while that row is used up (its colours are its button's), else pulsing
 static void DrawPanel(InteractMenu *menu) {
+    BOOL usedUp;
+    u32 look;
+
     if (menu->panelKind == PANEL_BERRIES) {
         LoadBerryIcon(menu);
+        usedUp = IsUsedUp(menu, BUTTON_FEED);
+    } else {
+        usedUp = IsEntryUsed(menu, menu->row);
+    }
+    look = usedUp ? LOOK_GREYED : LOOK_SELECTED_A;
+    if (menu->colors[menu->panelButton].look != look) {
+        SetButtonLook(menu, menu->panelButton, look, FALSE);
     }
     DrawPanelText(menu);
 }
@@ -872,7 +926,8 @@ static void StartShake(InteractMenu *menu, u32 what) {
     GFL_SndSEPlay(SEQ_SE_BEEP);
 }
 
-// A frame of the shake: Battle up and down, a list (with its text) left and right, back in place at its end
+// A frame of the shake, along its key's way: Battle up and down, Feed, Interact and a list (with its text) left and
+// right, back in place at its end
 static void UpdateShake(InteractMenu *menu) {
     s32 offset;
 
@@ -886,8 +941,10 @@ static void UpdateShake(InteractMenu *menu) {
             menu->textShift = offset;
             DrawPanelText(menu);
         }
-    } else {
+    } else if (menu->shaking == BUTTON_BATTLE) {
         PlaceButton(menu, menu->shaking, 0, offset);
+    } else {
+        PlaceButton(menu, menu->shaking, offset, 0);
     }
     if (++menu->shakeStep >= NELEMS(sShakeOffsets)) {
         menu->shaking = SHAKE_NONE;
@@ -958,7 +1015,9 @@ static void OpenPanel(InteractMenu *menu, u32 kind) {
 
 // The list's input: TRUE once a row is chosen (the berry in sBerryFed, the entry's value in sEntryChosen), or with B
 // when the list is the menu's only choice (the result then Run). Up and Down go round the ends. The key toward the pair
-// (Right in Feed's list, Left in Interact's) is B too, and the key away from it can't go anywhere: the list shakes
+// (Right in Feed's list, Left in Interact's) is B too, and the key away from it can't go anywhere: the list shakes, as
+// it does for A on an entry used up (or on a berry when Feed is: its list opened as the only choice). A choice made is
+// remembered for the actor: Feed's mark, or the entry's
 static BOOL UpdatePanel(InteractMenu *menu, u32 typed, u32 pressed) {
     BOOL berries = menu->panelKind == PANEL_BERRIES;
 
@@ -969,12 +1028,19 @@ static BOOL UpdatePanel(InteractMenu *menu, u32 typed, u32 pressed) {
         return FALSE;
     }
     if (pressed & PAD_BUTTON_A) {
-        if (menu->panelKind == PANEL_BERRIES) {
+        if (berries ? IsUsedUp(menu, BUTTON_FEED) : IsEntryUsed(menu, menu->row)) {
+            StartShake(menu, SHAKE_PANEL);
+            return FALSE;
+        }
+        if (berries) {
             sBerryFed = GetBerry(menu->bag, menu->row, NULL);
             PaperWhite2_Interact_SetLastBerry(menu->gameData, sBerryFed);
+            PaperWhite2_Interact_SetMarks(menu->actorId,
+                                          PaperWhite2_Interact_GetMarks(menu->actorId) | INTERACT_MARK_FED);
             *menu->result = INTERACT_CHOICE_FEED;
         } else {
             sEntryChosen = sEntries[menu->row].value;
+            PaperWhite2_Interact_UseEntry(menu->actorId, sEntryChosen);
             *menu->result = INTERACT_CHOICE_INTERACT;
         }
         GFL_SndSEPlay(SEQ_SE_DECIDE1);
@@ -1010,25 +1076,30 @@ static void MoveCursor(InteractMenu *menu, u32 button) {
     menu->cursor = button;
     GFL_SndSEPlay(SEQ_SE_SELECT1);
     if (old != CURSOR_NONE) {
-        SetButtonLook(menu, old, LOOK_STILL, FALSE);
+        SetButtonLook(menu, old, GetRestLook(menu, old), FALSE);
     }
     SetButtonLook(menu, button, LOOK_SELECTED_A, TRUE);
 }
 
-// The cursor off a button that is no longer offered (the last berry fed, or the entries cleared) and onto the first
-// offered of Feed and Interact. A menu that waits offers two choices or more, so one of them is there; Battle isn't
-// taken, so that A pressed on in a hurry can't start a battle
+// The others' looks as they are now (greyed once used up), and the cursor off a button that can no longer be chosen
+// (the last berry fed, Feed or the entries used up, or the entries cleared) and onto the first of Feed and Interact
+// that can, or none. Battle isn't taken, so that A pressed on in a hurry can't start a battle
 static void KeepCursorOffered(InteractMenu *menu) {
     u32 old = menu->cursor;
     u32 i;
 
-    if (old == CURSOR_NONE || IsOffered(menu, old)) {
+    for (i = 0; i < BUTTON_COUNT; i++) {
+        if (i != old && !menu->colors[i].flashing && menu->colors[i].look != GetRestLook(menu, i)) {
+            SetButtonLook(menu, i, GetRestLook(menu, i), FALSE);
+        }
+    }
+    if (old == CURSOR_NONE || CanChoose(menu, old)) {
         return;
     }
-    SetButtonLook(menu, old, LOOK_STILL, FALSE);
+    SetButtonLook(menu, old, GetRestLook(menu, old), FALSE);
     menu->cursor = CURSOR_NONE;
     for (i = 0; i < BUTTON_COUNT; i++) {
-        if (i != BUTTON_BATTLE && IsOffered(menu, i)) {
+        if (i != BUTTON_BATTLE && CanChoose(menu, i)) {
             menu->cursor = i;
             SetButtonLook(menu, i, LOOK_SELECTED_A, FALSE);
             return;
@@ -1086,6 +1157,11 @@ static BOOL UpdateChoice(InteractMenu *menu) {
     }
     for (i = 0; i < BUTTON_COUNT; i++) {
         if ((pressed & sButtonKeys[menu->place][i]) && IsOffered(menu, i)) {
+            // A choice used up can't be made: it shakes
+            if (IsUsedUp(menu, i)) {
+                StartShake(menu, i);
+                return FALSE;
+            }
             // Feed's or Interact's key again opens its list at once, without A's flash (the user, 2026-12-18;
             // not Battle's, which can't be backed out of)
             if (menu->cursor == i && i != BUTTON_BATTLE) {
@@ -1106,7 +1182,7 @@ static BOOL UpdateChoice(InteractMenu *menu) {
         *menu->result = INTERACT_CHOICE_RUN;
         return TRUE;
     }
-    if ((pressed & PAD_BUTTON_A) && menu->cursor != CURSOR_NONE && IsOffered(menu, menu->cursor)) {
+    if ((pressed & PAD_BUTTON_A) && menu->cursor != CURSOR_NONE && CanChoose(menu, menu->cursor)) {
         GFL_SndSEPlay(SEQ_SE_DECIDE1);
         FlashButton(menu, menu->cursor);
         menu->choosing = TRUE;
@@ -1179,8 +1255,9 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         SetShown(TRUE);
         // The offered set can change between choices (the last berry fed, the entries cleared)
         KeepCursorOffered(sMenu);
-        // With one choice alone it is made at once: Battle's result, or its list open
-        if (GetOnlyChoice(sMenu) != CURSOR_NONE && sMenu->panel == NULL && Choose(sMenu, GetOnlyChoice(sMenu))) {
+        // With one choice alone it is made at once, unless it is used up: Battle's result, or its list open
+        if (GetOnlyChoice(sMenu) != CURSOR_NONE && CanChoose(sMenu, GetOnlyChoice(sMenu)) && sMenu->panel == NULL &&
+            Choose(sMenu, GetOnlyChoice(sMenu))) {
             if (!(sMenu->mask & INTERACT_MENU_STAY)) {
                 SetShown(FALSE);
             }
@@ -1205,7 +1282,8 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
     case INTERACT_ACTION_LIST_ADD:
         if (sEntryCount < ENTRY_MAX) {
             sEntries[sEntryCount].message = arg1;
-            sEntries[sEntryCount].value = arg2;
+            sEntries[sEntryCount].value = arg2 & ~INTERACT_ENTRY_REPEAT;
+            sEntries[sEntryCount].repeats = (arg2 & INTERACT_ENTRY_REPEAT) != 0;
             sEntryCount++;
         }
         // (Interact shows once it has an entry)

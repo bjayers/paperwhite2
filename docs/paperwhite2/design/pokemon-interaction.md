@@ -3,7 +3,8 @@
 Status: **phase 1 built** (2026-12-16; plugins.md, Pokémon interaction menu): the menu, the berry list, the command, the
 memory, the reactions and the test Patrat, plain windows and provisional numbers. Phase 2 in part (2026-12-16): the
 catch bonus, the shared routines, the last berry and learned flavours in the save, and the C-Gear berry page (6.5).
-The Pokédex's Likes and Dislikes rows are built (2026-12-20, 6.1). The rest of phase 3 below is to come.
+The Pokédex's Likes and Dislikes rows are built (2026-12-20, 6.1). Each action once a meeting, greyed after, and the
+moods tuned for it (2026-12-21, sections 2.5 and 6.3). The rest of phase 3 below is to come.
 Designed 2026-12-11, revised 2026-12-13 (flavour strengths, tiers, the bag chart, the C-Gear berry page). Nothing is built until the user signs this off. The user's mockups
 (2026-12-10) set the look; the open questions are in section 11.
 
@@ -74,6 +75,32 @@ The user's mockup: A on Feed opens a panel beside the pair, about 96×32, withou
 - **Up/Down** go through the Berries pocket in its order, **A** feeds the shown berry, **B** goes back to the hexagons.
 - **The default** is the berry fed last, kept in the save (one value), or the pocket's first when that one ran out.
 - **No berries:** Feed isn't shown (section 2.1).
+
+### 2.5 Each action once a meeting (built 2026-12-21)
+
+Feeding the same Pokémon berry after berry raised its mood as fast as the bag allowed, with a gift chance each time
+(the user, 2026-12-21: an exploit). Now **Feed and each Interact entry are used once a meeting**: once a berry is
+picked (eaten or refused) Feed is greyed, and once an entry is chosen its row shows greyed (the list's hexagon in the
+greyed look, its name in the dimmer letters); Interact greys when all its entries are. Battle ends the meeting
+anyway.
+
+- **A greyed choice stays in its place and refuses** with the shake and `SEQ_SE_BEEP` of a move that can't be made
+  (Battle's key again), along its key's way (Feed and Interact left and right, a list row left and right). Skipping it
+  was the other way; but each button has its own key (Left, Up or Down, Right) rather than a cursor that steps
+  through them, so a skipped button would make its key silently do nothing, and a list that skips rows would hide
+  what was done. Greyed-and-refusing keeps the menu's shape and tells the player "done already". The cursor never
+  rests on a greyed button: after a choice it moves to the first of Feed and Interact that can still be chosen (never
+  Battle, so a hurried A can't start one), or to none.
+- **A menu with one choice that is used up** doesn't open it by itself: it waits, and B runs as usual.
+- **Remembered** in the Pokémon's memory (section 5): Feed by its `FED` mark, set by the menu as the berry is picked
+  (so a script's own `on feed` counts too); the entries by their values (a bit each, 1 to 15, beside the marks). So it
+  lasts as the mood does: until the zone changes. A battle's return to the same zone keeps it; it isn't saved, so
+  continuing a save starts afresh; coming back to the area is a new meeting.
+- **Repeats, where the script wants them:** the option `repeat_feed` (`INTERACT_MENU_REPEAT_FEED` in MENU_OPEN's mask)
+  for a Pokémon that can be fed again and again (a Munchlax), and `entry(line, repeat)` (`INTERACT_ENTRY_REPEAT` in
+  LIST_ADD's value) for an entry that can (Route 19's Patrat's Talk, which only shows its mood). An interaction written
+  before has neither and is once, the new usual. A script can offer Feed again by clearing `FED` (CLEAR_MARK).
+- **Pet first is wasted:** below friendly it backs off, and Pet is then used. Feed first (section 4.4).
 
 ## 3. Script commands
 
@@ -151,9 +178,13 @@ in RAM instead:
 - **Keyed by** the NPC's ID on the current map. **Cleared** when the area changes (as FOLLOW's pick, 2026-12-07), so
   coming back later is a fresh meeting; walking off-screen and back on the same map keeps it.
 - **Each entry:** a **mood** (a signed number, -8 to +8 or so, starting at 0 or the script's starting value) and
-  **marks** (bits: fed, fed a liked berry, petted, talked, angered, gone, and free ones for the script).
+  **marks** (bits: fed, fed a liked berry, petted, talked, angered, gone, and free ones for the script), and since
+  2026-12-21 the Interact entries chosen (a bit each by value, section 2.5).
+- **How long (as built):** in RAM in ARM9 main (`paperwhite2_interact_memory.c`), cleared when the zone changes (a map
+  change, the field's seamless change into another zone, or a field loading in another zone); a battle's reload of the
+  same zone keeps it. Not saved: continuing a save, or a reset, starts afresh.
 - **Gone:** an NPC that fled or was caught or beaten stays hidden until the area changes, even without a flag.
-- **Size:** 32 entries of 4 bytes, about 128 bytes, in the field's heap or ARM9 main (decided when built).
+- **Size:** 32 entries of 6 bytes, about 192 bytes, in ARM9 main; past 32 the oldest is reused.
 - **Special NPCs** that must remember for good (a legendary, a once-a-day gift) use real flags, as now.
 
 ## 6. Flavours
@@ -258,10 +289,11 @@ script gave each (global script 10855; not needed any more, kept for reference):
 
 Note: the old script makes Oran **Sweet**, though Oran has no sweetness in the mainline games.
 
-### 6.3 Scores and tiers (a proposal, to tune)
+### 6.3 Scores and tiers
 
-The user is still thinking on the mood and its mechanics (2026-12-14): these numbers are a starting point, not
-decided.
+Started as a proposal (2026-12-14); the moods retuned 2026-12-21 for each action once a meeting (section 2.5): one
+rare berry a Pokémon loves, and a pet, should make it happiest, with the best rewards; a basic berry and a pet, somewhere
+decent but not the top (the user).
 
 **The score** of a berry for a species: its strengths in the species' liked flavours, added, minus its strength in the
 disliked flavour. A species that likes Sweet and dislikes Sour scores a berry of 40 Sweet and 30 Sour at 10 (the
@@ -269,14 +301,31 @@ user's example, 2026-12-11). The favourite berry is its own tier whatever its sc
 
 | Score | Tier | Eats it? | Emote | Mood | Message (draft) |
 | --- | --- | --- | --- | --- | --- |
-| favourite berry | Favourite | yes | sparkle, then heart, with its cry | +4 | "It's beside itself with joy!" |
-| 25 or more | Loves | yes | heart | +3 | "It gobbled it up happily!" |
-| 10 to 24 | Likes | yes | happy | +2 | "It munched on it contentedly." |
+| favourite berry | Favourite | yes | sparkle, then heart, with its cry | +8 | "It's beside itself with joy!" |
+| 25 or more | Loves | yes | heart | +7 | "It gobbled it up happily!" |
+| 10 to 24 | Likes | yes | happy | +4 | "It munched on it contentedly." |
 | -9 to 9 | Neutral | yes | ellipsis | 0 | "It ate it without much interest." |
 | -10 to -24 | Dislikes | no | sad | -1 | "It sniffed it and turned away." |
 | -25 or less | Hates | no | angry | -3 | "It looks offended!" (a bad-tempered one attacks) |
 
 The basic berries (10 a flavour) reach Likes; the rarer ones (20-40) reach Loves, so rare berries are worth more.
+A basic berry can't reach Loves: at most two liked flavours of 10 is 20.
+
+**What one berry and a pet reach** (2026-12-21; the standard `feed()` then `pet()`, each once; the mood starts at 0;
+interact.json's numbers, a pet +1 once the mood is 2 or more):
+
+| Berry fed | Mood after Feed | Battle then | After Pet | Battle then | Gifts |
+| --- | --- | --- | --- | --- | --- |
+| its favourite | 8, the best | ×2.5 | asks to join | ×2.5 (declined) | a berry dropped as it eats; declined, another at the pet |
+| one it loves (rare, 25+) | 7 | ×2 | 8, the best: asks to join | ×2.5 (declined) | declined, a berry dropped at the pet |
+| one it likes (basic, 10-24) | 4 | ×1.5 | 5 | ×2 | a berry dropped at the pet |
+| neutral | 0 | none | 0 (it backs off) | none | none |
+| one it dislikes (refused) | -1 | none | -1 (it backs off) | none | none |
+| one it hates (refused) | -3 | none | it runs off | | none |
+
+Petting before feeding is wasted (it backs off below 2). A script's own entries add to it once each: Route 19's
+Patrat's Play (+1 once friendly) takes a liked berry and a pet to 6, a heart in Talk, still short of the best. So the
+best mood, joining and the ×2.5 bonus need a berry it loves or its favourite; a basic one gets the middle step.
 
 **What the mood does** (-8 to +8, section 5):
 
@@ -287,6 +336,9 @@ The basic berries (10 a flavour) reach Likes; the rarer ones (20-40) reach Loves
 | 2 to 4 | it lets you | catch bonus ×1.5 | a small chance of its held item or a berry |
 | 5 to 7 | it lets you (+1 mood) | ×2 | a good chance |
 | 8 | it lets you (+1 mood) | ×2.5 | the NPC's special gift, or joining where the script allows |
+
+(As built, Pet is +1 from 2 up, the standard pet asks to join at 8, and the gifts are the berry drops of the table
+above, not chances.)
 
 **How the player reads it:**
 - **Each tier has its own emote and message**, so the reaction itself says how good the berry was.

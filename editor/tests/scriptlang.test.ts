@@ -344,6 +344,26 @@ test("interactions: the joining Pokémon's ability and gender at the choice, its
   assert.match(printScript(decompileBlock(otherLines, 2, otherLines.length, 1, names, labelUses(otherLines), ctx)), /pokedex_mark_seen\(0, 25\);\n    interaction\(8, 504, no_dex\)/);
 });
 
+test("interactions: Feed and each entry once a meeting, repeat_feed and entry(line, repeat) again and again", () => {
+  const ctx = valueContext(constants, []);
+  const written = "script 1 {\n    interaction(8, 504, stay, repeat_feed) {\n        entry(1) {\n            pet();\n        }\n        entry(2, repeat) {\n            talk();\n        }\n    }\n    end();\n}\n";
+  const script = parseScript(written);
+  assert.equal(printScript(script), written);
+  const out = compileScript(script, "Script_1", names, new Set(), ctx);
+  assert.ok(out.includes("    Interact INTERACT_ACTION_LIST_ADD, 1, 1, 0x800c"));
+  assert.ok(out.includes("    Interact INTERACT_ACTION_LIST_ADD, 2, 2 | INTERACT_ENTRY_REPEAT, 0x800c"));
+  assert.ok(out.includes("    Interact INTERACT_ACTION_MENU_OPEN, 8, INTERACT_MASK_ALL | INTERACT_MENU_STAY | INTERACT_MENU_REPEAT_FEED, 0x800c"));
+  const lines = parseS(["    ScriptEntry Script_1", "", ...out].join("\n"));
+  assert.equal(printScript(decompileBlock(lines, 2, lines.length, 1, names, labelUses(lines), ctx)), written);
+  // The usual, without the words: once (an interaction written before 2026-12-21 reads so)
+  const once = written.replace(", repeat_feed", "").replace("entry(2, repeat)", "entry(2)");
+  const onceOut = compileScript(parseScript(once), "Script_1", names, new Set(), ctx);
+  assert.ok(!onceOut.join("\n").includes("REPEAT"));
+  const onceLines = parseS(["    ScriptEntry Script_1", "", ...onceOut].join("\n"));
+  assert.equal(printScript(decompileBlock(onceLines, 2, onceLines.length, 1, names, labelUses(onceLines), ctx)), once);
+  assert.throws(() => parseScript(written.replace("entry(2, repeat)", "entry(2, twice)")), /entry\(line\) or entry\(line, repeat\)/);
+});
+
 test("wild battles: the battle and what follows each end, the loss's blackout and the lead's level laid out, as written", () => {
   const written = `script 1 {
     lock_all();
