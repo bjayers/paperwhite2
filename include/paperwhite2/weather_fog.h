@@ -15,8 +15,8 @@
 
 // Whether a weather's fog follows the player: the weathers that fall (rain, thunderstorm, gusty rain, snow, blizzard,
 // flutter, speck, sandstorm), the dry thunderstorm (field/weather_rain.h) and the hack's tints that fog by distance
-// (paperwhite2/field_tint.h). The sunny weather sets the zone's own fog, and the original's tints already pick theirs by
-// camera
+// (paperwhite2/field_tint.h). The sunny weather sets the zone's own fog, and the original's tints already pick theirs
+// by camera
 BOOL PaperWhite2_WeatherFog_FollowsPlayer(const WeatherData *data);
 
 // Every frame, after the fog's animation step: reads the camera and the player, and has the fog flushed again when
@@ -40,5 +40,8 @@ BOOL PaperWhite2_WeatherFog_IsSkyFogged(FieldFog *fog);
 // Before a map model is drawn: in the same zones, the waterfront's green gate to Skyarrow Bridge (its frame and panel,
 // not its glass, the doorway's light) takes the fog's colour while the sky's light is the fog's, and its own otherwise
 void PaperWhite2_WeatherFog_UpdateMapModel(NNSG3dResMdl *mdl);
+// A map chunk's model file just read and bound (FieldChunk_BindModel): the gate's commands noted in the model that was
+// there go, so that its next draw reads the new data's own commands rather than writing through the old ones
+void PaperWhite2_WeatherFog_MapModelLoaded(const NNSG3dResFileHeader *file);
 
 #endif // PAPERWHITE2_WEATHER_FOG_H

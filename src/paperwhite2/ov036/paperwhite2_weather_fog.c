@@ -100,7 +100,10 @@ static const WeatherFogGate sGates[] = {
 #define GATE_COMMAND_MAX 64
 
 // A gate's colour and normal commands in the model last drawn with it: each one's opcode and parameter and their own
-// values, and the fog's colour they are scaled by (0x8000: their own)
+// values, and the fog's colour they are scaled by (0x8000: their own). A map chunk loads into the same buffer each time
+// (FieldChunk_Create's container), and a new field's chunks very likely into the same addresses as the last field's, so
+// the model's address alone doesn't say that its commands are the ones read: each model file bound to a chunk
+// (PaperWhite2_WeatherFog_MapModelLoaded) clears the gates noted in it, and its first draw reads them again
 typedef struct {
     NNSG3dResMdl *mdl;
     u32 count;
@@ -493,6 +496,20 @@ BOOL PaperWhite2_WeatherFog_IsSkyFogged(FieldFog *fog) {
     return sWeatherFog.rearPlaneFog && FieldFog_IsEnabled(fog);
 }
 
+void PaperWhite2_WeatherFog_MapModelLoaded(const NNSG3dResFileHeader *file) {
+    const u8 *start = (const u8 *)file;
+    const u8 *gateMdl;
+    u32 i;
+
+    for (i = 0; i < NELEMS(sGates); i++) {
+        gateMdl = (const u8 *)sGateCommands[i].mdl;
+        if (gateMdl >= start && gateMdl < start + file->fileSize) {
+            sGateCommands[i].mdl = NULL;
+            sGateCommands[i].count = 0;
+        }
+    }
+}
+
 void PaperWhite2_WeatherFog_UpdateMapModel(NNSG3dResMdl *mdl) {
     NNSG3dResMat *mat;
     WeatherFogGateCommands *gate;
@@ -512,7 +529,7 @@ void PaperWhite2_WeatherFog_UpdateMapModel(NNSG3dResMdl *mdl) {
         }
         gate = &sGateCommands[i];
         if (gate->mdl != mdl) {
-            // A model loaded again has its own commands
+            // Another model, or one loaded again (MapModelLoaded): its own commands
             WeatherFog_ReadGateCommands(gate, &sGates[i], mdl, index);
         }
         if (gate->scale == scale) {

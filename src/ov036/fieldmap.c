@@ -309,7 +309,9 @@ u32 FieldRoutine_Open(GameSystem *gsys, Field *field) {
     GFL_TextRndInitColorIndexLUT();
     GFL_G3DSysCreate(0, 3, 0, 1, FX32_ONE, field->heapId, FieldG3D_InitCallback);
 #ifdef PAPERWHITE2
-    // Paper White 2: the field's new billboards have no wanderers yet (paperwhite2_wanderers.c)
+    // Paper White 2: the field's new billboards have no ambients or wanderers yet (paperwhite2_ambients.c,
+    // paperwhite2_wanderers.c)
+    PaperWhite2_AmbientsReset();
     PaperWhite2_WanderersReset();
 #endif
 #ifdef PAPERWHITE2_DEBUG_MENU
@@ -689,7 +691,9 @@ u32 FieldRoutine_MapUnload(GameSystem *gsys, Field *field) {
     gameData = GSYS_GetGameData(gsys);
     GameData_SetLastSubscreen(gameData, FieldSubscreen_Free(field->subscreen));
 #ifdef PAPERWHITE2
-    // Paper White 2: the wanderers' billboards and effects go with the field (paperwhite2_wanderers.c)
+    // Paper White 2: the ambients' and wanderers' billboards and effects go with the field (paperwhite2_ambients.c,
+    // paperwhite2_wanderers.c)
+    PaperWhite2_AmbientsReset();
     PaperWhite2_WanderersReset();
 #endif
     FieldEffects_Free(field->fieldEffects);
@@ -1130,6 +1134,10 @@ void FldActSys_AsyncMatLoadTCBFunc(TCB *tcb, void *data) {
             PaperWhite2_FollowingVBlank();
 #endif
         }
+#ifdef PAPERWHITE2
+        // Paper White 2: the screen shadow's texture, here for the same reason (paperwhite2_screen_shadow.c)
+        PaperWhite2_ScreenShadow_VBlank();
+#endif
         if (field->g3DObjSystem != NULL) {
             FieldG3DObjSystem_SetupResources(field->g3DObjSystem);
         }

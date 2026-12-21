@@ -11,8 +11,10 @@
 // Paper White 2: a soft shadow over the field's 3D (paperwhite2/screen_shadow.h): a quad in screen space, after the
 // field's own 3D, of an A5I3 texture that is the ellipse's top left quarter, one texel a pixel, repeated flipped right
 // and down, black at SHADOW_ALPHA (of 31) inside SHADOW_CORE and fading out to the edge along a smoothstep, as the
-// season switcher's banner shadow (paperwhite2_season_preview.c). Its texture is made and loaded when it is shown, and
-// freed when it is hidden; without the VRAM for it, it doesn't show
+// season switcher's banner shadow (paperwhite2_season_preview.c). Its texture is made when it is shown, sent by the
+// field's VBlank task (PaperWhite2_ScreenShadow_VBlank), and freed when it is hidden; without the VRAM for it, it
+// doesn't show. A load from the field's update would map the texture banks to the CPU while the 3D engine renders
+// lines, which blanks a line across the screen on hardware (paperwhite2_following_effects.c's WaitVramWindow says more)
 
 #define SCREEN_WIDTH 256
 #define SCREEN_HEIGHT 192
@@ -28,7 +30,12 @@
 #define SHADOW_DEPTH (-FX16_ONE + 0x40)
 
 typedef struct {
+    // Whether it is drawn: once its texture is in VRAM
     BOOL shown;
+    // Whether its texture waits for the field's VBlank task to send it
+    BOOL pending;
+    // Its texture and palette, made by Show and freed once sent (by the next draw) or by Hide
+    u8 *texels;
     s16 x;
     s16 y;
     u8 radiusX;
@@ -37,7 +44,9 @@ typedef struct {
     NNSGfdPlttKey plttKey;
 } ScreenShadow;
 
-static ScreenShadow sShadow = { FALSE, 0, 0, 0, 0, NNS_GFD_ALLOC_ERROR_TEXKEY, NNS_GFD_ALLOC_ERROR_PLTTKEY };
+static ScreenShadow sShadow = {
+    FALSE, FALSE, NULL, 0, 0, 0, 0, NNS_GFD_ALLOC_ERROR_TEXKEY, NNS_GFD_ALLOC_ERROR_PLTTKEY
+};
 
 // The ellipse's quarter, its middle at the texture's bottom right corner
 static void ScreenShadow_Fill(u8 *texels, u32 radiusX, u32 radiusY) {
@@ -85,22 +94,39 @@ void PaperWhite2_ScreenShadow_Show(s32 x, s32 y, u32 radiusX, u32 radiusY) {
     ScreenShadow_Fill(texels, radiusX, radiusY);
     MI_CpuClear16(texels + SHADOW_TEXTURE_SIZE, SHADOW_PALETTE_SIZE);
     DC_FlushRange(texels, SHADOW_TEXTURE_SIZE + SHADOW_PALETTE_SIZE);
+    sShadow.x = x;
+    sShadow.y = y;
+    sShadow.radiusX = radiusX;
+    sShadow.radiusY = radiusY;
+    // (last, once the rest is set: the VBlank task may run at any point)
+    sShadow.texels = texels;
+    sShadow.pending = TRUE;
+}
+
+void PaperWhite2_ScreenShadow_VBlank(void) {
+    u8 *texels = sShadow.texels;
+
+    if (!sShadow.pending) {
+        return;
+    }
     GX_BeginLoadTex();
     GX_LoadTex(texels, NNS_GfdGetTexKeyAddr(sShadow.texKey), SHADOW_TEXTURE_SIZE);
     GX_EndLoadTex();
     GX_BeginLoadTexPltt();
     GX_LoadTexPltt(texels + SHADOW_TEXTURE_SIZE, NNS_GfdGetPlttKeyAddr(sShadow.plttKey), SHADOW_PALETTE_SIZE);
     GX_EndLoadTexPltt();
-    GFL_HeapFree(texels);
-    sShadow.x = x;
-    sShadow.y = y;
-    sShadow.radiusX = radiusX;
-    sShadow.radiusY = radiusY;
+    sShadow.pending = FALSE;
     sShadow.shown = TRUE;
 }
 
 void PaperWhite2_ScreenShadow_Hide(void) {
+    // (the VBlank task sees nothing to send before the buffer goes)
+    sShadow.pending = FALSE;
     sShadow.shown = FALSE;
+    if (sShadow.texels != NULL) {
+        GFL_HeapFree(sShadow.texels);
+        sShadow.texels = NULL;
+    }
     if (sShadow.texKey != NNS_GFD_ALLOC_ERROR_TEXKEY) {
         NNS_GfdFreeTexVram(sShadow.texKey);
         sShadow.texKey = NNS_GFD_ALLOC_ERROR_TEXKEY;
@@ -128,6 +154,11 @@ void PaperWhite2_ScreenShadow_Draw(void) {
 
     if (!sShadow.shown) {
         return;
+    }
+    if (sShadow.texels != NULL) {
+        // (sent: its buffer goes here, outside the VBlank task)
+        GFL_HeapFree(sShadow.texels);
+        sShadow.texels = NULL;
     }
     left = ScreenShadow_GetX(sShadow.x - sShadow.radiusX);
     right = ScreenShadow_GetX(sShadow.x + sShadow.radiusX);
