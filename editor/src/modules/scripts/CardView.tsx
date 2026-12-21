@@ -16,7 +16,7 @@ import { MessageEditor, addMessage } from "../text/TextEditor.tsx";
 import { useNotes } from "../flags/notes.ts";
 import {
   MSG_STYLE, MSG_STYLES, SEASONS, afterOf, allLists, argSpecs, blockIds, canDrop, childLists, conditionForm, containersOf, probeOf, probeWords, conditionOf, conditionText, countCards, dragFolds, findCard, flagIsSet,
-  insertCard, isVariable, moveCard, newId, printDoc, printStep, problems, removeCard, slotOk, textStatements, toDoc, updateCard, withAfter, withStyle,
+  insertCard, isVariable, moveCard, newId, printDoc, printStep, problems, removeCard, removeCards, slotOk, textStatements, toDoc, updateCard, withAfter, withStyle,
   type ArgSpec, type Card, type ChoiceOption, type CloseCall, type ProbeCall, type ProbeWords, type Doc, type ListKind, type MsgBoxCard, type Problem, type SlotKind, type Step,
 } from "./cards.ts";
 import {
@@ -207,6 +207,10 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
 
   // The cards chosen, as an edit finds them (for its undo)
   const selectedRef = useRef<ReadonlySet<string>>(new Set());
+  // (onChange read through a ref: the Script Editor makes a new one each render, and undo and redo, made from show,
+  // go to it in onStatus; a new show each render made it render again for ever, each status holding the last)
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
   /** The cards shown and put in the draft (an edit, or a step undone or done again). */
   const show = useCallback((next: Doc) => {
     docRef.current = next;
@@ -214,9 +218,9 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
     const printed = printDoc(next);
     emitted.current = printed;
     SHOWN.set(draftKey, { text: printed, doc: next });
-    onChange(printed);
+    onChangeRef.current(printed);
     return printed;
-  }, [draftKey, onChange]);
+  }, [draftKey]);
   /** An edit: a step to undo, or part of the last one where it comes from the same typing or drag (key). */
   const change = useCallback((next: Doc, key: string | null = null) => {
     const before = docRef.current;
@@ -470,7 +474,8 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
     const left = [...selected].filter((id) => findCard(doc, id));
     if (left.length !== selected.size) setSelected(new Set(left));
   }, [doc, selected]);
-  // Esc lets the cards go (with nothing chosen, it goes on to close the window); the arrows move the choice
+  // Esc lets the cards go (with nothing chosen, it goes on to close the window); the arrows move the choice; Delete or
+  // Backspace takes the cards chosen out, one step to undo
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (pop || e.defaultPrevented || !selected.size) return;
@@ -482,6 +487,12 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
         e.preventDefault();
         e.stopPropagation();
         deselect();
+      } else if ((e.key === "Delete" || e.key === "Backspace") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // (not from a window over the cards')
+        if (t?.closest?.(".overlay, .fr-window, .scr-text-window, .code-colors") || !docRef.current) return;
+        e.preventDefault();
+        e.stopPropagation();
+        change(removeCards(docRef.current, selected));
       } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const rows = [...root.querySelectorAll<HTMLElement>(".sb-card[data-card]")];
         const at = rows.findIndex((r) => r.dataset.card === anchor.current) ;
@@ -495,7 +506,7 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [pop, selected, deselect]);
+  }, [pop, selected, deselect, change]);
 
   // The flags' and variables' uses: the others' from the server, the script's own from its cards
   const summary = useRefSummary(file, script);

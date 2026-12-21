@@ -5,7 +5,7 @@
 // The left button selects, drags and paints; the middle orbits, the right pans and the wheel zooms. An entity stands
 // on the layer nearest its height, as in game; those on the other layer are drawn faded.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -112,14 +112,19 @@ const KIND_COLORS: Record<string, number> = { npc: 0x3ac7e0, proxy: 0xf0c330, bu
 
 /** A prop model's scene, read once and cloned for each placement. */
 const propModels = new Map<string, Promise<THREE.Object3D | null>>();
+const loadedProps: THREE.Object3D[] = [];
 const propLoader = new GLTFLoader();
 function propModel(folder: string): Promise<THREE.Object3D | null> {
   if (!propModels.has(folder)) {
     propModels.set(folder, propLoader.loadAsync(`/${folder}/model.glb`).then((gltf) => {
       gltf.scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
-        if (mesh.isMesh) for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) { (m as THREE.MeshStandardMaterial).alphaTest = 0.5; m.side = THREE.DoubleSide; }
+        if (!mesh.isMesh) return;
+        // (its copies share them: release() leaves them)
+        mesh.geometry.userData.shared = true;
+        for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) { (m as THREE.MeshStandardMaterial).alphaTest = 0.5; m.side = THREE.DoubleSide; m.userData.shared = true; }
       });
+      loadedProps.push(gltf.scene);
       return gltf.scene;
     }, () => null));
   }
@@ -158,6 +163,53 @@ function spriteTexture(model: string, direction?: string, step = 0): Promise<THR
     }));
   }
   return textures.get(key)!;
+}
+
+/** Empties a group and frees what its objects hold on the GPU (their geometries, materials, instance and bone buffers,
+ * and with textures, their materials' textures), which taking them out alone never does: each rebuild of the marks or
+ * the overlay, and each zone's models, kept theirs until the page closed. Shared ones stay: the props' (marked shared),
+ * the sprites' and the arrows' geometries (three's own) and the sprite frames (cached for every map). */
+function release(group: THREE.Object3D, textures = false) {
+  group.traverse((o) => {
+    if (o === group) return;
+    const mesh = o as THREE.Mesh & Partial<THREE.InstancedMesh & THREE.SkinnedMesh>;
+    if (mesh.isInstancedMesh) mesh.dispose!();
+    if (mesh.isSkinnedMesh) mesh.skeleton!.dispose();
+    const shared = (o as THREE.Sprite).isSprite || o.parent instanceof THREE.ArrowHelper;
+    if (mesh.geometry && !shared && !mesh.geometry.userData.shared) mesh.geometry.dispose();
+    for (const m of mesh.material ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) : []) {
+      if (m.userData.shared) continue;
+      if (textures) for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose();
+      m.dispose();
+    }
+  });
+  group.clear();
+}
+
+/** Disposes what every view shares (the props' models, the sprite frames, three's own sprite and arrow geometries):
+ * each renderer that drew one hangs a dispose listener on it, which held that renderer, its canvas and the panel it was
+ * in for as long as the page lived, a closed view's too. Disposing them takes every renderer's off; the views still
+ * open upload them again as they next draw them (small: a quad, a few sprite frames, the props on screen). */
+function releaseShared() {
+  const sprite = new THREE.Sprite();
+  sprite.geometry.dispose();
+  sprite.material.dispose();
+  const arrow = new THREE.ArrowHelper();
+  release(arrow);
+  arrow.line.geometry.dispose();
+  arrow.cone.geometry.dispose();
+  for (const t of readyTextures.values()) t?.dispose();
+  for (const scene of loadedProps) {
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose();
+        m.dispose();
+      }
+    });
+  }
 }
 
 function tileColor(type: number, mode: OverlayMode): THREE.Color {
@@ -209,6 +261,7 @@ class MapScene {
   paintingNow = false;
   painted = new Map<string, { x: number; z: number }>();
   frame = 0;
+  resizer: ResizeObserver;
   /** The NPCs' sprites, and the preview's movers and time. */
   npcSprites = new Map<Entity, THREE.Sprite>();
   /** The ambients' sprites, and the preview's ambient movers. */
@@ -243,7 +296,8 @@ class MapScene {
     dom.addEventListener("pointermove", this.move);
     window.addEventListener("pointerup", this.up);
     dom.addEventListener("contextmenu", (e) => e.preventDefault());
-    new ResizeObserver(() => this.resize()).observe(host);
+    this.resizer = new ResizeObserver(() => this.resize());
+    this.resizer.observe(host);
     this.resize();
     const loop = () => {
       this.frame = requestAnimationFrame(loop);
@@ -257,10 +311,19 @@ class MapScene {
     loop();
   }
 
+  /** Frees the view: its GPU objects and its WebGL context at once (the browser keeps only so many, and a dropped
+   * renderer's stayed, with all its buffers, until the garbage collector came), its observer and its controls. */
   dispose() {
     cancelAnimationFrame(this.frame);
     window.removeEventListener("pointerup", this.up);
+    this.resizer.disconnect();
+    this.controls.dispose();
+    this.loadedKey = null;
+    release(this.chunks, true);
+    for (const g of [this.overlay, this.marks, this.figures]) release(g);
+    releaseShared();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 
@@ -397,7 +460,7 @@ class MapScene {
     const key = (this.loadedKey = `${map.zone}:${map.season}`);
     this.loadedModels = showModels;
     const opacity = (this.loadedOpacity = this.props.modelOpacity ?? 1);
-    this.chunks.clear();
+    release(this.chunks, true);
     if (showModels) {
       const loader = chunkLoader(map);
       for (const chunk of map.chunks) {
@@ -435,7 +498,7 @@ class MapScene {
 
   buildOverlay() {
     const { map, layer, overlay } = this.props;
-    this.overlay.clear();
+    release(this.overlay);
     this.tileMeshes = [];
     const plane = new THREE.PlaneGeometry(TILE - 1.5, TILE - 1.5).rotateX(-Math.PI / 2);
     const pickPlane = new THREE.PlaneGeometry(TILE, TILE).rotateX(-Math.PI / 2);
@@ -579,8 +642,8 @@ class MapScene {
 
   buildMarks() {
     const { entities, selected, map, layer } = this.props;
-    this.marks.clear();
-    this.figures.clear();
+    release(this.marks);
+    release(this.figures);
     this.entityMeshes = [];
     this.npcSprites.clear();
     this.ambientSprites.clear();
@@ -836,9 +899,18 @@ class MapScene {
     add(bar(3, Math.max(4, z1 - z0 - 12)), x1, (z0 + z1) / 2, { e: true });
   }
 
+  /** Takes the rectangle's outline off. */
+  dropRect() {
+    if (!this.rectPreview) return;
+    this.marks.remove(this.rectPreview);
+    this.rectPreview.geometry.dispose();
+    (this.rectPreview.material as THREE.Material).dispose();
+    this.rectPreview = null;
+  }
+
   /** The rectangle being moved, resized or drawn, outlined where it would go. */
   showRect(r: TileRect) {
-    if (this.rectPreview) this.marks.remove(this.rectPreview);
+    this.dropRect();
     const y = this.groundAt(r.x, r.z) + 5;
     const x0 = r.x * TILE, z0 = r.z * TILE, x1 = (r.x + r.width) * TILE, z1 = (r.z + r.depth) * TILE;
     this.rectPreview = new THREE.Line(new THREE.BufferGeometry().setFromPoints(
@@ -946,7 +1018,7 @@ class MapScene {
       if (isSelected) copy.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
-        const half = (x: THREE.Material) => { const c = x.clone(); c.transparent = true; c.opacity = 0.5; c.depthWrite = false; return c; };
+        const half = (x: THREE.Material) => { const c = x.clone(); c.userData.shared = false; c.transparent = true; c.opacity = 0.5; c.depthWrite = false; return c; };
         m.material = Array.isArray(m.material) ? m.material.map(half) : half(m.material);
       });
       holder.add(copy);
@@ -1198,7 +1270,7 @@ class MapScene {
       this.rectEdit = null;
       this.controls.enabled = true;
       if (mode === "draw" || next.x !== rect.x || next.z !== rect.z || next.width !== rect.width || next.depth !== rect.depth) this.props.onRect(entity, next);
-      else if (this.rectPreview) { this.marks.remove(this.rectPreview); this.rectPreview = null; }
+      else this.dropRect();
       return;
     }
     if (this.paintingNow) {
@@ -1239,7 +1311,10 @@ class MapScene {
 export function MapView(props: MapViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<MapScene | null>(null);
-  useEffect(() => {
+  // (a layout effect, so it is let go while its canvas is still in the page: the controls take their key listener off
+  // the canvas's root, which once React has taken the view out is no longer the document, where they put it; left on
+  // the document, it held the scene, its canvas and the whole panel it was in, each time a preview closed)
+  useLayoutEffect(() => {
     scene.current = new MapScene(host.current!, props);
     return () => scene.current?.dispose();
     // The scene is made once; update() gives it new props
