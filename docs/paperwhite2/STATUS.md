@@ -22,6 +22,29 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
 - **Docs:** `data-files.md` (every data file and directory: what it controls, its packer, its editor page); the schema
   files are named in their features' docs; "649 species" in `dex_flavour.py`.
 
+## 2026-12-21: audit fixes: the Entralink's Baton, Fairy type cards, hardening, the item menu's plain build, docs (ROM session, a helper)
+
+From the 2026-12-20 code review (`audit-2026-12-20/4-dex-entralink.md`, `5-hooks.md`):
+- **Baton** (`ov167/paperwhite2_entralink_battle.c`): a position's kept stages are flagged by a bit of their own
+  (`sBattle.batonKept`), so rank 2 keeping an Attack of -6 (a stored 0) no longer loses every kept stage. The rank-2
+  card's line is now "Boosts and drops carry over a switch"; entralink-buffs.md's table says the same.
+- **Fairy type cards** (the user's decision): `CARD_TYPES` 18 (`entralink_buffs.py`), the run state's `typeCounts`
+  indexed by type slot (`type_chart.h`, Fairy in 17; `EntralinkBuffs_CardTypeSlot`, an `#error` if the packer's count
+  isn't `TYPE_SLOT_COUNT`). A card still holds its `TYPE_*`, so the battle's compare and the card's text (type name
+  message 18) need nothing; the draws, `CanRise`, the stack list and the battle's cards loop over the slots. "None
+  left" from `DrawType` is now `TYPE_NULL` (it was 17, which a slot count of 18 would have read as a type). The run
+  state is RAM only, so no save changed; it grows by one byte a type card. Touched `ov012/
+  paperwhite2_entralink_buff_offers.c` (shared with other helpers): the type loops and the two `typeCounts` writes only.
+- **Hardening:** the battle's two tier-table reads check the tier (none / the first tier's AI past the table); the
+  Pokédex Info page's `national` defaults to FALSE for an unknown mode; the Area page treats a place with no season bit
+  as all year instead of looping forever.
+- **`itemmenu.c`**: the plain build's four `#else` branches had `pocket = work->pocket;` twice; it's once again, as the
+  original.
+- **Docs:** 39 conditions (plugins.md, moves-and-abilities.md, `constants/battle.h`), the "Pokédex" heading, Alter
+  Unova in the Season app's table, the move preview's header, pokedex.md's Likes and Dislikes, plugins.md's pointer to
+  the Entralink's battle side and the inverse chart's effect on the preview, `BATTLE_BUFFS_MAX` 80 and the Vampiric cap
+  (entralink-buffs.md §5.7), fairy-type.md's row for the type cards.
+
 ## 2026-12-20: the interaction's joining Pokémon's ability and gender, marked seen in the Pokédex (ROM session, a helper)
 
 - **The joining** (global 10858, `interact_join`) took ability 3 and gender 0 (always the hidden ability, always

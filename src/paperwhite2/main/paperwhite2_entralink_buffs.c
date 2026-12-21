@@ -122,11 +122,12 @@ u32 EntralinkBuffs_GetTypeCard(u32 buff) {
 
 u32 EntralinkBuffs_GetTypeCount(u32 buff, u32 type) {
     u32 card = EntralinkBuffs_GetTypeCard(buff);
+    u32 slot = EntralinkBuffs_CardTypeSlot(type);
 
-    if (card == ENTRALINK_BUFF_TYPE_CARD_NONE || type >= ENTRALINK_BUFF_CARD_TYPES) {
+    if (card == ENTRALINK_BUFF_TYPE_CARD_NONE || slot >= ENTRALINK_BUFF_CARD_TYPES) {
         return 0;
     }
-    return EntralinkRun_GetState()->typeCounts[card][type];
+    return EntralinkRun_GetState()->typeCounts[card][slot];
 }
 
 u32 EntralinkBuffs_GetGoldSlot(u32 slot) {

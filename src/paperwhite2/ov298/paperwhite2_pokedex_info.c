@@ -414,6 +414,7 @@ BOOL PokedexInfoPage_Main(PokedexDetailProcSys *sys, int *seq, void *param_, voi
 
         switch (PokeDex_GetMode(pokedex)) {
         case 0:
+        default:
             national = FALSE;
             break;
         case 1:

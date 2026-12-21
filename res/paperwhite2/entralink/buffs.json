@@ -2155,7 +2155,7 @@
             "tier": "gold",
             "description": [
                 "Half your boosts carry over a switch",
-                "Your boosts carry over a switch",
+                "Boosts and drops carry over a switch",
                 "Boosts carry over, drops are dropped"
             ],
             "category": "stages",

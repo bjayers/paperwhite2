@@ -1197,7 +1197,8 @@ void PokedexInfoArea_ShowPlaces(PokedexInfoArea *area) {
         u32 seasons = area->actorSeasons[i];
         u32 season = 0;
 
-        if (seasons == AREA_ALL_SEASONS) {
+        // All year, or no season (none that encounters.py writes): the all-year glow
+        if (seasons == AREA_ALL_SEASONS || (seasons & AREA_ALL_SEASONS) == 0) {
             ClActor_SetPalette(area->actors[i], 0, TRUE);
             continue;
         }

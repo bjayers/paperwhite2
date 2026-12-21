@@ -113,10 +113,12 @@ static struct {
     u16 hitDamage[BATTLE_MONS];
     u32 hitCapped;
     // Phase 4: whether Forecast's weather was tried (the team's first entry), the hits Spectral made super effective,
-    // and Baton's stages kept from a switch-out for the Pokémon that enters at the position (0 for none kept: a stage
-    // is kept as BATTLEMON_STAT_STAGE_NEUTRAL-based, 1 to 13)
+    // and Baton's stages kept from a switch-out for the Pokémon that enters at the position (based on
+    // BATTLEMON_STAT_STAGE_NEUTRAL, 0 to 12) with, by the position's bit, whether any are kept (a kept 0 is Attack -6,
+    // not "none")
     u8 forecastDone;
     u8 spectralHits;
+    u8 batonKept;
     u8 batonStages[BATTLE_POSITIONS][STAT_STAGES];
 } sBattle;
 
@@ -1100,6 +1102,7 @@ static void KeepBatonStages(BtlServerFlow *flow, u32 mon) {
         }
         sBattle.batonStages[pos][i] = BATTLEMON_STAT_STAGE_NEUTRAL + stage;
     }
+    sBattle.batonKept |= 1 << pos;
 }
 
 // The Pokémon entering at a position gets the stages kept there, each where it is higher than its own (a drop where
@@ -1113,7 +1116,7 @@ static void RestoreBatonStages(BtlServerFlow *flow, u32 mon) {
     BOOL changed;
     BattleHandlerSetStatStageParam *param;
 
-    if (pos >= BATTLE_POSITIONS || sBattle.batonStages[pos][0] == 0) {
+    if (pos >= BATTLE_POSITIONS || !(sBattle.batonKept & (1 << pos))) {
         return;
     }
     changed = FALSE;
@@ -1126,7 +1129,7 @@ static void RestoreBatonStages(BtlServerFlow *flow, u32 mon) {
             changed = TRUE;
         }
     }
-    MI_CpuFill8(sBattle.batonStages[pos], 0, STAT_STAGES);
+    sBattle.batonKept &= ~(1 << pos);
     if (!changed) {
         return;
     }
@@ -1745,15 +1748,20 @@ static const BattleEventHandlerEntry sReactionHandlers[] = {
 
 // ---- The battle's start and the hooks ------------------------------------------------------------------------------
 
-// Whether the run's tier has a modifier (ENTRALINK_MODIFIER_*)
+// Whether the run's tier has a modifier (ENTRALINK_MODIFIER_*); none for a tier past the table (a damaged save)
 static BOOL EntralinkBattle_HasModifier(u32 modifier) {
     static const u8 TIER_MODIFIERS[ENTRALINK_RUN_TIER_COUNT] = ENTRALINK_RUN_TIER_MODIFIERS;
+    u32 tier = EntralinkRun_GetState()->tier;
 
-    return (TIER_MODIFIERS[EntralinkRun_GetState()->tier] >> modifier) & 1;
+    if (tier >= ENTRALINK_RUN_TIER_COUNT) {
+        return FALSE;
+    }
+    return (TIER_MODIFIERS[tier] >> modifier) & 1;
 }
 
 void EntralinkBattle_Start(BtlServerFlow *flow) {
     u32 buff;
+    u32 slot;
     u32 type;
 
     MI_CpuFill8(&sBattle, 0, sizeof(sBattle));
@@ -1771,7 +1779,9 @@ void EntralinkBattle_Start(BtlServerFlow *flow) {
         if (EntralinkBuffs_GetTypeCard(buff) == ENTRALINK_BUFF_TYPE_CARD_NONE) {
             AddCard(buff, BUFF_TYPE_ANY, EntralinkBuffs_GetLevel(buff));
         } else {
-            for (type = 0; type < ENTRALINK_BUFF_CARD_TYPES; type++) {
+            // Each type the card has, Fairy's slot included
+            for (slot = 0; slot < ENTRALINK_BUFF_CARD_TYPES; slot++) {
+                type = PaperWhite2_SlotType(slot);
                 AddCard(buff, type, EntralinkBuffs_GetTypeCount(buff, type));
             }
         }
@@ -1788,11 +1798,17 @@ BOOL EntralinkBattle_IsRun(void) {
 
 u32 EntralinkBattle_GetAIFlags(BtlMainModule *mainModule) {
     static const u32 TIER_AI_FLAGS[ENTRALINK_RUN_TIER_COUNT] = ENTRALINK_RUN_TIER_AI_FLAGS;
+    u32 tier;
 
     if (!BtlSetup_IsBattleType(mainModule, ENTRALINK_RUN_BTL_SETUP_FLAG)) {
         return 0;
     }
-    return TIER_AI_FLAGS[EntralinkRun_GetState()->tier];
+    // A tier past the table (a damaged save) gets the first tier's AI
+    tier = EntralinkRun_GetState()->tier;
+    if (tier >= ENTRALINK_RUN_TIER_COUNT) {
+        tier = 0;
+    }
+    return TIER_AI_FLAGS[tier];
 }
 
 BOOL EntralinkBattle_IsInverse(void) {

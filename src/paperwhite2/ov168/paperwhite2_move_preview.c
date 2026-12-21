@@ -9,9 +9,10 @@
 // the target cards, colored against the selected opponent. It reads the current types (an Illusion disguise's while
 // it lasts), abilities, items, conditions and field effects, but doesn't predict misses, Protect or redirection.
 // Hidden Power takes the attacker's type and Normalize makes every move Normal; Struggle, Weather Ball, Natural Gift,
-// Judgment and Techno Blast stay white, as do fixed-damage moves unless the opponent is immune. Abilities after
-// Teravolt, the ones the hack adds (generated/abilities.txt), leave the move white. The colors take the text palette's
-// unused entries 11 to 13.
+// Judgment and Techno Blast stay white, as do fixed-damage moves unless the opponent is immune. Of the abilities the
+// hack adds (generated/abilities.txt), it knows those up to MOVE_PREVIEW_LAST_ABILITY (Ripen, or Bulletproof without
+// it): Bulletproof's immunity to ball and bomb moves is read, and Sweet Syrup and Ripen change no matchup. An ability
+// added after that leaves the move white. The colors take the text palette's unused entries 11 to 13.
 //
 // Differences from the plugin, which had to check that it was in the game it was built for: it reads the game's
 // structs instead of offsets, calls the game's functions directly, and doesn't check that pointers are in main RAM

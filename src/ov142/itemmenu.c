@@ -1153,7 +1153,6 @@ static void ItemMenu_StateList(ItemMenuWork *work) {
         // Paper White 2: past the pockets an Entralink run's bag doesn't have
         work->pocket = ItemMenu_StepPocket(work, pocket, TRUE);
 #else
-        pocket = work->pocket;
         if (++work->pocket >= 6) {
             work->pocket = 0;
         }
@@ -1166,7 +1165,6 @@ static void ItemMenu_StateList(ItemMenuWork *work) {
         // Paper White 2: past the pockets an Entralink run's bag doesn't have
         work->pocket = ItemMenu_StepPocket(work, pocket, FALSE);
 #else
-        pocket = work->pocket;
         if (--work->pocket < 0) {
             work->pocket = 5;
         }
@@ -2118,7 +2116,6 @@ static void ItemMenu_ButtonCallback(u32 button, u32 event, void *data) {
         // Paper White 2: past the pockets an Entralink run's bag doesn't have
         work->pocket = ItemMenu_StepPocket(work, pocket, FALSE);
 #else
-        pocket = work->pocket;
         if (--work->pocket < 0) {
             work->pocket = 5;
         }
@@ -2132,7 +2129,6 @@ static void ItemMenu_ButtonCallback(u32 button, u32 event, void *data) {
         // Paper White 2: past the pockets an Entralink run's bag doesn't have
         work->pocket = ItemMenu_StepPocket(work, pocket, TRUE);
 #else
-        pocket = work->pocket;
         if (++work->pocket >= 6) {
             work->pocket = 0;
         }
