@@ -264,6 +264,12 @@ BOOL FieldScript_VMExists(ScriptWork *work, u8 index) {
     if (supervisor == NULL) {
         return FALSE;
     }
+#ifdef PAPERWHITE2
+    // Paper White 2: no slot's index (a call that found every slot taken) reads past the slots, so it has no script
+    if (index >= FIELD_SCRIPT_VM_MAX) {
+        return FALSE;
+    }
+#endif
     if (FieldScriptSupervisor_GetVM(supervisor, index) != NULL) {
         return TRUE;
     }
@@ -286,7 +292,7 @@ BOOL FieldScriptSupervisor_Update(FieldScriptSupervisor *supervisor) {
     int i;
     VM *vm;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_SCRIPT_VM_MAX; i++) {
         vm = supervisor->vms[i];
         if (vm != NULL && !VM_Run(vm)) {
             supervisor->vms[i] = NULL;
@@ -300,14 +306,14 @@ BOOL FieldScriptSupervisor_Update(FieldScriptSupervisor *supervisor) {
 int FieldScriptSupervisor_AddVM(FieldScriptSupervisor *supervisor, VM *vm) {
     int i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_SCRIPT_VM_MAX; i++) {
         if (supervisor->vms[i] == NULL) {
             supervisor->vms[i] = vm;
             supervisor->vmCount++;
             return i;
         }
     }
-    return 3;
+    return FIELD_SCRIPT_VM_MAX;
 }
 
 VM *FieldScriptSupervisor_GetVM(FieldScriptSupervisor *supervisor, int index) {
@@ -391,7 +397,7 @@ u32 ScriptWork_AddVM(ScriptWork *work, u16 zoneId, u16 scriptId) {
         vm = FieldScript_CreateVM(supervisor->heapId, work, zoneId, scriptId, 0);
         return FieldScriptSupervisor_AddVM(supervisor, vm);
     }
-    return 3;
+    return FIELD_SCRIPT_VM_MAX;
 }
 
 ScriptWork *EventScriptCall_GetWork(GameEvent *event) {

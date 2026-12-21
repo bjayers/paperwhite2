@@ -599,10 +599,9 @@ static BOOL FieldEncount_CheckLevelRepelled(EncountManager *manager, u8 level) {
         return TRUE;
     }
 #ifdef PAPERWHITE2
-    // Paper White 2: with the wild levels scaled to the party, a Repel keeps a step's, a cave's, a surf's and a rod's
-    // encounters away whatever their levels, and lets the roaming legendaries through
-    // (EventWildBattleCall_CreateRandom, BtlSetup_CreateFishing), rather than keeping away the ones weaker than the
-    // lead
+    // Paper White 2: with the wild levels scaled to the party, a Repel keeps a step's, a cave's and a surf's
+    // encounters away whatever their levels, and lets the roaming legendaries through (EventWildBattleCall_CreateRandom),
+    // rather than keeping away the ones weaker than the lead; a rod's bite still comes, as in the original
 #else
     if (!manager->isFishing && manager->repelActive && level < manager->leadLevel) {
         return TRUE;

@@ -64,7 +64,7 @@ change or a new day.
 
 That is 223 flags and 54 variables. 0x939-0x95f is the end of the hack's own block (0x92f-0x95f): the hack's next
 features take theirs from it too, so the Reference shows who has which. 0xbdf-0xbf7 sits after the debug menu's
-toggles (0xbd9-0xbde), where a new debug toggle would also go.
+toggles (0xbd9-0xbde) and is yours (2026-12-21): new debug toggles, if any, take a flag from the hack's own block.
 
 **For a daily event** (resets at midnight), use an unused daily flag: 0xaa1-0xaa9, 0xaad-0xaae, 0xab0-0xab1,
 0xab6-0xab7, 0xada, 0xaea-0xaee, 0xaf1-0xb02 (0xaef and 0xaf0 are yours already, below). New flag never picks these.

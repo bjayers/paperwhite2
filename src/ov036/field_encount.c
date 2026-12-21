@@ -349,13 +349,6 @@ BtlSetup *BtlSetup_CreateFishing(EncountSystem *system, BOOL rare) {
     }
     CreateEncountManager(&manager, system->gameData, encType, rare,
                          FieldWeather_GetWeatherId(Field_GetWeatherSystem(system->field)));
-#ifdef PAPERWHITE2
-    // Paper White 2: a Repel keeps a rod's bite away too, as a step's (CreateRandom); a rippling spot's (forced) isn't
-    // kept away, as in the original
-    if (manager.repelActive && !manager.forced) {
-        return NULL;
-    }
-#endif
     if (rare != TRUE) {
         u32 encountRate = FieldEncount_CalcEncountRate(&manager, system->gameData, rate);
 

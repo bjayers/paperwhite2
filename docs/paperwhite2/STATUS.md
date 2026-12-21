@@ -2,6 +2,20 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: five script slots, rods through a Repel, flags 0xbdf-0xbf7 freed, Appletun's battle icon (ROM session)
+
+- **The berry gift said "It dropped something..." and nothing more (the user's report).** The field runs at most 3
+  scripts at once (`FieldScriptSupervisor`'s `vms[3]`): Route 19's Patrat script, feed/pet (10251/10252) and the gift
+  (10857) took all three, so the gift's `RTCallGlobal 2805` (the item get) found no slot, `ScriptWork_AddVM` returned
+  3, `FieldScript_VMExists(work, 3)` read past the slots (empty), and the gift went on without the item. The hack has
+  5 slots (`FIELD_SCRIPT_VM_MAX`, `include/field/field_script_supervisor.h`; 3 in the plain build), and
+  `FieldScript_VMExists` answers FALSE for no slot's index.
+- **Repel:** a rod's bite comes again through a Repel, as in the original (the user: fishing stays available);
+  steps and surfing stay blocked, roamers excepted (`encounters.md`, Repel).
+- **Flags 0xbdf-0xbf7** are the user's (no more debug toggles planned there); plugins.md and the flags reference say so.
+- **Appletun's battle-palette icon** (`res/pokemon/appletun/icon_battle.*`), `icon_remap.py generate appletun`'s IHM
+  written with `sprite_edit.py save-icon` (not marked hand-edited): the Sprite Editor lists only icons that have one.
+
 ## 2026-12-21: the first full backup (ROM session)
 
 - `paperwhite2_backup_2026-12-21.zip` (3.2 GB, 134,046 files, every CRC checked) in the user's Paper White folder: the

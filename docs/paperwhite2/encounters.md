@@ -65,14 +65,15 @@ the area's Rare, Very rare and Exotic Pokémon found by grass and dark grass tha
 
 **Repel** (the user's decision, 2026-12-21: wild levels follow the party, so the original's "weaker than the lead"
 no longer means anything). While a Repel is on, no random encounter happens, whatever its level: a step's in grass,
-dark grass or a cave, a surf's and a rod's bite, doubles and triples included, and N's Pokémon. Only a roaming
+dark grass or a cave and a surf's, doubles and triples included, and N's Pokémon. A rod's bite still comes, as in
+the original (the user, 2026-12-21: fishing stays available). Only a roaming
 legendary comes through it (its own roll, `PaperWhite2_Roamers_Roll`). The encounters the player chooses or a script
 starts are as before: a rustling spot's, a dust cloud's, a rippling spot's (also with a rod) and Sweet Scent's were
 never kept away by a Repel in the original (they are "forced"; no level test at all) and still aren't; a wanderer
 still keeps away from the player under a Repel when it is weaker than the lead, and is fought when touched; static
-and scripted battles have no Repel test. The code: `EventWildBattleCall_CreateRandom` and `BtlSetup_CreateFishing`
-(`src/ov036/field_encount.c`) return no encounter, and `FieldEncount_CheckLevelRepelled` (`src/ov036/enc_pokeset.c`)
-no longer tests the Repel's level. Note that the original never kept a rod's bite away; the hack does.
+and scripted battles have no Repel test. The code: `EventWildBattleCall_CreateRandom`
+(`src/ov036/field_encount.c`) returns no encounter, and `FieldEncount_CheckLevelRepelled` (`src/ov036/enc_pokeset.c`)
+no longer tests the Repel's level (which never applied to a rod).
 
 **Lead abilities and the rest** work as before. They read the slots that the candidates become:
 - Magnet Pull and Static;

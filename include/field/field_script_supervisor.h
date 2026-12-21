@@ -5,12 +5,20 @@
 #include "gfl/heap.h"
 #include "struct_decls.h"
 
+#ifdef PAPERWHITE2
+// Paper White 2: five scripts at once, not three, so that a global script can call one that calls another (the
+// interaction's pet calls the gift, which calls the item get: a fourth, which found no slot and never ran)
+#define FIELD_SCRIPT_VM_MAX 5
+#else
+#define FIELD_SCRIPT_VM_MAX 3
+#endif
+
 // Layout and names reconstructed from the field script code and swan.
 struct FieldScriptSupervisor {
     HeapID heapId;
     u8 vmCount;
     u8 padding;
-    VM *vms[3];
+    VM *vms[FIELD_SCRIPT_VM_MAX];
     void (*postFunc)(GameEvent *event, void *arg);
     void *postArg;
     u32 unk18;
