@@ -191,6 +191,8 @@ double and triple battles on the selected move's name, which it carries above th
 - The colors are the ones the hack's installer wrote into its DLL (its six configurable bytes, at file offset
   `0xba4`): super effective `0x7ecc` (light blue), resisted `0x2f7e` (yellow), immune `0x4210` (gray), in place of the
   plugin's yellow `0x2b5e`, grayish blue `0x62b3` and red `0x211f`. They are `MOVE_PREVIEW_COLORS` in the C file.
+- The matchups come from the battle's `BtlCalc_GetTypePairEffectiveness`, so in an Entralink run with the inverse type
+  chart (`EntralinkBattle_IsInverse`, the hook in `btl_calc.c`) the preview shows the inverse matchups too.
 
 | Hook (White 2) | Where | What |
 | --- | --- | --- |
@@ -1058,7 +1060,7 @@ VRAM E and I stay the engines' OBJ VRAM, unused.
 | Top | 1 (2) | the season's banner, the game's art, in palette 8 with its black background (color 1) made transparent; over the preview it is moved up 22 pixels (`BANNER_PREVIEW_OFFSET_Y`), so that the season's name is centered in the view above the message window (line 72), over the preview's shadow |
 | Top | 0 (3) | the 3D preview (below) |
 | Top | 3 (3) | Geonet's grid, only if the preview didn't load |
-| Touch | 6 (0) | the menu's buttons (Set Season, Dynamic Options, Set Hemisphere, and QUIT), or a page's buttons |
+| Touch | 6 (0) | the menu's buttons (Set Season, Dynamic Options, Set Hemisphere, Alter Unova, and QUIT), or a page's buttons |
 | Touch | 7 (3) | Geonet's grid |
 
 The banner and the preview show the season the message window talks about: with the status and after a change, the
@@ -3261,7 +3263,7 @@ profane words or numbers of more than four digits (`ProfWord_Check`, `ProfWord_H
 word lists and their overlay (281) are no longer loaded. This covers every
 name: the player's, Pokémon's, the rival's, the Join Avenue's and its greeting.
 
-### Pokédex (in progress)
+### Pokédex
 
 The plan: `docs/paperwhite2/design/pokedex.md`. **Step 1, the engines swapped on the Info page** (no visible change):
 the detail screen (`src/ov298/pokedex_detail.c`) shows the main engine, the only one with 3D, on the top screen while
@@ -4372,8 +4374,8 @@ New moves appended to `generated/moves.txt` from 560 and abilities to `generated
 - **Engine pieces step 5 added** (section 15.2), each usable by later moves:
   - `MOVE_TARGET_ALL_ALLIES` (14): every ally, none in a single battle (the server's `CollectTargets*`); the view shows
     it as the user's side (`PaperWhite2_GetMoveViewTarget`), since its tables use 14 for a distant pick;
-  - `CONDITION_SYRUP` (37): `CONDITION_ID_COUNT` 38 in the hack, the hack's conditions after the original turn-end
-    list (`sConditionsAdded`, `btl_tables.c`), their messages and turn ends in `condition_effects.c` (a new condition
+  - `CONDITION_SYRUP` (37) and `CONDITION_FROSTBITE` (38, the Entralink's Frost buffs): `CONDITION_ID_COUNT` 39 in the
+    hack, the hack's conditions after the original turn-end list (`sConditionsAdded`, `btl_tables.c`), their messages and turn ends in `condition_effects.c` (a new condition
     is a constant, a row there, its cases, and data);
   - `BATTLE_EVENT_VAR_ATTACK_STAT` (0x54): the stat a move attacks with, which `BATTLE_EVENT_BEFORE_ATTACK_STAT`'s
     handlers may change (Body Press);
@@ -4469,6 +4471,12 @@ or variables. Step 5 (2026-11-17): the doors' rooms drawn on entering a room, ma
 NPCs (`src/paperwhite2/ov036/paperwhite2_entralink_markers.c`, a billboard system of its own; hooks in `fieldmap.c`;
 art from `res/paperwhite2/entralink/markers/` and `npc_markers/` in the model table from member 24) and each round's
 fog.
+
+The battle side (the buffs, the bosses' protections, enemy scaling, the damage clamp, records and damage numbers) is in
+`docs/paperwhite2/design/entralink-buffs.md`, phases 3-6: `src/paperwhite2/ov167/paperwhite2_entralink_battle.c`,
+`src/paperwhite2/ov168/paperwhite2_damage_numbers.c` and `paperwhite2_health_bars.c`, with hooks in
+`btl_server_flow*.c`, `btl_calc.c` (the inverse type chart), `btl_client.c` (`SC_DAMAGE_NUMBER`), `btlv_gauge.c` and
+`btlv_effect.c`.
 
 ### Palette variation
 

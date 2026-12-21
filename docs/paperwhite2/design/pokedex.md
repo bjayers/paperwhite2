@@ -14,7 +14,8 @@ online. Not just flavour.
 
 - **Info, moved to the top screen**, with the sprite animated. The bottom screen shows:
   - the base stats and their total;
-  - the gender ratio, catch rate, growth rate and **favourite flavour** (new, below);
+  - the gender ratio, catch rate, growth rate and the **flavours it likes and dislikes** (new, below; shown once
+    learned from a berry it was fed, not once caught);
   - buttons: play the cry, front or back view of the animated sprite, and the forms.
 - **The Cry and Forms pages go**, their functions folded into Info. In their place:
   - **Moves and abilities:** the complete learnset (level, TM, tutor, egg) and the abilities, the hidden one included.
@@ -71,7 +72,7 @@ at run time, so the user's changes show. **Seen** and **caught** suggest what to
 - **Type matchups:** weak to (×4, ×2), resists (×½, ×¼), immune, from the type chart. Seen, since types are.
 - **Gender ratio** (a bar, or genderless), **catch rate**, **growth rate**, **egg groups**, **hatch steps**, **base
   friendship**, **base Exp.**, **EV yield**, **wild held items** with their odds (50%, 5%, 1%). Caught.
-- **Favourite flavour** (new table, below).
+- **Likes** and **Dislikes** (new table, below), "???" until learned from a berry it was fed.
 - Buttons: the cry, front or back, the form, shiny (when one has been seen).
 
 ### Moves and abilities (in place of the Cry page)
@@ -123,7 +124,7 @@ at run time, so the user's changes show. **Seen** and **caught** suggest what to
 - **Bottom:** sub-pages switched with L/R (shown as button sprites, not the letters):
   - **Stats:** the six base stats as bars with numbers, and the total. Buttons in the game's style: Cry, Sprite
     (front or back) and Form; perhaps Shiny and Language too.
-  - **Data:** the gender ratio, catch rate, growth, favourite flavour, EV yield, base Exp., base friendship, egg
+  - **Data:** the gender ratio, catch rate, growth, the flavours it likes and dislikes (once learned), EV yield, base Exp., base friendship, egg
     group and egg cycles, with one free row.
   - **Matchups:** the vanilla type icons, with abilities such as Thick Fat taken into account.
 - **Shown once seen:** the gender split, catch rate, EV yield, base Exp. and matchups. **Once caught:** everything else.

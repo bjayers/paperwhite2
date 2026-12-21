@@ -232,44 +232,45 @@ static u32 EntralinkBuffs_GetTypeWeight(u32 buff, u32 type, u32 teamTypes) {
                                      : WEIGHT_SCALE * ENTRALINK_BUFF_TYPE_CARD_OTHER_WEIGHT / 100;
 }
 
-// A type card's type, at random by the types' weights; ENTRALINK_BUFF_CARD_TYPES if every type is at its highest
+// A type card's type (a TYPE_*, Fairy included), at random by the types' weights; TYPE_NULL if every type is at its
+// highest
 static u32 EntralinkBuffs_DrawType(u32 buff, u32 teamTypes) {
     u32 total = 0;
     u32 roll;
     u32 weight;
-    u32 type;
+    u32 slot;
 
-    for (type = 0; type < ENTRALINK_BUFF_CARD_TYPES; type++) {
-        total += EntralinkBuffs_GetTypeWeight(buff, type, teamTypes);
+    for (slot = 0; slot < ENTRALINK_BUFF_CARD_TYPES; slot++) {
+        total += EntralinkBuffs_GetTypeWeight(buff, PaperWhite2_SlotType(slot), teamTypes);
     }
     if (total == 0 && teamTypes != 0) {
         // Every type of the team at its highest: any other type
         return EntralinkBuffs_DrawType(buff, 0);
     }
     if (total == 0) {
-        return ENTRALINK_BUFF_CARD_TYPES;
+        return TYPE_NULL;
     }
     roll = GFL_RandomLC(total);
-    for (type = 0; type < ENTRALINK_BUFF_CARD_TYPES; type++) {
-        weight = EntralinkBuffs_GetTypeWeight(buff, type, teamTypes);
+    for (slot = 0; slot < ENTRALINK_BUFF_CARD_TYPES; slot++) {
+        weight = EntralinkBuffs_GetTypeWeight(buff, PaperWhite2_SlotType(slot), teamTypes);
         if (roll < weight) {
-            break;
+            return PaperWhite2_SlotType(slot);
         }
         roll -= weight;
     }
-    return type;
+    return TYPE_NULL;
 }
 
 // Whether a buff can still rise: a gold below its highest rank, a blue or purple below the picks that reach its cap,
 // a type card with a type below that
 static BOOL EntralinkBuffs_CanRise(u32 buff) {
-    u32 type;
+    u32 slot;
 
     if (sBuffs[buff].typeCard == ENTRALINK_BUFF_TYPE_CARD_NONE) {
         return EntralinkBuffs_GetLevel(buff) < sBuffs[buff].maxLevel;
     }
-    for (type = 0; type < ENTRALINK_BUFF_CARD_TYPES; type++) {
-        if (EntralinkBuffs_GetTypeCount(buff, type) < sBuffs[buff].maxLevel) {
+    for (slot = 0; slot < ENTRALINK_BUFF_CARD_TYPES; slot++) {
+        if (EntralinkBuffs_GetTypeCount(buff, PaperWhite2_SlotType(slot)) < sBuffs[buff].maxLevel) {
             return TRUE;
         }
     }
@@ -480,6 +481,7 @@ static void EntralinkBuffs_TakeCore(const EntralinkCard *card, u32 slot) {
     EntralinkRunState *state = EntralinkRun_GetState();
     u32 buff = card->id;
     u32 typeCard;
+    u32 typeSlot;
 
     if (card->kind != ENTRALINK_CARD_BUFF || buff >= ENTRALINK_BUFF_COUNT) {
         return;
@@ -488,8 +490,9 @@ static void EntralinkBuffs_TakeCore(const EntralinkCard *card, u32 slot) {
     case ENTRALINK_TAKE_STACK:
         // A type card's count is all its types'
         typeCard = sBuffs[buff].typeCard;
-        if (typeCard != ENTRALINK_BUFF_TYPE_CARD_NONE && card->type < ENTRALINK_BUFF_CARD_TYPES) {
-            state->typeCounts[typeCard][card->type]++;
+        typeSlot = EntralinkBuffs_CardTypeSlot(card->type);
+        if (typeCard != ENTRALINK_BUFF_TYPE_CARD_NONE && typeSlot < ENTRALINK_BUFF_CARD_TYPES) {
+            state->typeCounts[typeCard][typeSlot]++;
         }
         state->buffLevels[buff]++;
         return;
@@ -514,6 +517,7 @@ static void EntralinkBuffs_TakeCore(const EntralinkCard *card, u32 slot) {
 static void EntralinkBuffs_SetLevelCore(u32 buff, u32 type, u32 level) {
     EntralinkRunState *state = EntralinkRun_GetState();
     u32 typeCard;
+    u32 typeSlot;
     u32 slot;
 
     if (buff >= ENTRALINK_BUFF_COUNT) {
@@ -524,10 +528,11 @@ static void EntralinkBuffs_SetLevelCore(u32 buff, u32 type, u32 level) {
     }
     typeCard = sBuffs[buff].typeCard;
     if (sBuffs[buff].tier != ENTRALINK_BUFF_TIER_GOLD) {
-        if (typeCard != ENTRALINK_BUFF_TYPE_CARD_NONE && type < ENTRALINK_BUFF_CARD_TYPES) {
+        typeSlot = EntralinkBuffs_CardTypeSlot(type);
+        if (typeCard != ENTRALINK_BUFF_TYPE_CARD_NONE && typeSlot < ENTRALINK_BUFF_CARD_TYPES) {
             // The card's count is all its types'
-            state->buffLevels[buff] -= state->typeCounts[typeCard][type];
-            state->typeCounts[typeCard][type] = level;
+            state->buffLevels[buff] -= state->typeCounts[typeCard][typeSlot];
+            state->typeCounts[typeCard][typeSlot] = level;
             state->buffLevels[buff] += level;
         } else if (typeCard == ENTRALINK_BUFF_TYPE_CARD_NONE) {
             state->buffLevels[buff] = level;
@@ -733,13 +738,16 @@ static u32 EntralinkBuffs_AddStackOptions(BuffText *text, FieldScriptEnv *env, u
     EntralinkCard card;
     u32 added = 0;
     u32 count;
+    u32 slot;
 
     card.kind = ENTRALINK_CARD_BUFF;
     card.id = buff;
-    for (card.type = 0; card.type < ENTRALINK_BUFF_CARD_TYPES; card.type++) {
+    card.type = 0;
+    for (slot = 0; slot < ENTRALINK_BUFF_CARD_TYPES; slot++) {
         if (sBuffs[buff].typeCard == ENTRALINK_BUFF_TYPE_CARD_NONE) {
             count = EntralinkBuffs_GetLevel(buff);
         } else {
+            card.type = PaperWhite2_SlotType(slot);
             count = EntralinkBuffs_GetTypeCount(buff, card.type);
         }
         if (count != 0) {

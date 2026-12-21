@@ -241,7 +241,7 @@ Other per-type themes (Dragon, Fighting...) can copy this pattern later: a type'
 | --- | --- | --- | --- | --- |
 | **Simple** (core) | your stat boosts are doubled / and the foes' drops on you halved / and your first boost each battle gets +1 more | stages (vanilla) | Easy: `STAT_CHANGE_AMOUNT`; vanilla Simple, Contrary | The user's "stat stages twice as effective". Stages still stop at +6 (×4): section 5 |
 | Opening Gambit | each battle starts with +1 Attack and Sp. Atk / and Speed / and Defense and Sp. Def | stages | Easy: `MEMBER_IN`, as vanilla Intimidate on itself | The first entry of each Pokémon only |
-| Baton | your positive stages carry over when you switch: at half / in full / and the negative ones are dropped | stages | Medium: store at `SWITCH_OUT`, restore at `MEMBER_IN`; Baton Pass exists | |
+| Baton | your stages carry over when you switch: the boosts at half / every stage in full, drops too (as Baton Pass) / the boosts in full, the drops dropped | stages | Medium: store at `SWITCH_OUT`, restore at `MEMBER_IN`; Baton Pass exists | |
 | Unaware | your Pokémon ignore the foe's defensive boosts / and offensive boosts / and accuracy and evasion | not damage | Easy: vanilla Unaware | The answer to bosses that set up |
 | Defiance | a foe lowering your stat gives +2 Attack / +2 Attack or Sp. Atk (your higher) / and the drop is blocked | stages | Easy: vanilla Defiant, Competitive (`STAT_CHANGE_APPLIED`) | |
 
@@ -367,6 +367,10 @@ Life Orb x1.3, Expert Belt x1.2, weather x1.5, Helping Hand x1.5, a 4x weakness 
 
 - **Overflow** (3.8): power stays a u16 (150 × 12 = 1,800); `power × attack × 42` = 1,800 × 12,000 × 42 = 9.1e8, under
   2^32 by x4.7. `fixed_round` saturates (phase 3), and the hit is clamped at 60,000 after `DAMAGE_CALCULATED`.
+- **Code-only limits** (C constants in `src/paperwhite2/ov167/paperwhite2_entralink_battle.c`, not buffs.json settings):
+  the battle keeps at most `BATTLE_BUFFS_MAX` (80) buffs, a type card once for each type it holds and a card once for
+  each effect, and `AddBuff` drops any past that silently; Vampiric's heal is held to `HEAL_ON_DAMAGE_MAX_PERCENT` (25%
+  of the attacker's max HP a hit).
 
 ### 5.8 The defensive side
 
@@ -392,7 +396,7 @@ The draft's open questions, answered:
 7. **No defence-ceiling rule** for now (no Unaware-like aura, no minimum share of HP).
 8. **Frostbite** becomes a new condition in a later phase; meanwhile the Frost theme gives freeze with a sure thaw after
    one turn.
-9. **Type cards** (Type Affinity, Type Ward) roll any of the 17 types, weighted toward the team's types, never
+9. **Type cards** (Type Affinity, Type Ward) roll any of the 18 types (Fairy included since 2026-12-21), weighted toward the team's types, never
    guaranteed (`type_card_team_weight`).
 10. **Weather:** a room's set weather wins at battle start (over Forecast); weathers set in battle work normally.
 
@@ -517,8 +521,9 @@ lists, overlay 12), the run's actions in `paperwhite2_entralink_run.c` (`ENTRALI
 ### 9.1 What the run holds
 
 In `EntralinkRunState` (RAM only, like the rest of the run): `buffLevels[]`, one byte a card (a blue's or purple's
-count, a gold's rank, 0 not held), `goldSlots[5]` (a gold's ID or free), and `typeCounts[type card][type]` (a type card's
-count is the sum of its types'). `EntralinkRun_Start` and `EntralinkRun_End` empty them (`EntralinkBuffs_Clear`), so
+count, a gold's rank, 0 not held), `goldSlots[5]` (a gold's ID or free), and `typeCounts[type card][type slot]` (a type card's
+count is the sum of its types'; the 18 type slots of `paperwhite2/type_chart.h`, Fairy in slot 17, while a card holds
+the `TYPE_*` itself). `EntralinkRun_Start` and `EntralinkRun_End` empty them (`EntralinkBuffs_Clear`), so
 every way a run ends (a win, a loss, the forfeit, the back door, a warp away, any map outside the forest) loses them,
 and a reset finds none. Phase 3 reads them with `EntralinkBuffs_GetCount`, `_GetTypeCount`, `_GetGoldRank`,
 `_GetGoldSlot`, `_GetLevel` and `_ListHeld`; the soft limits, steps and caps apply there (here a count stops at the
@@ -741,7 +746,7 @@ weather in the run state and script, and the new condition in the battle's origi
 | Contagion (custom) | `BEFORE_FAINT`: a poisoned foe that faints poisons the foes beside it (its side's next positions; as the team's poison, so Corrosion applies); ranks 2-3 the team's Poison moves poison by the rank's percent after the hit |
 | Self-harm (custom) | `ServerControl_ConfusionDamage` (hook): a foe's self-hit power 40 × the rank's percent |
 | Forecast (custom) | Taking it the first time asks for the weather (a list after the "gained" message: Harsh sunlight, Rain, Sandstorm, Hail, each with its line; B asks again), kept in the run state (`forecastWeather`, emptied with the buffs; `ENTRALINK_RUN_ACTION_FORECAST`). The team's first entry in a battle starts it for the rank's turns (3 / 5 / 8) unless the battle has a weather already, so a room's set weather (or the zone's) wins (decision 10). A card set by the debug menu, with no choice, gives sun |
-| Baton (custom) | `SWITCH_OUT` keeps a team Pokémon's stages for its position, `MEMBER_IN` gives them to the one entering (`BATTLE_HANDLER_SET_STAT_STAGE`, no message, not amounted by Simple): rank 1 its boosts at half, rank 2 every stage (as Baton Pass: drops too), rank 3 its boosts in full (drops dropped), as the cards' lines say. A stage higher than the entering Pokémon's own replaces it; a fainted Pokémon keeps nothing |
+| Baton (custom) | `SWITCH_OUT` keeps a team Pokémon's stages for its position, `MEMBER_IN` gives them to the one entering (`BATTLE_HANDLER_SET_STAT_STAGE`, no message, not amounted by Simple): rank 1 its boosts at half, rank 2 every stage (as Baton Pass: drops too), rank 3 its boosts in full (drops dropped), as the cards' lines say. A stage higher than the entering Pokémon's own replaces it; a fainted Pokémon keeps nothing. Whether a position has stages kept is a bit of its own (`batonKept`), so a kept Attack -6 (a stored 0) still carries the rest (fixed 2026-12-21) |
 | Follow-through, Shattering Blow (custom) | `DAMAGE_REACTION` on the team's critical hit on a foe: the attacking stat +1 (rank 2 and Speed +1, rank 3 the stat +2); the defence it hit -1 (rank 2 and the other -1, rank 3 the one hit -2; not through a substitute) |
 | Defiance rank 3 | `CHECK_STAT_CHANGE`: a foe's drop on the team is blocked and still gives the +2 |
 | Parasite (`residual_fraction`, leech_seed) | `ConditionEndTurnLeechSeed` (hook, `EntralinkBattle_GetLeechSeedDamage`): a foe's drain is the rank's fraction of one bar (vanilla 1/8), times the residual buffs (`leech_seed` and `any` sources); rank 3 a seeded foe that faints seeds the foes beside it, draining to the same position |

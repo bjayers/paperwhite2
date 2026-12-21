@@ -15,7 +15,7 @@ Player-visible:
 2. **Entralink: Max-HP cards bought in the hub don't apply in the first room** (`1-main-ov012.md`, bug 2):
    `HoldBought` runs before `KeepParty`.
 3. **Entralink: Baton at rank 2 loses the stages when Attack is at -6** (`4-dex-entralink.md`, bug 1): 0 is both
-   "Attack -6" and "nothing saved".
+   "Attack -6" and "nothing saved". — fixed 2026-12-21
 4. **Castelia gate: weather colours go stale** after its map chunk reloads (`2-ov036.md`, bug 1), and the old
    pointers could patch another chunk's display list.
 5. **Ambients aren't reset when the field is rebuilt** at the same address (`2-ov036.md`, bug 2).
@@ -30,14 +30,14 @@ Player-visible:
 
 Minor or hardening: the screen shadow's mid-frame texture upload and harsh sun's HBlank offsets (`2-ov036.md`, 3-4);
 Entralink ambients' room state between runs, `1 << 0xff`, `tierCount` unchecked, the debug page's load seed
-(`1-main-ov012.md`); unchecked tier lookups, `national` unset, the Area page's season loop (`4-dex-entralink.md`);
-`pocket = work->pocket` twice in the plain build's `#else` (`5-hooks.md`); the build tools' silent drops and the
+(`1-main-ov012.md`); unchecked tier lookups, `national` unset, the Area page's season loop (`4-dex-entralink.md`) — fixed 2026-12-21;
+`pocket = work->pocket` twice in the plain build's `#else` (`5-hooks.md`) — fixed 2026-12-21; the build tools' silent drops and the
 habitat file's missing dependency (`6-tools.md`).
 
 ## Decisions for the user
 
 - **Fairy and the Entralink's type cards:** `CARD_TYPES = 17`, so a type card is never Fairy; adding it changes the run
-  save's layout.
+  save's layout. — decided (Fairy included) and fixed 2026-12-21 (the run state is RAM only, so no save changed)
 - **The Shiny Candy at Virbank's Mart** ("for testing"): keep or remove.
 - **The Nightmare Ball** uses the Dream Ball's icon and ball "for now".
 - **A Repel turns a double battle into a single** when it keeps one Pokémon away: intended? (Undocumented.)
@@ -74,3 +74,9 @@ of the hack's 9 commands, and most `INTERACT_ACTION_*`, `ENTRALINK_RUN_ACTION_*`
 in headers; `global-scripts.md` has 10499-10501 as unidentified; `plugins.md` has the wrong command IDs (0x2fa is
 `Interact`, 0x2fb `Debug`), the Map page in overlay 85, a drag distance of 4 (6), the calendar zones' cap (179), 38
 conditions (39) and a "Pokédex (in progress)" heading; there's no one index of `res/paperwhite2/`'s data files.
+
+Of these, fixed 2026-12-21: the 38 conditions (39 now, plugins.md, moves-and-abilities.md, `constants/battle.h`), the
+"Pokédex (in progress)" heading, and report 4's doc mismatches and its "Undocumented" items (Alter Unova in the Season
+app's table, `paperwhite2_move_preview.c`'s header, pokedex.md's Likes and Dislikes, Baton's ranks in
+entralink-buffs.md and the rank-2 card's line, plugins.md's pointer to the Entralink's battle side and the inverse
+chart's note, `BATTLE_BUFFS_MAX` and the Vampiric cap in entralink-buffs.md §5.7).

@@ -2,7 +2,9 @@
 #define PAPERWHITE2_ENTRALINK_BUFFS_H
 
 #include "types.h"
+#include "constants/types.h"
 #include "paperwhite2/entralink_buffs_config.h"
+#include "paperwhite2/type_chart.h"
 #include "struct_decls.h"
 
 // Paper White 2: the Entralink roguelike's buffs (docs/paperwhite2/design/entralink-buffs.md, phase 2). The run holds
@@ -31,6 +33,16 @@ typedef struct {
     // A type card's TYPE_*, else 0
     u8 type;
 } EntralinkCard;
+
+// A type card's types are the screens' type slots (paperwhite2/type_chart.h): TYPE_NORMAL to TYPE_DARK and TYPE_FAIRY
+#if ENTRALINK_BUFF_CARD_TYPES != TYPE_SLOT_COUNT
+#error "ENTRALINK_BUFF_CARD_TYPES (tools/paperwhite2/entralink_buffs.py's CARD_TYPES) must be TYPE_SLOT_COUNT"
+#endif
+
+// The slot of a type card's type in the run's type counts, or ENTRALINK_BUFF_CARD_TYPES for TYPE_NULL or no type
+static inline u32 EntralinkBuffs_CardTypeSlot(u32 type) {
+    return type == TYPE_NULL || type > TYPE_FAIRY ? ENTRALINK_BUFF_CARD_TYPES : PaperWhite2_TypeSlot(type);
+}
 
 // A card of the catalogue (ENTRALINK_BUFF_TABLE)
 typedef struct {

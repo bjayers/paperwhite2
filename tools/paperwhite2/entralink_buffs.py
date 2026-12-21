@@ -84,8 +84,9 @@ FIXED_MESSAGES = ["", "{0100:%d}" % WORD_TITLE, "{0100:%d} ({0100:%d})" % (WORD_
 # its highest
 FIXED_NAMES = ["NONE", "TITLE", "PRICE", "COUNT", "ITEM", "DAMAGE_TITLE", "DAMAGE", "OTHER_TITLE", "OTHER",
                "SHOP_BOUGHT", "SHOP_MAX"]
-# The types a type card rolls, TYPE_NORMAL to TYPE_DARK (decision 9: any of the 17)
-CARD_TYPES = 17
+# The types a type card rolls, by their slots (paperwhite2/type_chart.h's TYPE_SLOT_COUNT): TYPE_NORMAL to TYPE_DARK
+# and TYPE_FAIRY (decision 9: any of the 18)
+CARD_TYPES = 18
 # A stack's count is a byte
 MAX_STACKS = 255
 ICON_SIZE = 16

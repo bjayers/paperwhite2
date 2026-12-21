@@ -190,7 +190,7 @@
 // Any major status condition, which Natural Cure, Shed Skin and Hydration cure
 #define CONDITION_ANY_STATUS 36
 // Paper White 2: Syrup Bomb's sticky syrup, which lowers the Pokémon's Speed at the end of each turn while the user
-// stays in (the hack's battle build counts 38 conditions, 36 unused)
+// stays in (the hack's battle build counts 39 conditions, with frostbite; 36 unused)
 #define CONDITION_SYRUP 37
 // Paper White 2: frostbite (Legends: Arceus's), which only the Entralink run's Frost buffs give: it loses 1/16 of its
 // max HP each turn and its Sp. Atk is halved (paperwhite2_entralink_battle.c). It stands in for a major status: it
