@@ -462,10 +462,16 @@ function Bank(p: SideProps) {
 
 function Commands(p: SideProps) {
   const [q, setQ] = useState("");
+  const [otherOpen, setOtherOpen] = useState(false);
   const groups = useMemo(() => palette(p.env.names, false), [p.env.names]);
   const query = q.trim().toLowerCase();
   const shown = useMemo(() => {
-    if (!query) return groups.filter((g) => g.title !== "Every command");
+    if (!query) {
+      // (the rest of the commands, in their own folded group at the end: every command is there to fall back on)
+      const listed = new Set(groups.filter((g) => g.title !== "Every command").flatMap((g) => g.items.map((it) => it.key)));
+      return groups.map((g) => g.title !== "Every command" ? g
+        : { ...g, title: "Other commands", items: g.items.filter((it) => !listed.has(it.key)).sort((a, b) => a.code.localeCompare(b.code)) });
+    }
     const seen = new Set<string>();
     return groups.map((g) => ({ ...g, items: g.items.filter((it) => {
       if (seen.has(it.key) || !`${it.label} ${it.code} ${it.key} ${it.sub ?? ""}`.toLowerCase().includes(query)) return false;
@@ -478,18 +484,26 @@ function Commands(p: SideProps) {
     <>
       <input className="sb-search sb-side-search" placeholder="Search the commands" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the commands" />
       <div className="sb-bank-list">
-        {shown.map((g) => (
-          <div key={g.title}>
-            <div className="sb-pop-group">{g.title}</div>
-            {g.items.map((it) => (
-              <button key={`${g.title}:${it.key}`} className="sb-opt sb-bank-item" draggable
-                      title={p.labels === "short" ? [it.label, it.sub].filter(Boolean).join(": ") : it.sub}
-                      onDragStart={(e) => p.startDrag(make(it), "cards", e)} onDragEnd={p.endDrag} onClick={() => p.insert(make(it)())}>
-                <Icon cat={it.cat} />{p.labels === "short" ? <span className="sb-opt-label sb-code">{it.code}</span> : <span className="sb-opt-label">{it.label}</span>}
-              </button>
-            ))}
-          </div>
-        ))}
+        {shown.map((g) => {
+          const items = (list: PaletteItem[]) => list.map((it) => (
+            <button key={`${g.title}:${it.key}`} className="sb-opt sb-bank-item" draggable
+                    title={p.labels === "short" ? [it.label, it.sub].filter(Boolean).join(": ") : it.sub}
+                    onDragStart={(e) => p.startDrag(make(it), "cards", e)} onDragEnd={p.endDrag} onClick={() => p.insert(make(it)())}>
+              <Icon cat={it.cat} />{p.labels === "short" ? <span className="sb-opt-label sb-code">{it.code}</span> : <span className="sb-opt-label">{it.label}</span>}
+            </button>
+          ));
+          return g.title === "Other commands" ? (
+            <details key={g.title} className="sb-bank-other" open={otherOpen} onToggle={(e) => setOtherOpen(e.currentTarget.open)}>
+              <summary className="sb-pop-group">{g.title} ({g.items.length})</summary>
+              {otherOpen && items(g.items)}
+            </details>
+          ) : (
+            <div key={g.title}>
+              <div className="sb-pop-group">{g.title}</div>
+              {items(g.items)}
+            </div>
+          );
+        })}
         {!shown.length && <p className="muted small sb-pop-note">No command matches.</p>}
       </div>
     </>

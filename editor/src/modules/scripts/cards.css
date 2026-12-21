@@ -283,3 +283,4 @@ span.sb-pill { color: var(--ok); }
 .sb-bank-item .sb-code { font-family: var(--mono); font-size: 12px; }
 .sw-undo { display: inline-flex; gap: 2px; }
 .sw-undo button { min-width: 0; padding-left: 7px; padding-right: 7px; }
+.sb-bank-other > summary { cursor: pointer; list-style-position: inside; }
