@@ -12,7 +12,8 @@
 // src/paperwhite2/main/paperwhite2_wanderer_store.c): menus, battles and the Bag keep them. Only those near the screen
 // are drawn, as the ambients are, without an actor. Touching one starts a single battle with it
 
-// The most on one screen at once: a spawn keeps to fewer within a screen's tiles round it
+// The most on one screen at once: a spawn keeps to fewer within a screen's tiles round it, and no more are drawn near the
+// screen while this many are
 #define WANDERERS_MAX 3
 // The most drawn at once (each with its own palette, paperwhite2/actor_palettes.h)
 #define WANDERER_ACTORS 5
@@ -88,7 +89,7 @@ void PaperWhite2_WanderersReset(void);
 // ambients'
 void PaperWhite2_WanderersUpdate(Field *field);
 // Whether an actor's step onto a tile is blocked by a wanderer there (or on its way there): blocked as the other
-// checks found it, or TRUE. The player's step onto one touches it
+// checks found it, or TRUE (only a drawn one blocks). The player's step onto one touches it
 BOOL PaperWhite2_WanderersCheckGridCollision(const FieldActor *actor, s16 x, s16 z, BOOL blocked);
 // The touch's event, once one is waiting and the player is free, where the grid's checks found no event
 GameEvent *PaperWhite2_WanderersGridEvent(GameSystem *gsys, Field *field, GameEvent *event);

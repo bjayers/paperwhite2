@@ -183,8 +183,9 @@ Built (plugins.md, NPC spawns, Ambients, Wanderers; `design/npc-research.md`, `d
 2026-10-31 to 2026-11-04; the Overworld Editor): conditions and weighted instances per NPC, picked at zone entry and
 again as the hour changes while out of the camera's view; mutually exclusive groups; the real limit behind frozen maps
 researched; ambient wildlife on perch points (up to 32 a zone, 8 shown) with paths (perch, hover, curved flight);
-wanderers, kept through menus and battles and placed over the whole area round the player (2026-12-21,
-`encounters.md`, "Wanderers: kept, and the route's population"); the user's hand placements up to Castelia ported.
+wanderers, kept through menus and battles and placed over the whole area round the player, 5 tiles apart, never more
+than 3 near the view and none drawn into a view of 8 sprites (2026-12-21, `encounters.md`, "Wanderers: kept, and the
+route's population"); the user's hand placements up to Castelia ported.
 
 Left:
 - a script's `SpawnRefresh`, and NPCs walking off when their time is over (plugins.md, NPC spawns, "Not yet");

@@ -1632,9 +1632,9 @@ route's population", has the design and its numbers).
 - **Spawning:** a sweep of the area (49 by 49 tiles round the player, a row a frame) counts the zone's tiles whose
   encounter type is `ENCTYPE_GRASS` or `ENCTYPE_GRASS_RARE` (`EncSys_GetTileEncType`, the step's
   `FieldEncount_DecideTypeByTerrain`) and wants one wanderer for each 16 (16 at most); at its end as many as it lacks
-  are placed on such tiles, at least 3 tiles from the player and from each other, never where a screen round the tile
-  already holds 3, those ahead of the player (the way it faces) 3 times as likely and those 5 or more tiles from the
-  nearest other twice, 8 or more four times. One placed off the screen is data only, standing still until the player
+  are placed on such tiles, at least 3 tiles from the player and 5 from each other, never where a screen round the tile
+  already holds 3, those ahead of the player (the way it faces) 3 times as likely and those 8 or more tiles from the
+  nearest other twice, 11 or more four times. One placed off the screen is data only, standing still until the player
   comes near; one placed in view rises, at most one every 2 to 4 seconds. Its Pokémon is the one a step there would
   bring (`EventWildBattleCall_PickWanderer` in `field_encount.c`: `FieldEncount_GenWilds` with one Pokémon, no
   partner and through a Repel, the new encounter data's context and the debug overrides). Its whole PID is rolled
@@ -1647,6 +1647,9 @@ route's population", has the design and its numbers).
   with a palette of its own varied by its PID (`paperwhite2_actor_palettes.c`, a slot for each of the 5 actor slots;
   palette-variation.md, Field sprites). Drawn from 2 tiles past the screen (10 by 8 round the player), forgotten past
   12 by 10 with its data kept; one that reaches the screen with no slot free or no room for its sprite goes, unseen.
+  While the view is full (3 wanderers drawn within 10 by 8, or 8 sprites of the field's billboard scene within the
+  screen's 8 by 6, `WANDERER_CROWD`: the player, the follower, NPCs, ambients and wanderers), none is drawn as it comes
+  near and none rises in view: it waits as data, and one not drawn blocks no one (`encounters.md`, "A full view").
 - **Rising and sinking:** from 20 units under its tile's ground over 12 frames (the ground hides what's under it),
   and back down at the end of its 20 to 40 seconds, where its tile has grass (`0x20`). Where it has none (a cave's
   floor, sand), it appears in a dust cloud instead, cut off after a second as it shows. It goes from sand or snow

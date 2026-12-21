@@ -224,8 +224,9 @@ the player, and only those near the screen are drawn.
 | Area | the tiles within 24 of the player each way (49 by 49), where the map's chunks are loaded and of the player's zone (`GetZoneIDAtMatrixXZWorld`) |
 | Spawn tiles | as before: encounter type `ENCTYPE_GRASS` or `ENCTYPE_GRASS_RARE` (tall and dark grass, and the ground of caves and deserts that step encounters use) |
 | Density | one wanderer for each 16 such tiles in the area, at least one where it has any, 16 at most (`WANDERER_TILES_EACH`, `WANDERER_POPULATION`) |
-| Spacing | none within 2 tiles of another (3 or more apart by the larger axis; 5 or more twice as likely, 8 or more four times), none within 2 of the player, and never where a screen's tiles round the tile (8 by 6 each way) already hold 3, the on-screen goal (`WANDERERS_MAX`) |
+| Spacing | none within 4 tiles of another (5 or more apart by the larger axis, `WANDERER_SPREAD_MIN`; 8 or more twice as likely, 11 or more four times), none within 2 of the player, and never where a screen's tiles round the tile (8 by 6 each way) already hold 3, the on-screen goal (`WANDERERS_MAX`) |
 | Drawn | those within the screen's tiles and 2 more (10 by 8 each way), forgotten (their data kept) past 12 by 10; at most 5 at once (`WANDERER_ACTORS`, each with its palette slot) |
+| A full view | none is drawn as it comes near, or rises in view, while 3 are drawn near the view (10 by 8, `WANDERERS_MAX`) or the view (8 by 6) holds 8 sprites (`WANDERER_CROWD`: every billboard shown there, the player, the follower, NPCs, ambients and wanderers); it waits as data until there's room |
 
 - **The sweep** finds the tiles: a row of the area a frame (49 tiles; 4 rows a frame for the first 3 sweeps after a
   population starts, so a new zone fills within about a second), counting the zone's grass for the density and
@@ -244,6 +245,13 @@ the player, and only those near the screen are drawn.
 - **Room:** a wanderer that comes onto the screen when no actor slot is free or its sprite can't load
   (`FldBillboardActor_CanLoadObjCode`, the sprite cache's room) goes, unseen, rather than stand there invisible. One
   whose sprite takes over 5 seconds to load is let go of (gone if it was rising, kept as data otherwise).
+- **A full view** (2026-12-21, the user's playtest: patches of grass commonly showed 4, and a spot of Floccesy Ranch's
+  wheat had 10 or more sprites on screen): each frame, before the wanderers are placed, `Wanderers_CountView` counts the
+  field billboard scene's shown billboards within 8 by 6 tiles of the player (the wanderers' own by their tiles, with
+  those still loading) and the wanderers drawn within 10 by 8. While that's 8 sprites or 3 wanderers, none is drawn as
+  it comes near and none rises in view; it stays data, its time counting, and is drawn standing when there's room
+  (NPCs are never held back). One not drawn blocks no one (it's no wall the player can't see); if the player or an
+  actor stands on its tile when it would be drawn, it goes, unseen.
 - **Repel, the encounter chain, the DexNav:** as before. Each wanderer's Pokémon is still picked at its spawn by
   `EventWildBattleCall_PickWanderer` (the chain's shiny and hidden ability rolls, the debug overrides), and the Repel
   test is made at each step it takes. A Repel'd wanderer off the screen stands still anyway.
@@ -254,6 +262,21 @@ the player, and only those near the screen are drawn.
   wanderers (species, level, tile); the old build lost them (1 Watchog before the Bag, none after); a battle the
   player ran from kept the touched Pidove and the 5 others; a won battle removed only the beaten Pidove; running east
   showed the 3 placed 16 to 23 tiles ahead standing as they came into view (on screen 1, then 2 and 3).
+- **Measured in py-desmume** (2026-12-21, the user's save, debug No wild encounters, 3 random walks of 150 seconds each
+  on Routes 19 and 20 from the debug warp, a sample every 10 frames; `NEIGH` is how many wanderers, drawn or not, stand
+  within a screen of each one): before (3 apart), with
+  wanderers in view (8 by 6 round the player) 1 in 55% of those samples, 2 in 22%, 3 in 21%, 4 in 1.5%, and NEIGH 4 or
+  more 11.9% (mean 2.75); 5 apart alone, in view 1 52%, 2 40%, 3 6%, 4 2.1% (wanderers walking together, or the
+  player bringing two groups into one view), NEIGH 4 or more 1.1% (mean 2.23); 5 apart with the full view's hold, in
+  view 1 49%, 2 39%, 3 12%, never 4 (1,415 samples), NEIGH 4 or more 2.8% (those held back as data are counted).
+  The final build (the same rules, with
+  a cheaper count of the wanderers' own billboards) gave in view 1 41%, 2 51%, 3 8%, never 4. The hold, proven
+  on Route 20 with the view's sprite count raised to 8 after `Wanderers_CountView` (as if 8 sprites stood in view,
+  by an exec hook): free, 20 wanderers newly drawn in 150 seconds; held, none drawn in 150 seconds while up to 3 stood
+  as data in view; released, 13 drawn in the next 100 seconds. The real count in Floccesy Ranch's wheat by the
+  breeders (52,42) was 9 (player, follower, 4 NPCs, 3 ambients), matching the field scene's billboards in view, and
+  no wanderer was drawn there; this save's ranch (December, afternoon) never showed the user's 10 or more with
+  wanderers, so the crowded spot itself wasn't reproduced.
 
 ## To test
 
