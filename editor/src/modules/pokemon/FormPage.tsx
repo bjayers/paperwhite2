@@ -19,6 +19,7 @@ import { formEvolutions, isOriginalForm, type Evolution, type Listed } from "./f
 import { evolutionText } from "./evolutionText.ts";
 import { FollowerSpritesCard } from "./FollowerSprites.tsx";
 import { PaletteVariationCard } from "./PaletteVariationCard.tsx";
+import { ShinyVariantsCard } from "./ShinyVariantsCard.tsx";
 
 export const SERVICES = "res/paperwhite2/pokemon_center/services.json";
 const map = (v: JsonValue | undefined) => (v instanceof Map ? v : new Map<string, JsonValue>());
@@ -443,6 +444,11 @@ export function FormPage({ entry, list: listed, info, constants, sprite, record,
         <h3>Pokédex</h3>
         <DocForm path={entry.speciesPath} at={["pokedex", "forms", entry.form - 1]} constants={constants} hideDescription flat />
       </section>
+      {hasArt !== null && (hasArt || data.get("palette_forms") === true
+        ? <ShinyVariantsCard key={`sv${epoch}`} species={entry.species} form={entry.form} name={`${speciesName} (${formName})`}
+            group={artFolder} artFolder={hasArt ? artFolder : entry.folder} />
+        : <section className="pkm-card"><h3>Shiny variants</h3><p className="muted pkm-note">Drawn as {speciesName}, this form
+            shows {speciesName}'s shinies and their alternates: edit them on {speciesName}'s page.</p></section>)}
       <PaletteVariationCard species={entry.species} name={speciesName} folder={hasArt ? artFolder : entry.folder}
         paletteFolder={hasArt || (data instanceof Map && data.get("palette_forms") === true) ? artFolder : entry.folder}
         constants={constants} />

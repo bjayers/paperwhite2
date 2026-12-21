@@ -101,7 +101,7 @@ export function PalettePreview({ image, colors, offset, zoom, transparent, highl
 
 // ---------------------------------------------------------------- The swatches
 
-function Swatches({ colors, selected, primary, used, onSelect, small }: {
+export function Swatches({ colors, selected, primary, used, onSelect, small }: {
   colors: Rgb[];
   selected?: Set<number>;
   primary?: number;
@@ -131,7 +131,7 @@ function Swatches({ colors, selected, primary, used, onSelect, small }: {
 
 // ---------------------------------------------------------------- One color
 
-function ColorEditor({ color, index, onChange }: { color: Rgb; index: number; onChange(c: Rgb, group: string): void }) {
+export function ColorEditor({ color, index, onChange }: { color: Rgb; index: number; onChange(c: Rgb, group: string): void }) {
   const [hex, setHex] = useState(toHex(color));
   useEffect(() => setHex(toHex(color)), [color]);
   const five = color.map(to5);
@@ -232,8 +232,9 @@ export function PaletteEditor({ requested }: { requested?: { path: string } }) {
     setImageChoice(defaultImage(path, pngs));
     setUploaded(null);
     setBank(0);
-    // A sprite's other palette (normal and shiny) to compare with
-    const other = pals.find((p) => p !== path && /(normal|shiny)\.pal$/.test(p) && /(normal|shiny)\.pal$/.test(path));
+    // A sprite's other palette (normal and shiny) to compare with; an alternate shiny (shiny_2.pal on) with normal.pal
+    const other = /\/shiny_\d\.pal$/.test(path) ? pals.find((p) => p.endsWith("/normal.pal"))
+      : pals.find((p) => p !== path && /(normal|shiny)\.pal$/.test(p) && /(normal|shiny)\.pal$/.test(path));
     setCompare(null);
     if (other) showBeside(other);
   };

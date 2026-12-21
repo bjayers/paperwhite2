@@ -1,5 +1,5 @@
 // The Pokémon Editor: every species (res/pokemon/<species>/data.json, docs/data.md, Species) with its sprite in its
-// normal and shiny colors, its base stats as bars with their total, its types, abilities and other settings, its
+// normal and shiny colors (and its alternate shinies, ShinyVariantsCard.tsx), its base stats as bars with their total, its types, abilities and other settings, its
 // Pokédex data, its learnset (by level, TMs, tutors, egg moves), and its evolutions, with the whole family's tree; and
 // under each species its alternate forms (forms.ts), each with a page of its own (FormPage.tsx), and Add form; and the
 // whole new species Paper White 2 adds (AddedSpecies.tsx): Add Pokémon on the list, and an added species' card, cry,
@@ -30,6 +30,7 @@ import { BattleSpriteArt } from "./BattleSpriteArt.tsx";
 import { isOriginalForm, listSpecies, type Listed } from "./forms.ts";
 import { AddedSpeciesArt, AddedSpeciesCard, AddPokemonDialog, CryCard, FollowerCard } from "./AddedSpecies.tsx";
 import { PaletteVariationCard } from "./PaletteVariationCard.tsx";
+import { ShinyVariantsCard } from "./ShinyVariantsCard.tsx";
 import { isRigFile } from "../rig/setupFiles.ts";
 import { BerryFlavoursCard } from "./BerryFlavoursCard.tsx";
 import { SPECIES_FLAVOURS } from "../../../shared/berryFlavours.ts";
@@ -312,6 +313,8 @@ function SpeciesPage({ entry, list, info, speciesInfo, constants, onOpen, onSele
       {entry.number > 0 && <FormsCard entry={entry} forms={forms} info={info} onOpen={onSelect} onChanged={onChanged} />}
       {entry.number > 0 && <BattleSpriteArt species={entry.species} form={0} folder={entry.folder} speciesName={String(data.get("name") ?? entry.name)}
         onWritten={() => { setSpriteEpoch((n) => n + 1); onChanged(entry.key); }} />}
+      {entry.number > 0 && <ShinyVariantsCard key={`sv${spriteEpoch}`} species={entry.species} form={0}
+        name={String(data.get("name") ?? entry.name)} group={entry.folder} artFolder={entry.folder} />}
       {entry.number > 0 && <PaletteVariationCard key={`pv${spriteEpoch}`} species={entry.species}
         name={String(data.get("name") ?? entry.name)} folder={entry.folder} constants={constants} />}
       {entry.added && <AddedSpeciesArt entry={entry} onWritten={() => { setSpriteEpoch((n) => n + 1); onChanged(entry.key); }} />}

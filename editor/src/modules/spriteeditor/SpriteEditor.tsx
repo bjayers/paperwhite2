@@ -1,6 +1,7 @@
 // The Sprite Editor: pixel editing of a Pokémon's party/box icon on its battle palettes (icon_battle.png and its slots,
 // tools/paperwhite2/sprite_edit.py) and of its walking and follower sheets, beside its battle sprite for reference and
-// sampling (docs/paperwhite2/design/shiny-icons.md section 15). Left: the battle sprite, the other palette above it,
+// sampling (docs/paperwhite2/design/shiny-icons.md section 15). A group's alternate shinies (shiny_2.pal on,
+// docs/paperwhite2/design/shiny-palettes.md) show beside the shiny, as views only: the Pokémon Editor edits them. Left: the battle sprite, the other palette above it,
 // the palette's swatches below. Right: the sprite being edited, large, with the vanilla art and the other palette
 // above it. Clicking either reference in the other palette swaps the page's palette: editing stays on the same
 // indices. The review marks (res/paperwhite2/sprite_review.json: hand-edited, set by a save that changes the sprite, and
@@ -13,6 +14,7 @@ import { SearchSelect, type Option } from "../../shell/SearchSelect.tsx";
 import { useToolActive } from "../active.ts";
 import { FIELD_ACTOR_SCHEMA } from "../followers/data.ts";
 import { fromHex, parsePal, snap, toHex as rgbHex, writePal } from "../palettes/pal.ts";
+import { VARIANTS_FILE, limits, readWeights, shares } from "../../../shared/shinyVariants.ts";
 import { readIndexedPng } from "../palettes/png.ts";
 import { paletteOf } from "../palettes/sheetColors.ts";
 import type { ToolProps } from "../types.ts";
@@ -72,12 +74,26 @@ interface Loaded {
   /** The palette files the swatches edit: the group's normal.pal and shiny.pal, or an opted-out sheet's sprite.pal. */
   palettes: { normal: string; shiny: string | null };
   linked: boolean;
+  /** The battle group's alternate shinies (shiny_2.pal on) with each one's share of the 256, for linked sprites. */
+  alternates: Alternate[];
   note: string;
   vanilla: { sprite: Sprite; colours: (Rgb | null)[]; caption: string } | null;
   vanillaNote: string;
 }
 
 interface Art { name: string; label: string; sprite: Sprite }
+
+interface Alternate { file: string; colours: Rgb[]; share: number | null }
+
+/** A battle group's alternate shinies, in order, with their shares where shiny_variants.json's weights fit them. */
+async function readAlternates(group: string): Promise<Alternate[]> {
+  const files = (await api.list(`${group}/shiny_*.pal`)).filter((p) => /\/shiny_\d\.pal$/.test(p)).sort();
+  if (!files.length) return [];
+  const [colours, json] = await Promise.all([Promise.all(files.map(readPalFile)), api.file(`${group}/${VARIANTS_FILE}`).catch(() => null)]);
+  const weights = json ? readWeights(json.text) : null;
+  const groupShares = weights && weights.length === files.length + 1 ? shares(limits(weights)) : null;
+  return files.map((path, i) => ({ file: path.slice(path.lastIndexOf("/") + 1), colours: colours[i], share: groupShares?.[i + 1] ?? null }));
+}
 
 const words = (name: string) => name.split("_").map((w) => (w[0]?.toUpperCase() ?? "") + w.slice(1)).join(" ");
 
@@ -98,8 +114,8 @@ function fromBase64(text: string): ArrayBuffer {
 async function loadTarget(subject: Subject, target: Target, sheets: SheetInfo[]): Promise<Loaded> {
   if (target.kind === "icon") {
     const files = iconFiles(subject.key);
-    const [image, meta, normal, shiny] = await Promise.all([api.asset(files.png).then(readIndexedPng), api.file(files.json),
-      readPalFile(`${subject.group}/normal.pal`), readPalFile(`${subject.group}/shiny.pal`)]);
+    const [image, meta, normal, shiny, alternates] = await Promise.all([api.asset(files.png).then(readIndexedPng), api.file(files.json),
+      readPalFile(`${subject.group}/normal.pal`), readPalFile(`${subject.group}/shiny.pal`), readAlternates(subject.group)]);
     const slots = (JSON.parse(meta.text) as { slots: number[] }).slots;
     // The vanilla icon in its bank's colours (the PNG's own); a palette-only form shows its base's
     const own = await api.list(files.vanilla);
@@ -108,7 +124,7 @@ async function loadTarget(subject: Subject, target: Target, sheets: SheetInfo[])
     return {
       id: `icon ${subject.key}`, layout: "icon", width: image.width, height: image.height,
       saved: { pixels: image.pixels, slots }, normal, shiny,
-      palettes: { normal: `${subject.group}/normal.pal`, shiny: `${subject.group}/shiny.pal` }, linked: true,
+      palettes: { normal: `${subject.group}/normal.pal`, shiny: `${subject.group}/shiny.pal` }, linked: true, alternates,
       note: `Its ${ICON_SLOTS} slots take battle indices of ${subject.group.slice("res/pokemon/".length)}'s palettes, plus the two outline greys; the game still builds from the vanilla icon.png.`,
       vanilla: vanilla && { sprite: asSprite(vanilla), colours: vanilla.colors.map((c, i) => (i === 0 ? null : (c as Rgb))), caption: "Vanilla (its bank's colours)" },
       vanillaNote: own.length ? "" : "A palette-only form: the base icon.",
@@ -118,7 +134,8 @@ async function loadTarget(subject: Subject, target: Target, sheets: SheetInfo[])
   const image = await api.asset(`${sheet.folder}/sprite.png`).then(readIndexedPng);
   const linked = !sheet.optOut;
   const normalPath = linked ? `${subject.group}/normal.pal` : `${sheet.folder}/sprite.pal`;
-  const [normal, shiny] = await Promise.all([readPalFile(normalPath), linked ? readPalFile(`${subject.group}/shiny.pal`) : Promise.resolve(null)]);
+  const [normal, shiny, alternates] = await Promise.all([readPalFile(normalPath), linked ? readPalFile(`${subject.group}/shiny.pal`) : Promise.resolve(null),
+    linked ? readAlternates(subject.group) : Promise.resolve([])]);
   const before = await api.spriteBeforeRemap(sheet.folder).catch(() => ({ image: null, palette: null }));
   let vanilla: Loaded["vanilla"] = null;
   if (before.image) {
@@ -129,7 +146,7 @@ async function loadTarget(subject: Subject, target: Target, sheets: SheetInfo[])
   return {
     id: `sheet ${sheet.folder}`, layout: "sheet", width: image.width, height: image.height,
     saved: { pixels: image.pixels, slots: [] }, normal, shiny,
-    palettes: { normal: normalPath, shiny: linked ? `${subject.group}/shiny.pal` : null }, linked,
+    palettes: { normal: normalPath, shiny: linked ? `${subject.group}/shiny.pal` : null }, linked, alternates,
     note: linked
       ? `Indices of ${subject.group.slice("res/pokemon/".length)}'s battle palette: normal.pal colours it at build time, shiny.pal a shiny follower or wanderer.`
       : `Opted out (${sheet.optOut}): it keeps its own sprite.pal, with no link to the battle palettes and no shiny colours.`,
@@ -332,6 +349,11 @@ export function SpriteEditor({ constants }: ToolProps) {
     if (paths.includes(REVIEW_FILE)) loadReview();
     if (paths.includes(TONE_FILE)) loadTone();
     if (loaded && paths.some((p) => p.endsWith(".pal") && Object.values(loaded.palettes).includes(p))) setEpoch((n) => n + 1);
+    // (an alternate shiny added, changed or removed: the group's shiny_<k>.pal and shiny_variants.json)
+    else if (loaded?.linked && loaded.palettes.shiny) {
+      const group = loaded.palettes.shiny.slice(0, -"/shiny.pal".length);
+      if (paths.some((p) => p.startsWith(`${group}/`) && /\/(shiny_\d\.pal|shiny_variants\.json)$/.test(p))) setEpoch((n) => n + 1);
+    }
   }), [loaded, loadReview, loadTone]);
 
   const binding: Binding = loaded?.layout === "icon" && current ? { kind: "icon", slots: current.slots } : { kind: "sheet" };
@@ -349,6 +371,13 @@ export function SpriteEditor({ constants }: ToolProps) {
     const colours = spriteColours(binding, paletteOfView(v));
     return toned && current && toneParams ? tonedColours(colours, current.pixels, toneParams) : colours;
   };
+  /** An alternate shiny's colours on the edited sprite, toned as the views are. */
+  const alternateColours = (palette: Rgb[]): (Rgb | null)[] => {
+    const colours = spriteColours(binding, palette);
+    return toned && current && toneParams ? tonedColours(colours, current.pixels, toneParams) : colours;
+  };
+  const alternateCaption = (a: Alternate) => `${a.file}${a.share !== null ? ` · ${Math.round((a.share / 256) * 100)}%` : ""}`;
+  const alternateTitle = "An alternate shiny: a view only, with the same indices; the Pokémon Editor's Shiny variants card edits it and its weight";
   const toneNote = toneParams
     ? `Game tone: the icon as the game shows it with res/paperwhite2/icon_tone.json's tone (strength ${toneParams.strength}), `
       + `${toneParams.enabled ? "which the build applies (enabled)" : "which the build doesn't apply yet (\"enabled\": false)"}. `
@@ -715,6 +744,16 @@ export function SpriteEditor({ constants }: ToolProps) {
                     <figcaption className="muted small">{other === "shiny" ? "Shiny" : "Normal"}: click to swap</figcaption>
                   </figure>
                 )}
+                {loaded.linked && loaded.alternates.length > 0 && (
+                  <div className="se-alternates">
+                    {loaded.alternates.map((a) => (
+                      <figure key={a.file} className="se-ref se-alternate" title={alternateTitle}>
+                        <SpriteCanvas sprite={battle.sprite} colours={[null, ...a.colours.slice(1)]} scale={1} backdrop={backdrop} />
+                        <figcaption className="muted small">{alternateCaption(a)}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                )}
                 <figure className="se-big">
                   <SpriteCanvas sprite={battle.sprite} colours={[null, ...paletteOfView(main).slice(1)]} scale={battle.sprite.width > 128 ? 2 : 3} backdrop={backdrop}
                                 pointer={loaded.linked ? {
@@ -803,6 +842,12 @@ export function SpriteEditor({ constants }: ToolProps) {
                     </figure>
                   )}
                   {!hasShiny && <span className="muted small">No shiny: an opted-out sheet keeps its own colours.</span>}
+                  {loaded.linked && loaded.alternates.map((a) => (
+                    <figure key={a.file} className="se-ref se-alternate" title={alternateTitle}>
+                      <SpriteCanvas sprite={sprite} frame={area} colours={alternateColours(a.colours)} scale={REF_SCALE} backdrop={backdrop} />
+                      <figcaption className="muted small">{alternateCaption(a)}{toned ? " (game tone)" : ""}</figcaption>
+                    </figure>
+                  ))}
                 </div>
                 <figure className="se-big">
                   <SpriteCanvas sprite={sprite} frame={area} colours={viewColours(main)} scale={zoom} grid={grid} backdrop={backdrop}

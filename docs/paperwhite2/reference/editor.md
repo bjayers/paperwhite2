@@ -29,7 +29,7 @@ kind, as a form). A page can be linked to as `http://localhost:7420/#tool/<id>`.
 | **Follower Editor** (`followers`) | Following Pokémon: each follower row's settings, species dialogue, shared dialogue, item pools, interactions, emotes and balls | `res/field/actors/followers/`, `res/paperwhite2/following/` | [README](../../../editor/README.md#the-follower-editor), `../following-pokemon.md` |
 | **Text Editor** (`text`) | Every message bank, with the talk window preview | `res/text/script/`, `res/text/system/` | [README](../../../editor/README.md#the-text-editor) |
 | **Script Editor** (`scripts`) | Field scripts, as cards (**Blocks**), the script language (**Script**) or assembly (**.s**); script templates | `res/field/scripts/<file>.s`, its text bank, `res/paperwhite2/scripts/templates.json` | [README](../../../editor/README.md#the-script-editor), [../scripting.md](../scripting.md) |
-| **Pokémon Editor** (`pokemon`) | Species and forms: stats, types, abilities, evolutions, learnsets, Pokédex data, forms (Add form), new species (+ Add Pokémon), battle sprites, follower sprites, cries, palette variation, berry likes | `res/pokemon/<species>/`, `res/field/actors/followers/`, `res/field/actors/pokemon/`, `generated/species.txt`, `generated/obj_codes.txt`, `res/paperwhite2/palette_variation.json`, `res/paperwhite2/interact/species_flavours.json` | [README](../../../editor/README.md#the-pokémon-editor) |
+| **Pokémon Editor** (`pokemon`) | Species and forms: stats, types, abilities, evolutions, learnsets, Pokédex data, forms (Add form), new species (+ Add Pokémon), battle sprites, follower sprites, cries, palette variation, alternate shiny palettes, berry likes | `res/pokemon/<species>/`, `res/field/actors/followers/`, `res/field/actors/pokemon/`, `generated/species.txt`, `generated/obj_codes.txt`, `res/paperwhite2/palette_variation.json`, `res/paperwhite2/interact/species_flavours.json` | [README](../../../editor/README.md#the-pokémon-editor) |
 | **Move Editor** (`moves`) | Every move; + Add move, Retire, Remove | `res/moves/<move>/data.json`, `generated/moves.txt` | [README](../../../editor/README.md#the-move-editor-and-the-ability-editor) |
 | **Ability Editor** (`abilities`) | Every ability; + Add ability, Retire, Remove | `res/abilities/<ability>.json`, `generated/abilities.txt` | as above |
 | **Rig Editor** (`rig`) | A battle sprite's animation: pieces, bones, default pose, sequences, timeline | `res/pokemon/<species>/<side>_rig_v2.json` and the baked `<side>_rig.json` | [README](../../../editor/README.md#the-rig-editor), `../design/rig-editor-v2.md` |
@@ -157,6 +157,11 @@ from the encounter data, so the Encounter Editor changes them. The Pokédex's sc
   sheet (a copy of that sheet in its own colours, or blank; 6 or 8 frames), then draw it there.
 - **Palettes:** Graphics & Palettes → **Palettes** for any `.pal` (hue shifts, ramps, Aseprite import and export),
   **Shinies** to review every shiny, **Item icons** and **Type icons** for those.
+- **Alternate shinies:** the Pokémon Editor's **Shiny variants** card (a species' page, or a form's with its own battle
+  group): add up to three alternates to `shiny.pal` (`shiny_2.pal` to `shiny_4.pal`, each starting as a copy of it),
+  recolour them, weight them in `shiny_variants.json`, previewed on the battle sprite, icon and walking sprite; **Save
+  variants** writes them. Changing the weights or the count reshuffles existing shinies. The Sprite Editor and
+  **Shinies** show them too.
 - Rules the build relies on (16 colours, index 0 transparent, shared icon banks): [../editor-notes.md](../editor-notes.md).
 
 ### C-Gear art
