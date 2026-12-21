@@ -53,3 +53,10 @@
 .rm-map-route.linked circle { fill: var(--accent); opacity: 0.6; }
 .rm-map-route.chosen circle { fill: var(--accent); stroke: var(--accent); }
 .rm-map-route text { font-size: 6px; fill: var(--text); paint-order: stroke; stroke: var(--panel); stroke-width: 1.5px; pointer-events: none; }
+.rm-hint-row { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.rm-hint-edit { display: flex; align-items: center; gap: 6px; }
+.rm-hint-text { flex: 1; min-width: 0; max-width: 620px; }
+.rm-hint-text.invalid { border-color: var(--error); }
+/* The board's line: the gates' orange text on a dark strip, the route a chip */
+.rm-board { align-self: flex-start; max-width: 100%; background: #1c2430; color: #f5a623; font-size: 12px; padding: 4px 10px; border-radius: 4px; white-space: pre-wrap; }
+.rm-route-chip { display: inline-block; border: 1px solid #f5a623; border-radius: 999px; padding: 0 7px; margin: 0 1px; color: #ffd28a; background: rgba(245, 166, 35, 0.15); }

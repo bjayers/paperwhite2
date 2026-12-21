@@ -128,6 +128,9 @@ static inline BOOL Roamers_IsPlaceVisited(const RoamersSave *save, u32 place) {
 const RoamerData *Roamers_GetData(u32 roamer);
 // The route of a zone (an index of ROAMERS_ROUTES), or ROAMERS_NONE
 u32 Roamers_GetRoute(u32 zoneId);
+// Each route's links from the nearest of a set of routes (a bit per ROAMERS_ROUTES entry), by a search outward one
+// link at a time: 0 for the set's own, ROAMERS_NONE for one not reached
+void Roamers_GetDistances(u32 routes, u8 *distances);
 
 // Releases roamer, a group (ROAMERS_TARGET_GROUP + ROAMER_GROUP_*) or all (ROAMERS_TARGET_ALL), each that isn't
 // released yet, onto a free route; returns how many

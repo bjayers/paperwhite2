@@ -506,9 +506,12 @@ def script_imports(script: str) -> list[str]:
 # The data in JSON that the text takes messages from, with \from{...} lines (tools/text/text_sources.py)
 TEXT_DATA_DIRS = ["res/pokemon", "res/moves", "res/items", "res/trainers/data", "res/abilities", "res/types",
                   "res/field/trades", "res/trainers/facilities", "res/trainers/classes", "res/natures",
-                  "res/field/places", "res/paperwhite2/pokemon_center", "res/paperwhite2/entralink"]
-# The hack's tools that text_sources.py takes messages from (the Entralink run's dialogue and buff cards)
-TEXT_SOURCE_TOOLS = ["tools/paperwhite2/entralink_run.py", "tools/paperwhite2/entralink_buffs.py"]
+                  "res/field/places", "res/paperwhite2/pokemon_center", "res/paperwhite2/entralink",
+                  "res/paperwhite2/roamers"]
+# The hack's tools that text_sources.py takes messages from (the Entralink run's dialogue and buff cards, the gates'
+# boards' hints at the roamers)
+TEXT_SOURCE_TOOLS = ["tools/paperwhite2/entralink_run.py", "tools/paperwhite2/entralink_buffs.py",
+                     "tools/paperwhite2/roamers.py"]
 
 # Text archives built from source, by tools/text/text_data.py: each maps its path under files/ to the directory of its
 # message files, one text file each, in archive order

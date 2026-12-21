@@ -14,7 +14,8 @@ import { schemaPart, validate, type Schema } from "../shared/schema.ts";
 import { Python } from "../server/python.ts";
 import { readIndexedPng } from "../src/modules/palettes/png.ts";
 import {
-  ROAMERS_PATH, ROUTES_PATH, SHEET_PATH, cellRect, cellRgba, graphProblems, iconProblems, linked, roamerCell, roamerPalette,
+  ROAMERS_PATH, ROUTES_PATH, ROUTE_TOKEN, SHEET_PATH, cellRect, cellRgba, graphProblems, hintLengthMax, hintParts, hintProblems,
+  iconProblems, linked, roamerCell, roamerPalette,
   setLink, sheetLayout, withoutRoute, type RoamerInfo, type RouteEntry,
 } from "../src/modules/roamers/model.ts";
 import {
@@ -52,6 +53,27 @@ test("roamers.json and routes.json are written back as they are, and an icon edi
   const routes = parseJson(routesText);
   assert.ok(detectLayout(routesText, routes));
   assert.deepEqual(errorsOf(routes, JSON.parse(read("res/paperwhite2/roamers/routes.schema.json")) as Schema), []);
+});
+
+test("the gates' boards' hints: an edit validates, and the page's checks and chips are roamers.py's", () => {
+  const edited = setIn(roamers, ["roamers", 0, "hints", 0], `◆ Hail on ${ROUTE_TOKEN}!`);
+  assert.deepEqual(errorsOf(edited, roamersSchema), []);
+  const pattern = schemaPart(roamersSchema, "/$defs/roamer/properties/hints/items").pattern;
+  assert.equal(hintLengthMax(pattern), 100);
+  assert.notDeepEqual(errorsOf(setIn(roamers, ["roamers", 0, "hints", 0], "x".repeat(101)), roamersSchema), [], "too long");
+  assert.notDeepEqual(errorsOf(setIn(roamers, ["roamers", 0, "hints", 0], ""), roamersSchema), [], "empty");
+  assert.deepEqual(hintParts(`On ${ROUTE_TOKEN}, then ${ROUTE_TOKEN}`),
+    [{ kind: "text", text: "On " }, { kind: "route" }, { kind: "text", text: ", then " }, { kind: "route" }]);
+  const samples = ["On {route}!", "{0100:1} and \\{route\\}", "On {place}", "On {route", "Two\nlines"];
+  const built = JSON.parse(python(`import json\nfrom tools.paperwhite2 import roamers\nfrom tools.data.datajson import DataError
+out = []
+for text in json.loads(${JSON.stringify(JSON.stringify(samples))}):
+    try:
+        roamers.hint_line(text, "test"); out.append(True)
+    except DataError:
+        out.append(False)
+print(json.dumps(out))`));
+  assert.deepEqual(samples.map((s) => hintProblems(s).length === 0), built);
 });
 
 test("the roamers' icons read map_roamers.png as the build does", async () => {

@@ -40,12 +40,12 @@ def fixture(tmp_path: Path, links=None, entries=None):
                                                  for n, ls in links.items()]})
     entries = entries if entries is not None else [
         {"name": "walker", "species": "SPECIES_RAIKOU", "level": 70, "group": "beasts", "odds": 50,
-         "methods": ["walk"], "weather": "thunderstorm"},
+         "methods": ["walk"], "weather": "thunderstorm", "icon": {"cell": 0, "colour": 2}},
         {"name": "swimmer", "species": "SPECIES_SUICUNE", "level": 70, "group": "beasts", "odds": 25,
-         "methods": ["walk", "surf"], "weather": "snow"},
+         "methods": ["walk", "surf"], "weather": "snow", "icon": {"cell": 0, "colour": 3}},
     ]
     write(directory / "roamers.json", {"move_minutes": 15, "offline_moves_max": 4, "scatter_links": 2,
-                                       "groups": ["beasts"], "roamers": entries})
+                                       "hint_chance": 100, "groups": ["beasts"], "roamers": entries})
     return directory, zones, town_map, areas
 
 
@@ -96,7 +96,7 @@ def test_broken_graph(tmp_path, links, message):
 
 def roamer(**fields):
     entry = {"name": "one", "species": "SPECIES_RAIKOU", "level": 70, "group": "beasts", "odds": 50,
-             "methods": ["walk"], "weather": "none"}
+             "methods": ["walk"], "weather": "none", "icon": {"cell": 0, "colour": 2}}
     entry.update(fields)
     return entry
 
@@ -120,3 +120,49 @@ def test_new_weathers():
     assert roamers.WEATHERS["dry_thunderstorm"] == "WEATHER_DRY_THUNDERSTORM"
     enum = (roamers.ROOT / "include/system/zone_weather.h").read_text()
     assert all(f"{name}," in enum for name in roamers.WEATHERS.values() if name != "WEATHER_NONE")
+
+
+def test_hints(tmp_path):
+    # Each roamer's hints follow the one before's in the text bank, {route} the WordSet's word 0
+    entries = [roamer(name="one", hints=["On {route}!", "Two"]), roamer(name="two"),
+               roamer(name="three", hints=["\\{route\\} {0100:1} on {route}"])]
+    directory, zones, town_map, areas = fixture(tmp_path, entries=entries)
+    lines, ranges = roamers.hints(directory)
+    assert lines == ["On {0105:0}!", "Two", "\\{route\\} {0100:1} on {0105:0}"]
+    assert ranges == [(0, 2), (2, 0), (2, 1)]
+    text = roamers.header(directory, zones, town_map, areas)
+    assert "#define ROAMERS_HINT_CHANCE 100" in text and "{ 2, 0 }, /* two */" in text
+
+
+def test_no_hints(tmp_path):
+    # A bank with no hints still has a message
+    directory, *_ = fixture(tmp_path)
+    assert roamers.hint_lines(directory) == [""]
+
+
+@pytest.mark.parametrize("hint, message", [
+    ("On {place}", "neither"),
+    ("On {route", "neither"),
+    # The schema's pattern: one line, 1 to 100 characters
+    ("Two\nlines", "does not match"),
+    ("x" * 101, "does not match"),
+    ("", "does not match"),
+])
+def test_broken_hints(tmp_path, hint, message):
+    directory, *_ = fixture(tmp_path, entries=[roamer(hints=[hint]), roamer(name="two")])
+    with pytest.raises(datajson.DataError, match=message):
+        roamers.hints(directory)
+
+
+def test_hint_line_break():
+    # hint_line refuses a line break itself too, for a caller without the schema
+    with pytest.raises(datajson.DataError, match="one line"):
+        roamers.hint_line("Two\nlines", "test")
+
+
+def test_real_hints():
+    # The real hints are in the text bank's \from line's source
+    from tools.text import text_sources
+    lines = text_sources.expand("roamers.hints")
+    assert len(lines) >= 8 and all("{route}" not in line for line in lines)
+    assert (roamers.ROOT / "res/text/system/roamer_hints.txt").read_text().strip() == "\\from{roamers.hints}"

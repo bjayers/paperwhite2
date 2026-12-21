@@ -3,7 +3,7 @@
 The user wants the legendary birds (Articuno, Zapdos, Moltres), the beasts (Raikou, Entei, Suicune) and the forces of
 nature (Tornadus, Thundurus, Landorus) roaming Unova, possibly all nine at once. This doc answers whether nine is
 feasible, how it would work, and how the game would tell the player where each one is. Phase 1 is built
-(section 10).
+(section 10), and the gates' boards' hints (section 12).
 
 Evidence marks: **[V]** read in this repo's source (file:line or symbol); **[P]** public knowledge of Black/White or
 HGSS, not checked against a ROM here; **[I]** inferred.
@@ -101,7 +101,8 @@ gusty rain, diamond dust: `sReportedWeathers`, `:187`). `GimmickGate_GetRoamerZo
 (White 2) with weather 6, `WEATHER_THUNDERSTORM`, and slot 1 in 0x17 (Black 2) with 7, `WEATHER_GUSTY_RAIN`. That
 matches [P] BW1's Thundurus (White) and Tornadus (Black) and the board's "stormy weather on Route N" news. It returns
 nothing because `EncountSave_HasActiveEntry` is 0. This is BW1's way of telling the player where the roamer is, and it
-still works.
+still works. The hack leaves this path alone (`EncountSave` stays unused) and adds its own hints to the board
+instead: section 12.
 
 ### 2.6 Not present [V]
 
@@ -417,3 +418,30 @@ a route (section 9.2), so icons never stack. What follows is the earlier design,
   move after can. A move picks at random among the nearest free routes (`Roamers_Move`), so both rings come from the
   route links, the other roamers' routes and the player's. A route in two rings takes the nearer colour (two moves can
   bring it back to where it is now). It is the state when the page opens.
+
+## 12. Built: the gates' boards' hints (2026-12-21)
+
+The user's design: a gate's electronic board shows, at random and mixed in with its other news, a message about one of
+the roamers still roaming (not caught or knocked out), cryptic but clear ("Reports of thunderstorms on Route 7" for
+Zapdos or Thundurus), the roamers near the gate first. Built as plugins.md's "Roaming legendaries", "Gate boards"
+says:
+
+- **Texts:** each roamer's `hints` in `roamers.json` (at most 8, one line of at most 100 characters each), with
+  `{route}` for the name of the route it is on then. Three placeholder hints each for now (the board's "◆" news
+  style), for testing; the user writes the real ones on the editor's Roamers page (**Gate board hints**, `{route}`
+  shown as a chip). They are the text bank `roamer_hints` (`res/text/system/roamer_hints.txt`, a `\from` line), so they
+  go through the build's text pipeline like any message.
+- **When:** each time the player enters a gate, at `hint_chance` percent (100 for now), if a roamer with hints is
+  roaming. The choice is kept while the player stays in the gate (the gate's own save, cleared at the next map
+  change), so leaving a menu shows the same hint.
+- **Which roamer:** weighted by the links from the gate's routes to its route (`routes.json`'s graph): the gate's
+  routes are its parent zone's (most gates are their route's: Aspertia Gate is Route 19's) and those among the
+  board's own weather zones (the original's nearby places); 8 on one of them, 4 a link away, 2 two links away, else 1.
+  A gate with no route near it (the Skyarrow Bridge's) weighs all the same. Then one of its hints at random.
+- **Where on the board:** in place of one of the three local news (the weekday messages on textures 3-5), so the
+  board keeps its seven messages; after the Hall of Fame, after its news on the texture that board leaves free. Boards
+  with a story event's news show no hint.
+- **Seen in the emulator** (py-desmume, a copy of the user's save, 2026-12-21): Release all from the debug menu, then
+  the warp to Aspertia Gate (zone 438): its board picked Moltres (Route 21, hint 1) and scrolled "◆ A blazing bird was
+  seen in the sky over Route 21." after the weather news.
+- **Left:** the real texts (the user's), and whether the chance should be lower once the story releases them.

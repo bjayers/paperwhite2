@@ -45,7 +45,7 @@ a search of `editor/` for each path. `git diff w2-original -- res/` shows every 
 | `overworld/` | Per-zone overworld data: `groups.json`, one file per zone (`route_20.json`, `virbank_city.json`, ...) | `overworld.py` (with `res/field/events`) into a/1/2/6; `overworld_palettes.py` for palettes | "Overworld Editor" (also "Join Avenue", "Rig Editor", "Entree") |
 | `pokedex_art/` | The Pokédex screens' art: area icons, boxes, evolution balls, info pages | `pokedex_area.py`, `pokedex_evo.py`, `dex_flavour.py` into a/1/5/7 | by hand (art; `pokedex_templates.py` makes the templates) |
 | `pokemon_center/` | The Pokémon Center's services (`services.json`) | `pokemon_center.py` into a header | "Pokémon Center" |
-| `roamers/` | The roaming legendaries: `roamers.json`, `routes.json` | `roamers.py` into a header (a/2/8/7 for the C-Gear's visited places) | "Roamers" (also each roamer's C-Gear Map icon: cell and colour) |
+| `roamers/` | The roaming legendaries: `roamers.json`, `routes.json` | `roamers.py` into a header (a/2/8/7 for the C-Gear's visited places); each roamer's `hints` into the text bank `roamer_hints` (`res/text/system/roamer_hints.txt`, `\from{roamers.hints}`) | "Roamers" (also each roamer's C-Gear Map icon: cell and colour, and its gate board hints) |
 | `scripts/` | The Script Editor's script language: `commands.json`, `globals.json`, `movements.json`, `notes.json`, `templates.json` | nothing (read by the Script Editor and the script translator) | "Script Editor", "Flag and Var Reference" |
 | `trainer_scaling/` | Trainer party scaling (`trainer_scaling.json`) | `trainer_scaling.py` | "Trainer Editor" |
 

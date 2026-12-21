@@ -31,7 +31,7 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
 | Sprite Editor (icons and walking sheets) | Done |
 | Fairy type | Done |
 | Entralink roguelike (the Entree) | Built and playtested; screens' art, C-Gear run display and reaching it in play left |
-| Roaming legendaries | Phase 1 built (roaming, encounters, weather, debug menu), with harsh sun and the dry thunderstorm; the editor's Roamers page (roamers, routes, Map icons) built 2026-12-21; DexNav page, gate board, story left |
+| Roaming legendaries | Phase 1 built (roaming, encounters, weather, debug menu), with harsh sun and the dry thunderstorm; the editor's Roamers page (roamers, routes, Map icons) built 2026-12-21; the gates' boards' hints (placeholder texts, edited on the Roamers page) built 2026-12-21; the story's releases left |
 | Harsh sun and the dry thunderstorm (new field weathers) | Built 2026-11-27, night embers made motes of light 2026-11-28; the user's look check and the 3DS shimmer check left |
 | Final wireless removal | Done 2026-12-08: 9 wireless-only screens are shells; the final pass's round 1 (the field overlays' wireless code, the boot's Wi-Fi start and heap, the title's Mystery Gift, Game Sync and WFC Settings) and round 2 (the wireless libraries in ARM9 main, the Subway's and the musical's wireless choices, the beacons' receiving); the arena 0x4460 → 0x1e6c0 |
 | Pokémon interaction menu (Feed with the berry picker, Battle, Interact's list: Pet, Talk, Play...) | Phase 1 built (2026-12-16: the menu in plain windows, the berry list, the `Interact` command, the area's memory, reactions, bubbles, Route 19's Patrat as the test); the bag's berry flavour chart (2026-12-14-15); phase 2 in part (2026-12-16: the catch bonus, the shared routines, the last berry and learned flavours in the save, the C-Gear berry page; 2026-12-17 its grid fixed, the bag's layout, an optional art piece and 3 to 4 times as quick); the three-hexagon layout (2026-12-18: a row over the pair, or under it when the script's messages go at the top, the script's Interact list, hidden choices, a lone one made at once) with the user's hexagon art as sprites the same day; the Pokédex's Likes and Dislikes rows (2026-12-20); each action once a meeting, greyed after, with `repeat_feed` and repeating entries, and the moods tuned for one strong berry (2026-12-21); rare friendly wanderers with their own global script, gifts, joining and an enraged attack (+1 Attack and Sp. Atk, the user's approved exception to vanilla battles, 2026-12-21); the rest of phase 3 and berry trees left (`design/pokemon-interaction.md`) |
@@ -97,7 +97,10 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
      the day after a knock-out, and bring their weather (Entei and Moltres harsh sun, Raikou and Zapdos the dry
      thunderstorm since 2026-11-27). The C-Gear's Map page shows the roaming ones on their routes (2026-12-02, section 11: the Roamers page became that; no heatmap, no HP). The editor's Roamers page (2026-12-21) edits the roamers,
      their groups and movement, the route graph on the town map, and each roamer's Map icon (its cell of
-     map_roamers.png and its colour, now in roamers.json). Left: the gates' board and the story's releases (phases 2-5).
+     map_roamers.png and its colour, now in roamers.json). The gates' electronic boards (2026-12-21,
+     roaming-legendaries.md section 12) show a hint at a roaming roamer among their news, the roamers nearer the gate
+     more likely, from each roamer's `hints` (placeholder texts for now, the user's to write on the Roamers page, with
+     `{route}` its route). Left: the story's releases and the hints' real texts.
 
 ## Beyond the original order: built since
 

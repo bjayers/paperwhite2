@@ -281,6 +281,8 @@ SOURCES = {
     "entralink.dialogue": lambda: entralink_dialogue(),
     # Paper White 2: the Entralink roguelike's buff cards, from buffs.json (tools/paperwhite2/entralink_buffs.py)
     "entralink.buffs": lambda: entralink_buffs(),
+    # Paper White 2: the gates' boards' hints at the roaming legendaries, from roamers.json (tools/paperwhite2/roamers.py)
+    "roamers.hints": lambda: roamer_hints(),
 }
 
 
@@ -297,6 +299,11 @@ def entralink_dialogue() -> list[str]:
 def entralink_buffs() -> list[str]:
     from tools.paperwhite2.entralink_buffs import text_lines
     return text_lines()
+
+
+def roamer_hints() -> list[str]:
+    from tools.paperwhite2.roamers import hint_lines
+    return hint_lines()
 
 
 def facility_lines(source: str) -> list[str] | None:

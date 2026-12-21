@@ -1126,17 +1126,23 @@ The roaming legendaries (`src/modules/roamers/`, `res/paperwhite2/roamers/`: `ro
 through the document store, each field's range, choices and hint from the schemas. Two tabs:
 
 - **Roamers:** **Movement** (minutes on a route, the most moves at once, how far a roamer scatters after a battle),
+  **Gate boards** (the chance, in percent, that a gate's electronic board shows a roamer's hint when the player enters),
   **Groups** (the groups a script releases together, ROAMER_GROUP_<NAME>; renaming one renames it for its roamers,
   removing one needs it empty), and the roamers in their ROAMER_* order with their party and Map icons, **◀ Move**,
   **Move ▶**, **+ Add roamer** (8 at most, the save's slots) and **Remove**. The chosen roamer's sections: **Roamer**
   (name, species, form, level, group), **Encounters** (odds, how it is met: walk, surf, fish; the weather of its route
-  while it is there), **Routes** (every route, or chosen ones as toggles) and **Map icon**: its icon on the C-Gear's Map
+  while it is there), **Routes** (every route, or chosen ones as toggles), **Gate board hints** and **Map icon**. **Gate
+  board hints** are what the gates' boards say about the roamer while it roams (`hints` in `roamers.json`, at most 8, one
+  line of at most 100 characters each, the text bank `roamer_hints`'s messages): each is edited in place, **+ Route**
+  inserts `{route}` at the cursor (the roamer's route's name on the board), and under it the board's line shows the
+  hint with the route as a chip (one of the roamer's routes as the example); a brace that is neither `{route}` nor a
+  control code is refused as `roamers.py` refuses it. **+ Add hint** and **×** add and remove them; a roamer with none
+  is never hinted at. **Map icon** is its icon on the C-Gear's Map
   page, a cell of `res/paperwhite2/cgear/map_roamers.png` in a palette of its own (the sheet's, with the roamer's colour
   in index 1), as a pixel preview, the sheet's cells to pick from, the colours 2-7 of the sheet's palette as swatches
   (with the roamers that share each) and every roamer's icon side by side. Each roamer's `icon` (cell and colour) is in
   `roamers.json`, which `tools/paperwhite2/cgear_pages.py` reads. **Import icon art…** opens Graphics & Palettes → C-Gear
-  → Map roamers for new shapes. The gates' weather boards (text naming a roamer's route) aren't built yet, so the page
-  has nothing for them.
+  → Map roamers for new shapes.
 - **Routes:** the routes on the town map (each a route place at its outdoor zone's town map position) with their links
   drawn; click a route to choose it, Shift+click another to link or unlink them. The chosen route's place, links (both
   sides shown; a link is listed on one side), note, **+ Add route** and **Remove** (which drops its links and takes it out
@@ -1145,7 +1151,8 @@ through the document store, each field's range, choices and hint from the schema
   route has a step rate for a roamer's methods is the build's check.
 
 Save (Ctrl+S) writes both files with the build's validator. `tests/roamers-conditions.test.ts` checks the files
-round-trip, that the icons read the sheet as the packer does, and that the graph's checks match `roamers.py`'s.
+round-trip, that the icons read the sheet as the packer does, that the graph's checks match `roamers.py`'s, and that
+a hint's checks and its route chips are `roamers.py`'s (`hint_line`).
 
 ## Conditions
 

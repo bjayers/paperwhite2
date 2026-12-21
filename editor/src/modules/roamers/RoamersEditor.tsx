@@ -3,7 +3,8 @@
 // changes on disk work as for any file. The schemas give each field's range, choices and hint; tools/paperwhite2/
 // roamers.py packs them and docs/paperwhite2/design/roaming-legendaries.md says what each means. Each roamer's icon on
 // the C-Gear's Map page (its cell of map_roamers.png and its colour) is edited here with a pixel preview; new icon art
-// is imported on Graphics & Palettes' C-Gear page. Laid out as the Ambients panel is: headed sections, a label column
+// is imported on Graphics & Palettes' C-Gear page. Each roamer's hints on the gates' electronic boards ("hints", the
+// text bank roamer_hints's messages) are edited in place, {route} shown as a chip on a board-like line. Laid out as the Ambients panel is: headed sections, a label column
 // beside the controls, a hint under each.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -21,8 +22,8 @@ import { SpeciesIcon } from "../pokemon/SpeciesIcon.tsx";
 import { constantLabel, constantOptions } from "../schema-form/form.tsx";
 import type { ToolProps } from "../types.ts";
 import {
-  COLOURS, NAME_PATTERN, ROAMERS_PATH, ROUTES_PATH, SHEET_PATH, cellRect, cellRgba, cleanName, graphProblems, groupConstant,
-  iconProblems, linked, linksBothWays, roamerCell, roamerConstant, roamerPalette, setLink, sharedColours, sheetLayout,
+  COLOURS, NAME_PATTERN, ROAMERS_PATH, ROUTES_PATH, ROUTE_TOKEN, SHEET_PATH, cellRect, cellRgba, cleanName, graphProblems,
+  groupConstant, hintLengthMax, hintParts, hintProblems, iconProblems, linked, linksBothWays, roamerCell, roamerConstant, roamerPalette, setLink, sharedColours, sheetLayout,
   withoutRoute, type RoamerIcon, type RoamerInfo, type RouteEntry, type SheetLayout,
 } from "./model.ts";
 
@@ -312,8 +313,68 @@ function RoamerSections({ file, index, constants, routes, infos, sheet }: {
           )}
         </div>
       </Section>
+      <GateHints file={file} index={index} example={chosen?.[0] ?? routes[0]?.place ?? "PLACE_ROUTE_1"} />
       <MapIcon file={file} index={index} infos={infos} groups={groups} sheet={sheet} />
     </>
+  );
+}
+
+// ---- The gates' boards' hints ------------------------------------------------------------------------------------
+
+/** One hint: the text with {route} typed or inserted, and under it the board's line with the route as a chip. */
+function HintRow({ text, max, example, onChange, onRemove }: {
+  text: string; max: number; example: string; onChange(text: string): void; onRemove(): void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const problems = hintProblems(text);
+  const insertRoute = () => {
+    const input = ref.current;
+    const at = input?.selectionStart ?? text.length, end = input?.selectionEnd ?? at;
+    onChange((text.slice(0, at) + ROUTE_TOKEN + text.slice(end)).slice(0, max));
+    requestAnimationFrame(() => { input?.focus(); input?.setSelectionRange(at + ROUTE_TOKEN.length, at + ROUTE_TOKEN.length); });
+  };
+  return (
+    <div className="rm-hint-row">
+      <span className="rm-hint-edit">
+        <input ref={ref} className={`rm-hint-text${problems.length || !text ? " invalid" : ""}`} value={text} maxLength={max}
+               onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))} />
+        <button onClick={insertRoute} title={`Insert ${ROUTE_TOKEN} at the cursor: the roamer's route's name on the board`}>+ Route</button>
+        <span className="rm-unit">{text.length}/{max}</span>
+        <button className="rm-x" title="Remove this hint" onClick={onRemove}>×</button>
+      </span>
+      <span className="rm-board" title={`On the board, ${ROUTE_TOKEN} is the route the roamer is on then (here ${placeLabel(example)})`}>
+        {hintParts(text).map((part, i) => (part.kind === "route"
+          ? <span key={i} className="rm-route-chip">{placeLabel(example)}</span>
+          : <span key={i}>{part.text}</span>))}
+      </span>
+      {problems.length > 0 && <span className="rm-error">{problems.join(" ")}</span>}
+    </div>
+  );
+}
+
+function GateHints({ file, index, example }: { file: FileCtx; index: number; example: string }) {
+  const path: JsonPath = ["roamers", index, "hints"];
+  const hints = asList(file.get(path)).map(String);
+  const schema = file.schema(path);
+  const max = schema.maxItems ?? 8;
+  const length = hintLengthMax(file.schema([...path, 0]).pattern);
+  const chance = Number(file.get(["hint_chance"]) ?? 0);
+  const set = (next: string[]) => file.set(path, next.length ? next : undefined);
+  return (
+    <Section title="Gate board hints" summary={hints.length ? `${hints.length} hint${hints.length === 1 ? "" : "s"}, one at random` : "none: the boards never hint at it"}
+             actions={<button disabled={hints.length >= max} onClick={() => set([...hints, `◆ Strange sightings on ${ROUTE_TOKEN}!`])}>+ Add hint</button>}>
+      <p className="muted rm-note">{schema.description}. Each time the player enters a gate, its electronic board shows a roaming roamer's hint among its news at {chance}% (the chance is under Gate boards above), the roamers nearer the gate more likely. The original's news starts with ◆ or ◇.</p>
+      {hints.length === 0 && <p className="muted rm-note">No hints yet.</p>}
+      <div className="rm-grid">
+        {hints.map((hint, i) => (
+          <Row key={i} label={`Hint ${i + 1}`}>
+            <HintRow text={hint} max={length} example={example}
+                     onChange={(text) => set(hints.map((h, j) => (j === i ? text : h)))}
+                     onRemove={() => set(hints.filter((_, j) => j !== i))} />
+          </Row>
+        ))}
+      </div>
+    </Section>
   );
 }
 
@@ -389,6 +450,11 @@ function RoamersTab({ file, routes, constants }: { file: FileCtx; routes: RouteE
           <Num file={file} path={["scatter_links"]} label="Scatter after a battle" unit="links away" />
         </div>
       </Section>
+      <Section title="Gate boards" summary={`a hint on ${Number(file.get(["hint_chance"]))}% of the boards`}>
+        <div className="rm-grid">
+          <Num file={file} path={["hint_chance"]} label="Hint chance" unit="% of the times a gate is entered" />
+        </div>
+      </Section>
       <GroupsSection file={file} />
       <Section title="Roamers" summary={`${list.length} of ${max}, in their ROAMER_* order`}
                actions={<>
@@ -410,7 +476,7 @@ function RoamersTab({ file, routes, constants }: { file: FileCtx; routes: RouteE
             </button>
           ))}
         </div>
-        <p className="muted rm-note">The save keeps each roamer by its place in this list: moving one or removing one shifts the others' IDs, so do it before a save has released them. The gates' weather boards (text naming a roamer's route) aren't built yet, so there is nothing to edit for them here.</p>
+        <p className="muted rm-note">The save keeps each roamer by its place in this list: moving one or removing one shifts the others' IDs, so do it before a save has released them.</p>
       </Section>
       {list.length > 0 && <RoamerSections file={file} index={index} constants={constants} routes={routes} infos={infos} sheet={sheet} />}
     </>

@@ -503,3 +503,6 @@ TEXT_BANK_POKEDEX_DATA
 # Paper White 2: the Wonder Trade's trainers' names and nicknames, from res/paperwhite2/pokemon_center/services.json
 # (src/paperwhite2/ov012/paperwhite2_wonder_trade.c)
 TEXT_BANK_WONDER_TRADE_NAMES
+# Paper White 2: the gates' boards' hints at the roaming legendaries, from res/paperwhite2/roamers/roamers.json
+# (src/paperwhite2/ov104/paperwhite2_gate_hints.c)
+TEXT_BANK_ROAMER_HINTS

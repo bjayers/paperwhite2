@@ -1791,10 +1791,27 @@ the battle's Pokémon in overlay 36 (`src/paperwhite2/ov036/paperwhite2_roamers_
   hail (`WEATHER_BLIZZARD`, the heavier snow). Entei's and Moltres' harsh sun is a later phase's new weather: they have
   none for now. The weather comes and goes with the zone's next weather reset (entering it, a battle's end, the debug
   menu's Release all and Bring one here).
+- **Gate boards** (2026-12-21, `design/roaming-legendaries.md` section 12): when the player enters a gate, its
+  electronic board (`src/ov104/field_gimmick_gate.c`) may show, among its news, a hint at a roaming roamer: one of its
+  `hints` in `roamers.json` (the text bank `roamer_hints`, `res/text/system/roamer_hints.txt`, `\from{roamers.hints}`,
+  which `tools/text/text_sources.py` takes from `roamers.py`'s `hint_lines`), `{route}` its route's place name (the
+  WordSet's word 0, `{0105:0}` in the bank). `PaperWhite2_GateHints_Pick` (`src/paperwhite2/ov104/
+  paperwhite2_gate_hints.c`, header `paperwhite2/gate_hints.h`), at `hint_chance` percent (100 for now), picks a
+  roaming roamer with hints, weighted by its route's links from the gate's routes (the gate's parent zone's and its
+  board's weather zones', `Roamers_GetDistances` from a set of routes): 8 on the gate's route, 4 a link away, 2 two
+  away, else 1; then one of its hints at random. The choice is kept in the gate's save (`GimmickGateSave`'s padding,
+  `roamerHint`), which the map change clears, so a menu or a reload in the gate shows the same hint. On the usual
+  board the hint takes the place of one of the three local news (textures 3-5, the weekday messages), which one
+  following from the hint; after the Hall of Fame it follows the Hall of Fame's news on texture 4, which that board
+  leaves free. A board with a story event's news (`GimmickGate_SetupEntryMessages`) shows none. A roamer no longer
+  roaming when the board is built (caught in between) gives the local news back.
 - **Memory:** overlay 12 +3.4 KB (the core 2.3 KB with its 0.3 KB of tables, the debug menu's actions 0.9 KB), overlay
   36 +0.5 KB, overlay 167 a few dozen bytes; the DS arena 0x55e0 → 0x46c0 (17.7 KB). No heap or RAM besides the save
-  block's 0xd0 bytes.
-- **Not in phase 1:** the DexNav's Roamers page, the gates' board, harsh sun, the editor's page, story releases.
+  block's 0xd0 bytes. The gate boards: overlay 104 +0x300 (under overlay 94's end, so it doesn't move the arena),
+  overlay 12 +0x20 (the distances from a set of routes), so the arena 0x194e0 → 0x194c0; while a board is built, a
+  WordSet and the place names' bank on the field heap for a moment.
+- **Not in phase 1:** the DexNav's Roamers page, the story's releases; harsh sun, the editor's page and the gate
+  boards came later.
 
 ### Wild encounters
 

@@ -21,6 +21,31 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
 - **For the user:** a friendly one is rare (1 in 100 passive ones); there's no debug toggle yet. The reactions are
   provisional, to revisit (encounters.md lists what could be fleshed out).
 
+## 2026-12-21: the roamers' gate board hints, edited on the Roamers page (ROM session, a helper)
+
+- **What:** a gate's electronic board shows, among its news, a hint at one roaming roamer, its route's name in it
+  ("◆ Reports of thunderstorms on Route 7!"), the roamers nearer the gate more likely (8 on the gate's route, 4 a link
+  away, 2 two links away, else 1, by `routes.json`'s links). It takes one of the three local news' places; the choice
+  is kept while the player stays in the gate. `design/roaming-legendaries.md` section 12, plugins.md "Gate boards".
+- **Data:** each roamer's `hints` in `roamers.json` (3 placeholder texts each, for the user to rewrite) and
+  `hint_chance` (100); the text bank `roamer_hints` (`res/text/system/roamer_hints.txt`, `\from{roamers.hints}`, a new
+  line `TEXT_BANK_ROAMER_HINTS` at the end of `generated/text_banks.txt`), `{route}` as `{0105:0}`. `roamers.py` checks
+  them (one line, 1-100 characters by the schema's pattern, braces only `{route}` or control codes) and writes
+  `ROAMERS_HINTS` and `ROAMERS_HINT_CHANCE`.
+- **Code:** `src/paperwhite2/ov104/paperwhite2_gate_hints.c` (header `paperwhite2/gate_hints.h`), hooks in
+  `src/ov104/field_gimmick_gate.c` (the default and Hall of Fame boards; the save's padding holds the choice);
+  `Roamers_GetDistances` in overlay 12 now takes a set of routes and is public.
+- **Editor:** the Roamers page has **Gate boards** (the chance) and, per roamer, **Gate board hints**: each hint
+  edited in place, **+ Route** inserting `{route}`, a board-like preview with the route as a chip, the build's checks
+  live. The "gate boards aren't built yet" notes are gone (page, README, reference/editor.md).
+- **Memory:** overlay 104 +0x300 (under overlay 94's end), overlay 12 +0x20: the DS arena 0x194e0 → 0x194c0.
+- **Tested:** `tools/paperwhite2/test_roamers.py` (20, including the fixtures' missing `icon`, which had broken the
+  fixture tests since the icons went into the schema), editor `tsc` and all 371 tests, the hack build and
+  `verify_dsi_rom.py`. In py-desmume on a copy of the user's save: Release all, warp to Aspertia Gate, the board
+  scrolled "◆ A blazing bird was seen in the sky over Route 21." (Moltres on Route 21). Editor screenshot of the
+  section on a scratch copy.
+- **Next:** the user writes the real hints on the Roamers page; a playtest decides the chance.
+
 ## 2026-12-21: the Habitat Dex's grid lists the special methods' Pokémon, as completion counts them (ROM session)
 
 - **The user's decision:** Pokémon found only by special methods stay required for the stamps and the habitat NPCs,
