@@ -36,6 +36,13 @@ export function speciesOfModel(model: string, constants: Constants | ReadonlyMap
   return m ? constants.get(`SPECIES_${m[1]}`) ?? null : null;
 }
 
+/** The gender a model shows, as an interaction's option (male, female), where it is a gendered Pokémon's
+ * (OBJ_CODE_POKEMON_VENUSAUR_FEMALE, its shiny one too); null for any other. */
+export function genderOfModel(model: string): "male" | "female" | null {
+  const m = /^OBJ_CODE_(?:POKEMON|FOLLOWER)_.+?_(MALE|FEMALE)(?:_SHINY)?$/.exec(model);
+  return m ? (m[1] === "MALE" ? "male" : "female") : null;
+}
+
 /** The NPC whose script it is: the one asked for where it runs this script, else the first of the map's that does. */
 export function selfOf(npcs: MapNpc[], script: number | null, asked?: number | null): number | null {
   if (script === null) return null;

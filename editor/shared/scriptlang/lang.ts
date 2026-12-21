@@ -31,7 +31,10 @@
 // A Pokémon interaction (docs/paperwhite2/design/script-blocks.md) is the interaction menu for an actor and a species,
 // with its options, its Interact list's entries and what Feed, Battle and B do, each the standard one where it's left
 // out: interaction(8, 504, stay) { entry(46) { pet(); } on feed { ... } on battle { ... } on run { ... } }. Inside it,
-// feed(), pet(), battle(), run_off() and talk() run the standard behaviours, and leave; ends the interaction.
+// feed(), pet(), battle(), run_off() and talk() run the standard behaviours, and leave; ends the interaction. Its
+// options after the menu's say how the Pokémon joins when pet() asks it along (first_ability, second_ability or
+// hidden_ability, else either at random; male or female, else by the species' ratio), and no_dex leaves its species
+// unmarked in the Pokédex (an interaction marks it seen when it opens).
 //
 // A wild battle is a battle with a species at a level and what follows each way it can end, a loss blacking out by
 // itself: wild(504, four_fifths_lead) { on won { ... } on caught { ... } on ran { ... } }, the flags after the level
@@ -93,9 +96,22 @@ export type Stmt =
   | { k: "comment"; text: string }
   | { k: "blank" };
 
-/** An interaction's options: the menu stays up after a choice; where it goes (under, over, or as a talk window over the
- * actor would); Battle or Feed not offered. */
-export const INTERACTION_OPTIONS = ["stay", "below", "above", "like_talk", "no_battle", "no_feed"];
+/** An interaction's menu options: the menu stays up after a choice; where it goes (under, over, or as a talk window over
+ * the actor would); Battle or Feed not offered. */
+export const INTERACTION_MENU_OPTIONS = ["stay", "below", "above", "like_talk", "no_battle", "no_feed"];
+/** The ability the Pokémon joins with where it isn't either at random (global 10858's 0x8017), each option's value. */
+export const INTERACTION_ABILITIES: [string, string][] = [["first_ability", "0"], ["second_ability", "1"], ["hidden_ability", "3"]];
+/** Its gender where it isn't by the species' ratio (0x8018), each option's value. */
+export const INTERACTION_GENDERS: [string, string][] = [["male", "0"], ["female", "1"]];
+/** The joining's values where no option names them: either ability at random, the gender by the species' ratio. */
+export const JOIN_EITHER_ABILITY = "2";
+export const JOIN_RATIO_GENDER = "2";
+/** The option for an interaction that doesn't mark its species seen in the Pokédex when it opens (one that does is the
+ * usual; one written before 2026-12-20 reads with it). */
+export const NO_DEX = "no_dex";
+/** An interaction's options, in the order they're written: the menu's, the joining Pokémon's ability and gender, and
+ * the Pokédex's. */
+export const INTERACTION_OPTIONS = [...INTERACTION_MENU_OPTIONS, ...INTERACTION_ABILITIES.map(([o]) => o), ...INTERACTION_GENDERS.map(([o]) => o), NO_DEX];
 /** An interaction's sections after its entries, in their order. */
 export const INTERACTION_SECTIONS = ["feed", "battle", "run"] as const;
 /** The standard behaviours an interaction's parts can call: feed(), pet(), battle(), run_off(), talk(). */
@@ -609,6 +625,10 @@ function parseStmt(r: Reader): Stmt {
     if (args.length < 2) r.fail("interaction(actor, species, options...): an actor and a species at least", start);
     const options = args.slice(2);
     for (const o of options) if (!INTERACTION_OPTIONS.includes(o)) r.fail(`interaction: no option ${o} (${INTERACTION_OPTIONS.join(", ")})`, start);
+    for (const group of [INTERACTION_ABILITIES, INTERACTION_GENDERS]) {
+      const given = options.filter((o) => group.some(([g]) => g === o));
+      if (given.length > 1) r.fail(`interaction: ${given.join(" and ")} both`, start);
+    }
     r.expect("{");
     const s: Extract<Stmt, { k: "interaction" }> = { k: "interaction", actor: args[0], species: args[1], options, entries: [] };
     for (;;) {

@@ -7,7 +7,7 @@
 // same draft as the Text view, so the two stay in step and saving goes through the language's own checks.
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { INTERACTION_OPTIONS, INTERACTION_SECTIONS, LEAD_LEVEL, NO_HINT, NO_PARTNER, POKEMON_GIFT_ARGS, WILD_FLAGS, WILD_SECTIONS, parseScript, trainerCanLose, type AssignOp,
+import { INTERACTION_MENU_OPTIONS, INTERACTION_OPTIONS, INTERACTION_SECTIONS, LEAD_LEVEL, NO_DEX, NO_HINT, NO_PARTNER, POKEMON_GIFT_ARGS, WILD_FLAGS, WILD_SECTIONS, parseScript, trainerCanLose, type AssignOp,
   type Expr } from "../../../shared/scriptlang/lang.ts";
 import type { Names } from "../../../shared/scriptlang/translate.ts";
 import { numberOf } from "../../../shared/scriptlang/values.ts";
@@ -20,13 +20,13 @@ import {
   type ArgSpec, type Card, type ChoiceOption, type CloseCall, type ProbeCall, type ProbeWords, type Doc, type ListKind, type MsgBoxCard, type Problem, type SlotKind, type Step,
 } from "./cards.ts";
 import {
-  AFTER, ARROWS, COMPARISONS, DIRS, INTERACT, INTERACT_ACTIONS, INTERACT_HEADER, INTERACTION_OPTION_WORDS, OPS, POSITIONS,
-  SECTION_CALL, SECTION_WORDS, SIGN_AFTER, STEP_VERBS, STYLE_WORDS, WILD_WORDS, categoryOf, defOf, movementGroups, palette, pauseFrames, pausesOf,
+  AFTER, ARROWS, COMPARISONS, DIRS, INTERACT, INTERACT_ACTIONS, INTERACT_HEADER, INTERACTION_OPTION_WORDS, JOIN_ABILITY_CHOICES, JOIN_GENDER_CHOICES, OPS, POSITIONS,
+  SECTION_CALL, SECTION_WORDS, SIGN_AFTER, STEP_VERBS, STYLE_WORDS, WILD_WORDS, categoryOf, defOf, movementGroups, palette, withChoice, pauseFrames, pausesOf,
   speedsOf, stepName, stepParts, tokens, withAction, type Category, type PaletteItem,
 } from "./cardLabels.ts";
 import type { LangEnv } from "./lang.ts";
 import { CardSide, Icon, NpcSprite, chosenIn } from "./CardSide.tsx";
-import { PLAYER, PLAYER_MODEL, actorModel, modelName, type MapNpc } from "./npcs.ts";
+import { PLAYER, PLAYER_MODEL, actorModel, genderOfModel, modelName, type MapNpc } from "./npcs.ts";
 import { countOf, nextFree, useRefSummary, type RefKind, type RefSummary } from "./refs.ts";
 import { countDocRefs, fillActor, speciesIn } from "./slots.ts";
 import { CLOSING, fitInto } from "./templates.ts";
@@ -328,14 +328,16 @@ export function CardView({ text, onChange, env, bank, lines, labels, draftKey, o
   const closePop = useCallback(() => setPop(null), []);
   // The species of the NPC whose script it is, for new interactions (and the templates)
   const mySpecies = useMemo(() => selfSpecies ?? (self !== null && doc ? speciesIn(doc, self, env.ctx) : null), [selfSpecies, self, doc, env]);
+  // (and its gender, where its sprite is a gendered Pokémon's: a new interaction's joining gender)
+  const myGender = useMemo(() => genderOfModel(actorModel(self ?? undefined, npcs) ?? ""), [self, npcs]);
   const openPalette = useCallback((anchor: HTMLElement, list: string, index: number, kind: ListKind) => {
     openPop(`palette:${list}:${index}`, anchor, () => (
       <Palette names={env.names} steps={kind === "steps"} onPick={(item) => {
         setPop(null);
-        if (docRef.current) change(insertCard(docRef.current, list, index, fillActor([item.make()], env.names, self, mySpecies)[0]));
+        if (docRef.current) change(insertCard(docRef.current, list, index, fillActor([item.make()], env.names, self, mySpecies, myGender)[0]));
       }} />
     ), true);
-  }, [openPop, env, change, self, mySpecies]);
+  }, [openPop, env, change, self, mySpecies, myGender]);
 
   // Dragging (the user's rules: cards.ts's dragFolds)
   const startDrag = useCallback((id: string, e: React.DragEvent) => {
@@ -1604,7 +1606,11 @@ const speedWords = (s: string) => (/^\d+f$/.test(s) ? `${s.slice(0, -1)} frames 
 function InteractionBlock({ card, list, index }: { card: Extract<Card, { t: "interaction" }>; list: string; index: number }) {
   const v = useView();
   const folded = v.folded(card.id);
-  const options = card.options.map((o) => INTERACTION_OPTION_WORDS[o] ?? o).join(", ") || L(v, "standard menu", "the menu as standard");
+  // (the menu's options in its button; the joining and the Pokédex's have their own row)
+  const options = card.options.filter((o) => !INTERACTION_OPTIONS.includes(o) || INTERACTION_MENU_OPTIONS.includes(o))
+    .map((o) => INTERACTION_OPTION_WORDS[o] ?? o).join(", ") || L(v, "standard menu", "the menu as standard");
+  const chosenOf = (group: [string, string][]) => group.find(([o]) => o && card.options.includes(o))?.[0] ?? "";
+  const choose = (group: [string, string][]) => (chosen: string) => v.edit(card.id, (c) => ({ ...c, options: withChoice((c as typeof card).options, group, chosen) }) as Card);
   return (
     <div className="sb-block">
       <Row card={card} list={list} index={index} fold>
@@ -1617,6 +1623,19 @@ function InteractionBlock({ card, list, index }: { card: Extract<Card, { t: "int
       </Row>
       {folded ? <Folded text={`${plural(card.entries.length, "entry", "entries")}, Feed, Battle, B: ${plural(countCards([card]) - 1, "card")} folded`} /> : (
         <div className="sb-inner sb-rail-interact">
+          <div className="sb-section">
+            <div className="sb-section-label">Pokémon</div>
+            <div className="sb-section-body">
+              <div className="sb-entry-head">
+                <Word>{L(v, "Joins with ability", "When it joins (pet), its ability")}</Word>
+                <Slot spec={{ name: "ability", kind: { choices: JOIN_ABILITY_CHOICES } }} value={chosenOf(JOIN_ABILITY_CHOICES)} onChange={choose(JOIN_ABILITY_CHOICES)} />
+                <Word>gender</Word>
+                <Slot spec={{ name: "gender", kind: { choices: JOIN_GENDER_CHOICES } }} value={chosenOf(JOIN_GENDER_CHOICES)} onChange={choose(JOIN_GENDER_CHOICES)} />
+              </div>
+              <label className="sb-check"><input type="checkbox" checked={!card.options.includes(NO_DEX)}
+                     onChange={() => v.edit(card.id, (c) => { const was = (c as typeof card).options; return { ...c, options: was.includes(NO_DEX) ? was.filter((o) => o !== NO_DEX) : [...was, NO_DEX] } as Card; })} /> Mark seen in the Pokédex</label>
+            </div>
+          </div>
           <div className="sb-section">
             <div className="sb-section-label">Interact list</div>
             <div className="sb-section-body">

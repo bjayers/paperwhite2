@@ -79,7 +79,7 @@
                 }
             ],
             "result": "0x8012",
-            "description": "Pet's standard (pet()): welcome once it is friendly, wary below, runs off when upset; at the most mood it asks to join, and the first pet after a liked berry drops one. 0x8012 is 1 when it left (global_10250.s, Script_3)"
+            "description": "Pet's standard (pet()): welcome once it is friendly, wary below, runs off when upset; at the most mood it asks to join (global 10858, with the ability in 0x8017 and the gender in 0x8018, which an interaction sets), and the first pet after a liked berry drops one. 0x8012 is 1 when it left (global_10250.s, Script_3)"
         },
         {
             "name": "interact_battle",
@@ -174,10 +174,22 @@
                     "var": "0x8013",
                     "kind": "item",
                     "description": "Its ball, or 0 for a Poké Ball"
+                },
+                {
+                    "name": "ability",
+                    "var": "0x8017",
+                    "kind": "number",
+                    "description": "0 its first, 1 its second, 2 either at random, 3 its hidden one"
+                },
+                {
+                    "name": "gender",
+                    "var": "0x8018",
+                    "kind": "number",
+                    "description": "0 male, 1 female, 2 by the species' ratio"
                 }
             ],
             "result": "0x8012",
-            "description": "An interacting Pokémon asks to come along: yes or no, to the party or the PC, a nickname; 0x8012 is 1 when it joined (global_10850.s, Script_9)"
+            "description": "An interacting Pokémon asks to come along: yes or no, to the party or the PC, a nickname; 0x8012 is 1 when it joined (global_10850.s, Script_9). The standard pet calls it with the ability and gender its interaction set"
         },
         {
             "name": "interact_wild_battle",

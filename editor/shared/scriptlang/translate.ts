@@ -9,7 +9,7 @@
 // Back: each statement its lines, a condition always as the stack's pushes and VMStackCmp with VMJumpIf CMP_STACK
 // (which jumps when the condition is false, Scrcmd_Vm_VMJumpIf), an if and its else with new labels.
 
-import { INTERACTION_CALLS, LEAD_LEVEL, MENUS, POKEMON_GIFT_ARGS, WILD_SECTIONS, isVarText, trainerCanLose, negate, splitTop, type AssignOp, type CmpOp, type Expr, type Script, type Stmt, type Sub } from "./lang.ts";
+import { INTERACTION_ABILITIES, INTERACTION_CALLS, INTERACTION_GENDERS, JOIN_EITHER_ABILITY, JOIN_RATIO_GENDER, LEAD_LEVEL, NO_DEX, MENUS, POKEMON_GIFT_ARGS, WILD_SECTIONS, isVarText, trainerCanLose, negate, splitTop, type AssignOp, type CmpOp, type Expr, type Script, type Stmt, type Sub } from "./lang.ts";
 import { parseS, type SLine } from "./sfile.ts";
 import { SHORTCUTS, SHORTCUT_NAMES, messageArgs, shortcutArgs } from "./shortcuts.ts";
 import { showValue, storeValue, type ValueContext } from "./values.ts";
@@ -734,6 +734,12 @@ const RESULT_VAR = "0x800c";
 const SPECIES_VAR = "0x8010";
 const ACTOR_VAR = "0x8013";
 const LEFT_VAR = "0x8012";
+// The joining Pokémon's ability and gender, which pet()'s join (global 10858) reads; set at the choice, so that a part
+// that uses them for something else (a gift) can't change them for the next choice
+const ABILITY_VAR = "0x8017";
+const GENDER_VAR = "0x8018";
+/** The command an interaction marks its species seen in the Pokédex with, at its start (kind 0: seen, silently). */
+const DEX_MACRO = "PokeDexRegist";
 /** The standard behaviours' global scripts (res/field/scripts/global_10250.s), by their names in an interaction, and
  * their named globals (res/paperwhite2/scripts/globals.json). */
 const STANDARD_SCRIPTS: Record<string, number> = { feed: 10251, pet: 10252, battle: 10253, run_off: 10254, talk: 10255 };
@@ -747,7 +753,7 @@ const FLAG_OPTIONS: [string, string][] = [["stay", "INTERACT_MENU_STAY"], ["belo
 
 /** MENU_OPEN's mask for an interaction's options: what is offered, then the menu's own flags. */
 function interactionMask(options: string[]): string {
-  const offered = options.some((o) => o.startsWith("no_"))
+  const offered = options.some((o) => MASK_OPTIONS.some(([m]) => m === o))
     ? ["INTERACT_MASK_BATTLE", "INTERACT_MASK_FEED", "INTERACT_MASK_INTERACT"].filter((m) => !MASK_OPTIONS.some(([o, mm]) => mm === m && options.includes(o)))
     : ["INTERACT_MASK_ALL"];
   return [...offered, ...FLAG_OPTIONS.filter(([o]) => options.includes(o)).map(([, f]) => f)].join(" | ");
@@ -791,6 +797,11 @@ function groupInteractions(stmts: Stmt[], names: Names, uses: Map<string, number
 
 function readInteraction(stmts: Stmt[], first: number, names: Names, uses: Map<string, number>): { stmt: Stmt; last: number } | null {
   let at = first;
+  // (its species marked seen in the Pokédex first, unless it's no_dex)
+  const dex = stmts[at];
+  const dexSpecies = dex?.k === "call" && dex.name === names.toLang.get(DEX_MACRO) && dex.args.length === 2 && plainArg(dex.args[0]) === "0"
+    ? plainArg(dex.args[1]) : null;
+  if (dexSpecies !== null) at++;
   const clear = interactArgs(stmts[at++], names, "INTERACT_ACTION_LIST_CLEAR");
   if (!clear || !same(clear, ["0", "0", RESULT_VAR])) return null;
   const lines: string[] = [];
@@ -805,8 +816,23 @@ function readInteraction(stmts: Stmt[], first: number, names: Names, uses: Map<s
   const options = maskOptions(open[1]);
   const species = interactArgs(stmts[at++], names, "INTERACT_ACTION_MENU_SPECIES");
   if (!options || !species || species.length !== 3 || species[1] !== "0" || species[2] !== RESULT_VAR) return null;
+  if (dexSpecies !== null && dexSpecies !== species[0]) return null;
   const choose = stmts[at++];
-  if (choose?.k !== "label" || !same(interactArgs(stmts[at++], names, "INTERACT_ACTION_MENU_CHOOSE") ?? [], ["0", "0", CHOICE_VAR])) return null;
+  if (choose?.k !== "label") return null;
+  // The joining's ability and gender at the choice (an interaction written before 2026-12-20 has none: the usual)
+  const joinValue = (v: string): string | null => {
+    const s = stmts[at];
+    if (s?.k !== "assign" || s.op !== "=" || !/^0x/i.test(s.target) || parseInt(s.target, 16) !== parseInt(v, 16) || !/^\d+$/.test(s.value.trim())) return null;
+    at++;
+    return s.value.trim();
+  };
+  const ability = joinValue(ABILITY_VAR);
+  const gender = ability === null ? null : joinValue(GENDER_VAR);
+  if (ability !== null && gender === null) return null;
+  const abilityOption = ability === null || ability === JOIN_EITHER_ABILITY ? "" : INTERACTION_ABILITIES.find(([, n]) => n === ability)?.[0];
+  const genderOption = gender === null || gender === JOIN_RATIO_GENDER ? "" : INTERACTION_GENDERS.find(([, n]) => n === gender)?.[0];
+  if (abilityOption === undefined || genderOption === undefined) return null;
+  if (!same(interactArgs(stmts[at++], names, "INTERACT_ACTION_MENU_CHOOSE") ?? [], ["0", "0", CHOICE_VAR])) return null;
   const feedAt = choiceJump(stmts[at++], "INTERACT_CHOICE_FEED");
   const battleAt = choiceJump(stmts[at++], "INTERACT_CHOICE_BATTLE");
   const interactAt = choiceJump(stmts[at++], "INTERACT_CHOICE_INTERACT");
@@ -869,7 +895,8 @@ function readInteraction(stmts: Stmt[], first: number, names: Names, uses: Map<s
   const entryParts = bodies.map((b) => part(b, choose.name));
   if (!runPart || !feedPart || !battlePart || entryParts.some((b) => !b)) return null;
   const standard = (list: Stmt[], name: string) => list.length === 1 && list[0].k === "call" && list[0].name === name && !list[0].args.length;
-  const stmt: Extract<Stmt, { k: "interaction" }> = { k: "interaction", actor, species: species[0], options, entries: lines.map((line, n) => ({ line, body: entryParts[n]! })) };
+  const allOptions = [...options, ...[abilityOption, genderOption].filter(Boolean), ...(dexSpecies === null ? [NO_DEX] : [])];
+  const stmt: Extract<Stmt, { k: "interaction" }> = { k: "interaction", actor, species: species[0], options: allOptions, entries: lines.map((line, n) => ({ line, body: entryParts[n]! })) };
   if (!standard(feedPart, SECTION_STANDARD.feed)) stmt.feed = feedPart;
   if (!standard(battlePart, SECTION_STANDARD.battle)) stmt.battle = battlePart;
   if (!standard(runPart, SECTION_STANDARD.run)) stmt.run = runPart;
@@ -1488,10 +1515,13 @@ export function compileScript(script: Script, label: string, names: Names, taken
           const entries = s.entries.map(() => fresh());
           const end = fresh();
           const act = (action: string, ...args: string[]) => `    ${INTERACT_MACRO} ${action}, ${args.join(", ")}`;
+          if (!s.options.includes(NO_DEX)) out.push(`    ${DEX_MACRO} 0, ${plainArg(s.species)}`);
           out.push(act("INTERACT_ACTION_LIST_CLEAR", "0", "0", RESULT_VAR));
           s.entries.forEach((e, n) => out.push(act("INTERACT_ACTION_LIST_ADD", plainArg(e.line), String(n + 1), RESULT_VAR)));
           out.push(act("INTERACT_ACTION_MENU_OPEN", plainArg(s.actor), interactionMask(s.options), RESULT_VAR),
                    act("INTERACT_ACTION_MENU_SPECIES", plainArg(s.species), "0", RESULT_VAR), `${choose}:`,
+                   `    WorkSetConst ${ABILITY_VAR}, ${INTERACTION_ABILITIES.find(([o]) => s.options.includes(o))?.[1] ?? JOIN_EITHER_ABILITY}`,
+                   `    WorkSetConst ${GENDER_VAR}, ${INTERACTION_GENDERS.find(([o]) => s.options.includes(o))?.[1] ?? JOIN_RATIO_GENDER}`,
                    act("INTERACT_ACTION_MENU_CHOOSE", "0", "0", CHOICE_VAR));
           for (const [value, to] of [["INTERACT_CHOICE_FEED", feed], ["INTERACT_CHOICE_BATTLE", battle], ["INTERACT_CHOICE_INTERACT", interact]]) {
             out.push(`    WorkCmpConst ${CHOICE_VAR}, ${value}`, `    VMJumpIf CMP_EQ, ${to}`);

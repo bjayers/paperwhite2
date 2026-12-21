@@ -274,8 +274,18 @@ script 13 {
   | `below`, `above` | the menu under or over the pair, whatever the messages do |
   | `like_talk` | the menu where a talk bubble over the NPC would not be (under it when the NPC is north of you) |
   | `no_battle`, `no_feed` | Battle or Feed not offered |
+  | `first_ability`, `second_ability`, `hidden_ability` | the ability it joins with when `pet()` asks it along (otherwise either of its first two, at random) |
+  | `male`, `female` | the gender it joins with (otherwise by the species' ratio) |
+  | `no_dex` | its species isn't marked seen in the Pokédex (otherwise it is, silently, when the interaction opens) |
 
   Without `below`, `above` or `like_talk`, the menu goes over the pair unless the script's last message was at the top.
+  The joining's ability and gender are set at each choice (0x8017 and 0x8018, `WorkSetConst`), which the standard
+  `pet()` hands to the joining (global 10858); the Pokédex mark is `pokedex_mark_seen(0, species)` before the menu. An
+  interaction written before 2026-12-20 has neither: it reads with `no_dex`, and saved again it gets the usual joining
+  (it joined with its hidden ability, as a male, before). The card shows them in its Pokémon row: "Joins with ability
+  either / first / second / hidden, gender by ratio / male / female" and a "Mark seen in the Pokédex" checkbox, on
+  for a new card. A new interaction filled from a gendered sprite (`res/field/actors/pokemon/*_female`, `*_male`:
+  Venusaur, Combee, Gible and the rest) takes that gender.
 - **`entry(line) { ... }`:** an entry of the Interact list, named by a text line, and what choosing it does. The list
   shows in the order written; the Interact choice isn't offered without entries.
 - **`on feed`, `on battle`, `on run { ... }`:** what Feed, Battle and B do. Left out, the standard runs.
@@ -296,6 +306,9 @@ script 13 {
   Moods to compare with: `INTERACT_MOOD_UPSET`, `_FRIENDLY`, `_HAPPY`, `_FOND`, `_BEST`. The Blocks view shows each
   action as its own card, in words ("Get mood of NPC 8 → 0x8003", "Show emote Happy over NPC 8", "Add mood to NPC 8
   1"), with only its own slots and the action as a dropdown.
+- **The Pokédex:** `pokedex_mark_seen(0, species)` (`PokeDexRegist`, field command 222; the card "Mark seen in the
+  Pokédex") marks a species seen, without a message; kind 1 does nothing. Its old names, `species_display_de` and
+  `poke_dex_regist`, still read.
 - **A party Pokémon's details:** `get_pokemon_param(var(0x8009), slot, 158)` puts party slot `slot`'s level (158,
   `PKM_PARAM_LEVEL`) in 0x8009; the card names the parameter (species, item, ability, level, the stats and the rest the
   command reads).
@@ -304,7 +317,8 @@ script 13 {
 
 The Blocks view's templates (`res/paperwhite2/scripts/templates.json`, dropped from its sidebar) are statements of
 this language with placeholders, filled where one is dropped: `$npc` the NPC whose script it is, `$species` its species,
-`$new_flag` and `$new_flag2`... the next free flags, `$new_var` and `$new_var2`... the next free saved variables (the
+`$gender` its gender where its sprite is a gendered one (`male` or `female`, an interaction's option; left out with its
+comma where it isn't, and an interaction for `$species` takes it without being written), `$new_flag` and `$new_flag2`... the next free flags, `$new_var` and `$new_var2`... the next free saved variables (the
 ranges kept for the hack, `editor/src/modules/scripts/refs.ts`), `$text` a text to pick. For example:
 
 ```c
@@ -337,6 +351,6 @@ sets its inputs' variables and calls the script; the result is in the variable g
 | `zone_reload()` | 2823 | 0x8000: 1 when it reloaded |
 | `interact_feed(species, npc)`, `interact_pet`, `interact_battle`, `interact_run`, `interact_talk` | 10251-10255 | 0x8012: 1 when the Pokémon left (the standards, outside a block) |
 | `interact_gift(item)` | 10857 | 0x8012: 1 when given (0 for a random berry) |
-| `interact_join(species, level, ball)` | 10858 | 0x8012: 1 when it joined |
+| `interact_join(species, level, ball, ability, gender)` | 10858 | 0x8012: 1 when it joined (ability 0 first, 1 second, 2 either, 3 hidden; gender 0 male, 1 female, 2 by ratio) |
 | `interact_wild_battle(species, npc)` | 10859 | 0x8012 as `wild_battle` |
 | `pokemon_gift(species, level, ...)` | 10256 | 0x8012: 1 when given; the language's block (Gifts), with its usual arguments left out |

@@ -42,17 +42,23 @@ actor (its NPC number) for species, the Interact list's entries (a text line eac
 Feed, Battle and B do. A section left out runs the standard behaviour (global_10250.s: `feed()` 10251, `pet()` 10252,
 `battle()` 10253, `run_off()` 10254, and `talk()` 10255, the usual Talk); inside the block those five run it for the
 block's actor and species, and `leave;` ends the interaction. Options: `stay` (the menu stays up after a choice),
-`below`, `above`, `like_talk` (where it goes), `no_battle`, `no_feed`. A greeting is ordinary statements before the
-block, and the script ends after it.
+`below`, `above`, `like_talk` (where it goes), `no_battle`, `no_feed`; since 2026-12-20 also the joining Pokémon's
+ability (`first_ability`, `second_ability`, `hidden_ability`; else either at random) and gender (`male`, `female`; else
+by the species' ratio), and `no_dex` (its species not marked seen in the Pokédex). A greeting is ordinary statements
+before the block, and the script ends after it.
 
-It compiles to the Interact command's actions in a fixed layout, which reads back as the block: LIST_CLEAR, a
-LIST_ADD each entry (values 1 up), MENU_OPEN (the mask from the options), MENU_SPECIES, the choice's loop
-(MENU_CHOOSE, jumps on INTERACT_CHOICE_FEED, BATTLE and INTERACT), B's part, Feed's, Battle's, the entries' dispatch
+It compiles to the Interact command's actions in a fixed layout, which reads back as the block: `PokeDexRegist 0,
+species` (left out for `no_dex`), LIST_CLEAR, a LIST_ADD each entry (values 1 up), MENU_OPEN (the mask from the
+options), MENU_SPECIES, the choice's loop (at its label `WorkSetConst 0x8017, ability` and `WorkSetConst 0x8018,
+gender`, global 10256's encoding, set again at every choice so a part that uses them can't change the next pet's join;
+then MENU_CHOOSE, jumps on INTERACT_CHOICE_FEED, BATTLE and INTERACT), B's part, Feed's, Battle's, the entries' dispatch
 (GET_ENTRY), each entry's part, and the end (MENU_CLOSE). Feed and the entries loop back to the choice; B and Battle
 go to the end. A standard call sets 0x8010 (species) and 0x8013 (actor) and calls its global; after the ones that can
 end the interaction (all but `talk()`) a jump to the end when 0x8012 is 1. The standards and the interaction's other
 globals (`interact_gift`, `interact_join`, `interact_wild_battle`) are named in `res/paperwhite2/scripts/globals.json`,
-so they read as calls anywhere. Route 19's Patrat (route_19.s, script 13) is written this way.
+so they read as calls anywhere. Route 19's Patrat (route_19.s, script 13) is written this way. An interaction
+compiled before 2026-12-20 (no Pokédex mark, no 0x8017/0x8018 at the choice) still reads: with `no_dex` and the
+usual joining, which saving writes out.
 
 ## Wild battles (2026-12-20)
 
