@@ -26,20 +26,19 @@ old names and `.s` macro, is `res/paperwhite2/scripts/commands.json`.
    as a saved variable and 0x8000-0xBFFF as a script variable. A larger number has to go in a variable first:
    `0x8000 = 20000;` (`set_var_eq_val` stores its number as it is), then pass `var(0x8000)`. Species, items, moves,
    flags and the hack's constants are all below 0x4000, so this only matters for money, prices and big counts.
-2. **Constants need their header, and a missing one is silent.** A name like `INTERACT_ACTION_EMOTE` or
-   `ENTRALINK_RUN_ACTION_WARP_IN` means its number only in a file that includes its header. In any other file the
-   build **does not fail: the name becomes 0** (the assembler takes an unknown name for 0), so the command quietly
-   does action 0 instead. The same happens to a misspelt name (`ITEM_POTIONN`). **The editor does not add the include
-   for you**, and that includes the `interaction(...)` block, which writes `INTERACT_*` names. Species, items, moves,
-   flags, variables, sounds, zones and trainers need nothing (every script file has them). For the hack's names, put
-   these lines at the top of the `.s` file, after its
-   other `#include`s, with the header the table below names. The file's top belongs to no script, so the Script
-   Editor's views don't show it: add the lines in a text editor.
+2. **Constants need their header.** A name like `INTERACT_ACTION_EMOTE` or `ENTRALINK_RUN_ACTION_WARP_IN` means its
+   number only in a file that includes its header. Species, items, moves, flags, variables, sounds, zones and trainers
+   need nothing (every script file has them). For the hack's names:
+   - **The editor adds it.** Applying a script (cards or Text view) adds `#include "paperwhite2/<header>.h"` after the
+     file's other `#include`s for every hack header whose names the file uses and doesn't include yet. It knows the
+     headers some script already includes (the ones in the table below).
+   - **The build catches the rest.** Since 2026-12-21 a script with a name no included header defines (a missing
+     include, or a misspelt name such as `ITEM_POTIONN`) fails the build with "undefined names" and the name. Before,
+     the assembler wrote such a name as 0 without a word, and the command quietly did action 0.
+   - **By hand** (a `.s` edited outside the editor), put the line at the top of the file, after its other `#include`s:
 
    ```c
-   #ifdef PAPERWHITE2
    #include "paperwhite2/interact_actions.h"
-   #endif
    ```
 
    Or write the number instead of the name: `interact(12, 8, 2, var(0x800c));` builds anywhere.

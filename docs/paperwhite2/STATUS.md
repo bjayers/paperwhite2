@@ -2,6 +2,17 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: scripts can't silently build a name as 0 (ROM session)
+
+- **The build:** a script whose name no included header defines (a missing `#include`, a misspelt constant) used to
+  assemble the name as an undefined symbol, which `llvm-objcopy -O binary` writes as 0 without a word (the docs
+  helper's find; checked with a one-line file). `configure.py`'s `objcopy_bin` now runs `llvm-nm -u` first and fails,
+  naming the names. No script in the tree had one; the whole rebuild passes.
+- **The editor:** Apply adds `#include "paperwhite2/<header>.h"` for each hack header whose names the file uses and
+  lacks (`withIncludes` in `shared/scriptlang/translate.ts`; the headers are those some field script already includes,
+  read by `loadScriptHeaders`, so known to assemble). 353 editor tests.
+- Docs: `scripting.md` and `reference/script-commands.md` say so instead of warning that it's silent.
+
 ## 2026-12-21: the reference for script commands, flags and variables (ROM session, a helper)
 
 - **New:** `docs/paperwhite2/reference/script-commands.md` (the nine hack commands with every action and constant:

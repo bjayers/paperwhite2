@@ -315,8 +315,8 @@ script 13 {
   `leave;` ends the interaction. After a section or entry, the menu comes back for the next choice, unless the Pokémon
   left (it ran off, joined or was battled).
 - **The include:** the block writes `INTERACT_*` names, so its file needs `paperwhite2/interact_actions.h` at its
-  top (as `route_19.s` has it). The editor doesn't add it, and without it the build doesn't fail: every `INTERACT_*`
-  name silently becomes 0 and the menu misbehaves. See
+  top (as `route_19.s` has it). Apply adds it when it's missing (2026-12-21), and a build without it fails, naming
+  the unknown names. See
   [reference/script-commands.md](reference/script-commands.md#three-rules-that-apply-to-every-command).
 - **Everything else** about the Pokémon is the `interact(...)` command's actions (`paperwhite2/interact_actions.h`,
   each listed in [reference/script-commands.md](reference/script-commands.md#interact)):
@@ -358,8 +358,7 @@ script 4 {
   Entralink's, and the C-Gear's link is shut down, as with the C-Gear. In the Union Room it does nothing and the
   variable is 0; otherwise the variable is 1.
 - **The name:** `ENTRALINK_RUN_ACTION_WARP_IN` needs the file to include `paperwhite2/entralink_run_actions.h`
-  (without it the name silently builds as 0, action CAN_LEAVE, and nothing happens). The editor doesn't add it: give a file that hasn't it these lines at its top, after its other `#include`s, in a text
-  editor (as `route_19.s` has them for `interact_actions.h`); or write the number,
+  Apply adds it when it's missing, and a build without it fails, naming the name; or write the number,
   `entralink_run(49, 0, 0, var(0x8000))`.
 
   ```c

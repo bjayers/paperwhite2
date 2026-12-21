@@ -20,7 +20,7 @@ import { loadCommands, replaceScript, scriptEntries, scriptRange, textBankOf, ty
 import { CodeColors } from "./CodeColors.tsx";
 import { FlagReference } from "../flags/FlagReference.tsx";
 import "../flags/flags.css";
-import { addScript, applyScript, callAt, highlightLang, langEnv, loadReference, outline, restoreScript, showScript } from "./lang.ts";
+import { addScript, applyScript, callAt, highlightLang, langEnv, loadReference, loadScriptHeaders, outline, restoreScript, showScript } from "./lang.ts";
 import { LangSide } from "./LangSide.tsx";
 import { parseScript } from "../../../shared/scriptlang/lang.ts";
 import { messageIds, messageTexts } from "../../../shared/scriptlang/values.ts";
@@ -153,9 +153,11 @@ export function ScriptEditor({ file: initialFile, script: initialScript, embedde
   const [cardStatus, setCardStatus] = useState<CardStatus | null>(null);
   const [reference, setReference] = useState<Reference | null>(null);
   useEffect(() => { loadReference().then(setReference, () => setReference({ commands: [], globals: [], movements: [] })); }, []);
+  const [headers, setHeaders] = useState<ReadonlyMap<string, string> | undefined>(undefined);
+  useEffect(() => { loadScriptHeaders().then(setHeaders, () => setHeaders(undefined)); }, []);
   const env = useMemo(() => (commands && reference && constants
-    ? langEnv(commands.keys(), reference, constants, bankText ? messageIds(bankText) : [], bankText ? messageTexts(bankText) : undefined) : null),
-  [commands, reference, constants, bankText]);
+    ? langEnv(commands.keys(), reference, constants, bankText ? messageIds(bankText) : [], bankText ? messageTexts(bankText) : undefined, headers) : null),
+  [commands, reference, constants, bankText, headers]);
   const langOn = (mode === "lang" || mode === "blocks") && entry !== null && env !== null && text !== null;
   const blocksOn = langOn && mode === "blocks";
   // The cards' slots to fill block the save

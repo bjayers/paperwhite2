@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseScript, printScript } from "../shared/scriptlang/lang.ts";
 import { scriptBlocks, parseS } from "../shared/scriptlang/sfile.ts";
-import { Names, compileScript, decompileBlock, endAligned, labelUses, macroNames, replaceBlock, type RefCommand, type RefGlobal, type RefMovement } from "../shared/scriptlang/translate.ts";
+import { Names, compileScript, decompileBlock, endAligned, labelUses, macroNames, replaceBlock, type RefCommand, type RefGlobal, type RefMovement, withIncludes } from "../shared/scriptlang/translate.ts";
 import { scriptDifference } from "../shared/scriptlang/equiv.ts";
 import { messageIds, messageTexts, scriptBank, valueContext } from "../shared/scriptlang/values.ts";
 import { Python } from "../server/python.ts";
@@ -451,4 +451,13 @@ test("trainer battles and gifts: the game's statements as blocks, with their sec
   }
   assert.ok(gifts > 150, `${gifts} item gifts`);
   assert.ok(battles > 30, `${battles} trainer battles`);
+});
+
+test("withIncludes adds the hack's headers a script's names need, once, after the last #include", () => {
+  const defines = new Map([["INTERACT_ACTION_EMOTE", "paperwhite2/interact_actions.h"], ["ENTRALINK_RUN_ACTION_WARP_IN", "paperwhite2/entralink_run_actions.h"]]);
+  const file = ['#include "asm/field_script.inc"', '#include "text/script/route_19.h"', "", "Script_1:",
+                "    Interact INTERACT_ACTION_EMOTE, 8, 0, 0x800c", "    // ENTRALINK_RUN_ACTION_WARP_IN in a comment needs nothing", "    End"].join("\n");
+  const out = withIncludes(file, defines).split("\n");
+  assert.deepEqual(out.slice(0, 3), ['#include "asm/field_script.inc"', '#include "text/script/route_19.h"', '#include "paperwhite2/interact_actions.h"']);
+  assert.equal(withIncludes(out.join("\n"), defines), out.join("\n"));
 });

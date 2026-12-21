@@ -1126,8 +1126,9 @@ def main():
     wine = args.wine or str(tools_dir / "wibo")
     clang = shutil.which("clang")
     llvm_objcopy = shutil.which("llvm-objcopy")
-    if not clang or not llvm_objcopy:
-        sys.exit("clang and llvm-objcopy not found, see README.md")
+    llvm_nm = shutil.which("llvm-nm")
+    if not clang or not llvm_objcopy or not llvm_nm:
+        sys.exit("clang, llvm-objcopy and llvm-nm not found, see README.md")
     mwcc = tools_dir / "mwccarm" / MWCC_VERSION / "mwccarm.exe"
     mwld = tools_dir / "mwccarm" / MWLD_VERSION / "mwldarm.exe"
 
@@ -1190,7 +1191,11 @@ def main():
     # Scripts go through the C preprocessor, so that they can include the constant headers
     n.rule("as", f"{shlex.quote(clang)} --target=armv5te-none-eabi -x assembler-with-cpp -c $as_includes $defines "
            "-MD -MF $dep -o $out $in", "Assembling $in", depfile="$dep", deps="gcc")
-    n.rule("objcopy_bin", f"{shlex.quote(llvm_objcopy)} -O binary $in $out", "Converting $in")
+    # A name no header defines (a misspelt constant, a missing #include) would assemble as an undefined symbol, which
+    # objcopy writes as 0 without a word: fail on one instead, naming it
+    n.rule("objcopy_bin", f"{shlex.quote(llvm_nm)} -u $in | grep . && {{ echo \"$in: undefined names (a misspelt "
+           f"constant or a missing #include)\" >&2; exit 1; }}; {shlex.quote(llvm_objcopy)} -O binary $in $out",
+           "Converting $in")
     n.rule("narc", "$python tools/data/narc.py pack $out $in", "Packing $out")
     n.rule("text_pack", "$python tools/text/text_data.py pack $dir $out", "Packing $out")
     n.rule("data_pack", "$python $script pack $pack_flags $dir $game $out", "Packing $dir")

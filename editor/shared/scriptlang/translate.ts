@@ -1018,7 +1018,7 @@ const ITEM_GIFT_SCRIPT = "2805";
 const ITEM_VARS = ["0x8000", "0x8001"];
 const GIFT_CHECK = "0x800c";
 const ITEM_MACROS = { push: "VMStackPush", pop: "VMStackPop", set: "WorkSet", call: "RTCallGlobal", check: "ItemCheckSpace" };
-// A Pokémon gift: the named global pokemon_gift (global_10850.s, 10860), its result 0x8012 (0 where neither the party
+// A Pokémon gift: the named global pokemon_gift (global_10250.s, 10256), its result 0x8012 (0 where neither the party
 // nor the PC had room)
 const POKEMON_GIFT = "pokemon_gift";
 const GIFT_RESULT = "0x8012";
@@ -1597,6 +1597,29 @@ export function endAligned(text: string): string {
   while (end > 0 && !all[end - 1].trim()) end--;
   if (end > 0 && ALIGN4.test(all[end - 1])) return text;
   return [...all.slice(0, end), "    .balign 4, 0", ...all.slice(end)].join("\n");
+}
+
+/** A file's text with an #include of each header (by its include path) that defines a name its lines use and that it
+ * doesn't include yet, after its last #include: a name no included header defines would assemble as an undefined symbol
+ * (which the build rejects). defines maps each name to its header's include path. */
+export function withIncludes(text: string, defines: ReadonlyMap<string, string>): string {
+  const all = text.split("\n");
+  const included = new Set<string>();
+  let last = -1;
+  all.forEach((l, i) => {
+    const m = /^\s*#include\s+"([^"]+)"/.exec(l);
+    if (m) { included.add(m[1]); last = i; }
+  });
+  const need = new Set<string>();
+  for (const l of all) {
+    if (/^\s*#/.test(l)) continue;
+    for (const word of l.replace(/\/\/.*$/, "").match(/\b[A-Za-z_]\w*\b/g) ?? []) {
+      const header = defines.get(word);
+      if (header && !included.has(header)) need.add(header);
+    }
+  }
+  if (!need.size) return text;
+  return [...all.slice(0, last + 1), ...[...need].sort().map((h) => `#include "${h}"`), ...all.slice(last + 1)].join("\n");
 }
 
 /** A file's text with one script block replaced by lines. */

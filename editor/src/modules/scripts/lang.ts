@@ -6,7 +6,7 @@
 import { api } from "../../api.ts";
 import { INTERACTION_CALLS, INTERACTION_OPTIONS, INTERACTION_SECTIONS, LEAD_LEVEL, MENUS, ParseError, WILD_SECTIONS, parseScript, printScript, type Script } from "../../../shared/scriptlang/lang.ts";
 import { entryBlock, parseS, scriptBlocks, type SLine } from "../../../shared/scriptlang/sfile.ts";
-import { CompileError, Names, compileScript, decompileBlock, endAligned, fileAliases, labelUses, replaceBlock, type RefCommand, type RefGlobal, type RefMovement } from "../../../shared/scriptlang/translate.ts";
+import { CompileError, Names, compileScript, decompileBlock, endAligned, withIncludes, fileAliases, labelUses, replaceBlock, type RefCommand, type RefGlobal, type RefMovement } from "../../../shared/scriptlang/translate.ts";
 import { scriptDifference } from "../../../shared/scriptlang/equiv.ts";
 import { valueContext, type ValueContext } from "../../../shared/scriptlang/values.ts";
 import type { Span } from "./commands.ts";
@@ -35,10 +35,34 @@ export function loadReference(reload = false): Promise<Reference> {
 export interface LangEnv {
   names: Names;
   ctx: ValueContext;
+  /** The names the hack's script headers define, each to its include path (loadScriptHeaders), for Apply's #includes. */
+  headers?: ReadonlyMap<string, string>;
 }
 
-export function langEnv(macros: Iterable<string>, ref: Reference, constants: ReadonlyMap<string, number>, messages: string[], texts?: string[]): LangEnv {
-  return { names: new Names(macros, ref.commands, ref.globals, ref.movements), ctx: valueContext(constants, messages, texts) };
+let scriptHeaders: Promise<Map<string, string>> | undefined;
+
+/** The names defined by the hack's headers that scripts include (include/paperwhite2/*.h that some field script already
+ * #includes, so known to assemble), each to its include path. */
+export function loadScriptHeaders(): Promise<Map<string, string>> {
+  scriptHeaders ??= (async () => {
+    const includes = await api.scan("res/field/scripts/*.s", '^#include "paperwhite2/[^"]+\\.h"');
+    const paths = new Set(includes.map((m) => /"([^"]+)"/.exec(m.text)![1]));
+    const defines = new Map<string, string>();
+    for (const path of [...paths].sort()) {
+      for (const m of await api.scan(`include/${path}`, "^#define [A-Za-z_]\\w*")) {
+        const name = /^#define ([A-Za-z_]\w*)/.exec(m.text)![1];
+        if (!defines.has(name)) defines.set(name, path);
+      }
+    }
+    return defines;
+  })();
+  scriptHeaders.catch(() => { scriptHeaders = undefined; });
+  return scriptHeaders;
+}
+
+export function langEnv(macros: Iterable<string>, ref: Reference, constants: ReadonlyMap<string, number>, messages: string[], texts?: string[],
+                        headers?: ReadonlyMap<string, string>): LangEnv {
+  return { names: new Names(macros, ref.commands, ref.globals, ref.movements), ctx: valueContext(constants, messages, texts), headers };
 }
 
 /** A script of the file as the language shows it, or null where the file has no such script. */
@@ -93,7 +117,8 @@ export function applyScript(fileText: string, number: number, draft: string, env
              detail: `${difference.message}: ${JSON.stringify(difference.a)} / ${JSON.stringify(difference.b)}` };
   }
   const reads = printScript(readBack);
-  return { ok: true, text, reads, same: reads === printScript(script) };
+  // (the hack's headers the script's names need, which the file doesn't include yet)
+  return { ok: true, text: env.headers ? withIncludes(text, env.headers) : text, reads, same: reads === printScript(script) };
 }
 
 /** The labels the old lines had that the new ones name in a command but no longer have. */
