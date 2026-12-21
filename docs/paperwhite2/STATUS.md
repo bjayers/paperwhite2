@@ -102,6 +102,30 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
 - Tests: `test_sprite_edit.py` (generate-icon), `test_battle_sprite.py` (NewSheets), editor `sprite-editor.test.ts`
   and the new `weather-tints.test.ts`; 363 editor tests pass. Screenshots were taken on a scratch copy.
 
+## 2026-12-21: wanderers kept through menus and battles, and placed over the whole route (ROM session, a helper)
+
+The user's two requests (`encounters.md`, "Wanderers: kept, and the route's population", has the design and numbers;
+plugins.md, Wanderers, the behaviour).
+- **Kept:** the records moved to ARM9 main (`src/paperwhite2/main/paperwhite2_wanderer_store.c`, 16 of 76 bytes): a
+  battle unloads overlay 36 and its BSS. `PaperWhite2_WanderersReset` (the field's open and unload) only forgets their
+  billboards and effects now; the next field draws those near the screen where they were. Only a zone change starts a
+  new population. After its own battle: ran from, it stays (keeping away 5 seconds); beaten, caught, fled or a draw,
+  it's gone (`store->battle`, settled by `GameData_GetLastBtlResult` at the next field). Not kept past a soft reset.
+- **Population:** a sweep of the 49 by 49 tiles round the player (a row a frame; 4 a frame for a new zone's first 3
+  sweeps) counts the zone's grass and wants one for each 16 tiles (16 at most), placed at least 3 tiles apart and from
+  the player, never a 4th within a screen's tiles; off the screen data only and still, drawn from 2 tiles past the
+  screen (5 actor slots, the actor palettes' slots 4 → 6 with the follower's), in view rising at the old pace.
+- **py-desmume** (the user's save, Route 19, debug warp): the Bag and the party kept the same 5 (species, level,
+  tile) where the old build lost them; a battle the player ran from kept the touched Pidove and the others, a won one
+  removed only the beaten Pidove; running east showed the 3 placed 16-23 tiles ahead standing as they came into view
+  (on screen 1, 2, then 3). Standing in grass the field kept 30 frames a second (300 updates in 600 frames), and
+  running matched the old build's rate. Screenshots: the session scratchpad's `sil/wanderers/shots/`.
+- **Memory:** ARM9 main +0x4c0, overlay 36 +0x600; the DS arena 0x1a5c0 → 0x19b00 (−2,752 bytes, 102.75 KB left);
+  no heap (`design/memory.md`).
+- **Not tested:** a shiny or aggressive wanderer across a menu, a Repel, the C-Gear's apps and saving (the same field
+  path as the Bag), a trainer battle, a zone with many NPCs near the billboard limits (5 wanderer billboards now, not 3).
+- Build: `python3 configure.py w2_us --hack && ninja` clean, `verify_dsi_rom.py` intact.
+
 ## 2026-12-21: five script slots, rods through a Repel, flags 0xbdf-0xbf7 freed, Appletun's battle icon (ROM session)
 
 - **The berry gift said "It dropped something..." and nothing more (the user's report).** The field runs at most 3

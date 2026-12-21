@@ -132,8 +132,8 @@
 // Starts the peaks and the failure counts over from now
 #define DEBUG_ACTION_MEMORY_RESET_PEAKS 44
 
-// The wanderers (include/paperwhite2/wanderers.h): puts how many are out (0), and each one's species (1, 3, 5) and its
-// level, shininess and state (2, 4, 6), or none
+// The wanderers (include/paperwhite2/wanderers.h): puts how many are drawn, up to 3 (0), and the first 3's species
+// (1, 3, 5) and their level, shininess and state (2, 4, 6), or none
 #define DEBUG_ACTION_WANDERER_WORDS 45
 
 // The zone's spawn groups (include/paperwhite2/spawns.h) from the one arg1 counts, a line each in words 0 to 2: its

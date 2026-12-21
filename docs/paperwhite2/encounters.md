@@ -191,6 +191,70 @@ the live foes, so a ball can't be thrown while more than one is up, and with thr
 (`BBagMain_Text_ItsNoGoodItsThree`, `BALL_ERROR_THREE_WILD`). Fishing is always a single battle, which the editor
 notes.
 
+## Wanderers: kept, and the route's population
+
+The user's two requests of 2026-12-21, built together (code: `src/paperwhite2/ov036/paperwhite2_wanderers.c`, the
+store in `src/paperwhite2/main/paperwhite2_wanderer_store.c`; plugins.md, Wanderers, has the rest of their behaviour).
+Before, a menu, the Bag or a battle rebuilt the field and its wanderers started again from none, so opening and
+closing a menu rerolled them (for a rare or shiny one); and only the 3 near the screen existed, so running or biking
+left them behind where they rose and a route felt empty ahead.
+
+**Kept.** The wanderers live in ARM9 main (`WandererStore`, 16 records of 76 bytes, 1.2 KB of BSS): a battle unloads
+overlay 36, whose BSS goes with it. The field's going (`PaperWhite2_WanderersReset`, from `FieldRoutine_Open` and the
+unload, as before) now only forgets their billboards and effects: one walking ends on the tile it was going to, one
+rising is up, one sinking is gone. The next field draws those near the screen again, standing where they were, with
+the same species, form, level, PID (so shininess and sex), state and time left. They're still while the field is
+gone and while an event or a menu runs. So a menu, the Bag, the party, the C-Gear's apps, a save, a trainer's or a
+step's battle keep them all. Only a zone change (a warp, a door, or walking into the next zone of the matrix) starts a
+new population, besides their own going over time.
+
+- **After its own battle** (the record is marked as the touch starts it, `store->battle`, and settled at the next
+  field by the last battle's result): beaten (`BTL_RESULT_VICTORY`), caught, fled (Roar, Whirlwind, its own escape) or a
+  draw, it's gone; the player ran (`BTL_RESULT_FLEE`): it stays where it was, the same Pokémon (no reroll, its PID was
+  rolled at its spawn), and keeps away from the player for 5 seconds as a passive one does, so it doesn't walk
+  straight back into a new battle (the player can still walk into it). A loss whites out, which changes the zone.
+- **Not kept:** past a soft reset or a power cycle (main's BSS starts empty; the save doesn't hold them), which is the
+  original's reset as ever. Overlay 36's own state (the sweep, the touch, the sparkles) starts again with each field.
+
+**The route's population.** Instead of 3 rising near the screen, a zone's wanderers are spread over the area round
+the player, and only those near the screen are drawn.
+
+| | |
+| --- | --- |
+| Area | the tiles within 24 of the player each way (49 by 49), where the map's chunks are loaded and of the player's zone (`GetZoneIDAtMatrixXZWorld`) |
+| Spawn tiles | as before: encounter type `ENCTYPE_GRASS` or `ENCTYPE_GRASS_RARE` (tall and dark grass, and the ground of caves and deserts that step encounters use) |
+| Density | one wanderer for each 16 such tiles in the area, at least one where it has any, 16 at most (`WANDERER_TILES_EACH`, `WANDERER_POPULATION`) |
+| Spacing | none within 2 tiles of another (3 or more apart by the larger axis; 5 or more twice as likely, 8 or more four times), none within 2 of the player, and never where a screen's tiles round the tile (8 by 6 each way) already hold 3, the on-screen goal (`WANDERERS_MAX`) |
+| Drawn | those within the screen's tiles and 2 more (10 by 8 each way), forgotten (their data kept) past 12 by 10; at most 5 at once (`WANDERER_ACTORS`, each with its palette slot) |
+
+- **The sweep** finds the tiles: a row of the area a frame (49 tiles; 4 rows a frame for the first 3 sweeps after a
+  population starts, so a new zone fills within about a second), counting the zone's grass for the density and
+  picking a tile by weight in each of 7 bands of rows (ahead of the player, the way it faces, 3 times as likely). At
+  its end as many as the area lacks are placed, one a band, each checked again. Its cost: the field kept its 30
+  frames a second standing in Route 19's grass in py-desmume (300 updates in 600 frames), and running matched the old
+  build's rate.
+- **Placed off the screen:** data only, standing still (no pathing off the screen, and no teleport), its time out (20
+  to 40 seconds) counting; when it's up it goes unseen. It comes into view already standing there, drawn a little
+  before (its sprite asked for 2 tiles out). Running into an area shows the ones placed there.
+- **Placed in view** (within the drawn range): it rises out of its grass, or appears in its dust cloud, as before, at
+  most one every 2 to 4 seconds (the old spawn's pace, and 2 seconds after the field opens); in view it wanders, steps
+  and sinks as before. One that leaves the drawn range stops where it is (a step ends on its tile).
+- **Records:** 16. One placed when none is free takes the place of the farthest outside the area that isn't drawn;
+  ones left outside the area don't count for its density and keep their time.
+- **Room:** a wanderer that comes onto the screen when no actor slot is free or its sprite can't load
+  (`FldBillboardActor_CanLoadObjCode`, the sprite cache's room) goes, unseen, rather than stand there invisible. One
+  whose sprite takes over 5 seconds to load is let go of (gone if it was rising, kept as data otherwise).
+- **Repel, the encounter chain, the DexNav:** as before. Each wanderer's Pokémon is still picked at its spawn by
+  `EventWildBattleCall_PickWanderer` (the chain's shiny and hidden ability rolls, the debug overrides), and the Repel
+  test is made at each step it takes. A Repel'd wanderer off the screen stands still anyway.
+- **Memory:** ARM9 main +1,216 bytes (the store), overlay 36 +1,536 bytes (code; its own state 104 bytes smaller, the
+  2 more palette slots 112 bytes larger), so the DS arena 2,752 bytes smaller (105.4 KB to 102.7 KB left); no heap; up to 5
+  wanderer sprites and palettes in VRAM instead of 3, each only for one drawn (design/memory.md).
+- **Proven in py-desmume** (2026-12-21, the user's save, Route 19): the Bag and the party closed with the same 5 and 6
+  wanderers (species, level, tile); the old build lost them (1 Watchog before the Bag, none after); a battle the
+  player ran from kept the touched Pidove and the 5 others; a won battle removed only the beaten Pidove; running east
+  showed the 3 placed 16 to 23 tiles ahead standing as they came into view (on screen 1, then 2 and 3).
+
 ## To test
 
 - **Route 20, grass, spring day, party around Lv. 30:** `encounters.py odds route_20 grass spring day WEATHER_SUNNY 24 30`

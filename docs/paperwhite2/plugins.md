@@ -272,7 +272,7 @@ DEBUG                           L_DebugMenu
                                     makes (not fishing) is a triple battle, partners from the whole area
                                     (PaperWhite2_Encounters_RollPartner), a double with two able Pokémon, a single
                                     with one; a wanderer's battle takes two partners too (CreateWanderer)
-    Wanderers now                   how many are out, and each one's species, level, shininess and state
+    Wanderers now                   the first 3 drawn: how many, and each one's species, level, shininess and state
     Force species: <Off|species>    number, 0 for Off; then its form, for a species with more than one
     Wild form: <Off|form>           number: the forced species' form, 0 to its forms count - 1 (Off after a new species)
     Wild level: <Off|level>         number, 0 for Off
@@ -1621,16 +1621,21 @@ edited in the Overworld Editor's Ambients tab.
 
 ### Wanderers
 
-Wild Pokémon seen in tall and dark grass (`docs/paperwhite2/design/overworld-editor.md`, Overworld encounters), up to
-3 at once, drawn as the ambients are, without an actor (`src/paperwhite2/ov036/paperwhite2_wanderers.c`,
-`include/paperwhite2/wanderers.h`, from the field's update after the ambients'). Stage 1: spawning, rising and
-sinking, random wandering, the touch and the battle.
+Wild Pokémon seen in tall and dark grass (`docs/paperwhite2/design/overworld-editor.md`, Overworld encounters), a
+zone's population spread over the area round the player and kept through menus and battles, those near the screen
+drawn as the ambients are, without an actor (`src/paperwhite2/ov036/paperwhite2_wanderers.c`,
+`include/paperwhite2/wanderers.h`, from the field's update after the ambients'; the records in ARM9 main,
+`src/paperwhite2/main/paperwhite2_wanderer_store.c`). Stage 1: spawning, rising and sinking, random wandering, the
+touch and the battle; 2026-12-21: kept, and the route's population (`encounters.md`, "Wanderers: kept, and the
+route's population", has the design and its numbers).
 
-- **Spawning:** every 2 to 4 seconds while fewer than 3 are out (a second after a try that found no grass), a grass
-  tile within the screen's 8 by 6 tiles round the player and at least 3 tiles from it, not beside another wanderer, picked
-  among every such tile (those ahead of the player, the way it faces, 3 times as likely; those 3 or 4 tiles from the
-  nearest other wanderer twice as likely, 5 or more four times), whose encounter type is `ENCTYPE_GRASS` or `ENCTYPE_GRASS_RARE`
-  (`EncSys_GetTileEncType`, the step's `FieldEncount_DecideTypeByTerrain`). Its Pokémon is the one a step there would
+- **Spawning:** a sweep of the area (49 by 49 tiles round the player, a row a frame) counts the zone's tiles whose
+  encounter type is `ENCTYPE_GRASS` or `ENCTYPE_GRASS_RARE` (`EncSys_GetTileEncType`, the step's
+  `FieldEncount_DecideTypeByTerrain`) and wants one wanderer for each 16 (16 at most); at its end as many as it lacks
+  are placed on such tiles, at least 3 tiles from the player and from each other, never where a screen round the tile
+  already holds 3, those ahead of the player (the way it faces) 3 times as likely and those 5 or more tiles from the
+  nearest other twice, 8 or more four times. One placed off the screen is data only, standing still until the player
+  comes near; one placed in view rises, at most one every 2 to 4 seconds. Its Pokémon is the one a step there would
   bring (`EventWildBattleCall_PickWanderer` in `field_encount.c`: `FieldEncount_GenWilds` with one Pokémon, no
   partner and through a Repel, the new encounter data's context and the debug overrides). Its whole PID is rolled
   then as the battle would roll a wild one's (`FieldEncount_RollWildPID`: the lead's Cute Charm, the Shiny Charm and
@@ -1639,7 +1644,9 @@ sinking, random wandering, the touch and the battle.
   caught is the one seen (its nature is still picked by the battle, Synchronize included). Its sprite is its follower
   sprite for its species, form, sex and shininess (`PaperWhite2_FollowingCodeFor`, the follower's registry match
   without its side effects), loaded on demand where the sprite cache has room (`FldBillboardActor_CanLoadObjCode`),
-  with a palette of its own varied by its PID (`paperwhite2_actor_palettes.c`; palette-variation.md, Field sprites).
+  with a palette of its own varied by its PID (`paperwhite2_actor_palettes.c`, a slot for each of the 5 actor slots;
+  palette-variation.md, Field sprites). Drawn from 2 tiles past the screen (10 by 8 round the player), forgotten past
+  12 by 10 with its data kept; one that reaches the screen with no slot free or no room for its sprite goes, unseen.
 - **Rising and sinking:** from 20 units under its tile's ground over 12 frames (the ground hides what's under it),
   and back down at the end of its 20 to 40 seconds, where its tile has grass (`0x20`). Where it has none (a cave's
   floor, sand), it appears in a dust cloud instead, cut off after a second as it shows. It goes from sand or snow
@@ -1649,8 +1656,7 @@ sinking, random wandering, the touch and the battle.
   `EncountTask_PlaySound`, and stays the sign of a real one), by `EncountTask_PlayOnceAt`, an `#ifdef PAPERWHITE2`
   task in `fldeff_encount.c` that draws the phenomenon's shared model at its own frames and puts the model's back after, so a real dust cloud nearby plays on
   as it was. Where a field has no dust cloud, the landing actors' puff (`FldeffDust_StartAt` in `fldeff_dust.c`) for 4
-  frames. How it goes is by the tile it's on then. Past 11 tiles from the player it goes at once, and after 2
-  seconds off the screen (9 by 7 tiles round the player), unseen, so the ones left behind make room.
+  frames. How it goes is by the tile it's on then. One not drawn goes unseen when its time is up.
 - **Wandering:** a step every 20 to 80 frames onto a neighbouring tile of the same encounter type, at most 8 units
   higher or lower, that no actor or other wanderer is on or walking to, and not beside the player (where the
   follower walks), over 12 frames, facing its way, its animation always playing.
@@ -1661,12 +1667,16 @@ sinking, random wandering, the touch and the battle.
   its event: the two face each other, its cry plays with a "!" over the one walked into, the surprised one (over the
   wanderer `FldeffEmotionBubble_SetPos`, an `#ifdef PAPERWHITE2` bubble over a place in `fldeff_emotion_bubble.c` that
   ends itself; over the player the actor's bubble), and as the "!" ends (36 frames) the single
-  battle with it. It stays on the field through the battle's transition; the field's closing
-  (`PaperWhite2_WanderersReset` before `FieldEffects_Free`) clears them
-  (`EventWildBattleCall_CreateWanderer`: `FieldEncount_SetupNormal` with one Pokémon, then
-  `EventWildBattleCall_CreateCore`).
-- **None** on rails, with a partner, or with the debug menu's No wanderers; all go at a zone change, and the field's
-  making (`FieldRoutine_Open`, `PaperWhite2_WanderersReset`) starts from none, as after a battle or a menu.
+  battle with it (`EventWildBattleCall_CreateWanderer`: `FieldEncount_SetupNormal` with one Pokémon, then
+  `EventWildBattleCall_CreateCore`). It stays on the field through the battle's transition, and in the store through
+  the battle; back on the field, the last battle's result settles it: the player ran, it stays, keeping away for 5
+  seconds; beaten, caught, fled or a draw, it's gone.
+- **Kept:** the field's going and making (`PaperWhite2_WanderersReset` in `FieldRoutine_Open` and before
+  `FieldEffects_Free`) only forget their billboards and effects (a step ends on its tile, a rise is done, a sink
+  gone); the next field draws those near the screen where they were, the same Pokémon in the same state. So menus,
+  the Bag, the party, the C-Gear's apps, saves and battles keep them; a soft reset doesn't.
+- **None** on rails, with a partner, or with the debug menu's No wanderers; all go at a zone change, which starts a new
+  population.
 - **Effects:** it stands in its grass as an actor does: the actors' grass (`FLDEFF_GRASS`) at its tile
   (`GrassTask_StartAt`, an `#ifdef PAPERWHITE2` grass without an actor in `fldeff_grass.c` that stays until its owner
   deletes it), its kind by the tile and the season (`ActorTerrainEffect_GetGrassKind`: dark, the C grasses, snowy).
@@ -1693,7 +1703,7 @@ sinking, random wandering, the touch and the battle.
   and never walks into the player (who can still walk into it), as a Repel keeps a step's away. None goes onto the
   tile behind the player, where the follower walks.
 - **Not yet:** the zone's switch, a "!" for an aggressive one noticing the player, a sparkle sound, the sparkle's
-  height by the sprite.
+  height by the sprite; keeping them past a soft reset (they aren't saved).
 
 ### Roaming legendaries
 
