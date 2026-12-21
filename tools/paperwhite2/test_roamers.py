@@ -32,6 +32,7 @@ def fixture(tmp_path: Path, links=None, entries=None):
         write(town_map / f"route_{number}.json", {"zone": f"ZONE_ROUTE_{number}", "type": 1,
                                                   "position": {"x": 10 * number, "y": 20}})
         write(areas / f"route_{number}.json", {"rates": {"all_year": rate}, "spots": "grass"})
+    write(town_map / "order.json", [f"ZONE_ROUTE_{number}" for number in rates])
     write(zones / "route_3_2.json", {"map_type": 16, "place": "PLACE_ROUTE_3"})
     write(zones / "route_4_16.json", {"map_type": 0, "place": "PLACE_ROUTE_3", "encounters": "ENCOUNTERS_NONE"})
     links = links if links is not None else {1: [2], 2: [3], 3: [4], 4: []}

@@ -42,8 +42,8 @@ habitat file's missing dependency (`6-tools.md`).
 - **The Nightmare Ball** uses the Dream Ball's icon and ball "for now".
 - **A Repel turns a double battle into a single** when it keeps one Pokémon away: intended? (Undocumented.)
 - **The one-off trial importers** in `tools/paperwhite2/` (`import_res`, `import_trainers`, `json_diff`, `semantic_diff`,
-  `map_sections`, `map_terrain_import`, `member_diff`, `narc_diff`, `events_lenient`): delete or keep.
-- **The tools' tests** (10 `test_*.py`) need pytest, which isn't installed, and nothing runs them.
+  `map_sections`, `map_terrain_import`, `member_diff`, `narc_diff`, `events_lenient`): delete or keep. Deleted — fixed 2026-12-21.
+- **The tools' tests** (10 `test_*.py`) need pytest, which isn't installed, and nothing runs them. pytest installed in `.venv`, all 261 pass (3 stale expectations fixed); still not in CI — fixed 2026-12-21.
 
 ## Features to finish (the wrap-up list)
 
@@ -73,4 +73,4 @@ Each report's "Doc mismatches" and "Undocumented" sections list them. The larges
 of the hack's 9 commands, and most `INTERACT_ACTION_*`, `ENTRALINK_RUN_ACTION_*` and `POKEMON_CENTER_ACTION_*` are only
 in headers; `global-scripts.md` has 10499-10501 as unidentified; `plugins.md` has the wrong command IDs (0x2fa is
 `Interact`, 0x2fb `Debug`), the Map page in overlay 85, a drag distance of 4 (6), the calendar zones' cap (179), 38
-conditions (39) and a "Pokédex (in progress)" heading; there's no one index of `res/paperwhite2/`'s data files.
+conditions (39) and a "Pokédex (in progress)" heading; there's no one index of `res/paperwhite2/`'s data files (now `data-files.md`, 2026-12-21; the four schema files are named in their features' docs, the "650 species" docstring and the misplaced `configure.py` comment fixed — fixed 2026-12-21).

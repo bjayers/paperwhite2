@@ -409,14 +409,14 @@ HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/poke
                              # (buffs.json's settings.damage_numbers)
                              "a/0/1/1": ["include/paperwhite2/damage_numbers.h",
                                          "res/paperwhite2/entralink/buffs.json"]}
-# Paper White 2: a file the hack's build makes from the user's own ROMs for an archive's members, with the option that
-# hands it to the members' tool: the Pokédex Info page's Flavour, the other games' Pokédex entries, which
-# tools/paperwhite2/dex_flavour.py takes from the ROMs in orig/ that are there (DEX_FLAVOUR_ROMS) into build/, never
-# into res/ or the repository. A ROM added later needs configure.py to run again
 # Paper White 2: the font archive (ARCID_FONT), which the hack's build makes from the ROM's with the glyphs of
 # FONT_GLYPHS in place (tools/paperwhite2/font_glyphs.py)
 FONT_ARCHIVE = "a/0/2/3"
 FONT_GLYPHS = "res/paperwhite2/fonts"
+# Paper White 2: a file the hack's build makes from the user's own ROMs for an archive's members, with the option that
+# hands it to the members' tool: the Pokédex Info page's Flavour, the other games' Pokédex entries, which
+# tools/paperwhite2/dex_flavour.py takes from the ROMs in orig/ that are there (DEX_FLAVOUR_ROMS) into build/, never
+# into res/ or the repository. A ROM added later needs configure.py to run again
 HACK_MEMBER_BUILT = {"a/1/5/7": ("--flavour", "dex_flavour.bin")}
 DEX_FLAVOUR_ROMS = ["orig/dex_*.nds", "orig/dex_*.gba", "orig/dex_*.gbc", "orig/dex_*.gb"]
 DEX_FLAVOUR_SOURCES = ["res/pokemon/*/data.json", "res/text/system/pokedex_data.txt",
@@ -428,6 +428,14 @@ HACK_GENERATED_DATA = {"res/pokedex/habitats": ("tools/paperwhite2/encounters.py
                                                 ["res/pokedex/habitats", "res/paperwhite2/encounters",
                                                  "res/paperwhite2/conditions", "res/field/zones",
                                                  "include/paperwhite2/weather_groups.h"])}
+# The modules of tools/ that a build tool imports inside a function, which script_imports leaves out (those are the
+# one-off commands'), but whose changes must still rebuild what the tool makes: habitat_dex() reads the areas' order
+# from habitat_data.py, so the Habitat Dex file must be made again when that file changes
+LAZY_IMPORTS = {"tools/paperwhite2/encounters.py": ["tools/data/habitat_data.py"],
+                "tools/paperwhite2/palette_variation.py": ["tools/data/nitro_2d.py"],
+                "tools/paperwhite2/entralink_run.py": ["tools/data/nitro_btx.py", "tools/data/item_icon_data.py",
+                                                       "tools/data/nitro_2d.py", "tools/paperwhite2/conditions.py",
+                                                       "tools/paperwhite2/entralink_flowers.py"]}
 # Paper White 2: the hack's build's options of a packer's pack command: the weather calendar takes more zones
 # (weather_calendar_data.py's CALENDAR_ZONE_MAX, calender.c under PAPERWHITE2)
 HACK_PACK_FLAGS = {"tools/data/weather_calendar_data.py": "--hack"}
@@ -468,9 +476,10 @@ def source_list(build_dir: Path, name: str, files: list[str]) -> str:
 
 def script_imports(script: str) -> list[str]:
     """Returns the modules of tools/ that a script imports, and theirs: as tools.data.narc, or as narc from the
-    script's own directory. Imports inside functions are left out, since those are the one-off commands'."""
-    found: list[str] = []
-    pending = [ROOT / script]
+    script's own directory. Imports inside functions are left out, since those are the one-off commands', except
+    the build tools' in LAZY_IMPORTS."""
+    found: list[str] = list(LAZY_IMPORTS.get(script, []))
+    pending = [ROOT / module for module in found] + [ROOT / script]
     while pending:
         path = pending.pop()
         nodes = list(ast.parse(path.read_text()).body)

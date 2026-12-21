@@ -40,7 +40,7 @@ the move button's palette (`btlv` 572) and the HUD wedge's colors. The Palettes 
 | The FAIRY label | `res/graphics/app_menu_common/182.png` (`a/0/8/2` 182) | 32 x 16, indexed 4bpp, palette row 2 of `033.pal`: index 0 transparent, 8 the fill, 9 the edge, 15 the letters, 14 their shadow (as every label) |
 | The label's two colors | `res/graphics/app_menu_common/033.pal` entries 40 and 41 (row 2's 8 and 9) | placeholder 238 132 181 and 165 66 115 |
 | The battle move button | `res/graphics/btlv/572.pal` (`a/0/1/1` 572) | 16 colors used (of 256), a copy of Psychic's 469: 0-7 and 14 the button's frame and text, 8-13 the button's gradient, light to dark (placeholder pinks 255 158 206 ... 123 57 99) |
-| The HUD wedge | `res/paperwhite2/type_colors.json`'s `TYPE_FAIRY` (packed into `paperwhite2/type_colors_config.h`, which `paperwhite2_type_icons.c`'s `TYPE_COLORS`/`TYPE_SHADES` take) | fill and edge, 8-bit RGB (placeholders `238 132 181`, `165 66 115`, the label's colors); the Type icons page takes them from the label |
+| The HUD wedge | `res/paperwhite2/type_colors.json`'s `TYPE_FAIRY` (checked by `type_colors.schema.json` beside it; packed into `paperwhite2/type_colors_config.h`, which `paperwhite2_type_icons.c`'s `TYPE_COLORS`/`TYPE_SHADES` take) | fill and edge, 8-bit RGB (placeholders `238 132 181`, `165 66 115`, the label's colors); the Type icons page takes them from the label |
 | Hall of Fame particles and plate | (none yet) | Fairy uses Psychic's; its own would be new members of `ARCID_HALL_OF_FAME_DEMO` and a mapping |
 
 **Proved in py-desmume** (the user's save, scratchpad `fairy-build/`): the summary's info and skills pages (FAIRY

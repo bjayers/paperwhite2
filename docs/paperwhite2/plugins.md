@@ -3885,7 +3885,7 @@ its corner in the small font.
   RAM, so the boy's blue and the girl's pink ramps both work; every other pixel takes its centre's colour.
 - **Cost** (py-desmume's frames): the bag's own redraw of an item about 5 frames, the chart 3 more and its name and
   labels 2. Not yet felt on hardware.
-- **Data:** `res/paperwhite2/berry_flavours.json` (its schema beside it), every berry's strengths, the mainline
+- **Data:** `res/paperwhite2/berry_flavours.json` (`berry_flavours.schema.json` beside it), every berry's strengths, the mainline
   values (PokeAPI's `berry_flavors.csv`), and the hack's Roseli Berry's (Sweet 25, Bitter 10, the type-resist berries'
   pattern, as PokeAPI has none; outside Cheri to Rowap's item IDs, so the header lists it apart); `tools/paperwhite2/berry_flavours.py` writes
   `paperwhite2/berry_flavours_config.h` (configure.py's hack rules). The interaction menu will score berries by them.

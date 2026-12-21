@@ -462,8 +462,8 @@ def followers_of(species: str, form: int) -> list[dict]:
     for path in sorted(FOLLOWERS.glob("*/data.json")):
         try:
             data = json.loads(path.read_text())
-        except (OSError, ValueError):
-            continue
+        except (OSError, ValueError) as error:
+            raise ArtError(f"{rel(path)}: a follower's data.json that can't be read ({error})") from error
         follower = data.get("follower") or {}
         if follower.get("species") != constant or follower.get("form", 0) != form:
             continue
@@ -1227,8 +1227,8 @@ def follower_rows() -> list[dict]:
     for path in sorted(FOLLOWERS.glob("*/data.json")):
         try:
             data = json.loads(path.read_text())
-        except (OSError, ValueError):
-            continue
+        except (OSError, ValueError) as error:
+            raise ArtError(f"{rel(path)}: a follower's data.json that can't be read ({error})") from error
         follower = data.get("follower")
         if not follower:
             continue

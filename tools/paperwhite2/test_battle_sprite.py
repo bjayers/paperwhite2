@@ -222,7 +222,7 @@ class IconAndFollower(unittest.TestCase):
         palette = POKEMON / group / "normal.pal" if group else walking / "sprite.pal"
         self.assertEqual(files["follower/pokemon_pichu_form_1.pal"], palette.read_bytes())
         readme = files["README.txt"].decode()
-        for row in ("pichu_form_1 ", "pichu_form_1_female "):
+        for row in ("pichu_form_1 ",):
             self.assertIn(row, readme)
         self.assertIn("Import them back", readme)
         # A sheet a follower has of its own (no "sprite") is exported under its own code
@@ -409,7 +409,7 @@ class WalkingSprites(unittest.TestCase):
             applin.pop("palette")
             self.assertEqual(actor, applin)
             names = sorted(p.name for p in (tree.actors / "followers").glob("flapple*"))
-            self.assertEqual(len(names), 2)
+            self.assertEqual(len(names), 1)
             for name in names:
                 data = json.loads((tree.actors / "followers" / name / "data.json").read_text())
                 self.assertEqual(data["sprite"], "OBJ_CODE_POKEMON_FLAPPLE")

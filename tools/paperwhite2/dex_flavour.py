@@ -32,7 +32,7 @@ ROMs; the other banks there are the other version's entries, or the English ones
     Platinum    dex_platinum.nds    msgdata/pl_msg.narc  700
     HeartGold   dex_heartgold.nds   a/0/2/7              803
     SoulSilver  dex_soulsilver.nds  a/0/2/7              804
-    Black       dex_black.nds       a/0/0/2              236 (the 650 species' entries, Gen 5's message format)
+    Black       dex_black.nds       a/0/0/2              236 (the 649 species' entries, Gen 5's message format)
     White       dex_white.nds       a/0/0/2              235
     Black 2     dex_black2.nds      a/0/0/2              442
 

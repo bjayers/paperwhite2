@@ -64,7 +64,9 @@ def settings(run: dict) -> dict:
     """run.json's random room settings with their defaults: the format weights, a band for each of the 3
     rounds (the last given for those left out), the numbers and the anchors."""
     given = run.get("random_rooms", {})
-    bands = given.get("bst") or DEFAULT_BST
+    bands = given.get("bst", DEFAULT_BST)
+    if not isinstance(bands, list) or not 1 <= len(bands) <= 3:
+        error("run.json", "random_rooms.bst needs 1 to 3 bands (one for each round, the last given for those left out)")
     out = {
         "format_weights": {**DEFAULT_FORMAT_WEIGHTS, **given.get("format_weights", {})},
         "bst": [bands[min(i, len(bands) - 1)] for i in range(3)],

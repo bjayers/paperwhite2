@@ -82,7 +82,7 @@ colours varied by its PID; the shared material stays unvaried for everything els
 
 ## Data
 
-`res/paperwhite2/palette_variation.json` (schema beside it), packed by `tools/paperwhite2/palette_variation.py` into
+`res/paperwhite2/palette_variation.json` (`palette_variation.schema.json` beside it), packed by `tools/paperwhite2/palette_variation.py` into
 `paperwhite2/palette_variation_config.h`: `enabled`, `hue_degrees` (12), `brightness_percent` (6),
 `saturation_percent` (10), and `species`, a list of `{ species, strength }` for those not at 100% (Unown and Kecleon
 at 0). Its forms take the species' strength. The list sits in the variation file rather than in each species'

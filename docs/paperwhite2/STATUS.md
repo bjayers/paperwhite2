@@ -2,6 +2,26 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: audit fixes, the build tools (ROM session, a helper)
+
+- **Deleted** the one-off trial importers of `tools/paperwhite2/` (`import_res`, `import_trainers`, `json_diff`,
+  `semantic_diff`, `map_sections`, `map_terrain_import`, `member_diff`, `narc_diff`, `events_lenient`), after a search of
+  the whole repository: only history and the audit mention them. Kept `import_following_assets.py` (the following docs
+  describe it as the record of how members 3 to 22 were made; harmless) and `overworld_palettes_convert.py` (wired into
+  `overworld_palettes.py convert`).
+- **configure.py:** `LAZY_IMPORTS` adds the modules that build tools import inside functions to their dependencies
+  (`habitat_data.py` for the Habitat Dex file, and `nitro_2d`, `nitro_btx`, `item_icon_data`, `conditions`,
+  `entralink_flowers` for the palette variation and the Entralink run), so a change rebuilds their outputs. The
+  `HACK_MEMBER_BUILT` comment is back beside it.
+- **Silent drops now fail:** a follower's `data.json` that can't be read raises an `ArtError` naming the file
+  (`battle_sprite.py`, twice); the Entralink's `random_rooms.bst` must be 1 to 3 bands (it ignored the fourth and took an
+  empty list as the defaults). The Habitat List's 30-species cut stays a note: 31 areas pass 30 species now, and the
+  Habitat Dex file keeps the rest.
+- **Tests:** pytest installed in `.venv`; the 10 test files run, 261 pass. Three had stale expectations (Pichu's and
+  Flapple's female follower rows are gone; the roamers fixture lacked `town_map/order.json`) and are fixed.
+- **Docs:** `data-files.md` (every data file and directory: what it controls, its packer, its editor page); the schema
+  files are named in their features' docs; "649 species" in `dex_flavour.py`.
+
 ## 2026-12-20: the interaction's joining Pokémon's ability and gender, marked seen in the Pokédex (ROM session, a helper)
 
 - **The joining** (global 10858, `interact_join`) took ability 3 and gender 0 (always the hidden ability, always
