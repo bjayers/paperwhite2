@@ -193,7 +193,7 @@ for i, (sx, sy) in enumerate((x, y + (SLOT_STAGGER if x == SLOT_X[1] else 0)) fo
         (0, OBJ, sx + 23, sy + 21, 6, 8, "the held item's mark (the party list's), in front of the icon"),
     ]
 
-# The Map page (src/paperwhite2/ov085/paperwhite2_cgear_map.c): the map's area between the bars, the round Fly button
+# The Map page (src/paperwhite2/ov082/paperwhite2_cgear_map.c): the map's area between the bars, the round Fly button
 # at Home's Trainer Card's place, and, as examples at Nuvema Town, Route 1 and the Dreamyard, a visited fill, the player
 # marker, a roamer's icon and a minor place's marker (each at its place's anchor, map_anchors.json)
 MAP = list(STATUS_ICONS) + [
@@ -330,7 +330,7 @@ def pocket_marks():
 TOWNMAP_GRA = ROOT / "res" / "graphics" / "townmap_gra"
 # The Map page's marks (map_marks.png, one palette: the user's map art's, the theme in 13-15): each sprite's place in
 # the sheet, (x, y, width, height), in the order the packer makes their frames (cgear_pages.py's SPRITES); the page
-# (src/paperwhite2/ov084/paperwhite2_cgear_map.c) puts each at the pixel given in the README
+# (src/paperwhite2/ov082/paperwhite2_cgear_map.c) puts each at the pixel given in the README
 MAP_MARKS_WIDTH, MAP_MARKS_HEIGHT = 128, 48
 # Rows 24-47, x 104-127 and the old Fly button's places are unused (the Fly button is a round side button,
 # map_buttons.png), empty in the placeholder

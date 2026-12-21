@@ -172,7 +172,7 @@ MAP_SOURCE_PIECES = [
 ]
 # The Map page's sprites, packed as OBJ frames of 32 by 32 (each sprite at its frame's top left, in the order given),
 # not as BG cells: file, width, height, palettes, title, what it is, and each sprite's (x, y, width, height). The
-# page (src/paperwhite2/ov085/paperwhite2_cgear_map.c, MAP_FRAME_*) shows them by their frames. map_marks.png has the
+# page (src/paperwhite2/ov082/paperwhite2_cgear_map.c, MAP_FRAME_*) shows them by their frames. map_marks.png has the
 # art's one palette (the theme in 13-15). map_roamers.png (the user's roamers.png) has a shape for each roamer in cells
 # of 16 by 16 or 8 by 8 (ROAMER_ICONS, roamer_layout()), drawn in index 1, and the roamers' colours in its palette's 2-7:
 # the tool makes a frame for each roamer (its shape's cell, centred on the frame's (7, 7)) and a palette for each, the
@@ -276,6 +276,14 @@ def roamer_layout(width, height, pixels=None):
         raise ArtError(f"map_roamers.png: must be {sizes} (a cell for each roamer, 16 by 16 or 8 by 8), or the old "
                        f"{ROAMER_OLD_SIZE[0]} by {ROAMER_OLD_SIZE[1]}; not {width} by {height}")
     return height, width // height, shapes
+
+
+def roamer_sizes():
+    """Every size map_roamers.png can be, as roamer_layout() takes them: [(width, height)], the old size last."""
+    shapes = [ROAMER_ICONS[name][1] for name, _ in roamers() if name in ROAMER_ICONS]
+    needed = max(shapes) + 1 if shapes else 1
+    return [(size * cells, size) for size in ROAMER_CELL_SIZES for cells in range(needed, ROAMER_CELLS_MAX + 1)] + \
+        [ROAMER_OLD_SIZE]
 
 
 def roamer_rects(width, height, pixels=None):
@@ -1034,9 +1042,16 @@ def sheets():
                     "tool": TOOL, "toolArgs": ["--piece", name[:-4]], "width": width, "height": height,
                     "description": about + (rules + "." if limit else "")})
     for name, width, height, palettes, title, about, _ in SPRITES:
-        out.append({"name": f"cgear_{name[:-4]}", "title": f"C-Gear: {title}", "path": f"res/paperwhite2/cgear/{name}",
-                    "tool": TOOL, "toolArgs": ["--piece", name[:-4]], "width": width, "height": height,
-                    "description": about})
+        entry = {"name": f"cgear_{name[:-4]}", "title": f"C-Gear: {title}", "path": f"res/paperwhite2/cgear/{name}",
+                 "tool": TOOL, "toolArgs": ["--piece", name[:-4]], "width": width, "height": height,
+                 "description": about}
+        if name == ROAMERS_PNG:
+            # Every size the import takes (cgear_import.py, roamer_layout()), the sheet's own first
+            if (ART / name).exists():
+                entry["width"], entry["height"] = read_indexed_png(ART / name)[:2]
+            own = (entry["width"], entry["height"])
+            entry["sizes"] = [list(own)] + [list(size) for size in roamer_sizes() if size != own]
+        out.append(entry)
     return out
 
 

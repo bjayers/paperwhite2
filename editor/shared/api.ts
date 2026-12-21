@@ -158,6 +158,9 @@ export interface SpriteSheet {
   /** A sheet whose height may vary (rows of frames): any multiple of this up to maxHeight; height is the current one */
   heightStep?: number;
   maxHeight?: number;
+  /** A sheet that takes several sizes (the C-Gear's roamer icons: 8 by 8 or 16 by 16 cells, or the old sheet): every
+   * [width, height] it takes, its own first */
+  sizes?: [number, number][];
   /** The sheet is a picture of up to 16 colors whose palette the page edits: its tool takes --palette, --output and
    * --info, and the check says the colors */
   palette?: boolean;

@@ -24,8 +24,10 @@ async function toBase64(file: File): Promise<string> {
   return btoa(text);
 }
 
-/** Whether a PNG's size can be the sheet's: its size, or for a sheet of rows any multiple of its row's height. */
+/** Whether a PNG's size can be the sheet's: its size, one of the sizes it lists, or for a sheet of rows any multiple
+ * of its row's height. */
 function sizeFits(sheet: SpriteSheet, [width, height]: [number, number]): boolean {
+  if (sheet.sizes) return sheet.sizes.some(([w, h]) => w === width && h === height);
   if (width !== sheet.width) return false;
   if (!sheet.heightStep) return height === sheet.height;
   return height > 0 && height % sheet.heightStep === 0 && height <= (sheet.maxHeight ?? sheet.height);
@@ -33,6 +35,7 @@ function sizeFits(sheet: SpriteSheet, [width, height]: [number, number]): boolea
 
 /** The size a sheet takes, as the page says it. */
 function sizeText(sheet: SpriteSheet): string {
+  if (sheet.sizes) return sheet.sizes.map(([w, h]) => `${w}×${h}`).join(", ");
   return sheet.heightStep
     ? `${sheet.width} wide by a multiple of ${sheet.heightStep} up to ${sheet.maxHeight ?? sheet.height} tall`
     : `${sheet.width}×${sheet.height}`;

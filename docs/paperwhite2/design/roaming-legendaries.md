@@ -397,8 +397,9 @@ slot (its flags byte has 7 free). Waits for the user's playtest.
 ## 11. The DexNav's Roamers page (the user's decisions, 2026-11-30; superseded 2026-12-02 by the C-Gear's Map page)
 
 **Now (2026-12-02):** the Roamers page is the C-Gear's **Map page's roamer icons** (plugins.md, C-Gear, "Map"): each
-roaming roamer (released, so seen; not caught or knocked out) is a 16 by 16 icon on its route's anchor on the user's
-map, its trio's silhouette in its own colour (`map_roamers.png`), read again every half second, hidden in the Map's
+roaming roamer (released, so seen; not caught or knocked out) is an 8 by 8 icon on its route's anchor on the user's
+map, its trio's shape in its own colour (`map_roamers.png`, 24 by 8, a cell a trio; the tool still takes 16 by 16
+cells and centres either size: `res/paperwhite2/cgear/README.md`), read again every half second, hidden in the Map's
 fly mode. No heatmap, no HP or status, no flag of its own (the Map tab is there once the C-Gear is). Two never share
 a route (section 9.2), so icons never stack. What follows is the earlier design, kept for the record.
 

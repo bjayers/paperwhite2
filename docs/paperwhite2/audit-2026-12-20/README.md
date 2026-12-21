@@ -21,13 +21,13 @@ Player-visible:
 4. **Castelia gate: weather colours go stale** after its map chunk reloads (`2-ov036.md`, bug 1), and the old
    pointers could patch another chunk's display list.
 5. **Ambients aren't reset when the field is rebuilt** at the same address (`2-ov036.md`, bug 2).
-6. **Berry page: the Enigma Berry's spicy 40 draws past the chart's cache** (`3-cgear-small.md`, bug 1).
-7. **C-Gear DexNav and Pocket: two icons sharing a palette row share one canvas** (`3-cgear-small.md`, bugs 2-3).
+6. **Berry page: the Enigma Berry's spicy 40 draws past the chart's cache** (`3-cgear-small.md`, bug 1) — fixed 2026-12-21.
+7. **C-Gear DexNav and Pocket: two icons sharing a palette row share one canvas** (`3-cgear-small.md`, bugs 2-3) — fixed 2026-12-21.
 8. **C-Gear Party:** its VBlank writes palette row 9 during a page change (bug 4); a label at character 662 lands on the
    clock's (bug 5); a form-only change doesn't reload the icon, and a Pokémon gained during an event isn't shown until
-   the page is rebuilt (bug 6).
+   the page is rebuilt (bug 6) — fixed 2026-12-21.
 9. **C-Gear: the Save button flickers where there's no Save; a panel blend uses rows 5-6 instead of 7-8**
-   (`5-hooks.md`).
+   (`5-hooks.md`) — fixed 2026-12-21.
 10. **The Shiny Candy can flip Wurmple's evolution**, which `shiny_candy.h` says it can't (`1-main-ov012.md`, bug 5).
     — **Not reachable, 2026-12-21:** the review counted 2 choices (the vanilla threshold of 8); the hack's threshold of
     64 gives 16, which set bits 2-5 of the high half to every value, so its last digit takes every digit of its parity
@@ -62,7 +62,7 @@ habitat file's missing dependency (`6-tools.md`).
 - **The Entree's records and lists:** still the vanilla background (monolith screen files 5, 12, 14), and "a plain list
   for now" (`3-cgear-small.md`).
 - **Roamer icons:** they're 8×8 on the C-Gear Map page (the design said 16×16), importable (Graphics & Palettes →
-  C-Gear art → Map roamers), but the Sprite sheets page refuses a 24×8 sheet, the shapes have no pixel editor, and
+  C-Gear art → Map roamers), but the Sprite sheets page refuses a 24×8 sheet (fixed 2026-12-21: it takes every size the import does), the shapes have no pixel editor, and
   which roamer gets which colour and cell is a Python table (`ROAMER_ICONS`). No DexNav roamer page exists (the Map
   page's icons replaced it). The gate boards are still to build.
 - **Battle-palette icons for Appletun and the Spiky-eared Pichu** (no `icon_battle.png`; a helper's unmerged files are
@@ -89,3 +89,7 @@ Of these, fixed 2026-12-21: the 38 conditions (39 now, plugins.md, moves-and-abi
 app's table, `paperwhite2_move_preview.c`'s header, pokedex.md's Likes and Dislikes, Baton's ranks in
 entralink-buffs.md and the rank-2 card's line, plugins.md's pointer to the Entralink's battle side and the inverse
 chart's note, `BATTLE_BUFFS_MAX` and the Vampiric cap in entralink-buffs.md §5.7).
+
+The C-Gear's (`3-cgear-small.md` and `5-hooks.md`: the Map page's overlay, Party's canvases and menu characters, the
+drag distance, `CGearMapLines`, the roamer icons' size, the save button and `SetCommDark` text, the markers' comment,
+`LAMP_PALETTE_COUNT`) — fixed 2026-12-21.

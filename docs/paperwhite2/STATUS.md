@@ -74,6 +74,33 @@ From `audit-2026-12-20/1-main-ov012.md` (each marked in the audit's README):
   hub-shop purchase and a run); both reasoned in the code. Not checked: the hub exit's return spot after the script
   warp (same code as the C-Gear's).
 
+## 2026-12-21: the code review's C-Gear findings fixed (ROM session, a helper)
+
+From `audit-2026-12-20/3-cgear-small.md` and `5-hooks.md`:
+- **Berry page chart:** the shape's rectangle is clamped to the chart's cache (±`CHART_REACH`); a spicy 40 (the Enigma
+  Berry) put its top 2 pixels past it, so `RadarChart_DrawCached` read a row before the cache.
+- **DexNav and Pocket:** a "?" icon (DexNav) or an item sharing a palette file (Pocket) shares only an OBJ palette row;
+  a BG row is never shared, since its canvas belongs to one cell (two cells drew one canvas).
+- **Party:** its VBlank (and Pocket's) is skipped once a page change is asked for (row 9 is a loading screen's status
+  icon row); a menu label never starts on the clock's characters 662-685; a change of form alone (the Griseous Orb
+  taken) loads the icon again (`form` in the shown slot); a party that grew or shrank while the page was up (an
+  event's gift, egg or trade) starts the page again as a change to itself (`CGearParty_HasCountChanged`, the slots
+  not read in the meantime).
+- **Home (`c_gear_sw.c`):** the panels' reveal at start-up no longer shows the save button where there's no Save; a
+  panel's fade or flash blends its markers' own rows (`sMarkerPalettes`, the green and purple ones' 7 and 8; the
+  original's panel-row blend marked `// BUG:` with a `BUGFIX` fix).
+- **Editor:** the Sprite sheets page's Map roamers sheet lists every size the import takes (`cgear_pages.py list`'s
+  `sizes`, the sheet's own 24×8 first), so a 24×8 file is no longer refused.
+- **Docs:** the Map page is overlay 82 (cgear_pages.h, plugins.md, cgear_pages.py, cgear_templates.py, cgear.md),
+  Party's canvases 342 (57 each, ending at 595) and its menu's characters past 620, `DRAG_DISTANCE` 6,
+  `CGearMapLines`, the roamer icons 8×8 (roaming-legendaries.md §11), the save button hidden and `SetCommDark` gone
+  (plugins.md), the default markers' comment and `LAMP_PALETTE_COUNT`'s.
+- The hack ROM builds; `verify_dsi_rom.py`: dump intact. py-desmume with the user's save (Castelia): DexNav, Pocket
+  and Party show and change pages as before (X then R from Party to Pocket), no assertion. Not reproduced in the
+  emulator: the berry chart (the debug Interaction test found no actor in front in Castelia's rails and the warp to
+  Route 19's test Patrat wasn't reached), the DexNav/Pocket shared rows (the save has no such page) and the start-up
+  save button. Worth a look in play: highlight an Enigma Berry in Feed's list (`Give item` 208 in the debug menu).
+
 ## 2026-12-20: the interaction's joining Pokémon's ability and gender, marked seen in the Pokédex (ROM session, a helper)
 
 - **The joining** (global 10858, `interact_join`) took ability 3 and gender 0 (always the hidden ability, always

@@ -360,13 +360,14 @@ static void CGearPages_Show(TCB *tcb, void *data) {
     CGearPages *pages = data;
 
 #if defined(CGEAR_PAGES_PARTY)
-    // Paper White 2: Party's fading, in the VBlanks after the one that shows it (none while the berry page shows)
-    if (pages->visible && pages->berry == NULL) {
+    // Paper White 2: Party's fading, in the VBlanks after the one that shows it (none while the berry page shows, nor
+    // once a page change is asked for: the loading screen's status icons use its palette rows, audit 2026-12-20)
+    if (pages->visible && pages->berry == NULL && pages->swap == NULL) {
         CGearParty_VBlank(pages->page);
     }
 #elif defined(CGEAR_PAGES_POCKET)
     // Paper White 2: Pocket's lit hexagon, the same
-    if (pages->visible && pages->berry == NULL) {
+    if (pages->visible && pages->berry == NULL && pages->swap == NULL) {
         CGearPocket_VBlank(pages->page);
     }
 #endif
@@ -556,6 +557,16 @@ static BOOL CGearPages_UpdateBerry(CGearPages *pages) {
     return CGearBerryPage_Update(&pages->berry, &host);
 }
 
+// Starts the change to a page (this page's own to start it again): the loading screen, then the field's touch screen
+// ends this page and starts it
+static void CGearPages_StartSwap(CGearPages *pages, u32 page) {
+    pages->settings->page = page;
+    // The page's art makes room for the next page's: nothing draws on it any more
+    GFL_HeapFree(pages->art);
+    pages->art = NULL;
+    pages->swap = CGearSwap_Create(pages->context.arc, page, pages->bezelColours, pages->bars, pages->context.heapId);
+}
+
 void CGearPages_Update(CGearPages *pages, BOOL active) {
     int touched;
 
@@ -603,6 +614,12 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
     if (CGearParty_IsBusy(pages->page)) {
         return;
     }
+    // Paper White 2: the party's size changed while the page was up (an event's gift, egg or trade): the page starts
+    // again, as a change to itself, for the slots it makes at its start (audit 2026-12-20)
+    if (CGearParty_HasCountChanged(pages->page)) {
+        CGearPages_StartSwap(pages, pages->shown);
+        return;
+    }
 #endif
     if (pages->context.keysTaken) {
         return;
@@ -619,12 +636,7 @@ void CGearPages_Update(CGearPages *pages, BOOL active) {
     }
     if (touched >= 0 && touched != pages->shown) {
         GFL_SndSEPlay(SEQ_SE_MSCL_07);
-        pages->settings->page = touched;
-        // The page's art makes room for the next page's: nothing draws on it any more
-        GFL_HeapFree(pages->art);
-        pages->art = NULL;
-        pages->swap =
-            CGearSwap_Create(pages->context.arc, touched, pages->bezelColours, pages->bars, pages->context.heapId);
+        CGearPages_StartSwap(pages, touched);
     }
 }
 

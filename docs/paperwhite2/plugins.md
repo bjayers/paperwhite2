@@ -2144,7 +2144,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
     the nickname and the line (level, HP) printed into the art, the HP bar and a prestige level on the bezel's BG in
     the game's colours; a slot whose Pokémon changed hides its icon and loads the new one in the next update; touching
     one opened its summary until 2026-12-05 (`FIELD_APP_POKESTATUS` with `CGEAR_SUMMARY_SLOT_PARAM` plus the slot,
-    `FieldAppCall_CreatePStatusParam`); now it selects the Pokémon and opens its menu ("Party's menu", below; since 2026-12-07 on release, and a drag switches two Pokémon: "Party, round 4"). The slots check the party every 30 frames (poison while walking); since 2026-12-07 each slot keeps its level by Exp., prestige value, species and form and decrypts once, so a check reads nothing from the ROM unless a level can have changed (it read 12 growth files, a 3.5-VBlank field frame: following-pokemon.md, "Performance"). Since 2026-12-08 (following-pokemon.md, "Performance: the C-Gear Party page's menu and reorder") the page loads its font's ' ' to 'Z' with it (`GFL_FontPreloadGlyphs`), keeps the menu's piece, texts and the Pokémon's menu's labels from the first updates after it shows (`CGearParty_LoadMenu`, `_GetLabel`) and its slots' text formats, a swap's levels and icons go with the Pokémon (`CGearParty_SwapIcons`), and a slot redrawn on the screen sends its tiles in the VBlank that sends its cells: the menu's opening 1,076 -> 398 lines, a reorder's 792 + 698 -> 380 + 118, the same looks (the torn frames of a swap gone). The real party
+    `FieldAppCall_CreatePStatusParam`); now it selects the Pokémon and opens its menu ("Party's menu", below; since 2026-12-07 on release, and a drag switches two Pokémon: "Party, round 4"). The slots check the party every 30 frames (poison while walking; a change of form alone loads the icon too, and a party that grew or shrank while the page was up starts the page again as a change to itself, 2026-12-21); since 2026-12-07 each slot keeps its level by Exp., prestige value, species and form and decrypts once, so a check reads nothing from the ROM unless a level can have changed (it read 12 growth files, a 3.5-VBlank field frame: following-pokemon.md, "Performance"). Since 2026-12-08 (following-pokemon.md, "Performance: the C-Gear Party page's menu and reorder") the page loads its font's ' ' to 'Z' with it (`GFL_FontPreloadGlyphs`), keeps the menu's piece, texts and the Pokémon's menu's labels from the first updates after it shows (`CGearParty_LoadMenu`, `_GetLabel`) and its slots' text formats, a swap's levels and icons go with the Pokémon (`CGearParty_SwapIcons`), and a slot redrawn on the screen sends its tiles in the VBlank that sends its cells: the menu's opening 1,076 -> 398 lines, a reorder's 792 + 698 -> 380 + 118, the same looks (the torn frames of a swap gone). The real party
     screen's and the bag's Medicine buttons are left out: the party screen is the blue marker on Home already (the bag
     can now open on a pocket or an item, Pocket below, if the button is wanted). The level is the party list's (`PaperWhite2_GetShownLevel`): a
     prestige level in the plates' gold and black (`game_colours.png`'s 5 and 6, `CGEAR_GAME_PRESTIGE_LETTER` and
@@ -2289,7 +2289,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       faded copy). py-desmume (`e26/hpbar.py`, `cmpbar.py`): full, just above half, half, just above a fifth, a fifth, 1
       and 0 HP, each slot's label and box against the real party screen's with the same HP: all 291 pixels the same
       (`party4_hpbar_levels.png`, `_fainted.png`, `_vanilla.png`).
-    - **Drag to switch** (touch, unfocused): a press on a Pokémon that moves `DRAG_DISTANCE` (4) pixels, across and
+    - **Drag to switch** (touch, unfocused): a press on a Pokémon that moves `DRAG_DISTANCE` (6 since 2026-12-07; 4 before) pixels, across and
       down added, before it is released is a drag; otherwise it is a tap, which selects the Pokémon **on release** (the
       menu opens then; focused, A and a touch still open it at once). While dragged, its slot shows the bright flash
       look steadily (row 9, the look at the flash's peak) and the slot under the stylus the pulse (`DRAG_TARGET_ROW`,
@@ -2565,7 +2565,7 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
       status bar never change (top screen held 6-9 frames, as the other pages). Screenshots
       `c-gear-templates/screenshots/pocket_*.png`.
   - **Map** (2026-12-01 its art; the page 2026-12-02, `CGEAR_PAGE_MAP`, the first tab;
-    `src/paperwhite2/ov085/paperwhite2_cgear_map.c`; design/cgear.md, "The Map page"): the user's map, `map_art.png` on
+    `src/paperwhite2/ov082/paperwhite2_cgear_map.c`; design/cgear.md, "The Map page"): the user's map, `map_art.png` on
     the art's BG over Home's vignette, `map_vignette.png` on BG1 (`CGEAR_ART_MAP_VIGNETTE`, `CGearPages_LoadPanels` with
     the whole piece, its colours in rows 8-11 sent when it shows), blended at `MAP_VIGNETTE_EVA` 8 + `MAP_VIGNETTE_EVB` 8
     sixteenths over the page's **still bottom layer** on BG3 in the grid's place (`CGEAR_ART_MAP_BG`, not scrolled; Map
@@ -2999,8 +2999,8 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
   C-Gear scene (`aspertia_city.s`) no longer checks the setting either, so it powers the C-Gear on with wireless off;
   the Pokémon Centers' wireless rooms still check it.
 - **No networking, always lit:** `GSYS_CanBootGameComm` (`src/system/game_system.c`) is always FALSE, so "on" never
-  starts the beacon search or the Entralink's connection, and `CGearSw_SetCommDark` does nothing, so the C-Gear
-  doesn't dim for the missing connection (it still dims while an event runs, as the original does). Nothing turns it
+  starts the beacon search or the Entralink's connection, and `CGearSw_SetCommDark` is gone (with its call in
+  `CGearSw_SetActive`), so the C-Gear doesn't dim for the missing connection (it still dims while an event runs, as the original does). Nothing turns it
   off any more: not a low battery (`GSYS_UICallback`), the ending (`event_game_clear.c`), nor scripts
   (`FieldSubscreenDisable`, used by the Royal Unova, the Battle Subway's wireless multi and the Pokémon Center's
   wireless rooms). The Royal Unova (`castelia_city_11.s`) no longer asks to turn it off. With the C-Gear on, closing
@@ -3046,8 +3046,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
 - **More places:** `MARKER_POS_COUNT` is 48: after the original 42, the middle (128, 96), the two inner rings at its
   sides, where the log's rectangle was, and the outer ring at the bottom left, where the survey button was.
 - **Power saves, help changes the background:** the power button (the user's save icon in `16.png`) saves as the
-  field menu's Save does, through the same event (`ACTION_SAVE`, `FIELD_APP_SAVE`), and shows in its pressed palette
-  where the menu has no Save (the Union Room, the Royal Unova, a forced season sync). The field menu is what dims the
+  field menu's Save does, through the same event (`ACTION_SAVE`, `FIELD_APP_SAVE`), and is hidden
+  where the menu has no Save (the Union Room, the Royal Unova, a forced season sync; `saveUsable`, also through the
+  panels' reveal at start-up since 2026-12-21). The field menu is what dims the
   field and shows the arrow to the touch screen (`FieldSubscreen_LoadBackdrop`, from `FieldMenu_Update`), so the event
   does it before saving. Saving's No changed the touch screen to the field menu, which it came from in the original and
   which dims the field again, so the event changed it back to the C-Gear; that showed the field menu for 7 frames
