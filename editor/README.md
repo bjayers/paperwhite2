@@ -105,8 +105,9 @@ Aseprite; these turn it into the game's files and set its colors.
 ### Screens
 
 The screens art can replace (`res/paperwhite2/art/targets.json`, `docs/paperwhite2/art.md`): the boot logos, the
-copyright notice, the hack's own boot screen after it, the title screen's logo and its other screen. Each shows as the
-game draws it now. **Download as PNG** gives a screen as an indexed PNG in its palette to draw over; **Choose art**
+copyright notice, the hack's own boot screen after it, the title screen's logo and its other screen, the Pokédex's
+pages, and the Entree's screens (its top screens, its touch-screen pages and the page arrows; each a backdrop and a
+panels layer, `docs/paperwhite2/design/entree-art.md`). Each shows as the game draws it now. **Download as PNG** gives a screen as an indexed PNG in its palette to draw over; **Choose art**
 takes a PNG of the screen's size (256×192 for a whole DS screen) and shows it as the DS will, with the tiles and palette
 rows it takes and each 8×8 tile that can't be drawn, marked on the preview. **Apply to the game's files** writes the
 tiles, screens and colors (`tools/paperwhite2/screen_art.py`, through `POST /api/art/convert`), and the next build packs

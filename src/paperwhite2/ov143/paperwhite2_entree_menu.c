@@ -1,6 +1,8 @@
 #include "types.h"
 #include "app/monolith/monolith_tool.h"
+#include "constants/arc.h"
 #include "constants/sound.h"
+#include "gfl/arc.h"
 #include "gfl/arc_util.h"
 #include "gfl/bg_sys.h"
 #include "gfl/bmp.h"
@@ -20,6 +22,9 @@
 #include "paperwhite2/entralink_records_config.h"
 #include "paperwhite2/entralink_run_config.h"
 #include "paperwhite2/entree_menu.h"
+#include "system/app_menu_common.h"
+#include "system/bmp_winframe.h"
+#include "system/palanm.h"
 #include "system/printsys.h"
 #include "system/wordset.h"
 #include "text/system/btl_main_title.h"
@@ -91,12 +96,115 @@ static BOOL Entree_FlushPrints(MonolithWork *wk, PrintWindow *prints, u32 count)
     return printed;
 }
 
+// ---- The backgrounds ------------------------------------------------------------------------------------------------
+
+// Each screen's art, members of the monolith's archive that tools/paperwhite2/screen_art.py makes from the user's art
+// (res/paperwhite2/art/targets.json's entree_*, docs/paperwhite2/design/entree-art.md): its palette, its sheet of
+// characters, its backdrop's screen and its panels' (blended over the backdrop, monolith_main.c's blend), or
+// ART_NO_PANELS. The backdrop and the panels share the sheet, as the monolith's own screens share theirs
+#define ART_NO_PANELS 0xffff
+
+typedef struct {
+    u16 palette;
+    u16 chars;
+    u16 backdrop;
+    u16 panels;
+} EntreeArt;
+
+static const EntreeArt sArts[ENTREE_ART_COUNT] = {
+    { 20, 21, 22, 23 }, { 24, 25, 26, 27 }, { 28, 29, 30, 31 },
+    { 32, 33, 34, 35 }, { 36, 37, 38, 39 }, { 40, 41, 42, ART_NO_PANELS },
+};
+
+// The monolith's own, which the art takes the place of while it shows (Monolith_LoadBGGraphics): the sheets, the
+// palettes and the backdrops of the main and sub BGs
+#define MONOLITH_MAIN_CHARS 17
+#define MONOLITH_SUB_CHARS 16
+#define MONOLITH_MAIN_PALETTE 18
+#define MONOLITH_SUB_PALETTE 19
+#define MONOLITH_MAIN_BACKDROP 11
+#define MONOLITH_SUB_BACKDROP 4
+
+// The BGs of the panels, under the text's (BG 0 and 4), and the touch bar's palette row (Monolith_LoadBGGraphics)
+#define ART_MAIN_PANELS_BG 2
+#define ART_SUB_PANELS_BG 6
+#define TOUCH_BAR_PALETTE 12
+
+// The palette rows the art may use from the first, the art's targets' rows: on top the Status's rank bar takes the
+// next and the font 13; on the touch screen the page arrows take the next, the touch bar 12 and the font 13
+#define ART_MAIN_ROWS 12
+#define ART_SUB_ROWS 11
+
+#define COLOR_BYTES 2
+#define ROW_COLORS 16
+#define CHAR_BYTES 0x20
+
+static BOOL Entree_IsArtOnTop(u32 art) {
+    return art == ENTREE_ART_STATUS_TOP || art == ENTREE_ART_LIST_TOP;
+}
+
+// Rows of a palette file of the monolith's archive from its row srcRow to the BG palette's row dstRow, in VRAM now and
+// in the fade's buffer, which goes to VRAM every frame
+static void Entree_LoadPaletteRows(MonolithWork *wk, BOOL top, u32 fileId, u32 srcRow, u32 dstRow, u32 rows) {
+    GFL_G2DIOLoadArcNCLR(wk->arc, fileId, top ? PALTYPE_MAIN_BG : PALTYPE_SUB_BG, srcRow * ROW_COLORS * COLOR_BYTES,
+                         dstRow * ROW_COLORS * COLOR_BYTES, rows * ROW_COLORS * COLOR_BYTES, HEAPID_MONOLITH);
+    PaletteFade_LoadArcNCLREx(wk->fade, wk->arc, fileId, HEAPID_MONOLITH,
+                              top ? PALFADE_BUFFER_MAIN_BG : PALFADE_BUFFER_SUB_BG, rows * ROW_COLORS * COLOR_BYTES,
+                              dstRow * ROW_COLORS, srcRow * ROW_COLORS);
+}
+
+// The touch bar on the sub backdrop's last rows, as Monolith_LoadBGGraphics draws it, over a backdrop just loaded
+static void Entree_LoadTouchBar(MonolithWork *wk) {
+    ArcTool *menuArc = GFL_ArcSysCreateFileHandle(ARCID_APP_MENU_COMMON, HEAPID_MONOLITH);
+
+    AppMenuCommon_LoadBarScreen(menuArc, MONOLITH_BG_SUB, HEAPID_MONOLITH, wk->barChar, TOUCH_BAR_PALETTE);
+    GFL_ArcToolFree(menuArc);
+}
+
+u32 Entree_ShowArt(MonolithWork *wk, u32 art) {
+    const EntreeArt *entry = &sArts[art];
+    BOOL top = Entree_IsArtOnTop(art);
+    u32 backdropBg = top ? MONOLITH_BG_MAIN : MONOLITH_BG_SUB;
+    // The sheet over the monolith's, from its first character: the panels' BG shares the backdrop's characters
+    u32 size = GFL_BGSysLoadArcNCGRStatic(wk->arc, entry->chars, backdropBg, 0, 0, FALSE, HEAPID_MONOLITH);
+
+    loadBGScrToVramByFileNoReserveNegAlign(wk->arc, entry->backdrop, backdropBg, 0, 0, FALSE, HEAPID_MONOLITH);
+    if (top == FALSE) {
+        Entree_LoadTouchBar(wk);
+    }
+    GFL_BGSysLoadScr(backdropBg);
+    if (entry->panels != ART_NO_PANELS) {
+        loadBGScrToVramByFileNoReserveNegAlign(wk->arc, entry->panels, top ? ART_MAIN_PANELS_BG : ART_SUB_PANELS_BG, 0,
+                                               0, FALSE, HEAPID_MONOLITH);
+    }
+    Entree_LoadPaletteRows(wk, top, entry->palette, 0, 0, top ? ART_MAIN_ROWS : ART_SUB_ROWS);
+    return size;
+}
+
+// The monolith's sheet, backdrop and palette back: on the touch screen only the characters the art took, before the
+// touch bar's; the rows after the art's too (the rank bar's or the arrows')
+void Entree_HideArt(MonolithWork *wk, u32 art, u32 charsSize) {
+    if (Entree_IsArtOnTop(art)) {
+        GFL_BGSysLoadArcNCGRStatic(wk->arc, MONOLITH_MAIN_CHARS, MONOLITH_BG_MAIN, 0, 0, TRUE, HEAPID_MONOLITH);
+        loadBGScrToVramByFileNoReserveNegAlign(wk->arc, MONOLITH_MAIN_BACKDROP, MONOLITH_BG_MAIN, 0, 0, TRUE,
+                                               HEAPID_MONOLITH);
+        GFL_BGSysLoadScr(MONOLITH_BG_MAIN);
+        Entree_LoadPaletteRows(wk, TRUE, MONOLITH_MAIN_PALETTE, 0, 0, ART_MAIN_ROWS + 1);
+    } else {
+        GFL_BGSysLoadArcNCGRStatic(wk->arc, MONOLITH_SUB_CHARS, MONOLITH_BG_SUB, 0, charsSize, TRUE, HEAPID_MONOLITH);
+        loadBGScrToVramByFileNoReserveNegAlign(wk->arc, MONOLITH_SUB_BACKDROP, MONOLITH_BG_SUB, 0, 0, TRUE,
+                                               HEAPID_MONOLITH);
+        Entree_LoadTouchBar(wk);
+        GFL_BGSysLoadScr(MONOLITH_BG_SUB);
+        Entree_LoadPaletteRows(wk, FALSE, MONOLITH_SUB_PALETTE, 0, 0, ART_SUB_ROWS + 1);
+    }
+}
+
 // ---- The Status screen, on top --------------------------------------------------------------------------------------
 
-// The BGs of the text and of the background, and the background's file (the monolith's own status screen's)
+// The BGs of the text and of the art's panels (ENTREE_ART_STATUS_TOP)
 #define STATUS_BG_TEXT 0
 #define STATUS_BG 2
-#define STATUS_SCREEN_FILE 12
 
 // The title, the White Tree's rank and progress, and the Black Tree's
 enum {
@@ -109,17 +217,24 @@ enum {
 };
 
 // The bar of the White rank against the Black: its row of the background, its width in pixels and tiles, and the
-// characters of a tile of the Black part (STATUS_BAR_FULL) to an empty one, palette 1 (monolith_tool.c's)
+// characters of a tile of the Black part (STATUS_BAR_FULL) to an empty one in the monolith's sheet, in its palette's
+// row 1 (monolith_tool.c's). The art takes the sheet and the row's place, so the bar's characters are loaded after
+// the art's at most STATUS_BAR_CHARS (its target's max_tiles) and its colors in the row after the art's
 #define STATUS_BAR_ROW 20
 #define STATUS_BAR_WIDTH 240
 #define STATUS_BAR_TILES 30
 #define STATUS_BAR_FULL 1
 #define STATUS_BAR_EMPTY 9
-#define STATUS_BAR_PALETTE (1 << 12)
+#define STATUS_BAR_SOURCE_ROW 1
+#define STATUS_BAR_CHARS 1015
+#define STATUS_BAR_CHAR_COUNT (STATUS_BAR_EMPTY - STATUS_BAR_FULL + 1)
+#define STATUS_BAR_PALETTE (ART_MAIN_ROWS << 12)
 
 typedef struct {
     BmpWin *windows[STATUS_WINDOW_COUNT];
     PrintWindow prints[STATUS_WINDOW_COUNT];
+    // The art's characters' size, for Entree_HideArt
+    u32 artSize;
 } EntreeStatusWork;
 
 static const BGSetup sStatusBGSetups[2] = {
@@ -143,14 +258,25 @@ static void EntreeStatus_DrawBar(u32 white, u32 black) {
     }
     for (i = 0; i < STATUS_BAR_TILES; i++) {
         if (blackWidth >= 8) {
-            screen[i] = STATUS_BAR_FULL | STATUS_BAR_PALETTE;
+            screen[i] = STATUS_BAR_CHARS | STATUS_BAR_PALETTE;
             blackWidth -= 8;
         } else {
-            screen[i] = (STATUS_BAR_EMPTY - blackWidth) | STATUS_BAR_PALETTE;
+            screen[i] = (STATUS_BAR_CHARS + STATUS_BAR_EMPTY - STATUS_BAR_FULL - blackWidth) | STATUS_BAR_PALETTE;
             blackWidth = 0;
         }
     }
     GFL_BGSysLoadScrAreaAll(STATUS_BG, screen, 1, STATUS_BAR_ROW, STATUS_BAR_TILES, 1);
+}
+
+// The bar's characters from the monolith's sheet after the art's, and its colors in the row after the art's
+static void EntreeStatus_LoadBar(MonolithWork *wk) {
+    NNSG2dCharacterData *chars;
+    void *file = GFL_G2DIOReadBGNCGRArc(wk->arc, MONOLITH_MAIN_CHARS, TRUE, &chars, HEAPID_MONOLITH);
+
+    GFL_BGSysLoadChar(STATUS_BG, (const u8 *)chars->pRawData + STATUS_BAR_FULL * CHAR_BYTES,
+                      STATUS_BAR_CHAR_COUNT * CHAR_BYTES, STATUS_BAR_CHARS);
+    GFL_HeapFree(file);
+    Entree_LoadPaletteRows(wk, TRUE, MONOLITH_MAIN_PALETTE, STATUS_BAR_SOURCE_ROW, ART_MAIN_ROWS, 1);
 }
 
 static void EntreeStatus_Draw(MonolithScreenParam *screen, MonolithWork *wk, EntreeStatusWork *sw) {
@@ -186,8 +312,8 @@ static BOOL EntreeStatus_Init(GameProc *proc, u32 *state, void *param, void *wor
         GFL_BGSysCreateBG(STATUS_BG, &sStatusBGSetups[1], BGMODE_TEXT);
         GFL_BGSysFillScrArea(STATUS_BG_TEXT, 0, 0, 0, 32, 32, 17);
         GFL_BGSysFillScrArea(STATUS_BG, 0, 0, 0, 32, 32, 17);
-        loadBGScrToVramByFileNoReserveNegAlign(screen->work->arc, STATUS_SCREEN_FILE, STATUS_BG, 0, 0, TRUE,
-                                               HEAPID_MONOLITH);
+        sw->artSize = Entree_ShowArt(screen->work, ENTREE_ART_STATUS_TOP);
+        EntreeStatus_LoadBar(screen->work);
         sw->windows[STATUS_WINDOW_TITLE] =
             Entree_CreateWindow(STATUS_BG_TEXT, 2, 0, 30, 3, &sw->prints[STATUS_WINDOW_TITLE]);
         sw->windows[STATUS_WINDOW_WHITE] =
@@ -232,6 +358,7 @@ static BOOL EntreeStatus_Exit(GameProc *proc, u32 *state, void *param, void *wor
     if (PrintQueue_IsEmpty(screen->work->printQueue) == FALSE) {
         return FALSE;
     }
+    Entree_HideArt(screen->work, ENTREE_ART_STATUS_TOP, sw->artSize);
     GFL_BGSysSetEnabledBGsA(GX_PLANEMASK_BG3);
     for (i = 0; i < STATUS_WINDOW_COUNT; i++) {
         BmpWin_Free(sw->windows[i]);
@@ -273,6 +400,8 @@ typedef struct {
     s8 picked;
     // Set while the player uses the touch screen, so that the next key press only shows the cursor
     u8 touching;
+    // The art's characters' size, for Entree_HideArt
+    u32 artSize;
 } EntreeMenuWork;
 
 // An item: its frame's center and its text
@@ -385,6 +514,7 @@ static BOOL EntreeMenu_Init(GameProc *proc, u32 *state, void *param, void *work)
         mw->cursor = ENTREE_ITEM_STATUS;
     }
     MonolithTool_InitPanels(screen);
+    mw->artSize = Entree_ShowArt(screen->work, ENTREE_ART_MENU);
     for (i = 0; i < ENTREE_ITEM_COUNT; i++) {
         MonolithTool_CreateTextCentered(screen->work, &mw->texts[i], 1, MONOLITH_TEXT_NARROW, sMenuItems[i].x,
                                         sMenuItems[i].y, sMenuItems[i].msgId, NULL, MENU_TEXT_COLOR);
@@ -448,6 +578,7 @@ static BOOL EntreeMenu_Exit(GameProc *proc, u32 *state, void *param, void *work)
     if (PrintQueue_IsEmpty(screen->work->printQueue) == FALSE) {
         return FALSE;
     }
+    Entree_HideArt(screen->work, ENTREE_ART_MENU, mw->artSize);
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG3);
     for (i = 0; i < ENTREE_ITEM_COUNT; i++) {
         MonolithTool_DeleteText(&mw->texts[i]);
@@ -461,10 +592,9 @@ const GameProcFunctions ENTREE_MENU_PROC_FUNCTIONS = { EntreeMenu_Init, EntreeMe
 
 // ---- The pages of rows, on the bottom screen ------------------------------------------------------------------------
 
-// The BGs of the text and of the background, and the background's file (the monolith's records screen's)
+// The BGs of the text and of the art's panels (ENTREE_ART_STATUS or ENTREE_ART_RECORDS)
 #define PAGES_BG_TEXT 4
 #define PAGES_BG 6
-#define PAGES_SCREEN_FILE 5
 
 // The title, the rows and the page number
 enum {
@@ -474,12 +604,32 @@ enum {
     PAGES_WINDOW_COUNT,
 };
 
-// The rows a page shows (16 pixels each), the most rows, where the values end and how far a row's label is indented
+// The rows a page shows (16 pixels each), the most rows, where the values end and how far a row's label is indented.
+// The rows' window is 16 pixels in from both edges, so that the art has the same room on either side
 #define PAGES_ROWS 8
 #define PAGES_ROWS_MAX 24
 #define PAGES_ROW_HEIGHT 16
-#define PAGES_VALUE_RIGHT 232
+#define PAGES_ROWS_X 2
+#define PAGES_ROWS_WIDTH 28
+#define PAGES_VALUE_RIGHT (PAGES_ROWS_WIDTH * 8)
 #define PAGES_INDENT 8
+
+// The title bar, 3 tiles high: the title from its left, and on its right the page number between the page arrows (2
+// by 3 tiles each), each shown only where there is a page that way. The arrows are the art of
+// res/paperwhite2/art/targets.json's entree_page_arrows: its palette, sheet and screen of 4 by 3 tiles, the left
+// arrow's then the right one's, put on the text's BG in the palette row after the art's
+#define PAGES_TITLE_WIDTH 20
+#define PAGES_BAR_HEIGHT 3
+#define PAGES_PAGE_X 24
+#define PAGES_PAGE_WIDTH 4
+#define PAGES_TEXT_Y 4
+#define ARROWS_PALETTE 43
+#define ARROWS_CHARS 44
+#define ARROWS_SCREEN 45
+#define ARROW_WIDTH 2
+#define ARROWS_ACROSS (ARROW_WIDTH * 2)
+#define ARROW_LEFT_X (PAGES_PAGE_X - ARROW_WIDTH)
+#define ARROW_RIGHT_X (PAGES_PAGE_X + PAGES_PAGE_WIDTH)
 
 enum {
     PAGES_SEQ_INPUT,
@@ -500,10 +650,25 @@ typedef struct {
     EntreePageRow rows[PAGES_ROWS_MAX];
     u32 rowCount;
     u32 page;
+    // ENTREE_ART_STATUS or ENTREE_ART_RECORDS, and its characters' size, for Entree_HideArt
+    u32 art;
+    u32 artSize;
+    // The arrows' characters on the text's BG, and their map entries there (ARROWS_ACROSS by PAGES_BAR_HEIGHT)
+    u32 arrowChars;
+    u16 arrows[ARROWS_ACROSS * PAGES_BAR_HEIGHT];
 } EntreePagesWork;
+
+// The return button, then the page arrows
+enum {
+    PAGES_TOUCH_RETURN,
+    PAGES_TOUCH_LEFT,
+    PAGES_TOUCH_RIGHT,
+};
 
 static const TouchRect sPagesTouchRects[] = {
     { 172, 188, 232, 248 },
+    { 0, PAGES_BAR_HEIGHT * 8 - 1, ARROW_LEFT_X * 8, (ARROW_LEFT_X + ARROW_WIDTH) * 8 - 1 },
+    { 0, PAGES_BAR_HEIGHT * 8 - 1, ARROW_RIGHT_X * 8, (ARROW_RIGHT_X + ARROW_WIDTH) * 8 - 1 },
     { TOUCH_RECT_END, 0, 0, 0 },
 };
 
@@ -664,9 +829,43 @@ static u32 EntreePages_GetPageCount(EntreePagesWork *pw) {
     return pw->rowCount == 0 ? 1 : (pw->rowCount + PAGES_ROWS - 1) / PAGES_ROWS;
 }
 
+// The arrows' characters onto the text's BG, their entries moved to them, and their colors
+static void EntreePages_LoadArrows(MonolithWork *wk, EntreePagesWork *pw) {
+    NNSG2dScreenData *screen;
+    void *file;
+    const u16 *entries;
+    u32 i;
+
+    pw->arrowChars = GFL_BGSysLoadArcNCGRDynamic(wk->arc, ARROWS_CHARS, PAGES_BG_TEXT, 0, FALSE, HEAPID_MONOLITH);
+    file = GFL_G2DIOReadNSCRArc(wk->arc, ARROWS_SCREEN, FALSE, &screen, HEAPID_MONOLITH);
+    entries = (const u16 *)screen->rawData;
+    for (i = 0; i < ARROWS_ACROSS * PAGES_BAR_HEIGHT; i++) {
+        pw->arrows[i] = entries[i] + CHAR_POS(pw->arrowChars);
+    }
+    GFL_HeapFree(file);
+    Entree_LoadPaletteRows(wk, FALSE, ARROWS_PALETTE, ART_SUB_ROWS, ART_SUB_ROWS, 1);
+}
+
+// An arrow, the left (0) or the right (1), shown or cleared
+static void EntreePages_DrawArrow(EntreePagesWork *pw, u32 arrow, BOOL shown) {
+    u16 entries[ARROW_WIDTH * PAGES_BAR_HEIGHT];
+    u32 x;
+    u32 y;
+
+    for (y = 0; y < PAGES_BAR_HEIGHT; y++) {
+        for (x = 0; x < ARROW_WIDTH; x++) {
+            entries[y * ARROW_WIDTH + x] = shown ? pw->arrows[y * ARROWS_ACROSS + arrow * ARROW_WIDTH + x] : 0;
+        }
+    }
+    GFL_BGSysLoadScrAreaAll(PAGES_BG_TEXT, entries, arrow == 0 ? ARROW_LEFT_X : ARROW_RIGHT_X, 0, ARROW_WIDTH,
+                            PAGES_BAR_HEIGHT);
+}
+
 static void EntreePages_DrawPage(MonolithWork *wk, EntreePagesWork *pw) {
     PrintWindow *print = &pw->prints[PAGES_WINDOW_ROWS];
     EntreePageRow *row;
+    StrBuf *str;
+    u32 pages = EntreePages_GetPageCount(pw);
     u32 y;
     u32 i;
 
@@ -682,11 +881,19 @@ static void EntreePages_DrawPage(MonolithWork *wk, EntreePagesWork *pw) {
                                      wk->font);
         }
     }
-    if (EntreePages_GetPageCount(pw) > 1) {
+    // The page number in the middle of its window, between the arrows
+    if (pages > 1) {
         Entree_SetNumber(wk, 0, pw->page + 1);
-        Entree_SetNumber(wk, 1, EntreePages_GetPageCount(pw));
-        Entree_Print(wk, &pw->prints[PAGES_WINDOW_PAGE], BtlMainTitle_Text_EntreePage, 0, 0);
+        Entree_SetNumber(wk, 1, pages);
+        str = Entree_FormatNew(wk, BtlMainTitle_Text_EntreePage);
+        PrintWindow_PrintNoColor(&pw->prints[PAGES_WINDOW_PAGE], wk->printQueue,
+                                 (PAGES_PAGE_WIDTH * 8 - GFL_FontGetBlockWidth(str, wk->font, 0)) / 2, PAGES_TEXT_Y,
+                                 str, wk->font);
+        GFL_StrBufFree(str);
     }
+    EntreePages_DrawArrow(pw, 0, pw->page > 0);
+    EntreePages_DrawArrow(pw, 1, pw->page + 1 < pages);
+    GFL_BGSysQueueScrLoad(PAGES_BG_TEXT);
 }
 
 static BOOL EntreePages_Init(GameProc *proc, u32 *state, void *param, void *work) {
@@ -704,15 +911,17 @@ static BOOL EntreePages_Init(GameProc *proc, u32 *state, void *param, void *work
         GFL_BGSysCreateBG(PAGES_BG, &sPagesBGSetups[1], BGMODE_TEXT);
         GFL_BGSysFillScrArea(PAGES_BG_TEXT, 0, 0, 0, 32, 32, 17);
         GFL_BGSysFillScrArea(PAGES_BG, 0, 0, 0, 32, 32, 17);
-        loadBGScrToVramByFileNoReserveNegAlign(wk->arc, PAGES_SCREEN_FILE, PAGES_BG, 0, 0, TRUE, HEAPID_MONOLITH);
-        pw->windows[PAGES_WINDOW_TITLE] =
-            Entree_CreateWindow(PAGES_BG_TEXT, 2, 0, 30, 3, &pw->prints[PAGES_WINDOW_TITLE]);
-        pw->windows[PAGES_WINDOW_ROWS] =
-            Entree_CreateWindow(PAGES_BG_TEXT, 1, 4, 30, PAGES_ROWS * 2, &pw->prints[PAGES_WINDOW_ROWS]);
-        pw->windows[PAGES_WINDOW_PAGE] =
-            Entree_CreateWindow(PAGES_BG_TEXT, 13, 20, 6, 2, &pw->prints[PAGES_WINDOW_PAGE]);
+        pw->art = status ? ENTREE_ART_STATUS : ENTREE_ART_RECORDS;
+        pw->artSize = Entree_ShowArt(wk, pw->art);
+        pw->windows[PAGES_WINDOW_TITLE] = Entree_CreateWindow(PAGES_BG_TEXT, PAGES_ROWS_X, 0, PAGES_TITLE_WIDTH,
+                                                              PAGES_BAR_HEIGHT, &pw->prints[PAGES_WINDOW_TITLE]);
+        pw->windows[PAGES_WINDOW_ROWS] = Entree_CreateWindow(PAGES_BG_TEXT, PAGES_ROWS_X, 4, PAGES_ROWS_WIDTH,
+                                                             PAGES_ROWS * 2, &pw->prints[PAGES_WINDOW_ROWS]);
+        pw->windows[PAGES_WINDOW_PAGE] = Entree_CreateWindow(PAGES_BG_TEXT, PAGES_PAGE_X, 0, PAGES_PAGE_WIDTH,
+                                                             PAGES_BAR_HEIGHT, &pw->prints[PAGES_WINDOW_PAGE]);
+        EntreePages_LoadArrows(wk, pw);
         Entree_Print(wk, &pw->prints[PAGES_WINDOW_TITLE],
-                     status ? BtlMainTitle_Text_EntreeStatus : BtlMainTitle_Text_EntreeRecords, 0, 4);
+                     status ? BtlMainTitle_Text_EntreeStatus : BtlMainTitle_Text_EntreeRecords, 0, PAGES_TEXT_Y);
         if (status) {
             EntreePages_AddStatusRows(screen, wk, pw);
         } else {
@@ -743,6 +952,8 @@ static BOOL EntreePages_Main(GameProc *proc, u32 *state, void *param, void *work
     u32 pressed;
     u32 typed;
     u32 pages;
+    u32 page;
+    int touched;
 
     if (screen->exiting == TRUE) {
         return TRUE;
@@ -754,17 +965,23 @@ static BOOL EntreePages_Main(GameProc *proc, u32 *state, void *param, void *work
         pressed = GCTX_HIDGetPressedKeys();
         typed = GCTX_HIDGetTypedKeys();
         pages = EntreePages_GetPageCount(pw);
-        if (GFL_HIDGetTouchPressedRect(sPagesTouchRects) != TOUCH_RECT_NONE || (pressed & PAD_BUTTON_B)) {
+        touched = GFL_HIDGetTouchPressedRect(sPagesTouchRects);
+        if (touched == PAGES_TOUCH_RETURN || (pressed & PAD_BUTTON_B)) {
             MonolithTool_PressReturnButton(&pw->returnButton);
             GCTX_HIDSetUsingTouch((pressed & PAD_BUTTON_B) == 0);
             GFL_SndSEPlay(SEQ_SE_CANCEL1);
             (*state)++;
-        } else if (pages > 1 && (typed & (PAD_KEY_LEFT | PAD_KEY_RIGHT | PAD_BUTTON_L | PAD_BUTTON_R))) {
-            if (typed & (PAD_KEY_RIGHT | PAD_BUTTON_R)) {
-                pw->page = (pw->page + 1) % pages;
-            } else {
-                pw->page = (pw->page + pages - 1) % pages;
-            }
+            break;
+        }
+        // The page that way, up to the first and the last, where the arrows end
+        page = pw->page;
+        if ((touched == PAGES_TOUCH_RIGHT || (typed & (PAD_KEY_RIGHT | PAD_BUTTON_R))) && page + 1 < pages) {
+            page++;
+        } else if ((touched == PAGES_TOUCH_LEFT || (typed & (PAD_KEY_LEFT | PAD_BUTTON_L))) && page > 0) {
+            page--;
+        }
+        if (page != pw->page) {
+            pw->page = page;
             EntreePages_DrawPage(screen->work, pw);
             GFL_SndSEPlay(SEQ_SE_SELECT1);
         }
@@ -787,6 +1004,7 @@ static BOOL EntreePages_Exit(GameProc *proc, u32 *state, void *param, void *work
     if (PrintQueue_IsEmpty(screen->work->printQueue) == FALSE) {
         return FALSE;
     }
+    Entree_HideArt(screen->work, pw->art, pw->artSize);
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG3);
     MonolithTool_DeleteReturnButton(&pw->returnButton);
     for (i = 0; i < pw->rowCount; i++) {
@@ -798,6 +1016,7 @@ static BOOL EntreePages_Exit(GameProc *proc, u32 *state, void *param, void *work
     for (i = 0; i < PAGES_WINDOW_COUNT; i++) {
         BmpWin_Free(pw->windows[i]);
     }
+    GFL_BGSysFreeCharMemory(PAGES_BG_TEXT, CHAR_POS(pw->arrowChars), CHAR_SIZE(pw->arrowChars));
     GFL_BGSysSetBGEnabled(PAGES_BG_TEXT, FALSE);
     GFL_BGSysSetBGEnabled(PAGES_BG, FALSE);
     GFL_BGSysReleaseBG(PAGES_BG_TEXT);

@@ -28,7 +28,7 @@ a search of `editor/` for each path. `git diff w2-original -- res/` shows every 
 
 | Directory | Controls | Packed by | Edited by |
 | --- | --- | --- | --- |
-| `art/` (`targets.json`) | Which graphics the palette page can edit (copyright notice, boot screen, title screen) | nothing (editor's list of targets) | "Graphics & Palettes" |
+| `art/` (`targets.json`) | Which graphics the palette page can edit (copyright notice, boot screen, title screen, the Pokédex's pages, the Entree's screens and page arrows) | nothing (editor's list of targets) | "Graphics & Palettes" |
 | `banner/` | The ROM's banner: title, icon bitmap and palette, animation | the ROM rule in `configure.py` (`banner.yaml`) | by hand (PNG and YAML) |
 | `battle/` | `damage_digits.png`, the damage numbers' digits | `damage_digits.py` into a/0/1/1 (colours from `entralink/buffs.json`) | "Graphics & Palettes" (Sprite sheets: import, tier colours and layout; pixels by hand) |
 | `cgear/` | The C-Gear's pages: map, home, loading and berry page art, the map's anchors and routes, game colours | `cgear_pictures.py`, `cgear_pages.py`, `cgear_routes.py`, `cgear_sprites.py` into a/2/8/7 | "C-Gear Pictures" (the pictures), "Graphics & Palettes"; the rest by hand (`cgear/README.md`) |

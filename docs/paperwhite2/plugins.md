@@ -4524,6 +4524,19 @@ The battle side (the buffs, the bosses' protections, enemy scaling, the damage c
   `DEBUG_ACTION_WARP_ENTRALINK`) after the script's event, so the return spot, the Entralink's field
   (`GameData_SetForceSeasonSync`), the C-Gear's link shut down and the warp's checks all happen; `scripting.md` has
   how a script uses it.
+- **The Entree's screens' art (2026-12-21):** each Entree screen shows its own backdrop and panels, the user's art
+  (`docs/paperwhite2/design/entree-art.md`, targets `entree_*` of `res/paperwhite2/art/targets.json`), members 20-45 of
+  the monolith's archive (`res/graphics/monolith/`, new files, no `#ifdef`: the Entree code is the hack's own).
+  `Entree_ShowArt` (`paperwhite2_entree_menu.c`) loads a screen's sheet over the monolith's from character 0 (BGs 2/3
+  and 6/7 share their characters), its backdrop on main BG 3 / sub BG 7 (the touch bar drawn on it again,
+  `AppMenuCommon_LoadBarScreen`), its panels on BG 2 / 6 and its palette rows 0-11 / 0-10 into VRAM and the fade's
+  buffer; `Entree_HideArt` loads the monolith's sheet (on the touch screen only as far as the art went, the touch
+  bar's characters sit at 0x380 on), backdrop and rows back as the screen ends. The Status's rank bar keeps the
+  original's tiles, copied to characters 1015-1023 and palette row 12. The Status and Records pages put their page
+  number on the title bar between page arrows (`entree_page_arrows`, members 43-45: characters loaded on the text's
+  BG, 2 by 3 map entries each, palette row 11), shown only where there is a page that way and touchable; the rows are
+  16 px in from both edges. Tested in py-desmume with the user's save (menu, Status, Records pages 1 and 2 by keys and
+  by touch, Buffs, back to the menu) and with a test art converted in and taken out again.
 
 ### Palette variation
 

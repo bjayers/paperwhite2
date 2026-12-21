@@ -30,7 +30,7 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
 | Shiny palettes: palette variation, followers and icons on the battle palettes | Done (loose ends below) |
 | Sprite Editor (icons and walking sheets) | Done |
 | Fairy type | Done |
-| Entralink roguelike (the Entree) | Built and playtested; screens' art, C-Gear run display and reaching it in play left |
+| Entralink roguelike (the Entree) | Built and playtested; the screens' art is importable (the user's drawing left), C-Gear run display and reaching it in play left |
 | Roaming legendaries | Phase 1 built (roaming, encounters, weather, debug menu), with harsh sun and the dry thunderstorm; the editor's Roamers page (roamers, routes, Map icons) built 2026-12-21; DexNav page, gate board, story left |
 | Harsh sun and the dry thunderstorm (new field weathers) | Built 2026-11-27, night embers made motes of light 2026-11-28; the user's look check and the 3DS shimmer check left |
 | Final wireless removal | Done 2026-12-08: 9 wireless-only screens are shells; the final pass's round 1 (the field overlays' wireless code, the boot's Wi-Fi start and heap, the title's Mystery Gift, Game Sync and WFC Settings) and round 2 (the wireless libraries in ARM9 main, the Subway's and the musical's wireless choices, the beacons' receiving); the arena 0x4460 → 0x1e6c0 |
@@ -173,8 +173,10 @@ Nightmare Ball, Dream Dust, shops, the hub shop and Dream Shards, markers and fo
 catalogue (phases 1-7), enemy scaling, records, the Entree's menu, ranks and their rewards, and the difficulty tiers
 (Daydream, Reverie, Delusion, Nightmare) with their modifiers. Playtested three times and rebalanced.
 
-Left: the proper buff and Entree screens with the user's art (from Claude's specs), the C-Gear's run display, the
-records page's layout tweaks the user listed, and how the player reaches the Entralink in normal play (the prototype
+The Entree's screens' backgrounds are importable art (2026-12-21, `design/entree-art.md`: the top screens, the
+touch-screen pages, the menu and the page arrows, on Graphics & Palettes → Screens), with the Records' page number on
+the title bar between arrows and even margins. Left: the user's drawings for them, the proper buff screens, the C-Gear's
+run display, the records page's other layout tweaks the user listed, and how the player reaches the Entralink in normal play (the prototype
 doc says it is reached by the debug menu; check before building anything on it).
 
 ## NPC spawn system: mostly done

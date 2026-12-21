@@ -250,6 +250,156 @@
                     "screen": "res/graphics/pokedex_gra/158.nscr"
                 }
             ]
+        },
+        {
+            "name": "entree_status_top",
+            "title": "Entree: Status (top)",
+            "description": "The Entree's top screen beside its menu, the Status page and the Records: the White and Black Trees' ranks (src/paperwhite2/ov143/paperwhite2_entree_menu.c, EntreeStatus). Main BGs 3 (backdrop) and 2 (panels) in palette rows 0-11; the game draws the ranks' bar over y 160-167, x 8-247, and the text over the panels. The panels are drawn half see-through over the backdrop (the monolith's blend, each colour channel the sum of 15/16 of both, up to white); draw everything on the backdrop and leave the panels transparent for an opaque look (docs/paperwhite2/design/entree-art.md).",
+            "palette": "res/graphics/monolith/20.pal",
+            "depth": 4,
+            "rows": [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 ],
+            "max_tiles": 1015,
+            "screens": [
+                {
+                    "name": "backdrop",
+                    "title": "Backdrop",
+                    "chars": "res/graphics/monolith/21.png",
+                    "screen": "res/graphics/monolith/22.nscr"
+                },
+                {
+                    "name": "panels",
+                    "title": "Panels (over the backdrop)",
+                    "chars": "res/graphics/monolith/21.png",
+                    "screen": "res/graphics/monolith/23.nscr"
+                }
+            ]
+        },
+        {
+            "name": "entree_list_top",
+            "title": "Entree: list description (top)",
+            "description": "The Entree's top screen beside its lists (Nightmares, Bosses, Special, Catchable, Buffs, Hall of Fame): the list's name and the description of the entry under the cursor (paperwhite2_entree_lists.c, EntreeInfo). Main BGs 3 and 2 in palette rows 0-11. The panels are drawn half see-through over the backdrop (the monolith's blend, each colour channel the sum of 15/16 of both, up to white); draw everything on the backdrop and leave the panels transparent for an opaque look (docs/paperwhite2/design/entree-art.md).",
+            "palette": "res/graphics/monolith/24.pal",
+            "depth": 4,
+            "rows": [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 ],
+            "max_tiles": 1015,
+            "screens": [
+                {
+                    "name": "backdrop",
+                    "title": "Backdrop",
+                    "chars": "res/graphics/monolith/25.png",
+                    "screen": "res/graphics/monolith/26.nscr"
+                },
+                {
+                    "name": "panels",
+                    "title": "Panels (over the backdrop)",
+                    "chars": "res/graphics/monolith/25.png",
+                    "screen": "res/graphics/monolith/27.nscr"
+                }
+            ]
+        },
+        {
+            "name": "entree_status",
+            "title": "Entree: Status page (bottom)",
+            "description": "The Entree's Status page on the touch screen: the White Tree's milestones and the Black Tree's Shards, in pages of 8 rows (paperwhite2_entree_menu.c, EntreePages). Sub BGs 7 (backdrop) and 6 (panels) in palette rows 0-10; the game's touch bar covers y 168-191, with the return button at its right end. The panels are drawn half see-through over the backdrop (the monolith's blend, each colour channel the sum of 15/16 of both, up to white); draw everything on the backdrop and leave the panels transparent for an opaque look (docs/paperwhite2/design/entree-art.md).",
+            "palette": "res/graphics/monolith/28.pal",
+            "depth": 4,
+            "rows": [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 ],
+            "max_tiles": 896,
+            "screens": [
+                {
+                    "name": "backdrop",
+                    "title": "Backdrop",
+                    "chars": "res/graphics/monolith/29.png",
+                    "screen": "res/graphics/monolith/30.nscr"
+                },
+                {
+                    "name": "panels",
+                    "title": "Panels (over the backdrop)",
+                    "chars": "res/graphics/monolith/29.png",
+                    "screen": "res/graphics/monolith/31.nscr"
+                }
+            ]
+        },
+        {
+            "name": "entree_records",
+            "title": "Entree: Records pages (bottom)",
+            "description": "The Entree's Records on the touch screen, in pages of 8 rows with the page number and its arrows on the title bar (paperwhite2_entree_menu.c, EntreePages). Sub BGs 7 and 6 in palette rows 0-10; the game's touch bar covers y 168-191. The panels are drawn half see-through over the backdrop (the monolith's blend, each colour channel the sum of 15/16 of both, up to white); draw everything on the backdrop and leave the panels transparent for an opaque look (docs/paperwhite2/design/entree-art.md).",
+            "palette": "res/graphics/monolith/32.pal",
+            "depth": 4,
+            "rows": [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 ],
+            "max_tiles": 896,
+            "screens": [
+                {
+                    "name": "backdrop",
+                    "title": "Backdrop",
+                    "chars": "res/graphics/monolith/33.png",
+                    "screen": "res/graphics/monolith/34.nscr"
+                },
+                {
+                    "name": "panels",
+                    "title": "Panels (over the backdrop)",
+                    "chars": "res/graphics/monolith/33.png",
+                    "screen": "res/graphics/monolith/35.nscr"
+                }
+            ]
+        },
+        {
+            "name": "entree_list",
+            "title": "Entree: lists (bottom)",
+            "description": "The Entree's lists on the touch screen (Nightmares, Bosses, Special, Catchable, Buffs, Hall of Fame), the list under its cursor (paperwhite2_entree_lists.c, EntreeList). Sub BGs 7 and 6 in palette rows 0-10; the game's touch bar covers y 168-191. The panels are drawn half see-through over the backdrop (the monolith's blend, each colour channel the sum of 15/16 of both, up to white); draw everything on the backdrop and leave the panels transparent for an opaque look (docs/paperwhite2/design/entree-art.md).",
+            "palette": "res/graphics/monolith/36.pal",
+            "depth": 4,
+            "rows": [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 ],
+            "max_tiles": 896,
+            "screens": [
+                {
+                    "name": "backdrop",
+                    "title": "Backdrop",
+                    "chars": "res/graphics/monolith/37.png",
+                    "screen": "res/graphics/monolith/38.nscr"
+                },
+                {
+                    "name": "panels",
+                    "title": "Panels (over the backdrop)",
+                    "chars": "res/graphics/monolith/37.png",
+                    "screen": "res/graphics/monolith/39.nscr"
+                }
+            ]
+        },
+        {
+            "name": "entree_menu",
+            "title": "Entree: menu (bottom)",
+            "description": "The Entree's menu on the touch screen, behind its buttons (which are sprites, paperwhite2_entree_menu.c, EntreeMenu): sub BG 7 in palette rows 0-10; the game's touch bar covers y 168-191 (docs/paperwhite2/design/entree-art.md).",
+            "palette": "res/graphics/monolith/40.pal",
+            "depth": 4,
+            "rows": [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 ],
+            "max_tiles": 896,
+            "screens": [
+                {
+                    "name": "backdrop",
+                    "title": "Background",
+                    "chars": "res/graphics/monolith/41.png",
+                    "screen": "res/graphics/monolith/42.nscr"
+                }
+            ]
+        },
+        {
+            "name": "entree_page_arrows",
+            "title": "Entree: page arrows",
+            "description": "The Status's and Records' page arrows on the touch screen's title bar, beside the page number: a 32 by 24 picture, the left arrow in its left half (x 0-15) and the right one in its right half (x 16-31), shown at x 176-191 and 224-239, y 0-23 where there is a page that way (paperwhite2_entree_menu.c). On the text's BG, over the page's art, so transparent pixels show it; palette row 11 (docs/paperwhite2/design/entree-art.md).",
+            "palette": "res/graphics/monolith/43.pal",
+            "colors": 256,
+            "depth": 4,
+            "rows": [ 11 ],
+            "max_tiles": 24,
+            "screens": [
+                {
+                    "name": "arrows",
+                    "title": "Arrows (left, then right)",
+                    "chars": "res/graphics/monolith/44.png",
+                    "screen": "res/graphics/monolith/45.nscr"
+                }
+            ]
         }
     ]
 }
