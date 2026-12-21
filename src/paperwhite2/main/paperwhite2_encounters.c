@@ -83,7 +83,7 @@ void PaperWhite2_Encounters_Load(ArcTool *arc, u16 zoneId, u8 season, EncData *e
     if (!sHeaderRead) {
         GFL_ArcToolReadRange(arc, member, 0, sizeof(EncountersHeader), &sHeader);
         if (sHeader.magic != ENCOUNTERS_MAGIC || sHeader.version != ENCOUNTERS_VERSION ||
-            sHeader.outbreakCount > ENCOUNTERS_OUTBREAK_MAX) {
+            sHeader.outbreakCount > ENCOUNTERS_OUTBREAK_MAX || sHeader.tierCount > ENCOUNTERS_TIER_MAX) {
             return;
         }
         GFL_ArcToolReadRange(arc, member, sHeader.outbreaks, sHeader.outbreakCount * sizeof(EncountersOutbreak),

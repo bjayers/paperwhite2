@@ -313,6 +313,41 @@ script 13 {
   `PKM_PARAM_LEVEL`) in 0x8009; the card names the parameter (species, item, ability, level, the stats and the rest the
   command reads).
 
+## Warping into the Entralink
+
+An NPC can send the player into the Entralink as the C-Gear's Entralink button does, with
+`entralink_run(ENTRALINK_RUN_ACTION_WARP_IN, 0, 0, var)` (the `EntralinkRun` command, action 49):
+
+```c
+script 4 {
+    lock_all();
+    face_player();
+    say(12);                                 // "Off you go!"
+    entralink_run(ENTRALINK_RUN_ACTION_WARP_IN, 0, 0, 0x8000);
+    unlock_all();
+    end();
+}
+```
+
+- **Last thing in the script:** the warp starts once the script has ended, so only `unlock_all()` and `end()` come
+  after it. Messages or moves after it would run first and then be cut off by the warp.
+- **Where:** the NPC's zone must have `entralink_warp: true` (the zone's JSON in `res/field/zones/`, or the Zone
+  editor), as Route 1 has. Pokémon Centers, most indoor zones and the Entralink itself don't; there the game shows its
+  own "can't warp here" message instead. The warp also refuses while surfing or diving, with a partner following, or
+  with the player standing on a trigger or an NPC's tile (talking to an NPC is fine).
+- **What it does:** the hub's exit (and its NPC) bring the player back to where they stood, the field is the
+  Entralink's, and the C-Gear's link is shut down, as with the C-Gear. In the Union Room it does nothing and the
+  variable is 0; otherwise the variable is 1.
+- **The name:** `ENTRALINK_RUN_ACTION_WARP_IN` needs the file to include `paperwhite2/entralink_run_actions.h`. A
+  file that doesn't yet gets these lines at its top, after its other `#include`s (as `route_19.s` has them for
+  `interact_actions.h`); or write the number, `entralink_run(49, 0, 0, 0x8000)`.
+
+  ```c
+  #ifdef PAPERWHITE2
+  #include "paperwhite2/entralink_run_actions.h"
+  #endif
+  ```
+
 ## Templates
 
 The Blocks view's templates (`res/paperwhite2/scripts/templates.json`, dropped from its sidebar) are statements of

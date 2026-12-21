@@ -2,6 +2,35 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: audit fixes from review 1 (main, ov012), and a script warp into the Entralink (ROM session, a helper)
+
+From `audit-2026-12-20/1-main-ov012.md` (each marked in the audit's README):
+
+- **Interaction menu:** A acts only on an offered button, and `MENU_CHOOSE` moves the cursor off a button no longer
+  offered (last berry fed, entries cleared) to the first offered of Feed and Interact (`KeepCursorOffered`; never
+  Battle, so A pressed on can't start a battle; a waiting menu always offers two or more, so one is there).
+- **Entralink run start:** `EntralinkRun_RefreshMaxHP` after `KeepParty`, so the hub shop's max-HP cards apply from the
+  first room; `PaperWhite2_EntralinkAmbientsReset` forgets the last run's room ambients' fades and flights.
+- **Minor:** themeless golds' `1 << 0xff` guarded; the encounter data's `tierCount` checked against
+  `ENCOUNTERS_TIER_MAX`. Not changed: the debug page's word 4 is the keyed seed ("load, key 1") by design, as its text
+  says.
+- **Shiny Candy and Wurmple:** not reachable in the hack. The review counted the vanilla threshold's 2 choices; at the
+  hack's 64 the 16 choices set bits 2-5 of the high half to every value, so its last digit takes every digit of its
+  parity and one always keeps Wurmple's side (brute-forced). The comment says why; no code change. (Changing the low
+  half's spare bits instead would also move the palette variation, which reads the PID's second byte.)
+- **Virbank City's second Mart clerk** no longer sells the Shiny Candy (vanilla again; the debug menu gives it).
+  `items.md` lists where it comes from.
+- **New: `ENTRALINK_RUN_ACTION_WARP_IN` (49)** of `EntralinkRun`: the C-Gear's warp into the Entralink from an NPC's
+  script, exactly the debug menu's `DEBUG_ACTION_WARP_ENTRALINK` (chained `func_ov033_021773e4`, the script waits),
+  so the return spot, the Entralink mode, the comm shutdown and the checks all happen. `scripting.md`'s "Warping into
+  the Entralink" has how to use it (last command but unlock and end; a zone with `entralink_warp: true`; the header
+  include or the number 49). Descriptions in `commands.json` and `field_commands.json` (and `field_script.inc`).
+- **Verified in py-desmume:** a test build with Route 19's Patrat script calling `EntralinkRun 49` (not committed):
+  talking to it shows "… warped to the Entralink!" and the player lands in zone 279 (the Entralink) with its touch
+  screen. Not verified in the emulator: the menu cursor (needs exactly one berry) and the max-HP card (needs a
+  hub-shop purchase and a run); both reasoned in the code. Not checked: the hub exit's return spot after the script
+  warp (same code as the C-Gear's).
+
 ## 2026-12-20: the interaction's joining Pokémon's ability and gender, marked seen in the Pokédex (ROM session, a helper)
 
 - **The joining** (global 10858, `interact_join`) took ability 3 and gender 0 (always the hidden ability, always

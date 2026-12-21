@@ -11,9 +11,11 @@ decided.
 Player-visible:
 
 1. **Interaction menu: A chooses a hidden button** (`1-main-ov012.md`, bug 1). After the last berry is fed, A still
-   chooses Feed: an empty list opens and the script runs the reaction and ItemSub on item 0.
+   chooses Feed: an empty list opens and the script runs the reaction and ItemSub on item 0. — **Fixed 2026-12-21:** A
+   acts only on an offered button, and `MENU_CHOOSE` moves the cursor off one no longer offered to the first offered of
+   Feed and Interact (`KeepCursorOffered`).
 2. **Entralink: Max-HP cards bought in the hub don't apply in the first room** (`1-main-ov012.md`, bug 2):
-   `HoldBought` runs before `KeepParty`.
+   `HoldBought` runs before `KeepParty`. — **Fixed 2026-12-21:** `EntralinkRun_RefreshMaxHP` after `KeepParty`.
 3. **Entralink: Baton at rank 2 loses the stages when Attack is at -6** (`4-dex-entralink.md`, bug 1): 0 is both
    "Attack -6" and "nothing saved".
 4. **Castelia gate: weather colours go stale** after its map chunk reloads (`2-ov036.md`, bug 1), and the old
@@ -27,10 +29,15 @@ Player-visible:
 9. **C-Gear: the Save button flickers where there's no Save; a panel blend uses rows 5-6 instead of 7-8**
    (`5-hooks.md`).
 10. **The Shiny Candy can flip Wurmple's evolution**, which `shiny_candy.h` says it can't (`1-main-ov012.md`, bug 5).
+    — **Not reachable, 2026-12-21:** the review counted 2 choices (the vanilla threshold of 8); the hack's threshold of
+    64 gives 16, which set bits 2-5 of the high half to every value, so its last digit takes every digit of its parity
+    and one always keeps the side (checked by brute force). The sex, nature, ability slot and block order stay as the
+    header says. The function's comment now says why; no code change.
 
 Minor or hardening: the screen shadow's mid-frame texture upload and harsh sun's HBlank offsets (`2-ov036.md`, 3-4);
 Entralink ambients' room state between runs, `1 << 0xff`, `tierCount` unchecked, the debug page's load seed
-(`1-main-ov012.md`); unchecked tier lookups, `national` unset, the Area page's season loop (`4-dex-entralink.md`);
+(`1-main-ov012.md`; **2026-12-21:** the ambients reset at a run's start, the shift guarded, `tierCount` checked; the
+load seed isn't a bug: word 4 is the keyed seed, "load, key 1", as its text says); unchecked tier lookups, `national` unset, the Area page's season loop (`4-dex-entralink.md`);
 `pocket = work->pocket` twice in the plain build's `#else` (`5-hooks.md`); the build tools' silent drops and the
 habitat file's missing dependency (`6-tools.md`).
 
@@ -38,7 +45,8 @@ habitat file's missing dependency (`6-tools.md`).
 
 - **Fairy and the Entralink's type cards:** `CARD_TYPES = 17`, so a type card is never Fairy; adding it changes the run
   save's layout.
-- **The Shiny Candy at Virbank's Mart** ("for testing"): keep or remove.
+- **The Shiny Candy at Virbank's Mart** ("for testing"): keep or remove. — **Removed 2026-12-21** (the user: the debug
+  menu replaces it); that clerk's list is vanilla again.
 - **The Nightmare Ball** uses the Dream Ball's icon and ball "for now".
 - **A Repel turns a double battle into a single** when it keeps one Pokémon away: intended? (Undocumented.)
 - **The one-off trial importers** in `tools/paperwhite2/` (`import_res`, `import_trainers`, `json_diff`, `semantic_diff`,
@@ -50,6 +58,7 @@ habitat file's missing dependency (`6-tools.md`).
 - **A script command to warp into the Entralink.** A plain warp skips the return spot, the Entralink mode, the comm
   shutdown and the checks; the debug menu's warp (`DEBUG_ACTION_WARP_ENTRALINK`) does them but only exists in debug
   builds. Proposed: `ENTRALINK_RUN_ACTION_WARP_IN`, from a zone whose `entralink_warp` is true (`1-main-ov012.md`).
+  — **Built 2026-12-21:** `ENTRALINK_RUN_ACTION_WARP_IN` (49); `scripting.md`'s "Warping into the Entralink".
 - **The Entree's records and lists:** still the vanilla background (monolith screen files 5, 12, 14), and "a plain list
   for now" (`3-cgear-small.md`).
 - **Roamer icons:** they're 8×8 on the C-Gear Map page (the design said 16×16), importable (Graphics & Palettes →

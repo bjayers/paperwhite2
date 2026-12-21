@@ -155,6 +155,14 @@
 // is open and returns 1, else returns 0 with word 4 the tier before it; 2: whether the chosen tier has modifier arg2
 // (ENTRALINK_MODIFIER_*)
 #define ENTRALINK_RUN_ACTION_TIER 48
+// Warps into the Entralink from an NPC's script, outside a run, as the C-Gear's Entralink button and the debug menu's
+// warp do (func_ov033_021773e4, then EventEntralinkWarpIn_Create): the hub's exit and its NPC bring the player back
+// to where they stood, the field is the Entralink's (GameData_SetForceSeasonSync) and the C-Gear's link is shut. The
+// warp's own checks refuse it, with their message, where the zone's entralink_warp flag is clear (Pokémon Centers,
+// most indoor zones and the Entralink itself), surfing or diving, with a partner, or on a trigger's or inside an NPC's
+// tile. Returns 1 and the script waits; it is the script's last command but its unlock and end, which run before the
+// warp starts. Returns 0, with no warp, in the Union Room's zones (overlay 34's field, without overlay 33's warp)
+#define ENTRALINK_RUN_ACTION_WARP_IN 49
 // The tiers' modifiers (run.json's tiers' modifiers, a bit each in the header's ENTRALINK_RUN_TIER_MODIFIERS):
 // every door shows the unknown marker; every run battle starts in a weather of run.json's climate_weathers; the
 // run's battles use the inverse type chart

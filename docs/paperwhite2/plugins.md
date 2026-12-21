@@ -3933,7 +3933,10 @@ can't be made shakes what didn't move, with the beep (`SEQ_SE_BEEP`): Battle's k
 and down, the key away from the pair in a list shakes the list (its text too) left and right, an offset each of the
 menu's updates (2, -2, 2, -2, 1, -1, 0).
 - **Shown while it waits:** the menu is up while `MENU_CHOOSE` waits and hides by itself once a choice is made, until
-  the next `MENU_CHOOSE`, so a script's reactions (bubbles, messages, a yes/no) need no lines for it; opened with
+  the next `MENU_CHOOSE`, so a script's reactions (bubbles, messages, a yes/no) need no lines for it. A button no
+  longer offered when `MENU_CHOOSE` comes again (the last berry fed, the entries cleared) loses the cursor to the
+  first offered of Feed and Interact (`KeepCursorOffered`; never Battle, so that A pressed on can't start a battle), and
+  A acts only on an offered button (2026-12-21, audit). Opened with
   `INTERACT_MENU_STAY` in the mask it stays up after a choice, and `MENU_HIDE`/`MENU_SHOW` set it by hand (a bubble's
   end puts it back only if the script has it up).
 - **With a speech bubble (the user, 2026-12-18):** the script decides how a greeting hands over to the menu:
@@ -4469,6 +4472,16 @@ or variables. Step 5 (2026-11-17): the doors' rooms drawn on entering a room, ma
 NPCs (`src/paperwhite2/ov036/paperwhite2_entralink_markers.c`, a billboard system of its own; hooks in `fieldmap.c`;
 art from `res/paperwhite2/entralink/markers/` and `npc_markers/` in the model table from member 24) and each round's
 fog.
+
+- **Run start (2026-12-21, audit):** `EntralinkRun_Start` forgets the room ambients' fades and flights
+  (`PaperWhite2_EntralinkAmbientsReset`), since a run's room 1 has the last run's number, and raises the party's copies'
+  max HP after `EntralinkRun_KeepParty` (`EntralinkRun_RefreshMaxHP`): the hub shop's max-HP cards, held by
+  `EntralinkHubShop_HoldBought` before there were copies, apply from the first room.
+- **Warping in from a script (2026-12-21):** `ENTRALINK_RUN_ACTION_WARP_IN` (49) chains the C-Gear's warp into the
+  Entralink (`func_ov033_021773e4` → `EventEntralinkWarpIn_Create`, as the debug menu's
+  `DEBUG_ACTION_WARP_ENTRALINK`) after the script's event, so the return spot, the Entralink's field
+  (`GameData_SetForceSeasonSync`), the C-Gear's link shut down and the warp's checks all happen; `scripting.md` has
+  how a script uses it.
 
 ### Palette variation
 

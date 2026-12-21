@@ -1015,6 +1015,27 @@ static void MoveCursor(InteractMenu *menu, u32 button) {
     SetButtonLook(menu, button, LOOK_SELECTED_A, TRUE);
 }
 
+// The cursor off a button that is no longer offered (the last berry fed, or the entries cleared) and onto the first
+// offered of Feed and Interact. A menu that waits offers two choices or more, so one of them is there; Battle isn't
+// taken, so that A pressed on in a hurry can't start a battle
+static void KeepCursorOffered(InteractMenu *menu) {
+    u32 old = menu->cursor;
+    u32 i;
+
+    if (old == CURSOR_NONE || IsOffered(menu, old)) {
+        return;
+    }
+    SetButtonLook(menu, old, LOOK_STILL, FALSE);
+    menu->cursor = CURSOR_NONE;
+    for (i = 0; i < BUTTON_COUNT; i++) {
+        if (i != BUTTON_BATTLE && IsOffered(menu, i)) {
+            menu->cursor = i;
+            SetButtonLook(menu, i, LOOK_SELECTED_A, FALSE);
+            return;
+        }
+    }
+}
+
 // A choice made: Feed and Interact open their lists; Battle is the result. TRUE once the result is set
 static BOOL Choose(InteractMenu *menu, u32 button) {
     if (button == BUTTON_FEED) {
@@ -1085,7 +1106,7 @@ static BOOL UpdateChoice(InteractMenu *menu) {
         *menu->result = INTERACT_CHOICE_RUN;
         return TRUE;
     }
-    if ((pressed & PAD_BUTTON_A) && menu->cursor != CURSOR_NONE) {
+    if ((pressed & PAD_BUTTON_A) && menu->cursor != CURSOR_NONE && IsOffered(menu, menu->cursor)) {
         GFL_SndSEPlay(SEQ_SE_DECIDE1);
         FlashButton(menu, menu->cursor);
         menu->choosing = TRUE;
@@ -1156,6 +1177,8 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         sMenu->result = result;
         sMenu->env = env;
         SetShown(TRUE);
+        // The offered set can change between choices (the last berry fed, the entries cleared)
+        KeepCursorOffered(sMenu);
         // With one choice alone it is made at once: Battle's result, or its list open
         if (GetOnlyChoice(sMenu) != CURSOR_NONE && sMenu->panel == NULL && Choose(sMenu, GetOnlyChoice(sMenu))) {
             if (!(sMenu->mask & INTERACT_MENU_STAY)) {
