@@ -16,16 +16,19 @@ import { fromHex, parsePal, snap, toHex as rgbHex, writePal } from "../palettes/
 import { readIndexedPng } from "../palettes/png.ts";
 import { paletteOf } from "../palettes/sheetColors.ts";
 import type { ToolProps } from "../types.ts";
+import { MakeIcon, NewSheet } from "./NewSprites.tsx";
 import { RevertToVanilla } from "./RevertToVanilla.tsx";
 import { SpriteCanvas, type Backdrop } from "./SpriteCanvas.tsx";
 import { GREYS, History, ICON_SLOTS, REVIEW_FILE, REVIEW_FILTERS, SHEET_FRAME_NAMES, brushPixels, canonicalIcon, emptyReview, fill, framesOf,
-  iconFiles, iconKeyOf, indexColour, linePixels, markSets, matchesFilter, paint, paintIndex, readReview, replaceIndex, sameSnapshot, sameSwatch,
+  iconFiles, iconKeys, indexColour, linePixels, markSets, matchesFilter, paint, paintIndex, readReview, replaceIndex, sameSnapshot, sameSwatch,
   sheetKey, spriteColours, stepKey, swatchOfIndex, toHex, viewPalettes,
   type Binding, type Review, type ReviewFilter, type ReviewKind, type Rgb, type Snapshot, type Sprite, type Swatch, type View } from "./model.ts";
 import { TONE_FILE, readTone, tonedColours, type ToneParams } from "./tone.ts";
 
 const SPECIES_SCHEMA = "res/pokemon/species.schema.json";
 const ICON_GLOBS = ["res/pokemon/*/icon_battle.png", "res/pokemon/*/icon_female_battle.png", "res/pokemon/*/form_*/icon_battle.png"];
+// The vanilla icons and the battle groups, so a species or form with no battle-palette icon yet still shows
+const VANILLA_GLOBS = ["res/pokemon/*/icon.png", "res/pokemon/*/icon_female.png", "res/pokemon/*/normal.pal", "res/pokemon/*/form_*/normal.pal"];
 const ART_NAMES: [string, string][] = [["front_single", "Front"], ["back_single", "Back"], ["front", "Front sheet"], ["back", "Back sheet"]];
 const REF_SCALE = 3;
 const ZOOMS = [6, 8, 10, 12, 16, 20, 24];
@@ -46,7 +49,10 @@ interface Subject {
   /** The battle group: res/pokemon/<species>[/form_<n>]. */
   group: string;
   species: string;
+  form: number;
   female: boolean;
+  /** Whether its battle-palette icon exists (a new species or form has none until Make battle-palette icon). */
+  hasBattle: boolean;
 }
 
 interface SheetInfo { folder: string; label: string; optOut: string | null }
@@ -162,6 +168,12 @@ export function SpriteEditor({ constants }: ToolProps) {
   const [editColour, setEditColour] = useState<string | null>(null);
   const [epoch, setEpoch] = useState(0);
   const [reverting, setReverting] = useState(false);
+  // The New walking sheet panel, open; a sheet just created, until the lists read again have it; the sprite last
+  // loaded (its message stays while it loads again)
+  const [newSheet, setNewSheet] = useState(false);
+  const pendingSheet = useRef<string | null>(null);
+  const pendingTries = useRef(0);
+  const lastShown = useRef("");
   // The Game tone view of an icon (icon_tone.json's tone, as the build applies it when enabled)
   const [gameTone, setGameTone] = useState(true);
   const [toneParams, setToneParams] = useState<ToneParams | null>(null);
@@ -169,22 +181,24 @@ export function SpriteEditor({ constants }: ToolProps) {
   const stroke = useRef<{ before: Snapshot; index: number; last: [number, number] } | null>(null);
   const [, setTick] = useState(0);
 
-  // The icons and sheets there are, and the review marks
+  // The icons and sheets there are (listed again after a battle-palette icon or a sheet is made), and the review marks
+  const [listEpoch, setListEpoch] = useState(0);
   useEffect(() => {
     let live = true;
-    Promise.all([Promise.all(ICON_GLOBS.map((g) => api.list(g))).then((l) => l.flat()), api.data(SPECIES_SCHEMA, ["name"]),
+    const lists = (globs: string[]) => Promise.all(globs.map((g) => api.list(g)));
+    Promise.all([lists(ICON_GLOBS).then((l) => l.flat()), lists(VANILLA_GLOBS), api.data(SPECIES_SCHEMA, ["name"]),
       api.data(FIELD_ACTOR_SCHEMA, ["palette"]), api.list("res/field/actors/pokemon/*/sprite.png"), api.list("res/field/actors/followers/*/sprite.png")])
-      .then(([icons, species, actors, walking, followers]) => {
+      .then(([battle, [icons, femaleIcons, speciesPals, formPals], species, actors, walking, followers]) => {
         if (!live) return;
         const names = new Map(species.map((f) => [f.path.split("/")[2], String(f.data.name ?? "")]));
-        const list = icons.flatMap((path): Subject[] => {
-          const k = iconKeyOf(path);
-          if (!k) return [];
+        const list = iconKeys({ icons, femaleIcons, palettes: [...speciesPals, ...formPals], battle }).flatMap(({ key: k, hasBattle }): Subject[] => {
           const f = iconFiles(k);
           const num = constants.get(`SPECIES_${f.species.toUpperCase()}`) ?? 99999;
+          // SPECIES_NONE's placeholder art isn't a Pokémon's
+          if (num === 0) return [];
           const name = names.get(f.species) || words(f.species);
           const label = `#${String(num).padStart(3, "0")} ${name}${f.form ? ` (form ${f.form})` : ""}${f.female ? " (female)" : ""}`;
-          return [{ key: k, label, num, group: f.folder, species: f.species, female: f.female }];
+          return [{ key: k, label, num, group: f.folder, species: f.species, form: f.form, female: f.female, hasBattle }];
         }).sort((a, b) => a.num - b.num || a.key.localeCompare(b.key));
         setSubjects(list);
         const withSheet = new Set([...walking, ...followers].map((p) => p.slice(0, -"/sprite.png".length)));
@@ -196,7 +210,7 @@ export function SpriteEditor({ constants }: ToolProps) {
         }));
       });
     return () => { live = false; };
-  }, [constants]);
+  }, [constants, listEpoch]);
 
   const loadReview = useCallback(() => api.file(REVIEW_FILE).then((f) => setReview(readReview(f.text)), () => setReview(readReview(null))), []);
   useEffect(() => { loadReview(); }, [loadReview]);
@@ -233,9 +247,11 @@ export function SpriteEditor({ constants }: ToolProps) {
       return [s.key];
     });
   }, [subjects, kind, keysOf]);
-  const counts = useMemo(() => new Map(REVIEW_FILTERS.map((f) => [f.id, order.filter((k) => matchesFilter(keysOf(k, kind), marks[kind], f.id)).length])),
-    [order, keysOf, kind, marks]);
-  const shown = useMemo(() => order.filter((k) => matchesFilter(keysOf(k, kind), marks[kind], filter)), [order, keysOf, kind, marks, filter]);
+  // The icons not made yet (new species and forms): "Not made yet" lists them
+  const missing = useMemo(() => new Set(kind === "icons" ? (subjects ?? []).filter((s) => !s.hasBattle).map((s) => s.key) : []), [subjects, kind]);
+  const counts = useMemo(() => new Map(REVIEW_FILTERS.map((f) => [f.id, order.filter((k) => matchesFilter(keysOf(k, kind), marks[kind], f.id, missing)).length])),
+    [order, keysOf, kind, marks, missing]);
+  const shown = useMemo(() => order.filter((k) => matchesFilter(keysOf(k, kind), marks[kind], filter, missing)), [order, keysOf, kind, marks, filter, missing]);
   const shownSet = useMemo(() => new Set(shown), [shown]);
   useEffect(() => {
     if (subjects?.length && (!key || !subjects.some((s) => s.key === key))) setKey(shown[0] ?? subjects[0].key);
@@ -257,9 +273,30 @@ export function SpriteEditor({ constants }: ToolProps) {
   // The target's sprite
   useEffect(() => {
     if (!subject) return;
-    if (target.kind === "sheet" && !sheets.some((s) => s.folder === target.folder)) { setTarget({ kind: "icon" }); return; }
+    if (target.kind === "sheet" && !sheets.some((s) => s.folder === target.folder)) {
+      // A sheet just created: the server lists a new folder within a few seconds, so the lists are read again until
+      // it shows
+      if (pendingSheet.current === target.folder && pendingTries.current++ < 10) {
+        const later = setTimeout(() => setListEpoch((n) => n + 1), 1000);
+        return () => clearTimeout(later);
+      }
+      pendingSheet.current = null;
+      setTarget({ kind: "icon" });
+      return;
+    }
+    pendingSheet.current = null;
     let live = true;
-    setMessage(null);
+    // A message stays while the same sprite loads again (after Make, Regenerate or a new sheet)
+    const shownId = `${subject.key} ${target.kind === "sheet" ? target.folder : "icon"}`;
+    if (shownId !== lastShown.current) setMessage(null);
+    lastShown.current = shownId;
+    // An icon not made yet: nothing to edit until Make battle-palette icon writes it
+    if (target.kind === "icon" && !subject.hasBattle) {
+      setLoaded(null);
+      setCurrent(null);
+      setSavedState(null);
+      return;
+    }
     loadTarget(subject, target, sheets).then((l) => {
       if (!live) return;
       setLoaded(l);
@@ -446,6 +483,37 @@ export function SpriteEditor({ constants }: ToolProps) {
     }
   }, [loaded, current, subject, target, loadReview]);
 
+  // A battle-palette icon made or a walking sheet created: the lists read again (the subject then loads what was
+  // written), the marks too
+  const afterMade = (text: string, next?: Target) => {
+    setMessage({ text, error: false });
+    loadReview();
+    setListEpoch((n) => n + 1);
+    setEpoch((n) => n + 1);
+    if (next) {
+      if (next.kind === "sheet") {
+        pendingSheet.current = next.folder;
+        pendingTries.current = 0;
+        // (so the message stays when it opens)
+        if (subject) lastShown.current = `${subject.key} ${next.folder}`;
+      }
+      setFrame(0);
+      setTarget(next);
+    }
+  };
+  const regenerate = async () => {
+    if (!subject) return;
+    const hand = marks.icons.hand.has(subject.key);
+    if (!confirm(`Regenerate ${subject.label}'s battle-palette icon from the vanilla icon?\n\nIt replaces the icon there is${hand ? ", which is marked hand-edited: those edits are lost" : ""}${dirty ? ", and the unsaved changes here" : ""}. Git keeps the old files until you commit.`)) return;
+    try {
+      const result = await api.spriteGenerateIcon({ key: subject.key, replace: true });
+      if (!result.ok) { setMessage({ text: `Not regenerated: ${result.error}`, error: true }); return; }
+      afterMade(`Regenerated ${result.written?.join(", ")} (${result.method?.toUpperCase()}, generated, not hand-edited)`);
+    } catch (e) {
+      setMessage({ text: `Not regenerated: ${(e as Error).message}`, error: true });
+    }
+  };
+
   // The sprite shown's review key and marks
   const spriteKey = !subject ? null : target.kind === "icon" ? subject.key : sheetKey(target.folder);
   const isChecked = !!spriteKey && marks[kind].checked.has(spriteKey);
@@ -583,17 +651,30 @@ export function SpriteEditor({ constants }: ToolProps) {
           <span className="se-label">Sprite</span>
           <div className="se-row">
             <div className="view-switch">
-              <button className={target.kind === "icon" ? "active" : ""} onClick={() => chooseTarget({ kind: "icon" })}>Icon</button>
+              <button className={target.kind === "icon" ? "active" : ""} onClick={() => chooseTarget({ kind: "icon" })}>
+                Icon{subject && !subject.hasBattle ? " (not made yet)" : ""}</button>
               {sheets.map((s) => (
                 <button key={s.folder} className={target.kind === "sheet" && target.folder === s.folder ? "active" : ""}
                         onClick={() => chooseTarget({ kind: "sheet", folder: s.folder })}>{s.label}{s.optOut ? " (own palette)" : ""}</button>
               ))}
             </div>
+            {subject && !subject.female && !sheets.length && (
+              <button className={newSheet ? "active" : ""} onClick={() => setNewSheet(!newSheet)}
+                      title="This species or form has no walking sheet on its battle palette: make one to draw here">New walking sheet…</button>
+            )}
           </div>
           <span />
-          <span className="muted small">{loaded?.note}</span>
+          <span className="muted small">{subject && target.kind === "icon" && !subject.hasBattle
+            ? "A new species or form: its battle-palette icon isn't made yet."
+            : subject && !sheets.length && !subject.female ? `${loaded?.note ?? ""} No walking sheet of its own: its followers show another's.` : loaded?.note}</span>
         </div>
       </section>
+
+      {newSheet && subject && !sheets.length && (
+        <NewSheet species={`SPECIES_${subject.species.toUpperCase()}`} form={subject.form} label={subject.label}
+                  onClose={() => setNewSheet(false)}
+                  onCreated={(folder, text) => { setNewSheet(false); afterMade(text, { kind: "sheet", folder }); }} />
+      )}
 
       <section className="se-section">
         <h5>Review <span className="muted">marks of the sprite shown, kept apart for icons and sheets (res/paperwhite2/sprite_review.json)</span></h5>
@@ -647,7 +728,7 @@ export function SpriteEditor({ constants }: ToolProps) {
             {!art.length && <p className="muted">No battle art for this group.</p>}
           </section>
 
-          <section className="se-section">
+          {loaded && <section className="se-section">
             <h5>Palette <span className="muted">{loaded?.linked ? `${main === "shiny" ? "shiny.pal" : "normal.pal"} of the battle group` : "the sheet's own sprite.pal"}
               {binding.kind === "icon" ? ` · the icon uses ${slotCount} of ${ICON_SLOTS} slots` : ""}</span></h5>
             <div className="se-swatches">
@@ -678,10 +759,13 @@ export function SpriteEditor({ constants }: ToolProps) {
                 {editColour !== null && loaded.linked && <><span /><span className="se-warning small">The battle palette: this changes the battle sprite and the {main === "normal" ? "walking and follower sheets" : "shiny followers"} too.</span></>}
               </div>
             )}
-          </section>
+          </section>}
         </div>
 
         <div className="se-column">
+          {subject && target.kind === "icon" && !subject.hasBattle ? (
+            <MakeIcon iconKey={subject.key} group={subject.group} backdrop={backdrop} onMade={(text) => afterMade(text)} />
+          ) : (
           <section className="se-section">
             <h5>{loaded?.layout === "sheet" ? "Sheet" : "Icon"} <span className="muted">{loaded ? `${loaded.width}×${loaded.height}, ${frames.length} frames` : ""}</span></h5>
             <div className="se-actions">
@@ -694,6 +778,10 @@ export function SpriteEditor({ constants }: ToolProps) {
                 <button onClick={() => setReverting(true)} disabled={!loaded.vanilla}
                         title={loaded.vanilla ? "Re-map the sheet from before the battle-palette remap onto the battle palette by hand, colour by colour" : loaded.vanillaNote}>
                   Revert to vanilla…</button>
+              )}
+              {loaded?.layout === "icon" && (
+                <button onClick={regenerate} title="Make the icon again from the vanilla icon, as icon_remap.py does (asks first: it replaces the icon there is)">
+                  Regenerate…</button>
               )}
               <button onClick={undo} disabled={!history.current.canUndo} title="Ctrl+Z">Undo</button>
               <button onClick={redo} disabled={!history.current.canRedo} title="Ctrl+Y">Redo</button>
@@ -756,6 +844,7 @@ export function SpriteEditor({ constants }: ToolProps) {
               </div>
             </div>
           </section>
+          )}
         </div>
       </div>
     </div>

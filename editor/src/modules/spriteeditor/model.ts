@@ -257,6 +257,31 @@ export function iconKeyOf(path: string): string | null {
 
 // ---------------------------------------------------------------- The review marks
 
+/** Every icon key a species or form has (icon_remap.py's jobs), each with whether its battle-palette icon exists, from
+ * the files listed: a species' icon.png and icon_female.png (a species with no battle palettes, such as the Bad Egg,
+ * has none: never a battle-palette icon), its form folders' normal.pal (a form's icon is its own icon.png, or its
+ * base's on its palettes), and the battle-palette icons there are (which also list a key the rest doesn't, so no icon
+ * is lost). New species and forms show up here as soon as they have a vanilla icon. */
+export function iconKeys(paths: { icons: string[]; femaleIcons: string[]; palettes: string[]; battle: string[] }): { key: string; hasBattle: boolean }[] {
+  const groups = new Set(paths.palettes.map((p) => p.slice(0, -"/normal.pal".length)));
+  const keys = new Set<string>();
+  for (const p of paths.icons) {
+    const m = /^res\/pokemon\/([a-z0-9_]+)\/icon\.png$/.exec(p);
+    if (m && groups.has(`res/pokemon/${m[1]}`)) keys.add(m[1]);
+  }
+  for (const p of paths.femaleIcons) {
+    const m = /^res\/pokemon\/([a-z0-9_]+)\/icon_female\.png$/.exec(p);
+    if (m && keys.has(m[1])) keys.add(`${m[1]}_female`);
+  }
+  for (const g of groups) {
+    const m = /^res\/pokemon\/([a-z0-9_]+)\/form_(\d+)$/.exec(g);
+    if (m && keys.has(m[1])) keys.add(`${m[1]}_form_${m[2]}`);
+  }
+  const battle = new Set(paths.battle.map(iconKeyOf).filter((k): k is string => k !== null));
+  for (const k of battle) keys.add(k);
+  return [...keys].map((key) => ({ key, hasBattle: battle.has(key) }));
+}
+
 /** The review marks (sprite_edit.py writes them): for the icons and, apart, the walking and follower sheets. */
 export const REVIEW_FILE = "res/paperwhite2/sprite_review.json";
 
@@ -287,19 +312,22 @@ export const markSets = (review: Review, kind: ReviewKind): MarkSets =>
   ({ hand: new Set(review[kind].hand_edited), checked: new Set(review[kind].checked) });
 
 /** What the species navigation shows. */
-export type ReviewFilter = "all" | "unchecked" | "checked" | "hand" | "generated";
+export type ReviewFilter = "all" | "unchecked" | "checked" | "hand" | "generated" | "missing";
 export const REVIEW_FILTERS: { id: ReviewFilter; label: string; note: string }[] = [
   { id: "all", label: "All", note: "Every sprite of this kind." },
   { id: "unchecked", label: "Not checked", note: "Those with a sprite of this kind not yet marked checked." },
   { id: "checked", label: "Checked", note: "Those whose sprites of this kind are all marked checked." },
   { id: "hand", label: "Hand-edited", note: "Those with a sprite of this kind drawn or changed by hand." },
   { id: "generated", label: "Generated only", note: "Those whose sprites of this kind are all as the remap generated them." },
+  { id: "missing", label: "Not made yet", note: "Species and forms with a vanilla icon but no battle-palette icon yet (new ones): Make battle-palette icon writes one." },
 ];
 
 /** Whether a species shows under a filter, by the review keys of its sprites of the kind shown (an icon key; its
- * sheets' keys). A species with no sprite of the kind never shows. */
-export function matchesFilter(keys: string[], marks: MarkSets, filter: ReviewFilter): boolean {
+ * sheets' keys). A species with no sprite of the kind never shows. missing: the keys with no sprite file yet (an icon
+ * not made), which "Not made yet" shows (and "All", "Not checked" and "Generated only", as unchecked and unedited). */
+export function matchesFilter(keys: string[], marks: MarkSets, filter: ReviewFilter, missing: ReadonlySet<string> = new Set()): boolean {
   if (!keys.length) return false;
+  if (filter === "missing") return keys.some((k) => missing.has(k));
   const checked = keys.filter((k) => marks.checked.has(k)).length;
   const hand = keys.some((k) => marks.hand.has(k));
   switch (filter) {
@@ -309,6 +337,7 @@ export function matchesFilter(keys: string[], marks: MarkSets, filter: ReviewFil
     case "hand": return hand;
     case "generated": return !hand;
   }
+  return false;
 }
 
 /** The previous or next key that shows, from current's place in the whole list (so stepping works from a species the

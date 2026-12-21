@@ -320,7 +320,8 @@ A slot that gets no material copy (no room) shows the shared normal colours, so 
 ### Left
 
 - The user's review of the flagged sheets above, and art: Castform's and Cherrim's forms, Hydrapple (battle art too),
-  Appletun and Flapple (then their rows lose the map: the walking sprite import gives them sheets of their own).
+  Appletun and Flapple (then their rows lose the map: the walking sprite import, or the Sprite Editor's New walking
+  sheet, gives them sheets of their own; following-pokemon.md has what the build needs).
 - `import_field_actors.py` and `import_followers.py` (the Frost/Pokeweb imports) still write `sprite.pal`: an import
   that changes a Pokémon sheet stops the build until `overworld_palettes.py remap` is run on it.
 - Choosing another species' sheet for a row in the Pokémon Editor's Follower card needs a map: the build says so.

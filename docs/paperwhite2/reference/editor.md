@@ -33,7 +33,7 @@ kind, as a form). A page can be linked to as `http://localhost:7420/#tool/<id>`.
 | **Move Editor** (`moves`) | Every move; + Add move, Retire, Remove | `res/moves/<move>/data.json`, `generated/moves.txt` | [README](../../../editor/README.md#the-move-editor-and-the-ability-editor) |
 | **Ability Editor** (`abilities`) | Every ability; + Add ability, Retire, Remove | `res/abilities/<ability>.json`, `generated/abilities.txt` | as above |
 | **Rig Editor** (`rig`) | A battle sprite's animation: pieces, bones, default pose, sequences, timeline | `res/pokemon/<species>/<side>_rig_v2.json` and the baked `<side>_rig.json` | [README](../../../editor/README.md#the-rig-editor), `../design/rig-editor-v2.md` |
-| **Sprite Editor** (`sprite-editor`) | Pixel editing of party/box icons on the battle palette, and of walking and follower sheets; review marks | `icon_battle.png`/`.json`, follower and walking sheets, `res/paperwhite2/sprite_review.json` | [README](../../../editor/README.md#the-sprite-editor) |
+| **Sprite Editor** (`sprite-editor`) | Pixel editing of party/box icons on the battle palette, and of walking and follower sheets; review marks; Make battle-palette icon and Regenerate for new species and forms; New walking sheet for a species whose followers show another's | `icon_battle.png`/`.json`, follower and walking sheets, `res/paperwhite2/sprite_review.json`, `generated/obj_codes.txt` (a new sheet's code) | [README](../../../editor/README.md#the-sprite-editor) |
 | **Trainer Editor** (`trainers`) | Trainers: class, AI, items, party, lines | `res/trainers/data/` | [README](../../../editor/README.md#the-trainer-editor) |
 | **Join Avenue** (`joinavenue`) | The avenue's owners and visitors, their shops and lines | `res/field/join_avenue/09_people.json`, `res/text/script/global_10685.txt` | [README](../../../editor/README.md#join-avenue) |
 | **Pokémon Center** (`pokemoncenter`) | The upstairs attendants: Day Care, Training Services, Wonder Trade odds and pools, the Champion discount | `res/paperwhite2/pokemon_center/services.json` | [README](../../../editor/README.md#the-pokémon-center), `../design/pokemon-center.md` |
@@ -42,7 +42,7 @@ kind, as a form). A page can be linked to as `http://localhost:7420/#tool/<id>`.
 | **Conditions** (`conditions`) | The shared condition table: the scripts' conditions, zone groups, terrain groups, the debug samples | `res/paperwhite2/conditions/` | [README](../../../editor/README.md#conditions), `../design/conditions.md` |
 | **Entree** (`entree`) | The Entralink roguelike: rooms (battles, NPCs, placed on the forest clearings), room templates, the run's settings (rounds, tiers, chances, hub shop, records), the item table, the buff catalogue | `res/paperwhite2/entralink/` (`rooms/`, `templates/`, `run.json`, `items.json`, `buffs.json`, `records.json`, `progress_ids.json`, `flower_tiles.json`) | below |
 | **C-Gear Pictures** (`cgear`) | The pictures the C-Gear's help button cycles over its rings | `res/paperwhite2/cgear_pictures/` | [README](../../../editor/README.md#c-gear-pictures) |
-| **Weather Editor** (`weather`) | Each zone's default weather and its calendar of dated weathers | `res/field/zones/<zone>.json` (`weather`), `res/field/weather_calendar/` | [README](../../../editor/README.md#the-weather-editor), `../design/weather-editor.md` |
+| **Weather Editor** (`weather`) | Each zone's default weather and its calendar of dated weathers; the custom tints (add, recolour, strength and style, reorder, remove) | `res/field/zones/<zone>.json` (`weather`), `res/field/weather_calendar/`, `res/paperwhite2/field_tints/tints.json` | [README](../../../editor/README.md#the-weather-editor), `../design/weather-editor.md` |
 | **Flag and Var Reference** (`flags`, Tools) | Every flag and saved variable: its name, its uses, its docs; edits only your notes | `res/paperwhite2/scripts/notes.json` | below |
 | **ROM Options** (`romoptions`, Tools) | Whether the next build is a debug build (the START debug menu, crash screen, flag watch) or a release build | `paperwhite2.options.json` (not committed) | below |
 | **Data files** | Any JSON in `res/` with a schema, as a form or as text; items open in the **Item** view (a berry gets its **Flavours** section) | the file opened | [README](../../../editor/README.md#what-it-does) |
@@ -151,7 +151,10 @@ from the encounter data, so the Encounter Editor changes them. The Pokédex's sc
   previews them, **Apply** writes them. **Edit rig…** opens the Rig Editor.
 - **Walking sprites:** the Pokémon Editor's **Follower** card, **Import a walking sprite…** (replace a sheet, or a new
   walking sprite for a species that borrows another's).
-- **Icons:** the Sprite Editor for pixel work on the battle palette; the form and species pages import an icon PNG.
+- **Icons:** the Sprite Editor for pixel work on the battle palette, and **Make battle-palette icon** for a new species
+  or form (or **Regenerate…**); the form and species pages import an icon PNG.
+- **A walking sheet to draw:** the Sprite Editor's **New walking sheet…** for a species whose followers show another's
+  sheet (a copy of that sheet in its own colours, or blank; 6 or 8 frames), then draw it there.
 - **Palettes:** Graphics & Palettes → **Palettes** for any `.pal` (hue shifts, ramps, Aseprite import and export),
   **Shinies** to review every shiny, **Item icons** and **Type icons** for those.
 - Rules the build relies on (16 colours, index 0 transparent, shared icon banks): [../editor-notes.md](../editor-notes.md).
@@ -174,7 +177,9 @@ as a strip of sequence clips. **? How rigs work** explains the model; the size a
 
 **Weather Editor**: a zone's default weather, and for zones with a calendar each season's dates painted with a weather
 (**Quick fill** spreads N days evenly). The hack's own weathers (custom tints, harsh sun, the dry thunderstorm) are in
-the brush row; their IDs are in [ids.md](ids.md#weathers).
+the brush row; their IDs are in [ids.md](ids.md#weathers). **Custom tints**, first in its list, edits the tints
+(name, colour, strength, flat or fog, order) with a preview and each tint's uses; a move keeps the data files' references
+on their tint and is refused where code names a slot.
 
 ### Entralink rooms
 
@@ -197,8 +202,6 @@ Edit these by hand (the JSON, against its `.schema.json`, or the art in an image
 - **Roaming legendaries' icon shapes** (`res/paperwhite2/cgear/map_roamers.png`): imported as art (Graphics & Palettes
   → C-Gear → Map roamers), with no pixel editor; the Roamers page picks each roamer's cell and colour.
 - **The roamers' gate boards** (text naming a roamer's route): not built yet.
-- **Field tints** (`res/paperwhite2/field_tints/tints.json`): the Weather Editor and Entree read the tints' names but
-  don't edit them (open the file under Data files).
 - The **Season app's and Alter Unova's previews** (`season_preview.json`, `version_preview.json`): by hand.
 - **Art drawn outside the editor:** the ROM banner (`res/paperwhite2/banner/`), the font glyphs (`fonts/`), the
   Pokédex's screens (`pokedex_art/`), the DexNav templates (`dexnav/`), the opening demo (`res/demo/`). The damage

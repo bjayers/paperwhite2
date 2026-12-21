@@ -128,7 +128,7 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
   Entralink buffs); the Sprite Editor (2026-11-22, below).
 - **Also built:** trainer level scaling, the difficulty setting and Prestige levels (plugins.md; STATUS.md
   2026-11-05; their numbers wait for the playtest), the Version Key (kept as a debug tool), the weather calendar and
-  the Weather Editor and the hack's weathers (custom tints; harsh sun and the dry thunderstorm, plugins.md "Harsh sun
+  the Weather Editor (with a tint editor since 2026-12-21) and the hack's weathers (custom tints; harsh sun and the dry thunderstorm, plugins.md "Harsh sun
   and the dry thunderstorm"), street chatter in Castelia (`design/street-chatter.md`), HMs by learners, name entry without the
   word filter, the Map Editor and map maker (`design/map-editor.md`, `design/map-reader.md`; STATUS.md 2026-11-01 to
   2026-11-05), and the Overworld Editor with its rails, cameras and ambients.
@@ -157,7 +157,9 @@ party and box icons all follow. Built:
   each with its own palette on every icon screen (extended palettes on the busy ones), shiny-aware, toned toward the
   vanilla banks at build time (`res/paperwhite2/icon_tone.json`).
 - **The Sprite Editor** (Editors): icons and walking sheets edited in battle-palette indices, normal and shiny side by
-  side, with review marks (`res/paperwhite2/sprite_review.json`).
+  side, with review marks (`res/paperwhite2/sprite_review.json`); since 2026-12-21 a new species' or form's icon is
+  made with one button (Make battle-palette icon, Regenerate), and a species whose followers show another's sheet gets
+  one of its own to draw (New walking sheet).
 
 Left: the user's 3DS pass over the icon screens (`design/icon-screens.md`, section 6), then removing the old three
 shared icon banks kept as a fallback; Hydrapple's and Flapple's art and icons (the user is redrawing them); the

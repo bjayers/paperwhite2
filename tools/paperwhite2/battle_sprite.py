@@ -7,6 +7,9 @@ Art; docs/paperwhite2/design/battle-sprites.md section 14).
     battle_sprite.py import SPECIES [--form N] FILE... [--stills-from-sheets]
     battle_sprite.py walking-check|walking-import SPECIES [--form N] [--sheet OBJ_CODE] [--rows ROW,...] PNG [PAL]
     battle_sprite.py walking-check|walking-import SPECIES [--form N] --female PNG [PAL]   (a female row of her own)
+    battle_sprite.py walking-new SPECIES [--form N] [--frames 6|8] [--template current|blank] [--write]
+        a walking sheet of its own, to draw in the Sprite Editor, for a species whose followers show another's
+        (plan_new_sheet): the code, the sheet on its battle palette, and the rows pointed at it
 
 SPECIES is a species' directory in res/pokemon (pichu) or its constant (SPECIES_PICHU); --form N takes its form_<N>/
 art. The art is a group's images, all in one 16-colour palette (index 0 transparent): the 256 by 128 sheets that MCSS
@@ -48,6 +51,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from tools.data.datajson import dumps  # noqa: E402
 from tools.data.nitro_2d import (color5, palette_indices, read_indexed_png, read_palette, unfilter_png,  # noqa: E402
                                  write_indexed_png, write_palette, write_rgba_png)
 from tools.paperwhite2 import mcss, mcss_rig, overworld_palettes, palette_remap, pokemon_form  # noqa: E402
@@ -1390,6 +1394,146 @@ def code_names() -> set[str]:
             if line.split("#")[0].strip()}
 
 
+def new_sheet_writes(code: str, folder: Path, width: int, height: int, pixels: bytes, colours: list, group: str,
+                     rows: list[dict]) -> dict:
+    """The files of a new walking sheet: its actor (data.json with the layout's record fields, on GROUP's battle
+    palette), its sprite.png (pixels as GROUP's battle indices, colours its normal.pal's), the code after the walking
+    Pokémon's in generated/obj_codes.txt, and ROWS (follower rows) pointed at it with the layout's record fields and
+    profile. A row that played another group's sheet through a "map" (Flapple's on Budew's) loses its "palette": its
+    own group's sheet needs none."""
+    frames = width // height
+    record = LAYOUTS[(frames, height)]
+    writes = {folder / "data.json": data_text({
+        "$schema": "field_actor.schema.json", "type": "sprite", "scene_node_type": record[3], "shadow": True,
+        "footprint_type": 0, "reflections": True, "billboard_size": record[2], "sprite_atlas_size": record[1],
+        "sprite_controller_type": record[0], "gender": None, "collision": {"width": 1, "height": 1},
+        "offset": {"x": 0, "y": 0, "z": 0}, "palette": {"pokemon": group}})}
+    writes[folder / "sprite.png"] = write_indexed_png(width, height, pixels, colours)
+    writes[OBJ_CODES] = object_code_text(OBJ_CODES.read_text(), code).encode()
+    for row in rows:
+        data = dict(row["data"])
+        data.update(sprite_atlas_size=record[1], sprite_controller_type=record[0], billboard_size=record[2],
+                    scene_node_type=record[3], sprite=code)
+        data["follower"] = {**data["follower"], "animation_profile": PROFILES[frames]}
+        if "map" in (data.get("palette") or {}):
+            del data["palette"]
+        writes[row["path"]] = data_text(data)
+    return writes
+
+
+def data_text(data) -> bytes:
+    """JSON as the data tools write it (datajson.dumps)."""
+    return (dumps(data) + "\n").encode()
+
+
+SHEET_TEMPLATES = ("current", "blank")
+
+
+def plan_new_sheet(species: str, form: int, frames: int | None = None, template: str = "current") -> dict:
+    """A walking sheet of its own, to draw in the Sprite Editor, for a species whose follower rows show another's
+    sheet (Flapple's and Appletun's show Budew's): a new object code after the walking Pokémon's, its directory under
+    res/field/actors/pokemon/ on the group's battle palette, and the group's rows that show another's sheet pointed at
+    it, as an import of a new walking sprite does (plan_walking) but with no art to give. TEMPLATE "current" starts
+    from the sheet the rows show now, in the colours they show it in (through the row's "map", or re-indexed with
+    method F from an opted-out sheet's own colours); "blank" from a transparent sheet. FRAMES (6 or 8; by default the
+    current sheet's, 8 for a blank one) sets the layout: 8 from a 6-frame sheet mirrors its left-facing frames to face
+    right, 6 from an 8-frame one drops the right-facing ones.
+
+    Returns the errors, warnings, notes, the files to write ({Path: bytes}, none with errors) and the item (the code,
+    the folder, the rows, the layout and where it started from)."""
+    warnings, notes = [], []
+    name, constant = species_names(species)
+    label = display_name(POKEMON / name / f"form_{form}" if form else POKEMON / name)
+    code = f"{WALKING_CODE}{name.upper()}{f'_FORM_{form}' if form else ''}"
+    folder = ACTORS / "pokemon" / (f"{name}_form_{form}" if form else name)
+    item = {"code": code, "folder": rel(folder), "template": template, "rows": [], "current": None}
+    fail = lambda message: {"errors": [message], "warnings": [], "notes": [], "writes": {}, "item": item}  # noqa: E731
+    if template not in SHEET_TEMPLATES:
+        return fail(f"a template is {' or '.join(SHEET_TEMPLATES)}, not {template}")
+    if frames is not None and frames not in PROFILES:
+        return fail(f"a walking sheet has 6 or 8 frames, not {frames}")
+    if code in code_names() or folder.exists():
+        return fail(f"{code} exists already: {label} has a walking sheet of its own")
+    group = [r for r in follower_rows() if r["species"] == constant and r["form"] == form]
+    if not group:
+        return fail(f"{label} has no follower rows to show a walking sheet: add its follower first")
+    wanted = [r for r in group if not r["own"]]
+    if not wanted:
+        return fail(f"every follower row of {label} has a sheet of its own (followers/<row>/sprite.png)")
+    group_dir = overworld_palettes.group_name(constant, form)
+    if not (POKEMON / group_dir / "normal.pal").is_file():
+        return fail(f"res/pokemon/{group_dir} has no normal.pal: the sheet goes on its battle palette")
+    normal = [color5(c) for c in overworld_palettes.group_palettes(group_dir)[0]]
+    # What the first row shows now
+    first = wanted[0]
+    directory = actor_directory(first["code"])
+    current = None
+    if (directory / "sprite.png").is_file() and ((directory / "sprite.pal").is_file() or sheet_group(directory)):
+        current = read_sheet(directory)
+    item.update(rows=[r["row"] for r in wanted], current=first["code"] if current else None)
+    if template == "current" and current is None:
+        return fail(f"{first['row']} shows no sheet to start from ({first['code']}): start from a blank sheet")
+    if template == "current":
+        width, height, pixels, colours = current
+        palette = first["data"].get("palette") or {}
+        if "map" in palette:
+            # The colours the row shows it in: its own group's battle indices, through the map
+            pixels = bytes(palette["map"][v] for v in pixels)
+            notes.append(f"From {first['code']}, as {first['row']} shows it (its palette map onto {group_dir}'s "
+                         "battle indices)")
+        elif sheet_group(directory) is None:
+            pixels, _, reasons = onto_battle_palette(width, height, pixels, colours, group_dir, False)
+            notes.append(f"From {first['code']}, re-indexed from its own colours onto {group_dir}'s battle palette "
+                         "(method F)")
+            warnings += [f"the copy needs a look after the re-index: {r}" for r in reasons]
+        else:
+            notes.append(f"From {first['code']}, its indices as {group_dir}'s battle indices")
+        frames_now = width // height
+        frames = frames or frames_now
+        if frames != frames_now:
+            pixels, width = relayout(pixels, width, height, frames)
+            notes.append("The left-facing frames mirrored to face right" if frames == 8 else
+                         "The right-facing frames dropped: the game mirrors the left-facing ones")
+    else:
+        frames = frames or 8
+        width, height = frames * 32, 32
+        pixels = bytes(width * height)
+        notes.append("A blank sheet: every pixel transparent")
+    if (frames, height) not in LAYOUTS:
+        return fail(f"{frames} frames of {height}x{height} is no walking sheet's layout")
+    writes = new_sheet_writes(code, folder, width, height, pixels, [expand(c) for c in normal], group_dir, wanted)
+    notes.append(f"A new object code, {code} ({frames} frames of {height}x{height}, {PROFILES[frames]}), after the "
+                 f"walking Pokémon's; {len(wanted)} follower row{'s' if len(wanted) != 1 else ''} "
+                 f"({', '.join(r['row'] for r in wanted)}) {'point' if len(wanted) != 1 else 'points'} at it")
+    # The sheet it starts as, twice its size, in its normal colours (the page shows it)
+    item.update(frames=frames, size=height, layout=PROFILES[frames],
+                sheet=b64(colourise(*scaled(width, height, pixels, 2), normal)))
+    return {"errors": [], "warnings": warnings, "notes": notes, "writes": writes, "item": item}
+
+
+def relayout(pixels: bytes, width: int, height: int, frames: int) -> tuple[bytes, int]:
+    """A sheet's frames as FRAMES: 8 from 6 adds right-facing frames, the left-facing ones (4 and 5) mirrored; 6 from
+    8 keeps the first six."""
+    size = height
+    rows = [pixels[y * width:(y + 1) * width] for y in range(height)]
+    frame = lambda row, i: row[i * size:(i + 1) * size]  # noqa: E731
+    if frames == 6:
+        out = [b"".join(frame(row, i) for i in range(6)) for row in rows]
+    else:
+        out = [b"".join(frame(row, i) for i in range(6)) + frame(row, 4)[::-1] + frame(row, 5)[::-1] for row in rows]
+    return b"".join(out), frames * size
+
+
+def new_sheet(species: str, form: int, frames: int | None, template: str, write: bool) -> dict:
+    """walking-new: plan_new_sheet's check, or with write its files written; one line of JSON's shape."""
+    plan = plan_new_sheet(species, form, frames, template)
+    ok = not plan["errors"]
+    if ok and write:
+        write_files(plan["writes"])
+    return {"ok": ok, "errors": plan["errors"], "warnings": plan["warnings"], "notes": plan["notes"],
+            "item": plan["item"], "files": sorted(rel(p) for p in plan["writes"]), "written": ok and write}
+
+
 def plan_walking(species: str, form: int, sheet: str | None, png: bytes | None, pal: bytes | None,
                  rows: list[str] | None = None, preview: bool = True) -> dict:
     """An import of a walking sprite: of the sheet an existing object code shows (its PNG, its palette, or both), or,
@@ -1507,21 +1651,8 @@ def plan_walking(species: str, form: int, sheet: str | None, png: bytes | None, 
                 old = read_sheet(directory)
                 before = (old[2], old[3], old[0], old[1], row["code"])
         if not errors:
-            record = LAYOUTS[(frames, height)]
-            writes[folder / "data.json"] = json_text({
-                "$schema": "field_actor.schema.json", "type": "sprite", "scene_node_type": record[3], "shadow": True,
-                "footprint_type": 0, "reflections": True, "billboard_size": record[2], "sprite_atlas_size": record[1],
-                "sprite_controller_type": record[0], "gender": None, "collision": {"width": 1, "height": 1},
-                "offset": {"x": 0, "y": 0, "z": 0}, "palette": {"pokemon": group_dir}})
-            colour_list = [expand(c) for c in palette]
-            writes[folder / "sprite.png"] = write_indexed_png(width, height, pixels, colour_list)
-            writes[OBJ_CODES] = object_code_text(OBJ_CODES.read_text(), code).encode()
-            for row in wanted:
-                data = dict(row["data"])
-                data.update(sprite_atlas_size=record[1], sprite_controller_type=record[0], billboard_size=record[2],
-                            scene_node_type=record[3], sprite=code)
-                data["follower"] = {**data["follower"], "animation_profile": PROFILES[frames]}
-                writes[row["path"]] = json_text(data)
+            writes.update(new_sheet_writes(code, folder, width, height, pixels, [expand(c) for c in palette], group_dir,
+                                           wanted))
             notes.append(f"A new object code, {code} ({frames} frames of {height}x{height}, {PROFILES[frames]}), after "
                          f"the walking Pokémon's; {len(wanted)} follower rows point at it")
     frames = width // height
@@ -1709,6 +1840,12 @@ def main():
         p.add_argument("--rows", help="the follower rows (comma separated) a new walking sprite is for")
         p.add_argument("--female", action="store_true", help="a female follower row of her own, with this sheet")
         p.add_argument("files", type=Path, nargs="*")
+    p = commands.add_parser("walking-new")
+    p.add_argument("species")
+    p.add_argument("--form", type=int, default=0)
+    p.add_argument("--frames", type=int, choices=sorted(PROFILES), help="6 (mirrored) or 8 (asymmetric)")
+    p.add_argument("--template", choices=SHEET_TEMPLATES, default="current")
+    p.add_argument("--write", action="store_true", help="write the files (without it, only the check)")
     for name in ("export", "check", "import", "info"):
         p = commands.add_parser(name)
         p.add_argument("species")
@@ -1721,6 +1858,10 @@ def main():
             p.add_argument("--no-preview", action="store_true")
     args = parser.parse_args()
     try:
+        if args.command == "walking-new":
+            result = new_sheet(args.species, args.form, args.frames, args.template, args.write)
+            print(json.dumps(result, ensure_ascii=False))
+            sys.exit(0 if result["ok"] or not args.write else 1)
         if args.command.startswith("walking-"):
             rows = [r for r in (args.rows or "").split(",") if r] if args.rows is not None else None
             result = walking_check(args.species, args.form, args.sheet, args.files, rows, args.command == "walking-import",

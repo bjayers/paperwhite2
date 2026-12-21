@@ -1312,6 +1312,33 @@ its rows at it with the layout's record fields and profile (6 frames mirrored, 8
 the walking codes at the generated `WALKING_LAST_OBJ_CODE`, so no C changes. Details and proof:
 `docs/paperwhite2/design/battle-sprites.md` section 14.7.
 
+## A walking sheet to draw in the Sprite Editor (2026-12-21)
+
+The Sprite Editor's **New walking sheet…** (`battle_sprite.py walking-new SPECIES [--form N] [--frames 6|8]
+[--template current|blank] [--write]`, `plan_new_sheet`) makes the same new sheet as the import, without art: a copy of
+the sheet the rows show now in the colours they show it in (through the row's palette `map`; an opted-out sheet is
+re-indexed with F), or a blank one, to draw there. What the build needs for a new walking sheet, and all it needs:
+
+1. **The code:** `OBJ_CODE_POKEMON_<NAME>` (`_FORM_<n>` for a form) after the last walking code in
+   `generated/obj_codes.txt` (the block from `OBJ_CODE_POKEMON_PURRLOIN = 0x4000`: the table's rows after the
+   followers'). The build generates `WALKING_LAST_OBJ_CODE` from the list (`pokemon_forms.py`, into
+   `pokemon_forms_config.h`), where `GetIndexOfObjID` ends the walking codes; the code's directory follows from its
+   name (`field_actor_data.py directory()`).
+2. **The actor:** `res/field/actors/pokemon/<name>[_form_<n>]/data.json`, a sprite whose record fields are its
+   layout's (`battle_sprite.LAYOUTS`: 6 frames of 32 are controller 13, atlas 21, billboard 0, scene node 10; 8 of 32
+   are 14, 21, 0, 10; 6 of 64 are 13, 30, 2, 11), with `"palette": {"pokemon": "<group>"}`; and `sprite.png`, the
+   frames side by side (up, up step, down, down step, left, left step, then right and right step for 8), its pixels
+   the group's battle indices. No `sprite.pal`: the packer writes the group's `normal.pal` (follower-palette-remap.md
+   section 9).
+3. **The rows:** each follower row of the species and form without a sheet of its own gets `"sprite"` the new code,
+   the same record fields and `follower.animation_profile` (`mirrored` for 6 frames, `asymmetric` for 8); a row's
+   `"palette"` with a `map` goes, since the map plays another group's sheet's indices (the import kept it until now,
+   which would have coloured Flapple's own sheet through Budew's map; both drop it).
+
+Nothing else registers it: the follower registry, positioning and palettes members of `a/0/4/7` are built from the rows
+at pack time. Checked by packing a copy with Flapple's new sheet (`field_actor_data.py pack`), and by
+`test_battle_sprite.py`'s `NewSheets`.
+
 ## One row for both sexes (2026-11-22)
 
 The installer gave every species with genders a male and a female row, almost all showing the same sheet. Now a

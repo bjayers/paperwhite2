@@ -68,3 +68,5 @@
 .se-map-note { margin-left: auto; }
 .se-map-was { flex-basis: 100%; padding-left: 4px; }
 .se-map-note { display: flex; gap: 8px; }
+/* New species: Make battle-palette icon, New walking sheet */
+.se-plan { display: flex; flex-direction: column; gap: 3px; }

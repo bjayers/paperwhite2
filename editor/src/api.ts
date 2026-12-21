@@ -6,7 +6,7 @@ import { schemaPart, splitSchemaId, type Schema } from "../shared/schema.ts";
 import type { RomOptions } from "../server/romOptions.ts";
 import type { Usage, UsageKind } from "../server/usage.ts";
 import type { RefKind, RefSummary, RefUse } from "../server/refs.ts";
-import type { SpriteMark, SpriteMarkResult, SpriteSave, SpriteSaveResult } from "../server/spriteEditor.ts";
+import type { IconGenerate, IconGenerateResult, NewSheet, NewSheetResult, SpriteMark, SpriteMarkResult, SpriteSave, SpriteSaveResult } from "../server/spriteEditor.ts";
 import type { ArtReport, CGearArtCheck, CGearArtTarget, ItemIconCheck, ItemIcons, SpriteSheet, SpriteSheetCheck, TypeIconCheck, TypeIcons } from "../shared/api.ts";
 
 /** Whether a request failed because what it asked for isn't there (the server's 404: a file deleted on disk). */
@@ -551,6 +551,10 @@ export const api = {
   /** A sheet as it was before the battle-palette remap: its PNG (base64) and sprite.pal text, null where it wasn't. */
   spriteBeforeRemap: (folder: string) =>
     request<{ image: string | null; palette: string | null }>("GET", `/api/sprite-editor/before-remap?folder=${encodeURIComponent(folder)}`),
+  /** Make battle-palette icon (replace false) or Regenerate (true): icon_remap.py's icon written, unmarked. */
+  spriteGenerateIcon: (body: IconGenerate) => request<IconGenerateResult>("POST", "/api/sprite-editor/generate-icon", body),
+  /** A walking sheet of its own for a species whose followers show another's; without write, what it would do. */
+  spriteNewSheet: (body: NewSheet) => request<NewSheetResult | { ok: false; error: string }>("POST", "/api/sprite-editor/new-sheet", body),
   /** Removes a species' encounter file (the only kind the server lets go). */
   /** How many zones the weather calendar holds, and where that limit was read. */
   weatherCalendarLimit: () => request<{ max: number; source: string }>("GET", "/api/weather-calendar/limit"),

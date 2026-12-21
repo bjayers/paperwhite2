@@ -466,5 +466,73 @@ class Rig(unittest.TestCase):
         self.assertEqual(sum(1 for p in pixels if p), 565)
 
 
+class NewSheets(unittest.TestCase):
+    """A walking sheet of its own to draw in the Sprite Editor (walking-new) for a species whose followers show
+    another's: Flapple's row shows Budew's sheet through a palette map."""
+
+    def write(self, plan):
+        for path, data in plan["writes"].items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+    def test_from_the_sheet_shown_now(self):
+        with WalkingTree() as tree:
+            row = json.loads((tree.actors / "followers/flapple/data.json").read_text())
+            budew = tree.sheet("budew")
+            plan = battle_sprite.plan_new_sheet("flapple", 0)
+            self.assertEqual(plan["errors"], [])
+            self.assertEqual((plan["item"]["code"], plan["item"]["frames"], plan["item"]["current"]),
+                             ("OBJ_CODE_POKEMON_FLAPPLE", 6, "OBJ_CODE_POKEMON_BUDEW"))
+            self.write(plan)
+            folder = tree.actors / "pokemon/flapple"
+            width, height, pixels, colours = read_indexed_png(folder / "sprite.png")
+            # Budew's pixels through Flapple's map, in Flapple's normal colours
+            self.assertEqual((width, height), budew[:2])
+            self.assertEqual(pixels, bytes(row["palette"]["map"][v] for v in budew[2]))
+            self.assertEqual(colours[1:16], read_palette(POKEMON / "flapple" / "normal.pal")[1:16])
+            actor = json.loads((folder / "data.json").read_text())
+            self.assertEqual((actor["palette"], actor["sprite_controller_type"]), ({"pokemon": "flapple"}, 13))
+            # The row points at it, its map gone (its own group's sheet needs none), written as the data tools write
+            text = (tree.actors / "followers/flapple/data.json").read_text()
+            data = json.loads(text)
+            self.assertEqual(data["sprite"], "OBJ_CODE_POKEMON_FLAPPLE")
+            self.assertNotIn("palette", data)
+            self.assertEqual(data["follower"]["animation_profile"], "mirrored")
+            self.assertEqual(text, battle_sprite.dumps(data) + "\n")
+            self.assertEqual(tree.codes.read_text().splitlines()[-1], "OBJ_CODE_POKEMON_FLAPPLE")
+            again = battle_sprite.plan_new_sheet("flapple", 0)
+            self.assertTrue(again["errors"] and not again["writes"])
+
+    def test_eight_frames_mirror_the_left_ones_and_a_blank_sheet(self):
+        with WalkingTree() as tree:
+            plan = battle_sprite.plan_new_sheet("flapple", 0, 8)
+            self.assertEqual(plan["errors"], [])
+            png = plan["writes"][tree.actors / "pokemon/flapple/sprite.png"]
+            width, height, pixels, _ = read_indexed_png_bytes(png)
+            self.assertEqual((width, height), (256, 32))
+            for y in range(32):
+                row = pixels[y * 256:(y + 1) * 256]
+                self.assertEqual(row[192:224], row[128:160][::-1])
+                self.assertEqual(row[224:256], row[160:192][::-1])
+            data = json.loads(plan["writes"][tree.actors / "followers/flapple/data.json"])
+            self.assertEqual((data["sprite_controller_type"], data["follower"]["animation_profile"]),
+                             (14, "asymmetric"))
+            blank = battle_sprite.plan_new_sheet("flapple", 0, None, "blank")
+            png = blank["writes"][tree.actors / "pokemon/flapple/sprite.png"]
+            width, height, pixels, _ = read_indexed_png_bytes(png)
+            self.assertEqual((width, height, set(pixels)), (256, 32, {0}))
+            # Refusals: a species with a sheet of its own, one with no follower rows, a wrong layout
+            self.assertTrue(battle_sprite.plan_new_sheet("budew", 0)["errors"])
+            self.assertTrue(battle_sprite.plan_new_sheet("bulbasaur", 0)["errors"])
+            self.assertTrue(battle_sprite.plan_new_sheet("flapple", 0, 7)["errors"])
+
+
+def read_indexed_png_bytes(data: bytes):
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / "sheet.png"
+        path.write_bytes(data)
+        return read_indexed_png(path)
+
+
 if __name__ == "__main__":
     unittest.main()

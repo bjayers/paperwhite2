@@ -32,6 +32,13 @@ colours in the PNG, or for an opted-out sheet its own sprite.pal's.
     sprite_edit.py mark KIND KEY MARK on|off [--res DIR]
         sets or clears a review mark (KIND icons or followers, MARK hand_edited or checked)
 
+    sprite_edit.py generate-icon KEY [--replace] [--res DIR]
+        writes the icon of KEY as icon_remap.py would: its generate (in a temporary folder) and the candidate its
+        apply takes (the choice in res/paperwhite2/icon_remap_choices.json, IHM without one), canonical; for a new
+        species or form with no battle-palette icon yet (the Sprite Editor's "Make battle-palette icon"), or, with
+        --replace, over an existing one ("Regenerate", which throws away edits by hand). Generated, so it clears the
+        icon's hand-edited mark. Prints {"ok": true, "written": [...], "method": "ihm", "replaced": bool}.
+
 **The review marks** (res/paperwhite2/sprite_review.json, written as the data tools write JSON), kept apart for the
 icons (by icon key) and the walking/follower sheets (by their folder under res/field/actors, such as followers/fakemon):
 
@@ -230,6 +237,35 @@ def changes_sprite(res: Path, kind: str, key: str, pixels: bytes, slots=None) ->
     return read_indexed_png(res / ACTORS / key / "sprite.png")[2] != bytes(pixels)
 
 
+def generated_icon(res: Path, key: str) -> tuple[bytes, list, str]:
+    """KEY's icon as icon_remap.py apply would write it: generate's candidates for KEY (and its base, which a
+    palette-only form takes its pixels from) in a temporary folder, the choice of
+    res/paperwhite2/icon_remap_choices.json where generate made that candidate (IHM otherwise), canonical. The pixels,
+    the slots and the method."""
+    import tempfile
+    from tools.paperwhite2 import icon_remap
+    folder, female = icon_folder(res / "pokemon", key)
+    if not (folder / "normal.pal").is_file():
+        raise SpriteError(f"{key}: {folder} has no normal.pal, so it isn't a battle group")
+    base = (key[:-len("_female")] if female else key).split("_form_")[0]
+    names = icon_remap.species_order(res.resolve().parent)
+    with tempfile.TemporaryDirectory() as temp:
+        out = Path(temp) / "review"
+        summary = icon_remap.generate(res, names, out, 1, {key, base})
+        detail_path = out / "icons" / key / "icon.json"
+        if not detail_path.is_file():
+            why = next((e["error"] for e in summary["errors"] if e["key"] in (key, base)), None)
+            raise SpriteError(f"{key}: icon_remap.py made no icon" + (f" ({why})" if why else
+                              " (no vanilla icon.png to start from, or not a species of generated/species.txt)"))
+        detail = json.loads(detail_path.read_text())
+    method = icon_remap.read_choices(res / icon_remap.CHOICES_FILE)["choices"].get(key, "ihm")
+    candidate = detail.get(method) if method in ("ihm", "j") else (detail.get("candidates") or {}).get(method)
+    if candidate is None:
+        method, candidate = "ihm", detail["ihm"]
+    pixels, slots = canonical(bytes.fromhex(candidate["pixels"]), candidate["slots"])
+    return pixels, slots, method
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -244,9 +280,26 @@ def main(argv=None):
     m.add_argument("mark", choices=REVIEW_MARKS)
     m.add_argument("state", choices=("on", "off"))
     m.add_argument("--res", type=Path, default=ROOT / "res")
+    g = sub.add_parser("generate-icon")
+    g.add_argument("key")
+    g.add_argument("--replace", action="store_true", help="write over the icon there is (throws away edits by hand)")
+    g.add_argument("--res", type=Path, default=ROOT / "res")
     args = parser.parse_args(argv)
     try:
         review = read_review(args.res)
+        if args.command == "generate-icon":
+            png, data = icon_paths(args.res / "pokemon", args.key)
+            replaced = png.is_file() or data.is_file()
+            if replaced and not args.replace:
+                raise SpriteError(f"{args.key} has a battle-palette icon already: regenerate it to replace it")
+            pixels, slots, method = generated_icon(args.res, args.key)
+            written = write_files(icon_files(args.res / "pokemon", args.key, pixels, slots))
+            # Generated, not drawn by hand
+            if set_mark(review, "icons", args.key, "hand_edited", False):
+                write_files(review_file(args.res, review))
+            print(json.dumps({"ok": True, "written": [str(Path(p).resolve().relative_to(args.res.resolve().parent))
+                                                      for p in written], "method": method, "replaced": replaced}))
+            return 0
         if args.command == "mark":
             if not args.key or not all(ch.isalnum() or ch in "_/" for ch in args.key):
                 raise SpriteError(f"{args.key}: not a sprite's key")

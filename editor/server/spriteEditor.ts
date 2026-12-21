@@ -80,3 +80,59 @@ export async function markSprite(run: Runner, res: string, body: unknown): Promi
 export function beforeRemapPaths(folder: string): { png: string; pal: string } | null {
   return SHEET.test(folder) ? { png: `${folder}/sprite.png`, pal: `${folder}/sprite.pal` } : null;
 }
+
+// ---------------------------------------------------------------- Sprites for new species
+
+/** Make battle-palette icon (replace false) or Regenerate (replace true): sprite_edit.py generate-icon writes the icon
+ * icon_remap.py makes for the key (the choice in icon_remap_choices.json, IHM without one), unmarked hand-edited. */
+export interface IconGenerate { key: string; replace: boolean }
+export interface IconGenerateResult { ok: boolean; written?: string[]; method?: string; replaced?: boolean; error?: string }
+
+export async function generateIcon(run: Runner, res: string, body: unknown): Promise<IconGenerateResult> {
+  const b = body as Partial<IconGenerate> | null;
+  if (!b || typeof b !== "object" || typeof b.key !== "string" || !KEY.test(b.key) || typeof b.replace !== "boolean")
+    return { ok: false, error: "Name an icon" };
+  const result = await run(SPRITE_EDIT_TOOL, ["generate-icon", b.key, ...(b.replace ? ["--replace"] : []), "--res", res]);
+  const line = result.stdout.trim().split("\n").pop() ?? "";
+  if (!line.startsWith("{")) return { ok: false, error: result.stderr.trim().split("\n").pop() || "sprite_edit.py failed" };
+  return JSON.parse(line) as IconGenerateResult;
+}
+
+export const NEW_SHEET_TOOL = "tools/paperwhite2/battle_sprite.py";
+
+/** A walking sheet of its own for a species whose followers show another's (battle_sprite.py walking-new): without
+ * write, what it would do. template "current" starts from the sheet the followers show now, "blank" from nothing;
+ * frames 6 (mirrored) or 8 (asymmetric), or the current sheet's. */
+export interface NewSheet { species: string; form: number; frames?: 6 | 8; template: "current" | "blank"; write: boolean }
+export interface NewSheetResult {
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
+  notes: string[];
+  /** sheet: the sheet it starts as, a PNG (base64) twice its size in its normal colours. */
+  item: { code: string; folder: string; template: string; rows: string[]; current: string | null; frames?: number; size?: number; layout?: string; sheet?: string };
+  /** The files it writes (or would). */
+  files: string[];
+  written: boolean;
+}
+
+/** The tool's arguments for a request, or an error for a malformed one. */
+export function newSheetArgs(body: unknown): string[] | { error: string } {
+  const b = body as Partial<NewSheet> | null;
+  if (!b || typeof b !== "object" || typeof b.species !== "string" || !/^SPECIES_[A-Z0-9_]+$/.test(b.species)
+      || !Number.isInteger(b.form) || (b.form as number) < 0)
+    return { error: "Name a species and its form" };
+  if (b.frames !== undefined && b.frames !== 6 && b.frames !== 8) return { error: "A walking sheet has 6 or 8 frames" };
+  if (b.template !== "current" && b.template !== "blank") return { error: "Start from the current sheet or a blank one" };
+  return ["walking-new", b.species, "--form", String(b.form), ...(b.frames ? ["--frames", String(b.frames)] : []),
+    "--template", b.template, ...(b.write === true ? ["--write"] : [])];
+}
+
+export async function newSheet(run: Runner, body: unknown): Promise<NewSheetResult | { ok: false; error: string }> {
+  const args = newSheetArgs(body);
+  if (!Array.isArray(args)) return { ok: false, error: args.error };
+  const result = await run(NEW_SHEET_TOOL, args);
+  const line = result.stdout.trim().split("\n").pop() ?? "";
+  if (!line.startsWith("{")) return { ok: false, error: result.stderr.trim().split("\n").pop() || "battle_sprite.py failed" };
+  return JSON.parse(line) as NewSheetResult;
+}
