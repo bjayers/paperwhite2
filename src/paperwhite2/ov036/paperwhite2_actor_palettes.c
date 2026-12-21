@@ -10,6 +10,7 @@
 #include "paperwhite2/actor_palettes.h"
 #include "paperwhite2/following.h"
 #include "paperwhite2/palette_variation.h"
+#include "paperwhite2/shiny_variants.h"
 
 // Paper White 2: field billboards with a palette of their own (paperwhite2/actor_palettes.h,
 // docs/paperwhite2/design/palette-variation.md). The field's sprites share one material an object code, and so one
@@ -21,7 +22,8 @@
 // file in the archive, its palette only. A follower code's colours are its row's battle palette, normal or shiny, which
 // the build writes into the model table (FOLLOWING_PALETTES_FILE, docs/paperwhite2/design/follower-palette-remap.md):
 // the sheet's indices are the battle palette's, so a shiny follower or wanderer shows its normal row's sheet in the
-// shiny colours
+// shiny colours, or in the alternate shiny palette its PID picks where its group has alternates
+// (paperwhite2/shiny_variants.h)
 
 // The colours of a sprite's palette (a 16-colour texture's)
 #define ACTOR_PALETTE_COLORS 16
@@ -29,12 +31,16 @@
 #define ACTOR_PALETTE_CAPTURES 8
 // The kind of a G3D file's texture block, "TEX0"
 #define ACTOR_PALETTE_TEX_BLOCK 0x30584554
-// The followers' palettes' header: "FWCL", its version and the count of codes it covers; then a u16 a code, the index
-// of its pair of palettes (normal, then shiny) or ACTOR_PALETTE_NONE
+// The followers' palettes' header: "FWCL", its version, the count of codes it covers and the count of pairs; then a u16
+// a code, the index of its pair of palettes (normal, then shiny) or ACTOR_PALETTE_NONE; a u16 a pair, the index of its
+// alternates block or ACTOR_PALETTE_NONE; the pairs; the alternates blocks, each the group's variant count and limits
+// (ACTOR_PALETTE_VARIANTS_SIZE bytes) and then SHINY_VARIANT_ALTERNATES palettes
+// (tools/paperwhite2/overworld_palettes.py)
 #define ACTOR_PALETTE_MAGIC 0x4c435746
-#define ACTOR_PALETTE_VERSION 1
-#define ACTOR_PALETTE_HEADER_SIZE 8
+#define ACTOR_PALETTE_VERSION 2
+#define ACTOR_PALETTE_HEADER_SIZE 12
 #define ACTOR_PALETTE_NONE 0xffff
+#define ACTOR_PALETTE_VARIANTS_SIZE 4
 
 typedef struct {
     u16 objCode;
@@ -57,7 +63,7 @@ typedef struct {
     // Whether its sprite's colours were neither kept nor could be read from its file: it stays on the shared material
     // and isn't read again until its sprite changes
     u8 unreadable;
-    // Whether it is shiny: its colours are its code's battle shiny palette
+    // Whether it is shiny: its colours are its code's battle shiny palette, or the alternate its PID picks
     u8 shiny;
     u32 species;
     u32 personality;
@@ -174,15 +180,20 @@ static BOOL ActorPalettes_ReadFromArchive(MMSys *actorSystem, u16 objCode) {
     return TRUE;
 }
 
-// A follower code's colours from the followers' palettes, its battle group's normal or shiny palette. FALSE where the
-// code has none (its sheet keeps its own colours) or the member isn't there
+// A follower code's colours from the followers' palettes, its battle group's normal or shiny palette, or the alternate
+// shiny palette its PID picks. FALSE where the code has none (its sheet keeps its own colours) or the member isn't
+// there
 static BOOL ActorPalettes_ReadGenerated(MMSys *actorSystem, ActorPalette *slot) {
     ArcTool *arc = actorSystem->actorConfigArc;
     u32 header[ACTOR_PALETTE_HEADER_SIZE / sizeof(u32)];
+    u8 variants[ACTOR_PALETTE_VARIANTS_SIZE];
     u32 count;
+    u32 pairs;
     u32 length;
     u32 offset;
+    u32 variant;
     u16 index;
+    u16 alternates;
 
     if (slot->objCode < FOLLOWING_CODE_BASE || arc == NULL || GFL_ArcToolGetDataMax(arc) <= FOLLOWING_PALETTES_FILE) {
         return FALSE;
@@ -193,17 +204,37 @@ static BOOL ActorPalettes_ReadGenerated(MMSys *actorSystem, ActorPalette *slot) 
     }
     GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE, 0, sizeof(header), header);
     count = header[1] >> 16;
+    pairs = header[2] & 0xffff;
     if (header[0] != ACTOR_PALETTE_MAGIC || (header[1] & 0xffff) != ACTOR_PALETTE_VERSION ||
-        slot->objCode - FOLLOWING_CODE_BASE >= count || length < sizeof(header) + count * sizeof(u16)) {
+        slot->objCode - FOLLOWING_CODE_BASE >= count || length < sizeof(header) + (count + pairs) * sizeof(u16)) {
         return FALSE;
     }
     GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE,
                          sizeof(header) + (slot->objCode - FOLLOWING_CODE_BASE) * sizeof(u16), sizeof(index), &index);
-    if (index == ACTOR_PALETTE_NONE) {
+    if (index == ACTOR_PALETTE_NONE || index >= pairs) {
         return FALSE;
     }
-    // A pair is the normal palette, then the shiny one
-    offset = sizeof(header) + count * sizeof(u16) + (index * 2 + (slot->shiny ? 1 : 0)) * sizeof(slot->colors);
+    // After the codes' and the pairs' indices, the pairs, each the normal palette, then the shiny one
+    offset =
+        sizeof(header) + (count + pairs) * sizeof(u16) + (index * 2 + (slot->shiny ? 1 : 0)) * sizeof(slot->colors);
+    if (slot->shiny) {
+        GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE, sizeof(header) + (count + index) * sizeof(u16),
+                             sizeof(alternates), &alternates);
+        if (alternates != ACTOR_PALETTE_NONE) {
+            // Then the alternates blocks, after the pairs: the group's variants, and its alternates' palettes
+            u32 block = sizeof(header) + (count + pairs) * sizeof(u16) + pairs * 2 * sizeof(slot->colors) +
+                        alternates * (sizeof(variants) + SHINY_VARIANT_ALTERNATES * sizeof(slot->colors));
+
+            if (block <= length && length - block >= sizeof(variants)) {
+                GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE, block, sizeof(variants), variants);
+                variant = PaperWhite2_PickShinyVariant(slot->personality, variants[0], &variants[1]);
+                if (variant >= SHINY_VARIANT_FIRST_ALTERNATE && variant <= SHINY_VARIANTS_MAX) {
+                    offset =
+                        block + sizeof(variants) + (variant - SHINY_VARIANT_FIRST_ALTERNATE) * sizeof(slot->colors);
+                }
+            }
+        }
+    }
     if (offset > length || length - offset < sizeof(slot->colors)) {
         return FALSE;
     }

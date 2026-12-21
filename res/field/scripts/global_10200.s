@@ -269,8 +269,17 @@ L_DebugMakeShiny:
     VMJumpIf CMP_EQ, L_DebugShinyAlready
     WorkCmpConst 0x8025, DEBUG_SHINY_EGG
     VMJumpIf CMP_EQ, L_DebugShinyEgg
+    WorkCmpConst 0x8025, DEBUG_SHINY_VARIANT
+    VMJumpIf CMP_EQ, L_DebugShinyVariant
     SEPlay SEQ_SE_SELECT1
     SystemMsg Global10200_Text_DebugShinyDone, 2
+    LastKeyWait
+    VMJump L_DebugParty
+
+// An already shiny Pokémon of a species with alternate shiny palettes: its next one
+L_DebugShinyVariant:
+    SEPlay SEQ_SE_SELECT1
+    SystemMsg Global10200_Text_DebugShinyVariant, 2
     LastKeyWait
     VMJump L_DebugParty
 

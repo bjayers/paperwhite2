@@ -60,6 +60,8 @@ is a byte less of arena, whether or not the Entralink run is being played. Overl
 | Wanderers 5 tiles apart, and none drawn into a full view (encounters.md, "A full view", 2026-12-21), over 0x196c0 (104,128 bytes) before it: overlay 36 +0x1e0 (counting the view's billboards each frame, the hold, 2 bytes of state) | 0x194e0, 103,648 bytes (101.2 KB) | unchanged |
 | The roamers' gate board hints (plugins.md, Roaming legendaries, "Gate boards", 2026-12-21), over 0x194e0 (103,648 bytes) before it: overlay 12 +0x20 (`Roamers_GetDistances` from a set of routes); overlay 104 +0x300 (`paperwhite2_gate_hints.o` and the board's hooks; it ends 0xd20 under overlay 94, its sibling, so it doesn't move the arena); no BSS; a WordSet and the place names' bank on the field heap while a board is built | 0x194c0, 103,616 bytes (101.2 KB) | 0x2b300 (+0x20) |
 
+| Alternate shiny palettes (shiny-palettes.md, "As built", 2026-12-21), over 0x194e0 before it: ARM9 main +0x210 (`paperwhite2_shiny_variants.o` 0x162 with its table, 8 bytes a group with alternates; the icon reads +0xa4; mcss and variation +0x22), overlay 12 +0xc4 (the debug action), overlay 36 +0x8c (the slots' alternates); no heap or VRAM; ROM +3 KB in `a/0/0/7`, +1.4 KB in `a/0/4/7` | 0x19120, 102,688 bytes (100.3 KB) | 0x2b3c0 |
+
 The species' table also grew (the follower sprites let 597 species in instead of 523, and each row has a byte for the
 female's sprite): kept in overlay 12 it would have cost 7.2 KB there, 2 KB more than before, so the arena would have
 fallen to about 16.5 KB.

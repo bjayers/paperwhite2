@@ -277,7 +277,8 @@ def pack(root: Path, table_output: Path, graphics_output: Path):
             check(data["type"] == "sprite" and owner in sprite_index, path, "a follower is a sprite")
             followers.append((number, len(records), sprite_index[owner], sprite_size[owner], data["follower"]))
             try:
-                palettes.append((number, overworld_palettes.row_palettes(data, by_code[owner])))
+                palettes.append((number, overworld_palettes.row_palettes(data, by_code[owner]),
+                                 overworld_palettes.row_alternates(data, by_code[owner])))
             except (ValueError, OSError) as error:
                 raise DataError(f"{label(path)}: {error}") from None
         if data["type"] == "sprite":
@@ -311,8 +312,8 @@ def pack(root: Path, table_output: Path, graphics_output: Path):
         except ValueError as error:
             raise DataError(f"{label(root)}: {error}") from error
         table += following_assets.members()
-        # Paper White 2: the followers' palettes, each row's normal and shiny colours from its battle group
-        # (tools/paperwhite2/overworld_palettes.py, paperwhite2_actor_palettes.c)
+        # Paper White 2: the followers' palettes, each row's normal and shiny colours from its battle group, and its
+        # alternate shiny ones (tools/paperwhite2/overworld_palettes.py, paperwhite2_actor_palettes.c)
         table.append(overworld_palettes.palette_member(palettes, followers[0][0]))
         # Paper White 2: the Entralink run's ground and NPC markers (tools/paperwhite2/entralink_run.py), whose
         # members' numbers its header gives the game

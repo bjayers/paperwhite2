@@ -14,7 +14,8 @@
 // nothing when the variation is off or the species' strength is 0
 void PaperWhite2_VaryPalette(u16 *colors, int count, u32 species, u32 personality);
 // Replaces the colors of a cell actor palette that ClActSys_LoadPlttRange loaded from fileId with the individual's
-// varied ones (PokeGra_LoadClActPaletteByBoxData). A palette that didn't load is left alone
+// varied ones (PokeGra_LoadClActPaletteByBoxData), from the alternate shiny palette its PID picks where fileId is a
+// shiny palette with alternates (paperwhite2/shiny_variants.h). A palette that didn't load is left alone
 void PaperWhite2_VaryClActPalette(ArcTool *arc, u32 palette, u32 fileId, u32 species, u32 personality, HeapID heapId);
 
 #endif // PAPERWHITE2_PALETTE_VARIATION_H

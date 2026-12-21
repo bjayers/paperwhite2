@@ -295,3 +295,4 @@ Global10200_Text_DebugInteractNone = There's no one in front of you.
 Global10200_Text_DebugInteractChoice = Choice {0200:0} (0 Battle, 1 Feed, 2 Interact);\nberry {0200:1}, entry {0200:2}.
 Global10200_Text_DebugInteractEntryA = Test entry A
 Global10200_Text_DebugInteractEntryB = Test entry B
+Global10200_Text_DebugShinyVariant = {0100:0} now shows shiny palette {0200:2} of {0200:3}.

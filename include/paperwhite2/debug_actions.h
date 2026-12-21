@@ -252,6 +252,8 @@
 #define DEBUG_SHINY_DONE 0
 #define DEBUG_SHINY_ALREADY 1
 #define DEBUG_SHINY_EGG 2
+// Already shiny, of a group with alternate shiny palettes: moved on to its next one (paperwhite2/shiny_variants.h)
+#define DEBUG_SHINY_VARIANT 3
 
 // DEBUG_ACTION_GIVE_POKEMON's results
 #define DEBUG_GIVE_PARTY 0

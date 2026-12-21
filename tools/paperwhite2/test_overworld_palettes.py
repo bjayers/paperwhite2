@@ -79,13 +79,14 @@ def test_palette_member_layout():
     shiny = [(0, 8 * i, 0) for i in range(16)]
     member = overworld_palettes.palette_member([(0x3000, (normal, shiny)), (0x3001, None), (0x3002, (normal, shiny))],
                                                0x3000)
-    magic, version, count = struct.unpack_from("<4sHH", member)
-    index = struct.unpack_from("<3H", member, 8)
-    assert (magic, version, count) == (b"FWCL", 1, 3)
+    magic, version, count, pairs = struct.unpack_from("<4sHHH", member)
+    index = struct.unpack_from("<3H", member, 12)
+    assert (magic, version, count, pairs) == (b"FWCL", 2, 3, 1)
     assert index == (0, 0xFFFF, 0)
-    assert len(member) == 8 + 6 + 64
-    assert struct.unpack_from("<H", member, 14 + 2)[0] == 1  # normal colour 1: red 8 is 5-bit 1
-    assert struct.unpack_from("<H", member, 14 + 32 + 2)[0] == 1 << 5
+    assert struct.unpack_from("<H", member, 18)[0] == 0xFFFF  # the pair has no alternates
+    assert len(member) == 12 + 6 + 2 + 64
+    assert struct.unpack_from("<H", member, 20 + 2)[0] == 1  # normal colour 1: red 8 is 5-bit 1
+    assert struct.unpack_from("<H", member, 20 + 32 + 2)[0] == 1 << 5
 
 
 def groups(tmp_path, monkeypatch_dirs):

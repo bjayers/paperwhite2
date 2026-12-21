@@ -153,3 +153,18 @@ button.danger { color: var(--error); border-color: var(--error); }
 .pkv-settings { display: grid; grid-template-columns: repeat(2, minmax(240px, 360px)); gap: 6px 24px; }
 .pkv-settings .pkm-field { grid-template-columns: 150px 1fr; }
 .pkv-settings .pkm-field input[type="number"] { width: 90px; }
+
+/* The Shiny variants card (ShinyVariantsCard.tsx): a variant a row, its previews, then its weight and actions */
+.shv-variant { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-start; }
+.shv-previews { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+.shv-preview { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; }
+.shv-preview canvas { image-rendering: pixelated; }
+.shv-side { display: flex; flex-direction: column; gap: 8px; min-width: 240px; }
+.shv-weight { display: flex; align-items: center; gap: 8px; }
+.pkm-row-control .shv-weight input[type="number"] { min-width: 0; width: 64px; }
+.shv-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+.shv-editing { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; padding: 10px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--bg); }
+.shv-editing-actions { flex-basis: 100%; display: flex; gap: 10px; align-items: center; }
+.shv-editing .pal-color { width: 380px; }
+.pkm-row-control .shv-editing input:not([type="checkbox"]) { min-width: 0; }

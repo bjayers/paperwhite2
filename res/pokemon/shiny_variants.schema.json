@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shiny variants",
+  "description": "A battle group's alternate shiny palettes (docs/paperwhite2/design/shiny-palettes.md): beside its normal.pal and shiny.pal, shiny_2.pal and on, one a variant after the first, with the same 16 index roles. A shiny individual of the group shows one of them for life, picked by its PID's second byte (bits 8-15) mixed and set against the weights; every graphic of it (battle sprite, icon, follower and wanderer) shows the same one. Without this file the group's shinies all show shiny.pal. tools/paperwhite2/shiny_variants.py checks it and writes the table the game reads.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [ "weights" ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "weights": {
+      "type": "array", "minItems": 2, "maxItems": 4,
+      "description": "Each variant's weight, in order: shiny.pal's first, then shiny_2.pal's and on (each of those files must be there). A variant's share of the shinies is its weight over their sum: [3, 1] is 75% shiny.pal and 25% shiny_2.pal. Each variant must get at least one of the byte's 256 values",
+      "items": { "type": "integer", "minimum": 1, "maximum": 255 }
+    }
+  }
+}

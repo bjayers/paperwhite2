@@ -14,6 +14,7 @@
 #include "system/palanm.h"
 #ifdef PAPERWHITE2
 #include "paperwhite2/palette_variation.h"
+#include "paperwhite2/shiny_variants.h"
 #endif
 
 // MCSS, the multi-cell sprite system: each sprite is a multi-cell animation whose cells are drawn as textured quads of
@@ -197,7 +198,7 @@ static void MCSS_RemovePaletteTask(TCB *tcb);
 static void MCSS_MakeMosaic(MCSS *mcss, MCSSLoad *load);
 static void MCSS_MulVecMtx44(const VecFx32 *vec, const MtxFx44 *mtx, VecFx32 *dest, fx32 *w);
 #ifdef PAPERWHITE2
-static void MCSSSys_VaryPalette(MCSSSystem *system, NNSG2dPaletteData *pltt);
+static void MCSSSys_VaryPalette(MCSSSystem *system, NNSG2dPaletteData *pltt, const MCSSLoadInfo *info);
 #endif
 
 MCSSSystem *MCSSSys_Create(u32 capacity, HeapID heapId) {
@@ -296,9 +297,13 @@ void MCSSSys_SetPaletteVariation(MCSSSystem *system, u32 species, u32 personalit
     system->variationPersonality = personality;
 }
 
-// Varies a palette just read by the pending individual's PID, before the sprite keeps its colors for fades and blends
-static void MCSSSys_VaryPalette(MCSSSystem *system, NNSG2dPaletteData *pltt) {
+// Varies a palette just read by the pending individual's PID, before the sprite keeps its colors for fades and blends.
+// A shiny palette whose group has alternates first takes the one the PID picks (paperwhite2/shiny_variants.h)
+static void MCSSSys_VaryPalette(MCSSSystem *system, NNSG2dPaletteData *pltt, const MCSSLoadInfo *info) {
     if (system->variationPending) {
+        if (info->arcId == ARCID_POKEGRA) {
+            PaperWhite2_ApplyShinyVariant(pltt->pRawData, info->palette, system->variationPersonality);
+        }
         PaperWhite2_VaryPalette(pltt->pRawData, pltt->szByte / sizeof(u16), system->variationSpecies,
                                 system->variationPersonality);
         system->variationPending = FALSE;
@@ -1080,8 +1085,8 @@ static void LoadMCSSGraphicsData(MCSSSystem *system, int index, const MCSSLoadIn
         GFL_G2DIOReadBGNCGR(info->arcId, info->character, TRUE, &load->chars, HEAPID_TAIL((HeapID)mcss->heapId));
     load->plttFile = GFL_G2DIOReadNCLR(info->arcId, info->palette, &load->pltt, HEAPID_TAIL((HeapID)mcss->heapId));
 #ifdef PAPERWHITE2
-    // Paper White 2: an individual's colors vary by its PID
-    MCSSSys_VaryPalette(system, load->pltt);
+    // Paper White 2: an individual's colors vary by its PID, and a shiny's palette is the alternate its PID picks
+    MCSSSys_VaryPalette(system, load->pltt, info);
 #endif
     mcss->pltt = GFL_HeapAllocate(heapId, load->pltt->szByte, FALSE, "mcss.c", 2138);
     mcss->blendedPltt = GFL_HeapAllocate(heapId, load->pltt->szByte, FALSE, "mcss.c", 2139);
@@ -1132,8 +1137,8 @@ static void LoadMCSSGraphicsDataArc(MCSSSystem *system, int index, const MCSSLoa
         GFL_G2DIOReadBGNCGRArc(arc, info->character, TRUE, &load->chars, HEAPID_TAIL((HeapID)mcss->heapId));
     load->plttFile = GFL_G2DIOReadNCLRArc(arc, info->palette, &load->pltt, HEAPID_TAIL((HeapID)mcss->heapId));
 #ifdef PAPERWHITE2
-    // Paper White 2: an individual's colors vary by its PID
-    MCSSSys_VaryPalette(system, load->pltt);
+    // Paper White 2: an individual's colors vary by its PID, and a shiny's palette is the alternate its PID picks
+    MCSSSys_VaryPalette(system, load->pltt, info);
 #endif
     mcss->pltt = GFL_HeapAllocate(mcss->heapId, load->pltt->szByte, FALSE, "mcss.c", 2245);
     mcss->blendedPltt = GFL_HeapAllocate(mcss->heapId, load->pltt->szByte, FALSE, "mcss.c", 2246);

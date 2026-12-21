@@ -97,28 +97,32 @@ function readPal(path: string): Promise<number[][]> {
  * battle group's normal.pal or shiny.pal (through its "map" on another group's sheet), or, where the row or the sheet
  * opts out, the sheet's own sprite.pal; null for the shiny of an opt-out, which has no shiny colours of its own. */
 async function rowColors(sheet: { palette: SheetPalette | null }, folder: string, row: { species: string; form: number; palette: SheetPalette | null },
-                         shiny: boolean): Promise<number[][] | null> {
+                         shiny: boolean, battle?: number[][]): Promise<number[][] | null> {
   if (row.palette?.opt_out || !sheet.palette?.pokemon) return shiny ? null : readPal(`${folder}/sprite.pal`);
   const group = row.palette?.pokemon ?? await groupOf(row.species, row.form);
-  const colors = await readPal(`res/pokemon/${group}/${shiny ? "shiny" : "normal"}.pal`);
+  const colors = battle ?? await readPal(`res/pokemon/${group}/${shiny ? "shiny" : "normal"}.pal`);
   return row.palette?.map ? row.palette.map.map((i) => colors[i] ?? [0, 0, 0]) : colors;
 }
 
 /** A sheet's frames facing down and left (then right, its own frames or the left ones mirrored), 2x, in the colours the
- * row shows it with: normal, or with shiny its battle shiny palette through the same indices. */
-export function SheetPreview({ code, row, shiny = false }: { code: string; row: { species: string; form: number; palette: SheetPalette | null }; shiny?: boolean }) {
+ * row shows it with: normal, or with shiny its battle shiny palette through the same indices; battle gives the battle
+ * group's colours instead of its files' (an alternate shiny, unsaved edits), a shiny's, and caption the line under it. */
+export function SheetPreview({ code, row, shiny = false, battle, caption }: {
+  code: string; row: { species: string; form: number; palette: SheetPalette | null }; shiny?: boolean; battle?: number[][]; caption?: string;
+}) {
   const [sheet, setSheet] = useState<{ image: IndexedImage; colors: number[][] | null } | null | undefined>(undefined);
   const paletteKey = JSON.stringify(row.palette);
   useEffect(() => {
     let live = true;
-    setSheet(undefined);
+    // (live colours, as a palette is edited, keep the sheet shown while they apply)
+    if (!battle) setSheet(undefined);
     sheetOf(code).then(async (s) => {
       if (!s) return live && setSheet(null);
-      const colors = await rowColors(s, codeFolder(code), row, shiny).catch(() => null);
+      const colors = await rowColors(s, codeFolder(code), row, shiny || !!battle, battle).catch(() => null);
       if (live) setSheet({ image: s.image, colors });
     });
     return () => { live = false; };
-  }, [code, row.species, row.form, paletteKey, shiny]);
+  }, [code, row.species, row.form, paletteKey, shiny, battle]);
   if (sheet === undefined) return <span className="muted pkm-hint">Reading…</span>;
   if (sheet === null) return <span className="pkm-error pkm-hint">{code} has no sheet of its own</span>;
   const { image, colors } = sheet;
@@ -148,9 +152,21 @@ export function SheetPreview({ code, row, shiny = false }: { code: string; row: 
   return (
     <span className="pkm-follower-sheet" title={`${count} frames of ${size}×${size}${shiny ? ", shiny" : ""}`}>
       <canvas ref={draw} width={size * shown.length} height={size} style={{ width: size * shown.length * 2, height: size * 2 }} />
-      <span className="muted">{shiny ? "Shiny (battle shiny.pal)" : `${count} frames${count < 8 ? ", right mirrored" : ""}`}</span>
+      <span className="muted">{caption ?? (shiny ? "Shiny (battle shiny.pal)" : `${count} frames${count < 8 ? ", right mirrored" : ""}`)}</span>
     </span>
   );
+}
+
+/** The sheet a species' form walks with as a follower, for a preview in its battle group's colours: its first row's
+ * (not a female's of her own, not a shiny's), with the battle group the row takes its colours from; null without
+ * a row. */
+export async function followerSheet(species: string, form: number):
+  Promise<{ code: string; row: { species: string; form: number; palette: SheetPalette | null }; group: string } | null> {
+  const rows = (await allRows()).filter((r) => r.species === species && r.form === form && !r.shiny)
+    .sort((a, b) => Number(a.sex === FEMALE) - Number(b.sex === FEMALE));
+  const row = rows[0];
+  if (!row) return null;
+  return { code: row.sprite ?? ownCode(row.name), row, group: row.palette?.pokemon ?? await groupOf(row.species, row.form) };
 }
 
 /** How many frames a code's sheet has. */

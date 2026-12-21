@@ -46,6 +46,25 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   section on a scratch copy.
 - **Next:** the user writes the real hints on the Roamers page; a playtest decides the chance.
 
+## 2026-12-21: alternate shiny palettes, up to four a species or form (ROM session, a helper)
+
+- **Built** as the user decided (`design/shiny-palettes.md`, "As built"; plugins.md, Shiny variants): `shiny_2.pal` to
+  `shiny_4.pal` and `shiny_variants.json`'s weights beside a group's `shiny.pal`; the variant is picked from the PID's
+  second byte, mixed (`m = ((b ^ 0x4a) * 157) & 0xff; m ^= m >> 2`) and set against the weights' limits, so it is fixed
+  for life and apart from palette variation's hue. Battle (all MCSS loads), the PC preview and the other ClAct loads,
+  every icon screen, the battle command screen's icons, the follower and the wanderers. Not the Pokédex (no PID).
+- **No species has alternates yet**; the user picks them and draws the palettes in the Pokémon Editor's Shiny variants
+  section. The ROADMAP's old "Shiny variants: done" was wrong (nothing was built); fixed.
+- **Costs:** ARM9 main +0x210, overlay 12 +0xc4, overlay 36 +0x8c: the DS arena 0x194e0 → 0x19120 (100 KB left);
+  8 bytes of main a group with alternates; no heap or VRAM; ROM +3 KB (icon archive) and +1.4 KB (followers' member).
+- **Debug:** Party, Make shiny on a shiny of a group with alternates moves it to the next one.
+- **Checked** in py-desmume with a temporary Chandelure alternate (reverted): follower, party icon, summary and a wild
+  battle showed the alternate with PID byte 0x01 and `shiny.pal` with 0x00. Python tests
+  (`test_shiny_variants.py`, `test_overworld_palettes.py`, `test_poke_icons.py`) pass; the hack builds,
+  `verify_dsi_rom.py` passes.
+- **Also:** `a/0/4/7` now rebuilds when a battle palette in `res/pokemon` changes (it reads them for the overworld
+  sheets and the followers' palettes, but didn't depend on them).
+
 ## 2026-12-21: the Habitat Dex's grid lists the special methods' Pokémon, as completion counts them (ROM session)
 
 - **The user's decision:** Pokémon found only by special methods stay required for the stamps and the habitat NPCs,

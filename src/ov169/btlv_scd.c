@@ -20,6 +20,7 @@
 #include "system/printsys.h"
 #ifdef PAPERWHITE2
 #include "paperwhite2/moves.h"
+#include "paperwhite2/shiny_variants.h"
 #endif
 
 #define NUM_PROCS 4
@@ -722,8 +723,9 @@ static BOOL BtlvScd_CommandInit(s32 *seq, void *arg) {
                     param.forms[0] = PokeParty_GetParam(BattleMon_GetViewSrcData(mon), PKM_PARAM_FORM, NULL);
                     param.sexes[0] = GetBattleMonStat(mon, BATTLEMON_GENDER);
 #ifdef PAPERWHITE2
-                    // Paper White 2: the icon's shininess, as the Pokémon shows (an Illusion's included)
-                    param.shiny[0] = PML_PkmIsRare(PokeParty_ToBoxPkm(BattleMon_GetViewSrcData(mon)));
+                    // Paper White 2: the icon's shiny variant, as the Pokémon shows (an Illusion's included)
+                    param.shiny[0] =
+                        PaperWhite2_GetShinyVariantOfPkm(PokeParty_ToBoxPkm(BattleMon_GetViewSrcData(mon)));
 #endif
                 }
                 break;
@@ -734,8 +736,9 @@ static BOOL BtlvScd_CommandInit(s32 *seq, void *arg) {
                     param.forms[2] = PokeParty_GetParam(BattleMon_GetViewSrcData(mon), PKM_PARAM_FORM, NULL);
                     param.sexes[2] = GetBattleMonStat(mon, BATTLEMON_GENDER);
 #ifdef PAPERWHITE2
-                    // Paper White 2: the icon's shininess, as the Pokémon shows (an Illusion's included)
-                    param.shiny[2] = PML_PkmIsRare(PokeParty_ToBoxPkm(BattleMon_GetViewSrcData(mon)));
+                    // Paper White 2: the icon's shiny variant, as the Pokémon shows (an Illusion's included)
+                    param.shiny[2] =
+                        PaperWhite2_GetShinyVariantOfPkm(PokeParty_ToBoxPkm(BattleMon_GetViewSrcData(mon)));
 #endif
                 }
                 // fall through
@@ -747,8 +750,9 @@ static BOOL BtlvScd_CommandInit(s32 *seq, void *arg) {
                     param.forms[0] = PokeParty_GetParam(BattleMon_GetViewSrcData(mon), PKM_PARAM_FORM, NULL);
                     param.sexes[0] = GetBattleMonStat(mon, BATTLEMON_GENDER);
 #ifdef PAPERWHITE2
-                    // Paper White 2: the icon's shininess, as the Pokémon shows (an Illusion's included)
-                    param.shiny[0] = PML_PkmIsRare(PokeParty_ToBoxPkm(BattleMon_GetViewSrcData(mon)));
+                    // Paper White 2: the icon's shiny variant, as the Pokémon shows (an Illusion's included)
+                    param.shiny[0] =
+                        PaperWhite2_GetShinyVariantOfPkm(PokeParty_ToBoxPkm(BattleMon_GetViewSrcData(mon)));
 #endif
                 }
                 mon = PokeCon_GetPosMonInner(scd->pokeCon, ViewPosToBattlePos(scd->mainModule, 4));
@@ -757,8 +761,9 @@ static BOOL BtlvScd_CommandInit(s32 *seq, void *arg) {
                     param.forms[1] = PokeParty_GetParam(BattleMon_GetViewSrcData(mon), PKM_PARAM_FORM, NULL);
                     param.sexes[1] = GetBattleMonStat(mon, BATTLEMON_GENDER);
 #ifdef PAPERWHITE2
-                    // Paper White 2: the icon's shininess, as the Pokémon shows (an Illusion's included)
-                    param.shiny[1] = PML_PkmIsRare(PokeParty_ToBoxPkm(BattleMon_GetViewSrcData(mon)));
+                    // Paper White 2: the icon's shiny variant, as the Pokémon shows (an Illusion's included)
+                    param.shiny[1] =
+                        PaperWhite2_GetShinyVariantOfPkm(PokeParty_ToBoxPkm(BattleMon_GetViewSrcData(mon)));
 #endif
                 }
                 break;

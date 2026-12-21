@@ -51,7 +51,8 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
    3. **NPC spawn system: mostly done** (below).
    4. **Fairy type: done** (`design/fairy-type.md`; STATUS.md 2026-11-15: the type, its moves, the Roseli Berry, the
       Fairy Gem, Flower Shield, Fairy Lock, Crafty Shield, the Pixie Plate and Arceus-Fairy, step 2's cases tested).
-      **Shiny variants: done** (below).
+      **Shiny variants: built** 2026-12-21 (up to four shiny palettes a species or form, by weight from the PID's
+      fixed byte; `design/shiny-palettes.md`, "As built"); no species has alternates yet.
    5. **Follower dialogue and gifts: done as a system** (below).
 3. **The editor: done for what exists, and growing.** Specialty editors: Encounter, Graphics & Palettes, Follower,
    Overworld, Map, Text, Script, Pokémon (with Add form and Add Pokémon), Move and Ability (with Add move and Add
@@ -159,6 +160,10 @@ party and box icons all follow. Built:
   STATUS.md 2026-11-22 to 11-24): one icon per species re-indexed onto its battle palette and hand-revised by the user,
   each with its own palette on every icon screen (extended palettes on the busy ones), shiny-aware, toned toward the
   vanilla banks at build time (`res/paperwhite2/icon_tone.json`).
+- **Alternate shiny palettes** (2026-12-21, `design/shiny-palettes.md`, "As built"): up to three more shinies a
+  group (`shiny_2.pal` to `shiny_4.pal`, weights in `shiny_variants.json`), picked for life from the PID's second
+  byte, in battle, icons, followers, wanderers, summary and the rest; edited in the Pokémon Editor. Left: the user
+  choosing species and drawing their alternates.
 - **The Sprite Editor** (Editors): icons and walking sheets edited in battle-palette indices, normal and shiny side by
   side, with review marks (`res/paperwhite2/sprite_review.json`); since 2026-12-21 a new species' or form's icon is
   made with one button (Make battle-palette icon, Regenerate), and a species whose followers show another's sheet gets

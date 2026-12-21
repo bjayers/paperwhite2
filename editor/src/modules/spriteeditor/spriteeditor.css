@@ -70,3 +70,8 @@
 .se-map-note { display: flex; gap: 8px; }
 /* New species: Make battle-palette icon, New walking sheet */
 .se-plan { display: flex; flex-direction: column; gap: 3px; }
+
+/* A group's alternate shinies beside the shiny: views only */
+.se-alternates { display: flex; gap: 8px; flex-wrap: wrap; }
+.se-ref.se-alternate { cursor: default; }
+.se-ref.se-alternate:hover canvas { outline: none; }

@@ -5,6 +5,7 @@
 #include "nnsys/g2d.h"
 #include "paperwhite2/palette_variation.h"
 #include "paperwhite2/palette_variation_config.h"
+#include "paperwhite2/shiny_variants.h"
 
 // Paper White 2: palette variation (docs/paperwhite2/design/palette-variation.md), in main for MCSS and pokegra (the
 // battle, summary, PC, evolution, trade and hatching sprites) and the follower in overlay 36. Every step is the
@@ -149,13 +150,18 @@ void PaperWhite2_VaryPalette(u16 *colors, int count, u32 species, u32 personalit
 void PaperWhite2_VaryClActPalette(ArcTool *arc, u32 palette, u32 fileId, u32 species, u32 personality, HeapID heapId) {
     void *file;
     NNSG2dPaletteData *data;
+    BOOL alternate;
 
-    if (palette == CLACT_PALETTE_NONE || !PAPERWHITE2_PALETTE_VARIATION_ENABLED || GetStrength(species) <= 0) {
+    if (palette == CLACT_PALETTE_NONE) {
         return;
     }
     file = GFL_ArcToolReadHeapNew(arc, fileId, HEAPID_TAIL(heapId));
     NNS_G2dGetUnpackedPaletteData(file, &data);
-    PaperWhite2_VaryPalette(data->pRawData, CLACT_PALETTE_COLORS, species, personality);
-    ClActSys_ReplacePlttData(palette, data, 1);
+    // A shiny palette whose group has alternates takes the one the PID picks (paperwhite2/shiny_variants.h)
+    alternate = PaperWhite2_ApplyShinyVariant(data->pRawData, fileId, personality);
+    if (alternate || (PAPERWHITE2_PALETTE_VARIATION_ENABLED && GetStrength(species) > 0)) {
+        PaperWhite2_VaryPalette(data->pRawData, CLACT_PALETTE_COLORS, species, personality);
+        ClActSys_ReplacePlttData(palette, data, 1);
+    }
     GFL_HeapFree(file);
 }

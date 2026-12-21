@@ -250,7 +250,10 @@ graphics archive's members, the hack's own.
 
 Every Pokémon's and form's front sprite (`front_single.png`) in its `normal.pal`, then its `shiny.pal`, as the DS
 shows them, by number, 48 a page, filtered by name or number, or to the shinies the same as their normal colors (5
-today) or different. The musical's sprites are left out. **Edit shiny** opens the shiny palette on the Palettes page, with the normal one beside it.
+today) or different, or to those with alternate shinies. The musical's sprites are left out. **Edit shiny** opens the shiny palette on the Palettes page, with the normal one beside it.
+A group's alternate shinies (`shiny_2.pal` on) follow its shiny, with each variant's share; **Variants** (or **Add
+variant**) opens its Pokémon Editor page, whose Shiny variants card edits them. The Palettes page opens an alternate
+beside `normal.pal`, and `#tool/graphics?page=palettes&path=…` opens any palette there.
 
 ## The Follower Editor
 
@@ -688,6 +691,19 @@ Forms (`FormPage.tsx`, docs/paperwhite2/design/forms-and-species.md section 11.6
   `tools/paperwhite2/battle_sprite.py` (`export`, `check`, `import`) does the work, through `GET /api/battle-sprite/export`
   and `POST /api/battle-sprite/check` (with `write` to import); it writes res/ itself, so the card refuses while the
   group's files have unsaved edits.
+- **Shiny variants** card (`ShinyVariantsCard.tsx`, on every species' page and every form with a battle group of its
+  own, palette-only Arceus forms too; docs/paperwhite2/design/shiny-palettes.md): the group's `shiny.pal` and its
+  alternate shinies (`shiny_2.pal` to `shiny_4.pal`), `normal.pal` first for comparison, each a row with its battle
+  sprite, icon (in the game tone when `icon_tone.json` is enabled) and walking sprite in its colours, its weight
+  (1–255) and its share of the shinies (of the PID byte's 256 values, as `shared/shinyVariants.ts` mirrors
+  `tools/paperwhite2/shiny_variants.py`'s pick). **+ Add alternate** (three at most) starts as a copy of `shiny.pal`;
+  **Edit colours** opens the Palettes page's swatches and colour editor in the row (a click on the battle sprite picks
+  an index); **Palettes page…** opens the saved file there; **Remove** renumbers the later alternates and their
+  weights, and removing the last removes `shiny_variants.json`. Weights that leave a variant none of the 256 values
+  are refused. **Save variants** (the card's own, not the editor's) writes the changed palettes as the dump does and
+  `shiny_variants.json` as the data tools do, and removes what went (`DELETE /api/file` allows only `shiny_<k>.pal` and
+  `shiny_variants.json`); unsaved edits stay while another Pokémon is shown. Changing the weights or the count
+  reshuffles which variant existing shinies show, as the card says.
 - **Follower** card (`FollowerSprites.tsx`, on every species' page and every form's; inside an added species' Follower
   card): the follower rows of that species or form (normal, female, shiny, female shiny, each a field actor in
   `res/field/actors/followers/`), the walking sprite each shows (its `"sprite"`, an `OBJ_CODE_POKEMON_` walking sprite
@@ -1002,6 +1018,8 @@ the game doesn't build from yet), or of one of its walking or follower sheets, b
   swatches below.
 - **Right:** the sprite, large. Above it are the vanilla art (or the sheet before the battle-palette remap, from git)
   and the sprite in the other palette. Clicking an other-palette view swaps the page between normal and shiny.
+- **Alternate shinies** (`shiny_2.pal` on): the battle sprite and the sprite are also shown in each of the group's
+  alternates, with its share, as views only (the Pokémon Editor's Shiny variants card edits them).
 - **Tools:** pencil (S) with a hover preview, fill (Z), replace (R: every pixel of the clicked index, in the frame or
   all frames, with a hover preview), eyedropper (Q or Alt+click), undo and redo, zoom, a grid, frames, and editing a
   palette colour (with a warning).

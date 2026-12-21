@@ -1,6 +1,6 @@
 // Graphics & Palettes: the Screens page turns art from an image editor into the game's screens, the Sprite sheets page
 // imports sheets of OBJ art that the build packs whole, the C-Gear page the C-Gear's pages, pieces and button icons, the Item icons page imports an item's bag icon, the Type icons page the type labels' art and colors, the Palettes page edits every palette of res/, and the Shinies
-// page shows every Pokémon's normal and shiny colors side by side.
+// page shows every Pokémon's normal and shiny colors side by side, with its alternate shinies.
 
 import { useEffect, useState } from "react";
 import { useToolParams } from "../../navigation.ts";
@@ -25,6 +25,10 @@ export function GraphicsEditor({ constants }: ToolProps) {
   const params = useToolParams("graphics");
   const [cgearTarget, setCgearTarget] = useState<{ name: string } | undefined>();
   useEffect(() => {
+    // #tool/graphics?page=palettes&path=res/... opens a palette (the Pokémon Editor's Shiny variants), page=shinies the Shinies
+    const path = params.get("path");
+    if (params.get("page") === "palettes" && path) { setRequested({ path }); setPage("palettes"); return; }
+    if (params.get("page") === "shinies") { setPage("shinies"); return; }
     if (params.get("page") !== "cgear") return;
     setPage("cgear");
     setCgearSeen(true);
