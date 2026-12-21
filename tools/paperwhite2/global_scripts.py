@@ -132,13 +132,15 @@ HACK_SCRIPTS = {
            "4 type resist, 5 EV, 6 forage; 0x8012 returns a random berry's item ID from it",
     10857: "The interaction menu's gift: \"It dropped something...\" and item 0x8010 (0 for a random berry) through "
            "script 2805; 0x8012 is 1 when given, 0 when the bag had no room (design/pokemon-interaction.md)",
-    10858: "The interaction menu's joining: species 0x8010 at level 0x8011 in ball 0x8013 (0 for a Poké Ball) asks to "
-           "come along, yes/no, to the party or the PC, a nickname; 0x8012 is 1 when it joined",
+    10858: "The interaction menu's joining: species 0x8010 at level 0x8011 in ball 0x8013 (0 for a Poké Ball), with "
+           "ability 0x8017 (0 first, 1 second, 2 either, 3 hidden) and gender 0x8018 (0 male, 1 female, 2 by ratio), "
+           "asks to come along, yes/no, to the party or the PC, a nickname; 0x8012 is 1 when it joined",
     10251: "The interaction menu's standard Feed (an interact block's feed(), design/script-blocks.md): the berry "
            "chosen, by how much species 0x8010 likes it, with actor 0x8013's emote, mood and message; 0x8012 is 1 "
            "when it left",
     10252: "The interaction menu's standard Pet (pet()): welcome once friendly, wary below, runs off when upset; "
-           "joining at the most mood, a dropped berry after a liked one; 0x8012 is 1 when it left",
+           "joining at the most mood (10858, with the interaction's ability 0x8017 and gender 0x8018), a dropped "
+           "berry after a liked one; 0x8012 is 1 when it left",
     10253: "The interaction menu's standard Battle (battle()): the menu closed, the battle with the mood's catch bonus "
            "(10859), then actor 0x8013 gone; 0x8012 is 1",
     10254: "The interaction menu's standard B (run_off()): actor 0x8013 runs off away from the player and is gone; "

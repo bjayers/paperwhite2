@@ -3958,20 +3958,22 @@
         {
             "op": 222,
             "macro": "PokeDexRegist",
-            "name": "species_display_de",
-            "aliases": [ "poke_dex_regist" ],
+            "name": "pokedex_mark_seen",
+            "aliases": [ "species_display_de", "poke_dex_regist" ],
             "frost": "SpeciesDisplayDE",
             "handler": "Scrcmd_GameState_PokeDexRegist",
+            "description": "Marks a species seen in the Pokédex, silently (kind 0); kind 1 does nothing",
             "args": [
                 {
-                    "name": "value",
+                    "name": "kind",
                     "type": "any",
-                    "kind": "number"
+                    "kind": "number",
+                    "description": "0 to mark it seen; 1 does nothing"
                 },
                 {
-                    "name": "value",
+                    "name": "species",
                     "type": "any",
-                    "kind": "number"
+                    "kind": "species"
                 }
             ]
         },

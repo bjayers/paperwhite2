@@ -307,6 +307,43 @@ test("interactions: the menu for an actor and a species, its entries and section
   assert.throws(() => parseScript("script 1 {\n    interaction(8, 504, fast) {\n    }\n}\n"), /no option fast/);
 });
 
+test("interactions: the joining Pokémon's ability and gender at the choice, its species marked seen at the start", () => {
+  const ctx = valueContext(constants, []);
+  const compileRead = (text: string) => {
+    const out = compileScript(parseScript(text), "Script_1", names, new Set(), ctx);
+    const lines = parseS(["    ScriptEntry Script_1", "", ...out].join("\n"));
+    return { out: out.join("\n"), back: printScript(decompileBlock(lines, 2, lines.length, 1, names, labelUses(lines), ctx)) };
+  };
+  // The usual: marked seen, either ability, the gender by the species' ratio
+  const usual = "script 1 {\n    interaction(8, 504) {\n        entry(1) {\n            pet();\n        }\n    }\n    end();\n}\n";
+  const a = compileRead(usual);
+  assert.ok(a.out.includes("Script_1:\n    PokeDexRegist 0, SPECIES_PATRAT\n    Interact INTERACT_ACTION_LIST_CLEAR"), a.out.slice(0, 120));
+  assert.match(a.out, /:\n    WorkSetConst 0x8017, 2\n    WorkSetConst 0x8018, 2\n    Interact INTERACT_ACTION_MENU_CHOOSE/);
+  assert.equal(a.back, usual);
+  // Each option, the menu's beside them, in their order
+  for (const [options, ability, gender] of [["first_ability, male", "0", "0"], ["second_ability, female", "1", "1"], ["stay, no_battle, hidden_ability, no_dex", "3", "2"]]) {
+    const written = usual.replace("interaction(8, 504)", `interaction(8, 504, ${options})`);
+    const b = compileRead(written);
+    assert.match(b.out, new RegExp(`WorkSetConst 0x8017, ${ability}\\n    WorkSetConst 0x8018, ${gender}\\n`));
+    assert.equal(b.out.includes("PokeDexRegist"), !options.includes("no_dex"));
+    assert.equal(b.back, written);
+  }
+  // no_dex doesn't change the menu's mask
+  assert.match(compileRead(usual.replace("(8, 504)", "(8, 504, no_dex)")).out, /MENU_OPEN, 8, INTERACT_MASK_ALL, 0x800c/);
+  assert.throws(() => parseScript(usual.replace("(8, 504)", "(8, 504, male, female)")), /male and female both/);
+  // An interaction written before them (route_19.s's Patrat, before 2026-12-20): no_dex, the usual joining; recompiled,
+  // the joining's values added
+  const old = a.out.replace("    PokeDexRegist 0, SPECIES_PATRAT\n", "").replace("    WorkSetConst 0x8017, 2\n    WorkSetConst 0x8018, 2\n", "");
+  const oldLines = parseS(["    ScriptEntry Script_1", "", old].join("\n"));
+  const read = printScript(decompileBlock(oldLines, 2, oldLines.length, 1, names, labelUses(oldLines), ctx));
+  assert.equal(read, usual.replace("(8, 504)", "(8, 504, no_dex)"));
+  assert.match(compileScript(parseScript(read), "Script_1", names, new Set(), ctx).join("\n"), /WorkSetConst 0x8017, 2\n    WorkSetConst 0x8018, 2\n/);
+  // A Pokédex mark for another species before it is its own command
+  const other = a.out.replace("PokeDexRegist 0, SPECIES_PATRAT", "PokeDexRegist 0, SPECIES_PIKACHU");
+  const otherLines = parseS(["    ScriptEntry Script_1", "", other].join("\n"));
+  assert.match(printScript(decompileBlock(otherLines, 2, otherLines.length, 1, names, labelUses(otherLines), ctx)), /pokedex_mark_seen\(0, 25\);\n    interaction\(8, 504, no_dex\)/);
+});
+
 test("wild battles: the battle and what follows each end, the loss's blackout and the lead's level laid out, as written", () => {
   const written = `script 1 {
     lock_all();

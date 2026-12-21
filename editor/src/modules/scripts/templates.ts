@@ -4,6 +4,9 @@
 //
 //   $npc        the NPC whose script it is (as the window was opened: the Overworld Editor's NPC)
 //   $species    that NPC's species, where it is a walking Pokémon (its model, OBJ_CODE_POKEMON_<SPECIES>)
+//   $gender     that NPC's gender as an interaction's option (male, female), where its sprite is a gendered one
+//               (OBJ_CODE_POKEMON_VENUSAUR_FEMALE); left out (with its comma) where it isn't. An interaction whose
+//               species is $species takes it too, unless it names a gender already
 //   $new_flag   the next free flag (refs.ts's ranges); $new_flag2, $new_flag3... more of them, each its own
 //   $new_var    the next free saved variable; $new_var2... the same
 //   $text       a text to pick (an empty slot)
@@ -16,7 +19,7 @@ import { fromPlain, toPlain } from "../../../shared/json.ts";
 import { ParseError, parseStatements, printStatements } from "../../../shared/scriptlang/lang.ts";
 import type { Names } from "../../../shared/scriptlang/translate.ts";
 import { numberOf, type ValueContext } from "../../../shared/scriptlang/values.ts";
-import { allLists, childLists, toCards, toStmts, type Card, type Doc } from "./cards.ts";
+import { allLists, childLists, toCards, toStmts, withList, type Card, type Doc } from "./cards.ts";
 import { mapSlots } from "./slots.ts";
 
 export const TEMPLATES = "res/paperwhite2/scripts/templates.json";
@@ -26,7 +29,7 @@ export interface Template { name: string; description?: string; script: string }
 
 /** The placeholders a template's text holds, each once, in order. */
 export function placeholders(script: string): string[] {
-  return [...new Set([...script.matchAll(/\$(npc|species|text|new_flag\d*|new_var\d*)\b/g)].map((m) => m[1]))];
+  return [...new Set([...script.matchAll(/\$(npc|species|gender|text|new_flag\d*|new_var\d*)\b/g)].map((m) => m[1]))];
 }
 
 /** What fills a template's placeholders: the NPC and its species (null where there's none) and the next free flag or
@@ -34,6 +37,8 @@ export function placeholders(script: string): string[] {
 export interface Fill {
   npc: number | null;
   species: number | null;
+  /** Its sprite's gender (an interaction's option), null where it isn't a gendered one. */
+  gender?: string | null;
   newFlag(taken: ReadonlySet<number>): number | null;
   newVar(taken: ReadonlySet<number>): number | null;
 }
@@ -47,7 +52,11 @@ export function fillTemplate(t: Template, fill: Fill): Card[] | ParseError {
   const vars = new Map<string, number | null>();
   const takenFlags = new Set<number>();
   const takenVars = new Set<number>();
-  const text = t.script.replace(/\$(npc|species|text|new_flag\d*|new_var\d*)\b/g, (_, name: string) => {
+  // (an interaction for $species takes $gender, unless it names one; $gender goes with its comma where there's none)
+  const gendered = t.script.replace(/(interaction\(\s*[^,()]+,\s*\$species\b)([^)]*)\)/g, (all, head: string, rest: string) =>
+    (/\b(male|female)\b|\$gender\b/.test(rest) ? all : `${head}${rest}, $gender)`));
+  const sexed = fill.gender ? gendered.replace(/\$gender\b/g, fill.gender) : gendered.replace(/\s*,\s*\$gender\b/g, "").replace(/\$gender\b/g, "");
+  const text = sexed.replace(/\$(npc|species|text|new_flag\d*|new_var\d*)\b/g, (_, name: string) => {
     if (name === "npc") return fill.npc === null ? BLANK : String(fill.npc);
     if (name === "species") return fill.species === null ? BLANK : String(fill.species);
     if (name === "text") return BLANK;
@@ -76,6 +85,8 @@ export interface MakeOptions {
   npc?: number | null;
   /** Its species: the number in a species' slot becomes $species. */
   species?: number | null;
+  /** Its sprite's gender: an interaction's gender option that is it becomes $gender. */
+  gender?: string | null;
   /** Every text's line becomes $text, to pick where it's dropped. */
   texts: boolean;
   /** These flags and variables become new ones ($new_flag, $new_flag2...). */
@@ -100,7 +111,18 @@ export function templateText(cards: Card[], names: Names, ctx: ValueContext | un
     if (kind === "var" && n !== undefined && o.vars.has(n)) return nameOf(varNames, "new_var", n);
     return undefined;
   });
-  return printStatements(toStmts(replaced));
+  const sexed = o.gender ? withGender(replaced, o.gender) : replaced;
+  return printStatements(toStmts(sexed));
+}
+
+/** Cards with each interaction's gender option that is gender as $gender. */
+function withGender(cards: Card[], gender: string): Card[] {
+  return cards.map((c) => {
+    const lists = childLists(c);
+    let out = c;
+    for (const l of lists) out = withList(out, l.key, withGender(l.cards, gender));
+    return out.t === "interaction" ? { ...out, options: out.options.map((x) => (x === gender ? "$gender" : x)) } : out;
+  });
 }
 
 /** The cards chosen, in page order, each once (a block chosen with cards inside it takes them along). */

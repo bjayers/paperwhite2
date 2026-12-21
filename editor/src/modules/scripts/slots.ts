@@ -4,7 +4,7 @@
 // card's NPCs and flags, a new card takes the NPC whose script it is, and a template is made of cards with some of
 // their values made placeholders (templates.ts).
 
-import type { Expr } from "../../../shared/scriptlang/lang.ts";
+import { INTERACTION_GENDERS, type Expr } from "../../../shared/scriptlang/lang.ts";
 import type { Names } from "../../../shared/scriptlang/translate.ts";
 import { numberOf, type ValueContext } from "../../../shared/scriptlang/values.ts";
 import { INTERACT, defOf } from "./cardLabels.ts";
@@ -182,13 +182,16 @@ export function countRefs(cards: Card[], names: Names, ctx?: ValueContext): Map<
 export const countDocRefs = (doc: Doc, names: Names, ctx?: ValueContext) => countRefs([...doc.body, ...doc.subs.flatMap((s) => s.body)], names, ctx);
 
 /** New cards with their empty NPC slots filled with an NPC's number (the NPC whose script it is), and a new
- * interaction's empty species with that NPC's species (a walking Pokémon's), as a template's $species is. */
-export function fillActor(cards: Card[], names: Names, actor: number | null | undefined, species?: number | null): Card[] {
+ * interaction's empty species with that NPC's species (a walking Pokémon's), as a template's $species is, and its
+ * joining gender with the sprite's where the sprite is a gendered one (npcs.ts's genderOfModel). */
+export function fillActor(cards: Card[], names: Names, actor: number | null | undefined, species?: number | null, gender?: string | null): Card[] {
   if (actor === null || actor === undefined) return cards;
   const filled = mapSlots(cards, names, (kind, text) => (kind === "actor" && !text.trim() ? String(actor) : undefined));
   if (species === null || species === undefined) return filled;
-  return filled.map((c) => (c.t === "interaction" && !c.species.trim() ? { ...c, species: String(species) } : c));
+  return filled.map((c) => (c.t === "interaction" && !c.species.trim()
+    ? { ...c, species: String(species), options: gender && !c.options.some((o) => GENDERS.includes(o)) ? [...c.options, gender] : c.options } : c));
 }
+const GENDERS = INTERACTION_GENDERS.map(([o]) => o);
 
 /** The species a script gives its NPC, where its model doesn't say (a model without a name, OBJ_CODE_128): its
  * interaction's for that NPC, else the first cry's. */

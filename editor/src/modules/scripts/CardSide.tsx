@@ -15,7 +15,7 @@ import { scriptId } from "../world/world.ts";
 import { CATEGORY_NAMES, ICONS, defOf, movementGroups, palette, stepParts, ARROWS, pauseFrames, type Category, type PaletteItem } from "./cardLabels.ts";
 import { MSG_STYLE, RUN_MOVEMENT, childLists, containersOf, findCard, newId, printStep, type Card, type Doc, type ListKind, type Step } from "./cards.ts";
 import type { LangEnv } from "./lang.ts";
-import { PLAYER, actorModel, modelName, useNpcSprite, type MapNpc } from "./npcs.ts";
+import { PLAYER, actorModel, genderOfModel, modelName, useNpcSprite, type MapNpc } from "./npcs.ts";
 import { countOf, nextFree, useRefUses, type RefKind, type RefSummary, type RefUse } from "./refs.ts";
 import { fillActor, ownSlots, refKey } from "./slots.ts";
 import { chosenCards, fillTemplate, placeholders, templateText, useTemplates, type Template } from "./templates.ts";
@@ -382,6 +382,10 @@ function Several(p: SideProps) {
 }
 
 /** Save as template: a name, and which of the cards' values fill in when it's dropped. */
+/** The gender of the NPC whose script it is, where its sprite is a gendered Pokémon's (male, female; null for any
+ * other): a new interaction's joining gender, and a template's $gender. */
+const selfGender = (p: SideProps) => (p.self !== null ? genderOfModel(actorModel(p.self, p.npcs) ?? "") : null);
+
 function TemplateMaker(p: SideProps & { cards: Card[]; open?: boolean }) {
   const { templates, add } = useTemplates();
   const [shown, setShown] = useState(!!p.open);
@@ -404,7 +408,7 @@ function TemplateMaker(p: SideProps & { cards: Card[]; open?: boolean }) {
   const toggle = (set: Set<number>, n: number, put: (s: Set<number>) => void) => { const s = new Set(set); if (s.has(n)) s.delete(n); else s.add(n); put(s); };
   const save = () => {
     const script = templateText(p.cards, names, p.env.ctx, {
-      npc: npc ? p.self : null, species: species ? p.selfSpecies : null, texts, flags, vars,
+      npc: npc ? p.self : null, species: species ? p.selfSpecies : null, gender: species ? selfGender(p) : null, texts, flags, vars,
     });
     add({ name: name.trim(), ...(description.trim() ? { description: description.trim() } : {}), script });
     setDone(name.trim());
@@ -419,7 +423,7 @@ function TemplateMaker(p: SideProps & { cards: Card[]; open?: boolean }) {
       <input placeholder="What it does (optional)" value={description} onChange={(e) => setDescription(e.target.value)} aria-label="What it does" />
       <div className="muted small">Filled in where it's dropped:</div>
       {p.self !== null && found.actors.includes(p.self) && <label className="sb-check"><input type="checkbox" checked={npc} onChange={() => setNpc(!npc)} /> NPC {p.self} as the NPC whose script it is</label>}
-      {p.selfSpecies !== null && found.species.includes(p.selfSpecies) && <label className="sb-check"><input type="checkbox" checked={species} onChange={() => setSpecies(!species)} /> species {p.selfSpecies} as that NPC's species</label>}
+      {p.selfSpecies !== null && found.species.includes(p.selfSpecies) && <label className="sb-check"><input type="checkbox" checked={species} onChange={() => setSpecies(!species)} /> species {p.selfSpecies} as that NPC's species{selfGender(p) ? `, ${selfGender(p)} as its sprite's gender` : ""}</label>}
       {found.texts && <label className="sb-check"><input type="checkbox" checked={texts} onChange={() => setTexts(!texts)} /> the texts, to pick</label>}
       {found.flags.map((f) => <label key={`f${f}`} className="sb-check"><input type="checkbox" checked={flags.has(f)} onChange={() => toggle(flags, f, setFlags)} /> flag {f} as a new flag{p.nameOf("flag", f) ? ` (${p.nameOf("flag", f)})` : ""}</label>)}
       {found.vars.map((v) => <label key={`v${v}`} className="sb-check"><input type="checkbox" checked={vars.has(v)} onChange={() => toggle(vars, v, setVars)} /> var 0x{v.toString(16)} as a new variable</label>)}
@@ -479,7 +483,7 @@ function Commands(p: SideProps) {
       return true;
     }).slice(0, 80) })).filter((g) => g.items.length);
   }, [groups, query]);
-  const make = (it: PaletteItem) => () => fillActor([it.make()], p.env.names, p.self, p.selfSpecies);
+  const make = (it: PaletteItem) => () => fillActor([it.make()], p.env.names, p.self, p.selfSpecies, selfGender(p));
   return (
     <>
       <input className="sb-search sb-side-search" placeholder="Search the commands" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the commands" />
@@ -555,7 +559,7 @@ function Templates(p: SideProps) {
   useEffect(() => setNote(null), [templates.length]);
   const make = (t: Template) => (): Card[] => {
     const made = fillTemplate(t, {
-      npc: p.self, species: p.selfSpecies,
+      npc: p.self, species: p.selfSpecies, gender: selfGender(p),
       newFlag: (taken) => (p.summary ? nextFree("flag", p.summary, p.local, p.noted.flags, taken) : null),
       newVar: (taken) => (p.summary ? nextFree("var", p.summary, p.local, p.noted.vars, taken) : null),
     });

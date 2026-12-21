@@ -93,8 +93,9 @@ L_FeedEnd:
     RTEndGlobal
 
 // 10252, Pet: welcome once it is friendly (a heart, the mood up), wary below, and it runs off when upset. At the most
-// mood it asks to come along (global 10858, at four fifths of the lead's level); otherwise the first pet after a
-// liked berry gets a dropped berry (global 10857)
+// mood it asks to come along (global 10858, at four fifths of the lead's level, with the ability 0x8017 and the gender
+// 0x8018 that the interaction set, which nothing here changes); otherwise the first pet after a liked berry gets a
+// dropped berry (global 10857)
 Script_3:
     WorkSetConst 0x8012, 0
     WordSetPokeSpecies 0, 0x8010

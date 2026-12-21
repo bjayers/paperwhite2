@@ -106,6 +106,7 @@ export const COMMON: Record<string, CardDef> = {
                        slots: { 2: { prefix: "PKM_PARAM_", byNumber: true, only: POKEMON_PARAMS } } },
   get_party_count: { cat: "poke", short: "Party count {1} → {0}", full: "Put the party's count of {1} in {0}",
                      slots: { 1: { choices: [["0", "filled slots"], ["1", "Pokémon, not eggs"], ["2", "Pokémon that can battle"], ["3", "eggs"], ["5", "empty slots"]] } } },
+  pokedex_mark_seen: { cat: "poke", short: "Pokédex: seen {1}", full: "Mark seen in the Pokédex {1}", quiet: { 0: "0" } },
   // The interaction's standard behaviours
   feed: { cat: "interact", short: "Standard feed", full: "Feed: the standard reaction to the berry" },
   pet: { cat: "interact", short: "Standard pet", full: "Pet: the standard welcome, wariness or running off" },
@@ -252,6 +253,16 @@ export const INTERACTION_OPTION_WORDS: Record<string, string> = {
   stay: "menu stays up", below: "menu below", above: "menu above", like_talk: "menu where a talk bubble isn't",
   no_battle: "no Battle", no_feed: "no Feed",
 };
+/** The joining Pokémon's ability and gender as the interaction card's dropdowns: each option and its words, "" for the
+ * usual (either ability at random, the gender by the species' ratio). */
+export const JOIN_ABILITY_CHOICES: [string, string][] = [["", "either"], ["first_ability", "first"], ["second_ability", "second"], ["hidden_ability", "hidden"]];
+export const JOIN_GENDER_CHOICES: [string, string][] = [["", "by ratio"], ["male", "male"], ["female", "female"]];
+
+/** An interaction's options with one of a group's (JOIN_ABILITY_CHOICES, JOIN_GENDER_CHOICES) chosen in place of the
+ * group's others; "" for none of them. */
+export function withChoice(options: string[], group: [string, string][], chosen: string): string[] {
+  return [...options.filter((o) => !group.some(([g]) => g && g === o)), ...(chosen ? [chosen] : [])];
+}
 export const SECTION_WORDS: Record<string, { label: string; standard: string }> = {
   feed: { label: "Feed", standard: "The berry just chosen, by how much the species likes it: eaten with an emote and a message, or refused; the mood changes" },
   battle: { label: "Battle", standard: "The menu closes, a wild battle with its mood's catch bonus, then it's gone until you leave the area" },
@@ -429,7 +440,7 @@ export function palette(names: Names, steps: boolean): { title: string; items: P
     { title: "Flags and variables", items: [cmd("set_flag"), cmd("clear_flag"), assign, cmd("set_var_flag_status"), cmd("store_random_number")] },
     { title: "Items and Pokémon", items: [itemGift, pokemonGift, trainer, wild, cmd("give_item"), cmd("take_item"),
       ...globals.filter((g) => /battle|item/.test(g.key) && !/^interact/.test(g.key)), cmd("start_trainer_battle"),
-      cmd("get_pokemon_param"), cmd("get_party_count"), cmd("cry")] },
+      cmd("get_pokemon_param"), cmd("get_party_count"), cmd("pokedex_mark_seen"), cmd("cry")] },
     { title: "Camera", items: [cmd("start_camera_event"), cmd("lock_camera"), cameraMove,
       ...["wait_camera", "reset_camera", "ev_camera_return", "release_camera", "stop_camera_event"].map((c) => cmd(c))] },
     { title: "Warps", items: ["map_change_warp", "teleport_warp2", "teleport_warp", "quicksand_warp"].map((c) => cmd(c)) },

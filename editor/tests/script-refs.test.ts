@@ -16,7 +16,7 @@ import { fromDoc, newId, toDoc, type Card, type Doc } from "../src/modules/scrip
 import { countDocRefs, countRefs, fillActor, mapSlots, ownSlots, speciesIn } from "../src/modules/scripts/slots.ts";
 import { NEW_FLAG_RANGES, NEW_VAR_RANGES, nextFree } from "../src/modules/scripts/refs.ts";
 import { chosenCards, fillTemplate, fitInto, placeholders, templateText, type Fill, type Template } from "../src/modules/scripts/templates.ts";
-import { modelName, selfOf, speciesOfModel } from "../src/modules/scripts/npcs.ts";
+import { genderOfModel, modelName, selfOf, speciesOfModel } from "../src/modules/scripts/npcs.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const constants = new Map(Object.entries(new Python(ROOT).constants()));
@@ -236,4 +236,33 @@ test("the NPCs: a model's name and species, the NPC whose script it is, a specie
   assert.equal(selfOf(npcs, 9, 4), null);
   assert.equal(speciesIn(docOf("script 1 {\n    interaction(8, 504) {\n        entry(1) {\n            pet();\n        }\n    }\n}"), 8, ctx), 504);
   assert.equal(speciesIn(docOf("script 1 {\n    cry(25, 0);\n}"), 8, ctx), 25);
+});
+
+test("a gendered sprite's gender: a new interaction's joining gender, and a template's $gender", () => {
+  assert.equal(genderOfModel("OBJ_CODE_POKEMON_VENUSAUR_FEMALE"), "female");
+  assert.equal(genderOfModel("OBJ_CODE_POKEMON_GIBLE_MALE"), "male");
+  assert.equal(genderOfModel("OBJ_CODE_FOLLOWER_PIDOVE_FEMALE_SHINY"), "female");
+  assert.equal(genderOfModel("OBJ_CODE_POKEMON_PATRAT"), null);
+  assert.equal(genderOfModel("OBJ_CODE_YOUNGSTER"), null);
+  // A new interaction filled from the sprite takes its gender; one that names a gender, or a filled one, keeps its own
+  const meet = (species: string, options: string[] = []): Card => ({ id: newId(), t: "interaction", actor: "", species, options, entries: [] });
+  const met = fillActor([meet(""), meet("", ["stay", "male"]), meet("25")], names, 8, 3, "female") as Extract<Card, { t: "interaction" }>[];
+  assert.deepEqual(met.map((c) => c.options), [["female"], ["stay", "male"], []]);
+  assert.deepEqual((fillActor([meet("")], names, 8, 3, null)[0] as { options: string[] }).options, []);
+  // A template: $species's interaction takes the gender, or none where the sprite has none
+  const t: Template = { name: "t", script: "interaction($npc, $species, stay) {\n    entry(1) {\n        pet();\n    }\n}\nend();" };
+  const female = fillTemplate(t, fill({ species: 3, gender: "female" })) as Card[];
+  assert.deepEqual((female[0] as { options: string[] }).options, ["stay", "female"]);
+  const plain = fillTemplate(t, fill({ species: 3, gender: null })) as Card[];
+  assert.deepEqual((plain[0] as { options: string[] }).options, ["stay"]);
+  // (one that names its gender keeps it)
+  const named = fillTemplate({ name: "t", script: t.script.replace("stay", "male") }, fill({ gender: "female" })) as Card[];
+  assert.deepEqual((named[0] as { options: string[] }).options, ["male"]);
+  // Saved as a template: the sprite's gender becomes $gender, and fills back in
+  const doc = docOf("script 1 {\n    interaction(8, 3, female) {\n    }\n    end();\n}");
+  const text = templateText(doc.body, names, ctx, { npc: 8, species: 3, gender: "female", texts: false, flags: new Set(), vars: new Set() });
+  assert.match(text, /interaction\(\$npc, \$species, \$gender\)/);
+  assert.deepEqual(placeholders(text), ["npc", "species", "gender"]);
+  assert.deepEqual(((fillTemplate({ name: "x", script: text }, fill({ gender: "male" })) as Card[])[0] as { options: string[] }).options, ["male"]);
+  assert.deepEqual(((fillTemplate({ name: "x", script: text }, fill({ gender: null })) as Card[])[0] as { options: string[] }).options, []);
 });

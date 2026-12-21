@@ -2,6 +2,29 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-20: the interaction's joining Pokémon's ability and gender, marked seen in the Pokédex (ROM session, a helper)
+
+- **The joining** (global 10858, `interact_join`) took ability 3 and gender 0 (always the hidden ability, always
+  male); it now takes 0x8017 and 0x8018 in global 10256's encoding (ability 0 first, 1 second, 2 either at random, 3
+  hidden; gender 0 male, 1 female, 2 by the species' ratio), inputs of `interact_join` in globals.json. Its one caller,
+  the standard pet (10252), passes them on untouched.
+- **The `interaction(...)` block's options** for them: `first_ability`, `second_ability`, `hidden_ability` (else
+  either), `male`, `female` (else by ratio), compiled as `WorkSetConst 0x8017/0x8018` at the choice's label (set again
+  at every choice, so a part that uses them can't change the next pet's join); and `no_dex`: otherwise the interaction
+  starts with `PokeDexRegist 0, species`, marking it seen silently. An interaction compiled before reads with `no_dex`
+  and the usual joining; Route 19's Patrat (route_19.s, Script_13) was recompiled through the editor with the new
+  defaults and the mark (3 lines added: the mark before LIST_CLEAR, the two values at the choice).
+- **The card:** a Pokémon row on the interaction card, "Joins with ability either / first / second / hidden, gender
+  by ratio / male / female" and a "Mark seen in the Pokédex" checkbox (on for a new card). `PokeDexRegist` is
+  `pokedex_mark_seen(kind, species)` in the language now (Frost's `species_display_de` still reads), with the card
+  "Mark seen in the Pokédex …" in Items and Pokémon.
+- **A gendered sprite** (`res/field/actors/pokemon/*_female`, `*_male`: Venusaur, Combee, Gible and nine more) fills a
+  new interaction's gender with it, from the bank, the search and templates; templates have `$gender` (an interaction
+  for `$species` takes it unless it names one; saving a template makes the sprite's gender `$gender`).
+- 350 editor tests (2 new: the options' round trips, the old layout's read and the Pokédex mark; the gendered fill and
+  `$gender`). The hack ROM builds; `verify_dsi_rom.py`: dump intact. Not yet tried in game: petting a Pokémon to the
+  most mood and joining it should now give either ability and a gender by ratio.
+
 ## 2026-12-20: script cards, round 5: undo, choosing by a slot, the file's closing alignment (ROM session, a helper)
 
 - **Undo and redo** in the cards (`undo.ts`): Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z, and ↶ ↷ in the toolbar. Each edit is a

@@ -173,3 +173,24 @@ the same `.s` commands through the script language (`design/script-language.md`)
      cries are WAVs); the walk doesn't check collisions or follow `npc_path_find` and other scripted moves; a camera
      move after a camera area changed the offset or field of view shows the zone's normal camera's; the greeting picked
      out as a section of the interaction card is still to do.
+7. **Built 2026-12-20, the interaction's joining and the Pokédex** (`scripting.md`, Pokémon interactions;
+   `design/script-language.md`):
+   - **The joining Pokémon's ability and gender:** the joining (global 10858) takes them in 0x8017 and 0x8018, global
+     10256's encoding (ability 0 first, 1 second, 2 either at random, 3 hidden; gender 0 male, 1 female, 2 by the
+     species' ratio); it always gave the hidden ability and a male before. The interaction sets them at each choice
+     (options `first_ability`, `second_ability`, `hidden_ability`, `male`, `female`; else either and by ratio), and the
+     standard pet hands them on untouched. The interaction card's **Pokémon** row has the dropdowns: "Joins with
+     ability either / first / second / hidden, gender by ratio / male / female".
+   - **Marked seen in the Pokédex:** an interaction marks its species seen when it opens (`PokeDexRegist 0, species`,
+     silently), the card's "Mark seen in the Pokédex" checkbox, on for a new card; `no_dex` leaves it out. The command
+     itself is `pokedex_mark_seen(0, species)` now (it was Frost's `species_display_de`, which still reads), with the
+     card "Mark seen in the Pokédex …" in Items and Pokémon.
+   - **A gendered sprite's gender:** a new interaction filled from the NPC's sprite takes its gender where the sprite is
+     a gendered one (`res/field/actors/pokemon/*_female`, `*_male`: Venusaur, Combee, Gible, Gabite, Garchomp,
+     Heracross, Hippopotas, Hippowdon, Meganium, Pikachu, Steelix, Wobbuffet), and templates have `$gender`: an
+     interaction for `$species` takes it unless it names a gender, and saving a template makes the sprite's gender it.
+   - **Its own choices:** the options are words of `interaction(...)` beside the menu's, not arguments, so the usual
+     ones are left out; the ability and gender are set at the choice's label, not once at the start, so a part that
+     uses 0x8017 or 0x8018 (a Pokémon gift in an entry) can't change the next pet's join; an interaction compiled
+     before (no mark, no values) reads with `no_dex` and the usual joining, so Route 19's Patrat was saved again with
+     the new defaults and its mark.

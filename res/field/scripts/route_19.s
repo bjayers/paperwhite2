@@ -585,6 +585,7 @@ Script_13:
     ActorMsg MSGFILE_SCRIPT, Route19_Text_PatratGreeting, 8, 0, 0
     MsgWaitAdvance
     MsgWinCloseAll
+    PokeDexRegist 0, SPECIES_PATRAT
     Interact INTERACT_ACTION_LIST_CLEAR, 0, 0, 0x800c
     Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryPet, 1, 0x800c
     Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryTalk, 2, 0x800c
@@ -592,6 +593,8 @@ Script_13:
     Interact INTERACT_ACTION_MENU_OPEN, 8, INTERACT_MASK_ALL, 0x800c
     Interact INTERACT_ACTION_MENU_SPECIES, SPECIES_PATRAT, 0, 0x800c
 L_Script_13_1:
+    WorkSetConst 0x8017, 2
+    WorkSetConst 0x8018, 2
     Interact INTERACT_ACTION_MENU_CHOOSE, 0, 0, 0x8000
     WorkCmpConst 0x8000, INTERACT_CHOICE_FEED
     VMJumpIf CMP_EQ, L_Script_13_2
