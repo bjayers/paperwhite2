@@ -17,8 +17,8 @@ Player-visible:
 3. **Entralink: Baton at rank 2 loses the stages when Attack is at -6** (`4-dex-entralink.md`, bug 1): 0 is both
    "Attack -6" and "nothing saved".
 4. **Castelia gate: weather colours go stale** after its map chunk reloads (`2-ov036.md`, bug 1), and the old
-   pointers could patch another chunk's display list.
-5. **Ambients aren't reset when the field is rebuilt** at the same address (`2-ov036.md`, bug 2).
+   pointers could patch another chunk's display list. — fixed 2026-12-21
+5. **Ambients aren't reset when the field is rebuilt** at the same address (`2-ov036.md`, bug 2). — fixed 2026-12-21
 6. **Berry page: the Enigma Berry's spicy 40 draws past the chart's cache** (`3-cgear-small.md`, bug 1).
 7. **C-Gear DexNav and Pocket: two icons sharing a palette row share one canvas** (`3-cgear-small.md`, bugs 2-3).
 8. **C-Gear Party:** its VBlank writes palette row 9 during a page change (bug 4); a label at character 662 lands on the
@@ -28,7 +28,8 @@ Player-visible:
    (`5-hooks.md`).
 10. **The Shiny Candy can flip Wurmple's evolution**, which `shiny_candy.h` says it can't (`1-main-ov012.md`, bug 5).
 
-Minor or hardening: the screen shadow's mid-frame texture upload and harsh sun's HBlank offsets (`2-ov036.md`, 3-4);
+Minor or hardening: the screen shadow's mid-frame texture upload and harsh sun's HBlank offsets (`2-ov036.md`, 3-4;
+both fixed 2026-12-21);
 Entralink ambients' room state between runs, `1 << 0xff`, `tierCount` unchecked, the debug page's load seed
 (`1-main-ov012.md`); unchecked tier lookups, `national` unset, the Area page's season loop (`4-dex-entralink.md`);
 `pocket = work->pocket` twice in the plain build's `#else` (`5-hooks.md`); the build tools' silent drops and the
@@ -40,7 +41,9 @@ habitat file's missing dependency (`6-tools.md`).
   save's layout.
 - **The Shiny Candy at Virbank's Mart** ("for testing"): keep or remove.
 - **The Nightmare Ball** uses the Dream Ball's icon and ball "for now".
-- **A Repel turns a double battle into a single** when it keeps one Pokémon away: intended? (Undocumented.)
+- **A Repel turns a double battle into a single** when it keeps one Pokémon away: intended? (Undocumented.) —
+  decided and done 2026-12-21: with level scaling, a Repel keeps every random step, surf and rod encounter away
+  whatever its level, doubles included, and only the roaming legendaries come through (`encounters.md`, Repel)
 - **The one-off trial importers** in `tools/paperwhite2/` (`import_res`, `import_trainers`, `json_diff`, `semantic_diff`,
   `map_sections`, `map_terrain_import`, `member_diff`, `narc_diff`, `events_lenient`): delete or keep.
 - **The tools' tests** (10 `test_*.py`) need pytest, which isn't installed, and nothing runs them.

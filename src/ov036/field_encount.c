@@ -134,6 +134,7 @@ GameEvent *EventWildBattleCall_CreateRandom(EncountSystem *system, u32 mode) {
     RoamingPkm *roamingPkm = NULL;
 #ifdef PAPERWHITE2
     u32 roamer = ROAMERS_NONE;
+    BOOL repelled;
 #endif
     EncountState *state;
     FieldPlayer *player;
@@ -179,6 +180,12 @@ GameEvent *EventWildBattleCall_CreateRandom(EncountSystem *system, u32 mode) {
         return NULL;
     }
 #endif
+#ifdef PAPERWHITE2
+    // Paper White 2: with the wild levels scaled to the party, a Repel keeps a step's encounter away whatever its
+    // level: only a roaming legendary comes through it. A rustling spot's and Sweet Scent's (forced) aren't kept away,
+    // as in the original
+    repelled = manager.repelActive && !manager.forced;
+#endif
     if (mode == ENCOUNT_MODE_EFFECT) {
         RecordAddOne(GameData_GetRecords(system->gameData), 0x70);
     } else {
@@ -188,10 +195,14 @@ GameEvent *EventWildBattleCall_CreateRandom(EncountSystem *system, u32 mode) {
         // Paper White 2: the roaming legendaries' roll in place of the original's, which had no roamers
         // (paperwhite2/roamers.h)
         roamer = PaperWhite2_Roamers_Roll(&manager, zoneId, encType);
+        // (N's Pokémon are kept away by a Repel)
+        if (!repelled) {
+            nIndex = FieldEncount_RndCheckNPoke(&manager, zoneId);
+        }
 #else
         roamingPkm = FieldEncount_RndCheckRoaming(&manager, zoneId);
-#endif
         nIndex = FieldEncount_RndCheckNPoke(&manager, zoneId);
+#endif
     }
 #ifdef PAPERWHITE2
     // Paper White 2: a roamer's battle comes before N's Pokémon, as the original's roaming Pokémon's did
@@ -213,6 +224,10 @@ GameEvent *EventWildBattleCall_CreateRandom(EncountSystem *system, u32 mode) {
 
         MI_CpuFill8(params, 0, sizeof(params));
 #ifdef PAPERWHITE2
+        // Paper White 2: a Repel keeps it away (repelled, above)
+        if (repelled) {
+            return NULL;
+        }
         // Paper White 2: the new encounter data's rules can test the player's tile and the indoors
         PaperWhite2_EncountersField_SetContext(system->field);
 #endif
@@ -225,8 +240,8 @@ GameEvent *EventWildBattleCall_CreateRandom(EncountSystem *system, u32 mode) {
         PaperWhite2_Debug_OverrideWilds(params, count);
 #endif
 #ifdef PAPERWHITE2
-        // Paper White 2: fewer came than the battle needs (Repel kept one away): a partner's double battle doesn't
-        // happen, and any other takes the ones that came
+        // Paper White 2: fewer came than the battle needs (the lead's Intimidate or Keen Eye kept one away, or an
+        // empty slot gave none): a partner's double battle doesn't happen, and any other takes the ones that came
         if (count < manager.pokeCount) {
             if (manager.pairActive) {
                 return NULL;
@@ -334,6 +349,13 @@ BtlSetup *BtlSetup_CreateFishing(EncountSystem *system, BOOL rare) {
     }
     CreateEncountManager(&manager, system->gameData, encType, rare,
                          FieldWeather_GetWeatherId(Field_GetWeatherSystem(system->field)));
+#ifdef PAPERWHITE2
+    // Paper White 2: a Repel keeps a rod's bite away too, as a step's (CreateRandom); a rippling spot's (forced) isn't
+    // kept away, as in the original
+    if (manager.repelActive && !manager.forced) {
+        return NULL;
+    }
+#endif
     if (rare != TRUE) {
         u32 encountRate = FieldEncount_CalcEncountRate(&manager, system->gameData, rate);
 

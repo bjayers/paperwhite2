@@ -2,6 +2,35 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: the code review's field fixes, and Repel blocks every random encounter (ROM session, a helper)
+
+From `docs/paperwhite2/audit-2026-12-20/2-ov036.md`, bugs 1-4, and the user's Repel decision. Checked in py-desmume
+with the user's save (Castelia's waterfront, zone 28) against the main checkout's build of 2026-12-20.
+- **Ambients' reset** (bug 2, proven): opening the Bag frees the field without reloading overlay 36, and the new
+  field's billboard system came back at the same address (0x2279e44 before and after), so the ambients' only check
+  (`sAmbients.sys != sys`) never fired: their list, billboard handles and object codes outlived the field. Now
+  `PaperWhite2_AmbientsReset` runs in `fieldmap.c`'s open and unload beside the wanderers'; in py-desmume it ran on
+  the Bag's open and close and the ambients loaded again. Not run in a zone with ambients (only Virbank City and
+  Route 20 have any; the save is in Castelia).
+- **Castelia gate** (bug 1, a guard): its noted commands are cleared when a model file is bound over them
+  (`PaperWhite2_WeatherFog_MapModelLoaded` from `FieldChunk_BindModel`, `src/ov012/field_g3d_map.c`) and read again on
+  the next draw. With the fog forced on (memory pokes), the gate's 40 colour commands stayed patched along the whole
+  waterfront on the old build too: its chunk never unloads there, and every zone change rebuilt the field with
+  overlay 36 reloaded (its BSS cleared). So the stale case wasn't reachable on foot; the model came back at the same
+  address (0x22d189c) after a building, which is what made the address key unsafe in principle. The new build
+  re-reads and patches after the return.
+- **Screen shadow** (bug 3): `Show` makes the texture, the field's VBlank task sends it
+  (`PaperWhite2_ScreenShadow_VBlank`), the next draw shows it and frees the buffer. Build only (the artefact is
+  hardware-only).
+- **Harsh sun** (bug 4): the shimmer's offsets are double-buffered, the back set taken by the HBlank task at the
+  frame's start once the update has finished it. Build only.
+- **Repel** (the user, 2026-12-20): with level scaling, a Repel keeps every random encounter away (steps, surf, rod,
+  doubles and triples, N's Pokémon), whatever its level; only the roaming legendaries come through. Rustling spots,
+  dust clouds, rippling water and Sweet Scent were never Repel-tested in the original (forced, no level test) and stay
+  so; wanderers keep their level-based keep-away; static and scripted battles have no test. A rod's bite is now kept
+  away too, which the original never did. Docs: `encounters.md` (Repel), plugins.md. Not tested in the emulator.
+- Build: `python3 configure.py w2_us --hack && ninja` clean, `verify_dsi_rom.py` intact.
+
 ## 2026-12-20: the interaction's joining Pokémon's ability and gender, marked seen in the Pokédex (ROM session, a helper)
 
 - **The joining** (global 10858, `interact_join`) took ability 3 and gender 0 (always the hidden ability, always

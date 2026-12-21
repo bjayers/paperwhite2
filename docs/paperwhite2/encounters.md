@@ -61,13 +61,23 @@ the area's Rare, Very rare and Exotic Pokémon found by grass and dark grass tha
   triple. The partners are of its family or anything there, by the same weights.
 - A double needs two Pokémon that can fight and a triple three (with two, a triple is a double). Neither happens
   while fishing. A partner (NPC) still makes every encounter a double.
-- If Repel keeps a partner away, the battle takes the ones that came.
+- If Intimidate or Keen Eye keeps a partner away, the battle takes the ones that came.
 
-**Lead abilities, Repel and the rest** work as before. They read the slots that the candidates become:
+**Repel** (the user's decision, 2026-12-21: wild levels follow the party, so the original's "weaker than the lead"
+no longer means anything). While a Repel is on, no random encounter happens, whatever its level: a step's in grass,
+dark grass or a cave, a surf's and a rod's bite, doubles and triples included, and N's Pokémon. Only a roaming
+legendary comes through it (its own roll, `PaperWhite2_Roamers_Roll`). The encounters the player chooses or a script
+starts are as before: a rustling spot's, a dust cloud's, a rippling spot's (also with a rod) and Sweet Scent's were
+never kept away by a Repel in the original (they are "forced"; no level test at all) and still aren't; a wanderer
+still keeps away from the player under a Repel when it is weaker than the lead, and is fought when touched; static
+and scripted battles have no Repel test. The code: `EventWildBattleCall_CreateRandom` and `BtlSetup_CreateFishing`
+(`src/ov036/field_encount.c`) return no encounter, and `FieldEncount_CheckLevelRepelled` (`src/ov036/enc_pokeset.c`)
+no longer tests the Repel's level. Note that the original never kept a rod's bite away; the hack does.
+
+**Lead abilities and the rest** work as before. They read the slots that the candidates become:
 - Magnet Pull and Static;
 - Hustle, Pressure and Vital Spirit;
 - Intimidate and Keen Eye;
-- Repel;
 - Synchronize, Cute Charm and Compound Eyes.
 
 **Extra conditions** see the whole context. Before a step's, a rod's or a rustling spot's encounter, the field's
@@ -158,7 +168,7 @@ appeared!", or "Oh! A wild X, Y, and Z appeared!" (`Bank0019_Text_OhThreeWildApp
 player then sends out three as in a trainer's triple battle. The field side is in `src/ov036/field_encount.c`:
 - `params[3]`;
 - `FieldEncount_SetupNormal` makes `pokeCount` Pokémon, with battle style `pokeCount - 1`;
-- `CreateRandom`'s Repel fallback.
+- `CreateRandom`'s fallback when fewer came than the battle needs (Intimidate or Keen Eye).
 
 A wild triple's foes get a wild double's AI flag (`GetClientAIFlags`, `btl_main.c`). The Poké Ball check already counts
 the live foes, so a ball can't be thrown while more than one is up, and with three up its message says three

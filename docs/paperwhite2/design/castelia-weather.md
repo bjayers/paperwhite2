@@ -186,4 +186,9 @@ The user chose C, D and E, and for the fog, fog relative to the player in place 
   they keep their colours (fog on, as the game has them) and glow up close. `polygon11` turned out to be a signboard
   beside the waterfront gate; the gate is part of `c3_kanban`'s `polygon3`, and only its frame and panel (by position
   and texture) take the fog's colour, its glass keeping its light.
+- 2026-12-21 (code review): the gate's noted commands are keyed on the model's address, which a chunk reloaded into its
+  fixed buffer keeps, so a reload could leave the gate unpatched or patch through stale pointers. Each model file bound
+  to a chunk (`FieldChunk_BindModel`, `PaperWhite2_WeatherFog_MapModelLoaded`) now clears the gate's notes in it, and
+  the next draw reads them again. In py-desmume the waterfront's chunk stays loaded along the whole waterfront, and a
+  zone change reloads overlay 36 (its BSS cleared), so the stale case wasn't reachable on foot; the fix is a guard.
 - Not done yet: adding Castelia to the weather calendar.

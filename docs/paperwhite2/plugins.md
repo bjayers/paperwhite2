@@ -933,7 +933,8 @@ list's last two entries); the debug menu's Time of day override changes harsh su
   while it plays, as every weather's light does. Tuning is data.
 - Morning and day: a **heat shimmer**, the 3D layer (BG0) moved a pixel left or right per line from the HBlank
   interrupt (an HBlank TCB, `GFL_HBlankTCBAdd`), a sine wave 28 lines long drifting slowly, full on lines 0-39 and
-  fading to none by line 64, so the player and the ground near them never move; and the **vanilla lens flare**
+  fading to none by line 64, so the player and the ground near them never move (the offsets double-buffered: the
+  update writes the back set, which the HBlank task takes at the frame's start, so a frame never mixes two waves); and the **vanilla lens flare**
   (`field_goout_effect.c`'s scene 3, archive 0xe8: the season's day flare), loaded by harsh sun when the field has
   none, placed before the camera each frame and held between animation frames 6 and 16 on a slow cosine (about 7
   seconds a pulse in DeSmuME), so it pulses. A building exit's own flare is left to play.
@@ -1552,9 +1553,12 @@ edited in the Overworld Editor's Ambients tab.
   view too, behind the fade). One leaves once its area is past 16 and 13 tiles, never while it reacts or a fly-over
   passes: its billboards deleted, its sprites given back (`Ambients_Leave`). One that fled and doesn't return stays
   gone until the zone is entered again; one that returns is back at its place when it joins again.
+- **Reset:** `PaperWhite2_AmbientsReset`, from `fieldmap.c`'s open and unload beside the wanderers' reset, clears the
+  list, so its handles and object codes (`PaperWhite2_AmbientsUseObjCode`) never outlive the field's billboard system.
+  The new system is very likely at the old one's address (py-desmume, 2026-12-21: the same address after the Bag), so
+  the address alone didn't tell (until 2026-12-21 it was the only check).
 - **In the field,** `PaperWhite2_AmbientsUpdate` (`src/paperwhite2/ov036/paperwhite2_ambients.c`, from the field's
-  update after the actors'): when the zone, or the field's billboard system (made again after a battle or a menu), is
-  new, the zone's ambients whose rules hold (`Spawns_GetAmbients`, keyed past every NPC's id) each get a billboard of
+  update after the actors'): when the zone, or the field (after a battle or a menu), is new, the zone's ambients whose rules hold (`Spawns_GetAmbients`, keyed past every NPC's id) each get a billboard of
   their sprite from the actor system's cache, as reflections are (`FldBillboardActor_AddActorPosOrReserve`, with the
   object code's config from `GetNPCMdlInfoForOBJCODE`). Every frame each is placed on its path, at the field's actor
   height offset, and given its animation (standing or walking, by its facing turned by the camera's angle, set only
@@ -1730,8 +1734,8 @@ the battle's Pokémon in overlay 36 (`src/paperwhite2/ov036/paperwhite2_roamers_
 - **Encounter:** in `EventWildBattleCall_CreateRandom` (`src/ov036/field_encount.c`) `PaperWhite2_Roamers_Roll` takes
   the original's `FieldEncount_RndCheckRoaming`'s place: after a step's encounter has passed its rate check, the
   roamer on the player's route, if the encounter's type is one of its methods (walk: grass, dark grass, a cave's floor
-  and rustling spots; surf; fish; none of them fish), the Repel doesn't keep it off
-  (`FieldEncount_PaperWhite2_IsLevelRepelled`) and its odds come up (50%), is the battle: a single battle
+  and rustling spots; surf; fish; none of them fish), the lead's Intimidate or Keen Eye doesn't keep it off
+  (`FieldEncount_PaperWhite2_IsLevelRepelled`; a Repel never does since 2026-12-21) and its odds come up (50%), is the battle: a single battle
   (`FieldEncount_SetupRoamer`, the original's `SetupRoaming` with the setup's flag 8, so the roaming AI) of the
   Pokémon its slot makes (`PaperWhite2_Roamers_MakePkm`: species, level, the trainer's ID, IVs, PID, form, nature,
   the stats, then the HP kept and the status). It comes before N's Pokémon. Its seen flag is set.
@@ -1764,7 +1768,9 @@ The slot tables are replaced by per-species data packed by area: `docs/paperwhit
 - **Data:** `res/paperwhite2/encounters/`.
 - **Hooks:** `src/ov012/eventdata_system.c`, `src/ov036/enc_pokeset.c` and `src/ov036/effect_encount.c`.
 
-Where no Pokémon can appear there is no encounter, and an original table's empty slot gives none either.
+Where no Pokémon can appear there is no encounter, and an original table's empty slot gives none either. A Repel
+keeps every random step, surf and rod encounter away whatever its level, and lets only the roaming legendaries through
+(2026-12-21; `encounters.md`, Repel).
 
 ### Encounter chains
 
@@ -3967,7 +3973,10 @@ bubble shows and back after.
   (paperwhite2_season_preview.c) for the field: a quad in screen space drawn last in the field's 3D
   (`FieldRenderPhase2_Fieldmap`), of an A5I3 texture that is a soft ellipse's quarter (64×64, 4 KB of texture VRAM
   while it shows), repeated flipped, black at 18 of 31 inside and fading along a smoothstep to nothing at its edge;
-  radii 64 and 48 about the list's middle. Without the texture VRAM it doesn't show. (The first try, a dithered
+  radii 64 and 48 about the list's middle. Without the texture VRAM it doesn't show. `Show` makes the texture; the
+  field's VBlank task sends it (`PaperWhite2_ScreenShadow_VBlank`, from `FldActSys_AsyncMatLoadTCBFunc`, as the
+  follower's effects' uploads, since a load from the field's update blanks a line on hardware), and it is drawn from
+  the next frame, its buffer freed by that draw. (The first try, a dithered
   rectangle on the message BG's second BG blended over the map, looked boxy: the user wanted the season switcher's.)
 - **Memory:** overlay 12 +0x900 (2.3 KB) with the art, +0x300 more with the lists' rows, arrows and keys; overlay 36
   +0x360 for the shadow; the arena 0x1bb40 → 0x1abe0 (106.9 KB); 7 KB of OBJ VRAM, 4 KB of texture VRAM while a list

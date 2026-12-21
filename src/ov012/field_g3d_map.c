@@ -225,6 +225,10 @@ void FieldChunk_GetRawDataLength(FieldChunk *chunk, u32 *length) {
 }
 
 void FieldChunk_BindModel(FieldChunk *chunk, void *model) {
+#ifdef PAPERWHITE2
+    // Paper White 2: Castelia's gate is read again from the new data (paperwhite2/weather_fog.h)
+    PaperWhite2_WeatherFog_MapModelLoaded(model);
+#endif
     GFL_G3DResBindData(chunk->modelRsc, 1, model);
 }
 

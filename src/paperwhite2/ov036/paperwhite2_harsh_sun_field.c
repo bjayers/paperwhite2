@@ -66,8 +66,13 @@ static struct {
     // The field's 3D objects while harsh sun shows its flare there
     FieldExpObjSystem *expObjSys;
     TCB *hblank;
-    // Each line's offset of the 3D layer
-    s8 offsets[SHIMMER_LINES];
+    // Each line's offset of the 3D layer, twice: the HBlank interrupt reads the front one (offsets[front]) while the
+    // update writes the other, which becomes the front one at the next frame's start once it is ready, so a frame never
+    // shows half of one wave and half of the next. Both volatile: shared with the interrupt, which may run between any
+    // two of the update's stores
+    s8 offsets[2][SHIMMER_LINES];
+    volatile u8 front;
+    volatile u8 ready;
 } sHarshSun;
 
 static void HarshSun_ShimmerHBlank(TCB *tcb, void *data);
@@ -113,19 +118,25 @@ void PaperWhite2_HarshSun_FieldEnd(void) {
     sHarshSun.shown = FALSE;
 }
 
-// The offset of the line after this one, written in this line's HBlank; the last blank line writes the first line's
+// The offset of the line after this one, written in this line's HBlank; the last blank line takes the update's new
+// offsets, if ready, and writes the first line's
 static void HarshSun_ShimmerHBlank(TCB *tcb, void *data) {
     u32 line = GX_GetVCount() + 1;
 
     if (line >= DISPLAY_LINES) {
         line = 0;
+        if (sHarshSun.ready) {
+            sHarshSun.front ^= 1;
+            sHarshSun.ready = FALSE;
+        }
     }
     if (line < SHIMMER_LINES && GX_IsHBlank()) {
-        G2_SetBG0Offset(sHarshSun.offsets[line], 0);
+        G2_SetBG0Offset(sHarshSun.offsets[sHarshSun.front][line], 0);
     }
 }
 
 static void HarshSun_UpdateShimmer(u32 level) {
+    s8 *offsets;
     u32 line;
     s32 weight;
 
@@ -133,6 +144,9 @@ static void HarshSun_UpdateShimmer(u32 level) {
         HarshSun_StopShimmer();
         return;
     }
+    // (not ready first, so that the interrupt doesn't swap while the back offsets are written)
+    sHarshSun.ready = FALSE;
+    offsets = sHarshSun.offsets[sHarshSun.front ^ 1];
     sHarshSun.drift += SHIMMER_DRIFT_STEP;
     for (line = 0; line < SHIMMER_LINES; line++) {
         if (line < SHIMMER_FULL_LINES) {
@@ -144,11 +158,11 @@ static void HarshSun_UpdateShimmer(u32 level) {
         }
         weight = weight * level / HARSH_SUN_LEVEL_MAX;
         // A pixel at the wave's top, rounded: so -1, 0 or 1
-        sHarshSun.offsets[line] =
-            (FX_SinIdx((line * 0x10000 / SHIMMER_WAVE_LINES + sHarshSun.drift) & 0xffff) * weight +
-             FX32_ONE * FX32_ONE / 2) >>
-            (2 * FX32_SHIFT);
+        offsets[line] = (FX_SinIdx((line * 0x10000 / SHIMMER_WAVE_LINES + sHarshSun.drift) & 0xffff) * weight +
+                         FX32_ONE * FX32_ONE / 2) >>
+                        (2 * FX32_SHIFT);
     }
+    sHarshSun.ready = TRUE;
     if (sHarshSun.hblank == NULL) {
         sHarshSun.hblank = GFL_HBlankTCBAdd(HarshSun_ShimmerHBlank, NULL, 0);
     }

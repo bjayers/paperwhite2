@@ -159,7 +159,8 @@ typedef struct {
 } Ambient;
 
 typedef struct {
-    // The billboard system the billboards were made in: another one means the field was made again
+    // The billboard system the billboards were made in, NULL after a reset (fieldmap.c's open and unload: the field's
+    // new billboard system is very likely at the old one's address, so the address can't tell)
     BillboardActorSys *sys;
     // The shadows': the effects' billboard system and the shadow material, or NULL where the field has no shadows
     BillboardActorSys *shadowSys;
@@ -898,7 +899,8 @@ static void Ambients_AlertOthers(const Ambient *source, const VecFx32 *pos) {
         }
         dx = AMBIENT_TILE(other->homePos.x) - AMBIENT_TILE(pos->x);
         dz = AMBIENT_TILE(other->homePos.z) - AMBIENT_TILE(pos->z);
-        if ((u32)(dx < 0 ? -dx : dx) <= other->record.reactNear && (u32)(dz < 0 ? -dz : dz) <= other->record.reactNear) {
+        if ((u32)(dx < 0 ? -dx : dx) <= other->record.reactNear &&
+            (u32)(dz < 0 ? -dz : dz) <= other->record.reactNear) {
             other->chainDelay =
                 AMBIENT_CHAIN_DELAY_MIN + GFL_RandomLC(AMBIENT_CHAIN_DELAY_MAX - AMBIENT_CHAIN_DELAY_MIN + 1);
         }
@@ -1001,6 +1003,11 @@ static void Ambients_TickGone(Field *field, Ambient *ambient) {
     }
 }
 
+void PaperWhite2_AmbientsReset(void) {
+    // (sys NULL: the next update starts again from the field's billboards)
+    MI_CpuFill8(&sAmbients, 0, sizeof(sAmbients));
+}
+
 void PaperWhite2_AmbientsUpdate(Field *field) {
     MMSys *actorSystem = field->actorSystem;
     BillboardActorSys *sys;
@@ -1015,8 +1022,8 @@ void PaperWhite2_AmbientsUpdate(Field *field) {
     sys = Ambients_GetSys(actorSystem);
     zone = PlayerState_GetZoneID(GameData_GetPlayerState(field->gameData));
     if (sAmbients.sys != sys) {
-        // The field was made again (after a battle or a menu): its billboards went with the old one
-        MI_CpuFill8(&sAmbients, 0, sizeof(sAmbients));
+        // The field's first update since it was made (PaperWhite2_AmbientsReset, from fieldmap.c's open and unload)
+        PaperWhite2_AmbientsReset();
         sAmbients.sys = sys;
         if (!FldeffShadow_GetMaterial(field->fieldEffects, &sAmbients.shadowSys, &sAmbients.shadowMaterial)) {
             sAmbients.shadowSys = NULL;

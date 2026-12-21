@@ -12,6 +12,8 @@
 
 void PaperWhite2_ScreenShadow_Show(s32 x, s32 y, u32 radiusX, u32 radiusY);
 void PaperWhite2_ScreenShadow_Hide(void);
+// The field's VBlank task (FldActSys_AsyncMatLoadTCBFunc): sends a texture that Show made, which is drawn from then on
+void PaperWhite2_ScreenShadow_VBlank(void);
 // The field's 3D draw (FieldRenderPhase2_Fieldmap), after the rest
 void PaperWhite2_ScreenShadow_Draw(void);
 
