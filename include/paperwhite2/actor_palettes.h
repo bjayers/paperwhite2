@@ -11,9 +11,9 @@
 // (src/paperwhite2/ov036/paperwhite2_actor_palettes.c, docs/paperwhite2/design/palette-variation.md). Each owner has
 // a slot: a copy of its billboard's material that draws the same texture with its own 16 colours in palette VRAM
 
-// The slots: one a wanderer (0 to WANDERERS_MAX - 1), then the follower's
-#define ACTOR_PALETTE_FOLLOWER WANDERERS_MAX
-#define ACTOR_PALETTES (WANDERERS_MAX + 1)
+// The slots: one a drawn wanderer's actor slot (0 to WANDERER_ACTORS - 1), then the follower's
+#define ACTOR_PALETTE_FOLLOWER WANDERER_ACTORS
+#define ACTOR_PALETTES (WANDERER_ACTORS + 1)
 
 // The model table's member with the followers' palettes: each follower code's battle normal and shiny colours
 // (tools/paperwhite2/overworld_palettes.py, docs/paperwhite2/design/follower-palette-remap.md)
