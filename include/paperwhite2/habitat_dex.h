@@ -64,8 +64,10 @@ enum {
 };
 
 // The methods of the bar's top row, in its order: all of them together (the list's first, always shown), walking
-// (grass, cave floor, sand or puddles, by the area's terrain), dark grass, surfing and fishing. No special methods
-// (shaking grass, dust clouds, bridge shadows, rippling water)
+// (grass, cave floor, sand, puddles or a bridge, by the area's terrain), dark grass, surfing and fishing. Walking,
+// surfing and fishing each list their special version too, as the Area page's rows do (shaking grass, dust clouds and
+// bridge shadows; rippling water), so that the grid has every Pokémon the stamps count; a Pokémon met only by one
+// shakes its icon (PaperWhite2_HabitatDex_Main)
 enum {
     HABITAT_DEX_METHOD_ALL,
     HABITAT_DEX_METHOD_WALKING,
@@ -146,6 +148,8 @@ typedef struct {
     BOOL iconRowsPending;
     // Whether the VBlank is to send the filters' dots
     BOOL dotsPending;
+    // The frame of the special methods' Pokémon's shake
+    u32 shakeFrame;
 } HabitatDex;
 
 // Reads the lists and the text, with every filter on any and all the methods
@@ -160,6 +164,8 @@ void PaperWhite2_HabitatDex_LoadGrid(void);
 void PaperWhite2_HabitatDex_FreeBar(HabitatDex *dex);
 // In the VBlank: the icons' palette rows, and the filters' dots
 void PaperWhite2_HabitatDex_VBlank(HabitatDex *dex, PokedexHabitatGraphic *graphic);
+// Each frame: the page's Pokémon met only by a special method under the chosen method and filters shake their icons
+void PaperWhite2_HabitatDex_Main(HabitatDex *dex, PokedexHabitatGraphic *graphic);
 // Back to the first page, for another method
 void PaperWhite2_HabitatDex_Reset(HabitatDex *dex);
 // For another area: the first page, and every filter on any

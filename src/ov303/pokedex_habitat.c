@@ -399,6 +399,10 @@ static BOOL PokedexHabitat_ProcMain(GameProc *proc, u32 *state, void *param, voi
     PokedexHabitatWork *wk = work;
 
     if (PokedexHabitat_RunSequence(wk)) {
+#ifdef PAPERWHITE2
+        // Paper White 2: the special methods' Pokémon shake in the Habitat Dex's grid
+        PaperWhite2_HabitatDex_Main(&wk->dex, &wk->graphic);
+#endif
         PokedexHabitatGraphic_Main(&wk->graphic);
         return FALSE;
     }

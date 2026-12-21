@@ -2,6 +2,29 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: the Habitat Dex's grid lists the special methods' Pokémon, as completion counts them (ROM session)
+
+- **The user's decision:** Pokémon found only by special methods stay required for the stamps and the habitat NPCs,
+  so the grid shows them. 45 areas had one the grid never listed (Audino in most, the caves' dust-cloud Drilbur and
+  Excadrill, the bridges' shadows' birds, rippling water's Pokémon in the sea areas); Marvelous Bridge and the
+  Driftveil Drawbridge, which have only bridge shadows, showed nothing at all.
+- **How:** no new tabs (the top row would need up to 8 icons in its 176 px, and the Area icons have none for the
+  special methods): walking, surfing and fishing each list their special version, as the Area page's rows do
+  (`sMethodTypes` is now bits of `ENCTYPE_*`: walking grass and shaking grass, surfing both surf types, fishing both
+  rods' types), "List All" lists all seven, and entries with no season are left out as `GetStates` leaves them. A
+  Pokémon met only by a special method under the chosen method and filters shakes its icon side to side every 87
+  frames, the Area page's mark for a special version (`PaperWhite2_HabitatDex_Main`, called each frame from
+  `PokedexHabitat_ProcMain`); one met both ways is listed by its plain entry and stays still.
+- **Build-time check:** `encounters.py habitats` runs `habitat_dex_check`: for every area and kind of habitat, the
+  grid's methods (`HABITAT_DEX_METHODS`, mirroring `sMethodTypes`) list exactly the species completion counts and
+  the Habitat List's uncut list has, "List All" lists every one, and no area has more than `HABITAT_DEX_LIST_MAX`
+  (160). It fails the build otherwise (checked by dropping shaking grass from walking: it fails).
+- **Checked in py-desmume** (the user's save, Pinwheel Forest's 78 caught; shots in the scratchpad's
+  `habitat_check/specials/`): before, walking's page 2/2 had 7 Pokémon and All's 3/3 had 17 (77, no Audino); after,
+  walking's 2/2 has 8 with Audino and All's 3/3 has 18 (78). Audino's cell shows 3 different images over 120 frames
+  (offsets 0, +2, -2), its neighbours 1. Paging past the last page stays there. The hack builds and
+  `verify_dsi_rom.py` passes.
+
 ## 2026-12-21: habitat completion counts every species, not the original list's 30 (ROM session)
 
 - **The bug (proven).** Every reader of habitat completion counted the original Habitat List file, which

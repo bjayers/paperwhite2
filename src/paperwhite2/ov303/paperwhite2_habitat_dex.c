@@ -28,9 +28,18 @@
 // The Habitat List's archive (ARCID_POKEDEX_HABITAT in pokedex_common.c)
 #define ARCID_HABITAT_LIST 296
 
-// The methods' encounter types, by HABITAT_DEX_METHOD_* (all's are the others')
+// The encounter types each method lists, by HABITAT_DEX_METHOD_*, as bits: all of them, and the others each with its
+// special version, as the Area page's rows have them (shaking grass, dust clouds and bridge shadows for walking,
+// rippling water for surfing and for fishing), so that the grid has every Pokémon that the stamps count
+// (PaperWhite2_HabitatDex_GetStates; encounters.py's HABITAT_DEX_METHODS, which checks that they match)
+#define TYPE_BIT(type) (1 << (type))
+#define SPECIAL_TYPES (TYPE_BIT(ENCTYPE_GRASS_SHAKING) | TYPE_BIT(ENCTYPE_SURF_RARE) | TYPE_BIT(ENCTYPE_FISHING_RARE))
 static const u8 sMethodTypes[HABITAT_DEX_METHOD_COUNT] = {
-    ENCTYPE_MAX, ENCTYPE_GRASS, ENCTYPE_GRASS_RARE, ENCTYPE_SURF, ENCTYPE_FISHING,
+    TYPE_BIT(ENCTYPE_MAX) - 1,
+    TYPE_BIT(ENCTYPE_GRASS) | TYPE_BIT(ENCTYPE_GRASS_SHAKING),
+    TYPE_BIT(ENCTYPE_GRASS_RARE),
+    TYPE_BIT(ENCTYPE_SURF) | TYPE_BIT(ENCTYPE_SURF_RARE),
+    TYPE_BIT(ENCTYPE_FISHING) | TYPE_BIT(ENCTYPE_FISHING_RARE),
 };
 // And their kinds of habitat (0 land, 1 water, 2 fishing)
 static const u8 sMethodKinds[HABITAT_DEX_METHOD_COUNT] = { 0, 0, 0, 1, 2 };
@@ -158,7 +167,8 @@ static const u8 sFilterIcons[HABITAT_DEX_FILTER_COUNT] = { ICON_SPRING, ICON_MOR
 
 static const HabitatDexEntry *HabitatDex_GetEntries(HabitatDex *dex, u32 file, u32 *count);
 static BOOL HabitatDex_Matches(HabitatDex *dex, const HabitatDexEntry *entry);
-static BOOL HabitatDex_IsListed(HabitatDex *dex, u32 method, const HabitatDexEntry *entry);
+static BOOL HabitatDex_IsListed(u32 method, const HabitatDexEntry *entry);
+static BOOL HabitatDex_IsSpecial(const HabitatDexEntry *entry);
 static void HabitatDex_ShowIcon(HabitatDex *dex, u32 slot, u32 icon, BOOL grey, int x, int y);
 static void HabitatDex_SetGridShown(HabitatDex *dex, BOOL shown);
 static void HabitatDex_DrawDots(GFLBitmap *bitmap, int x, u32 count, u32 chosen);
@@ -294,22 +304,20 @@ static BOOL HabitatDex_Matches(HabitatDex *dex, const HabitatDexEntry *entry) {
     return TRUE;
 }
 
-// Whether a method lists an entry: all of them any of theirs, the others their own
-static BOOL HabitatDex_IsListed(HabitatDex *dex, u32 method, const HabitatDexEntry *entry) {
-    u32 i;
-
-    if (method != HABITAT_DEX_METHOD_ALL) {
-        return entry->method == sMethodTypes[method];
-    }
-    for (i = HABITAT_DEX_METHOD_ALL + 1; i < HABITAT_DEX_METHOD_COUNT; i++) {
-        if (entry->method == sMethodTypes[i]) {
-            return TRUE;
-        }
-    }
-    return FALSE;
+// Whether a method lists an entry: one of its encounter types, in some season (an entry with none isn't in the area,
+// as the stamps count it)
+static BOOL HabitatDex_IsListed(u32 method, const HabitatDexEntry *entry) {
+    return entry->method < ENCTYPE_MAX && (sMethodTypes[method] & TYPE_BIT(entry->method)) && entry->seasons != 0;
 }
 
-// The entries are sorted by method, then rarity: a Pokémon is listed once, at its first entry that matches
+// Whether an entry is by a special method (shaking grass, a dust cloud, a bridge's shadow, rippling water)
+static BOOL HabitatDex_IsSpecial(const HabitatDexEntry *entry) {
+    return entry->method < ENCTYPE_MAX && (SPECIAL_TYPES & TYPE_BIT(entry->method)) != 0;
+}
+
+// The entries are sorted by method, then rarity: a Pokémon is listed once, at its first entry that matches, or at its
+// first by a method that isn't special, so that a listed entry is by a special method only where the Pokémon is met
+// only so under the chosen method and filters (its icon shakes, PaperWhite2_HabitatDex_Main)
 void PaperWhite2_HabitatDex_Fill(HabitatDex *dex, u32 file, PokeDexSave *pokedex) {
     u32 count, i, j;
     const HabitatDexEntry *entries = HabitatDex_GetEntries(dex, file, &count);
@@ -326,7 +334,7 @@ void PaperWhite2_HabitatDex_Fill(HabitatDex *dex, u32 file, PokeDexSave *pokedex
     dex->shownMethods[dex->shownCount++] = HABITAT_DEX_METHOD_ALL;
     for (i = HABITAT_DEX_METHOD_ALL + 1; i < HABITAT_DEX_METHOD_COUNT; i++) {
         for (j = 0; j < count; j++) {
-            if (entries[j].method == sMethodTypes[i]) {
+            if (HabitatDex_IsListed(i, &entries[j])) {
                 dex->shownMethods[dex->shownCount++] = i;
                 if (i == dex->method) {
                     shown = TRUE;
@@ -342,7 +350,7 @@ void PaperWhite2_HabitatDex_Fill(HabitatDex *dex, u32 file, PokeDexSave *pokedex
         const HabitatDexEntry *entry = &entries[i];
         BOOL listed = FALSE;
 
-        if (!HabitatDex_IsListed(dex, dex->method, entry) || !HabitatDex_Matches(dex, entry)) {
+        if (!HabitatDex_IsListed(dex->method, entry) || !HabitatDex_Matches(dex, entry)) {
             continue;
         }
         for (j = 0; j < dex->count; j++) {
@@ -352,12 +360,15 @@ void PaperWhite2_HabitatDex_Fill(HabitatDex *dex, u32 file, PokeDexSave *pokedex
             }
         }
         if (listed) {
+            if (HabitatDex_IsSpecial(dex->list[j]) && !HabitatDex_IsSpecial(entry)) {
+                dex->list[j] = entry;
+            }
             continue;
         }
         if (!PokeDex_IsSeen(pokedex, entry->species)) {
             // An unseen Pokémon is counted once for each species
             for (j = 0; j < i; j++) {
-                if (entries[j].species == entry->species && HabitatDex_IsListed(dex, dex->method, &entries[j]) &&
+                if (entries[j].species == entry->species && HabitatDex_IsListed(dex->method, &entries[j]) &&
                     HabitatDex_Matches(dex, &entries[j])) {
                     break;
                 }
@@ -413,7 +424,7 @@ BOOL PaperWhite2_HabitatDex_HasKind(HabitatDex *dex, u32 file, u32 kind) {
     }
     for (i = 0; i < count; i++) {
         for (j = HABITAT_DEX_METHOD_ALL + 1; j < HABITAT_DEX_METHOD_COUNT; j++) {
-            if (sMethodKinds[j] == kind && sMethodTypes[j] == entries[i].method) {
+            if (sMethodKinds[j] == kind && HabitatDex_IsListed(j, &entries[i])) {
                 return TRUE;
             }
         }
@@ -470,6 +481,33 @@ BOOL PaperWhite2_HabitatDex_StepMethod(HabitatDex *dex, int direction) {
     dex->method = dex->shownMethods[i];
     dex->page = 0;
     return TRUE;
+}
+
+// A Pokémon met only by a special method under the chosen method and filters shakes its icon side to side, as the
+// Area page's rows do for their special versions (paperwhite2_pokedex_info_area.c) and the field's shaking grass: its
+// x offsets, SHAKE_STEP_FRAMES frames each, then still until SHAKE_FRAMES, every such icon in step.
+// ClActor_SetPosAxis's axis for x
+static const s8 sShakeOffsets[] = { 0, 2, -2, 2, -2, 0 };
+#define SHAKE_STEP_FRAMES 2
+#define SHAKE_FRAMES 87
+#define SHAKE_AXIS_X 0
+
+void PaperWhite2_HabitatDex_Main(HabitatDex *dex, PokedexHabitatGraphic *graphic) {
+    u32 step = dex->shakeFrame / SHAKE_STEP_FRAMES;
+    int offset = step < NELEMS(sShakeOffsets) ? sShakeOffsets[step] : 0;
+    u32 count = PaperWhite2_HabitatDex_GetPageCount(dex);
+    u32 cell;
+
+    for (cell = 0; cell < count; cell++) {
+        int x = HABITAT_DEX_CELL_X(cell % POKEDEX_HABITAT_COLUMNS) + HABITAT_DEX_CELL_WIDTH / 2;
+
+        if (graphic->icons[cell] != NULL) {
+            ClActor_SetPosAxis(graphic->icons[cell],
+                               HabitatDex_IsSpecial(PaperWhite2_HabitatDex_GetCell(dex, cell)) ? x + offset : x,
+                               SHAKE_AXIS_X);
+        }
+    }
+    dex->shakeFrame = (dex->shakeFrame + 1) % SHAKE_FRAMES;
 }
 
 // ------------------------------------------------------------------------------------------------ The grid

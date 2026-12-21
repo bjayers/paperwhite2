@@ -115,8 +115,10 @@ for its walking icon (`include/paperwhite2/habitat_dex.h`, version 2). The Habit
 (`src/paperwhite2/ov303/paperwhite2_habitat_dex.c`, hooked in `src/ov303/pokedex_habitat.c`; plugins.md, Habitat
 Dex): the area's Pokémon the player has seen by one of its methods (walking, dark grass, surfing, fishing) or all of
 them, with their seen and caught marks, in pages of a 6 by 5 grid, filtered by season, time and weather in a bar of
-the Area icons. No special methods (shaking grass and its own species, rippling water) are listed. A Pokémon is
-listed once, at its first method. The filters can't tell a habitat's extra conditions (`when`), so those Pokémon show
+the Area icons. Walking lists its special version too (shaking grass and its own species, dust clouds, bridge
+shadows), surfing and fishing theirs (rippling water), and a Pokémon met only by a special method shakes its icon
+(since 2026-12-21; before, no special method was listed). A Pokémon is listed once, at its first method that isn't
+special, else its first. The filters can't tell a habitat's extra conditions (`when`), so those Pokémon show
 whenever their seasons, times and weather allow. Info leaves the list for the Pokédex's page
 (`PaperWhite2_HabitatDex_SetInfoList`, taken by `PokedexCommon_LoadHabitatSpecies`), so the page opens on the Pokémon
 chosen, on its Area. The map and the areas are the original's.
@@ -130,8 +132,11 @@ the original's habitat NPCs use for their rewards: Virbank Complex (land, seen),
 three kinds, seen) and Reversal Mountain (land, seen). Until 2026-12-21 all of these counted the original list's 30,
 so 31 areas could be stamped, and those NPCs pay out, with most of their Pokémon unfound (Pinwheel Forest's Poké Ball
 stamp with 48 of its 78 Pokémon unseen, checked in the emulator). The special methods' Pokémon count too, as in the
-original, though the grid doesn't list them: Audino by shaking grass in most areas, dust clouds' and bridge shadows'
-Pokémon, rippling water's (45 areas have one found only that way). The Pokédex's area map (archive 176) isn't
+original, and the Habitat Dex's grid lists them (since 2026-12-21): walking with shaking grass, dust clouds and bridge
+shadows, surfing and fishing with their rippling water, each such Pokémon's icon shaking where it is met only that way
+(Audino in most areas; 45 areas have one; plugins.md, Habitat Dex). `encounters.py habitats` checks, for every area
+and kind of habitat, that the grid's methods list exactly the species that completion counts and that the Habitat
+List's uncut list has (`habitat_dex_check`), and fails the build if not. The Pokédex's area map (archive 176) isn't
 regenerated yet.
 
 **The Pokédex Info page's Area.** `encounters.py`'s `area_index` (plugins.md, Pokédex, Area) shows a species' rows as

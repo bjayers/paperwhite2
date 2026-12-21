@@ -1853,8 +1853,15 @@ redesigned on 2026-11-09 with the Area icons:
   touch at x the ((x - 8) n / 176)-th): "List All" as the walking icon, always first;
   walking as the area's terrain (grass, cave floor, sand or puddles, `encounters.py`'s `habitat_terrain`, by most of
   its encounter areas with walking Pokémon); dark grass; surfing; fishing. The chosen method is in colour, the others
-  their grey copies; a method the area hasn't isn't shown. No special methods (shaking grass, dust clouds, bridge
-  shadows, rippling water). Its **bottom row** has the season, time and weather filters at x 8, 48 and 88, y 28, each
+  their grey copies; a method the area hasn't isn't shown. **The special methods** have no icons of their own: since
+  2026-12-21 walking lists its special version too (shaking grass, dust clouds, bridge shadows), and surfing and
+  fishing theirs (rippling water), as the Area page's rows have them (`sMethodTypes`, bits of `ENCTYPE_*`), and "List
+  All" lists every method, so the grid has exactly the Pokémon that completion counts (`encounters.py`'s
+  `habitat_dex_check` fails the build where they differ, in any area or kind). A Pokémon met only by a special method
+  under the chosen method and filters (Audino in most areas, a dust cloud's Drilbur, the bridges' birds) shakes its
+  icon side to side every 87 frames, as the Area page's rows do for theirs (`PaperWhite2_HabitatDex_Main`, each frame
+  from `PokedexHabitat_ProcMain`); a Pokémon met both ways is listed by its plain method and doesn't shake. Marvelous
+  Bridge and the Driftveil Drawbridge, which have only bridge shadows, show walking as the bridge. Its **bottom row** has the season, time and weather filters at x 8, 48 and 88, y 28, each
   icon cycling "any" (the sheet's last slot) and its values as it's touched. Every filter starts on "any" whenever an
   area loads, as the screen opens and on each change of area (`PaperWhite2_HabitatDex_NewArea`): the list is the
   area's Pokémon under every condition (the DexNav is the one for the current conditions). The filters' icons are at

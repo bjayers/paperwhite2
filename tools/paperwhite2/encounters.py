@@ -834,6 +834,8 @@ def habitats(output: Path):
     output.mkdir(parents=True, exist_ok=True)
     (output / "habitat.schema.json").write_text((HABITATS / "habitat.schema.json").read_text())
     cut = []
+    # Each area's species (numbers) by kind of habitat, all of them, for habitat_dex_check
+    uncut: dict[str, dict[str, set[int]]] = {}
     for path in sorted(HABITATS.glob("*.json")):
         if path.name.endswith(".schema.json"):
             continue
@@ -875,6 +877,7 @@ def habitats(output: Path):
         ranked = sorted(found, key=lambda s: (order.index(s), 0) if s in order else (len(order), numbers.get(s, 0)))
         # The kinds of habitat the area has, from all its species: a kind whose species were all cut is still shown
         kinds = {kind: any(found[s][kind] for s in ranked) for kind in HABITAT_KINDS}
+        uncut[path.stem] = {kind: {numbers[s] for s in ranked if found[s][kind]} for kind in HABITAT_KINDS}
         if len(ranked) > HABITAT_SPECIES_MAX:
             cut.append(f"{path.stem} ({len(ranked)})")
             ranked = ranked[:HABITAT_SPECIES_MAX]
@@ -887,7 +890,57 @@ def habitats(output: Path):
         print(f"encounters.py habitats: the original Habitat List keeps {HABITAT_SPECIES_MAX} species of "
               f"{len(cut)} areas with more ({', '.join(cut)}); the Habitat Dex, its stamps and the habitat NPCs "
               f"count them all")
-    (output / HABITAT_DEX_FILE).write_bytes(habitat_dex(data, zones))
+    dex = habitat_dex(data, zones)
+    habitat_dex_check(dex, uncut)
+    (output / HABITAT_DEX_FILE).write_bytes(dex)
+
+
+# The Habitat Dex grid's methods (HABITAT_DEX_METHOD_* and sMethodTypes in src/paperwhite2/ov303/
+# paperwhite2_habitat_dex.c): the encounter methods each lists, walking, surfing and fishing with their special
+# versions, and its kind of habitat (all's are each entry's own)
+HABITAT_DEX_METHODS = {"all": (METHODS, None), "walking": (["grass", "rustling"], "land"),
+                       "dark_grass": (["dark_grass"], "land"), "surf": (["surf", "rippling_surf"], "water"),
+                       "fishing": (["fishing", "rippling_fishing"], "fishing")}
+# The most Pokémon of one list (HABITAT_DEX_LIST_MAX in include/paperwhite2/habitat_dex.h)
+HABITAT_DEX_LIST_MAX = 160
+
+
+def habitat_dex_check(dex: bytes, uncut: dict[str, dict[str, set[int]]]):
+    """Checks that the Habitat Dex's grid lists exactly the Pokémon that completion counts, in every area: by each kind
+    of habitat, the species of the grid's methods of that kind (with no filter; the grid leaves out an entry with no
+    season, as PaperWhite2_HabitatDex_GetStates does) are those of its entries of that kind's methods
+    (HABITAT_KINDS, as GetStates counts them) and those of the Habitat List's uncut list; all of them lists every
+    one; and no list is longer than the grid holds."""
+    from tools.data.habitat_data import AREAS
+    for shown, (methods, kind) in HABITAT_DEX_METHODS.items():
+        if kind is not None and not set(methods) <= set(HABITAT_KINDS[kind]):
+            raise DataError(f"habitat dex: the grid's {shown} lists methods of another kind of habitat")
+    if {m for methods, kind in HABITAT_DEX_METHODS.values() if kind is not None for m in methods} != set(METHODS):
+        raise DataError("habitat dex: the grid's methods don't list every method that completion counts")
+    count = struct.unpack_from("<IHH", dex)[2]
+    offsets = struct.unpack_from(f"<{count + 1}I", dex, 8)
+    for index, name in enumerate(AREAS):
+        entries = [HABITAT_DEX_ENTRY.unpack_from(dex, offset)
+                   for offset in range(offsets[index], offsets[index + 1], HABITAT_DEX_ENTRY.size)]
+        # species, form, method, seasons
+        entries = [(e[0], e[1], METHODS[e[2]], e[3]) for e in entries if e[2] < len(METHODS) and e[3]]
+        counted = {kind: {e[0] for e in entries if e[2] in methods} for kind, methods in HABITAT_KINDS.items()}
+        grid = {kind: set() for kind in HABITAT_KINDS}
+        for shown, (methods, kind) in HABITAT_DEX_METHODS.items():
+            if kind is not None:
+                grid[kind] |= {e[0] for e in entries if e[2] in methods}
+        listed_all = {e[0] for e in entries if e[2] in HABITAT_DEX_METHODS["all"][0]}
+        expected = uncut.get(name, {kind: set() for kind in HABITAT_KINDS})
+        for kind in HABITAT_KINDS:
+            if not counted[kind] == grid[kind] == expected[kind]:
+                raise DataError(f"habitat dex: {name}'s {kind} Pokémon differ between completion "
+                                f"({sorted(counted[kind])}), the grid ({sorted(grid[kind])}) and the Habitat List "
+                                f"({sorted(expected[kind])})")
+        if listed_all != set().union(*counted.values()):
+            raise DataError(f"habitat dex: {name}'s list of all methods differs from completion's")
+        if len({(e[0], e[1]) for e in entries}) > HABITAT_DEX_LIST_MAX:
+            raise DataError(f"habitat dex: {name} has more Pokémon than the grid's list holds "
+                            f"({HABITAT_DEX_LIST_MAX})")
 
 
 # The Habitat Dex's lists (include/paperwhite2/habitat_dex.h): a header, each Habitat List area's offset in the order

@@ -138,8 +138,8 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
 Built per species in `res/paperwhite2/encounters/` (`encounters.md`; the Encounter Editor): zones, methods, seasons,
 times, weathers, weights, level ranges and pack flags; compiled per zone, filtered at each encounter by the current
 conditions; priority; level scaling from the party's level (`res/paperwhite2/level_scaling.json`); the habitat Pokédex
-without its 30-species cap, whose stamps and habitat NPCs count every species since 2026-12-21 (encounters.md,
-Completion); the ecological encounters are in `res/` (STATUS.md 2026-11-12).
+without its 30-species cap, whose stamps and habitat NPCs count every species since 2026-12-21, and whose grid lists
+the special methods' Pokémon (shaking ones) as completion counts them (encounters.md, Completion); the ecological encounters are in `res/` (STATUS.md 2026-11-12).
 Not checked in this audit: whether the encounter-biasing abilities (Static, Magnet Pull) as weight modifiers, fishing,
 Sweet Scent and rippling-water drops were reworked beyond what plugins.md's Wild encounters lists. Outbreaks and Hidden
 Grotto entries are in the Encounter Editor. Roaming legendaries: phase 1 built (above).
