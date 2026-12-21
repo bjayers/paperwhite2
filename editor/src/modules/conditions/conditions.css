@@ -1,0 +1,45 @@
+/* The Conditions page. Colours are the shell's tokens, so it follows the theme. Sections are laid out as the Ambients
+   panel's: a heading with a summary and its actions, a label column beside the controls, a hint under each. */
+
+.cd-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--panel); }
+.cd-header { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+.cd-header h2 { margin: 0; font-size: 16px; }
+.cd-header .spacer { flex: 1; }
+.cd-header > * { white-space: nowrap; }
+.cd-header .cd-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cd-error { color: var(--error); font-size: 12px; }
+.cd-bar { margin: 8px 14px 0; }
+.cd-page { padding: 12px 20px 48px; max-width: 1000px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.cd-page > * { flex-shrink: 0; }
+.cd-page > .cd-bar { margin: 4px 0; }
+.cd-tabs { margin: 4px 0; align-self: flex-start; }
+.cd-tabs button.active, .cd-control button.active { border-color: var(--accent); background: var(--selected); }
+.cd-note { font-size: 12px; margin: 2px 0 8px; }
+.cd-box { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin: 6px 0; }
+.cd-box h5 { margin: 0 0 10px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.cd-actions { margin-left: auto; display: inline-flex; gap: 6px; font-weight: normal; align-items: center; }
+.cd-add { display: inline-flex; gap: 6px; align-items: center; }
+.cd-grid { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: start; }
+.cd-tight { gap: 10px 14px; margin-bottom: 10px; }
+.cd-label { font-size: 13px; padding-top: 5px; }
+.cd-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.cd-hint { flex-basis: 100%; font-size: 12px; }
+.cd-number { width: 80px; }
+.cd-unit { font-size: 12px; color: var(--muted); }
+.cd-text { width: 160px; font-family: var(--mono); }
+.cd-text.invalid { border-color: var(--error); }
+.cd-x { padding: 0 7px; line-height: 20px; }
+.cd-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cd-chips .search-select { width: 200px; }
+.cd-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 6px; padding: 2px 4px 2px 8px; font-size: 12px; }
+.cd-rule { border: 1px solid var(--border); border-radius: 6px; margin: 8px 0 0; }
+.cd-rule-head { display: flex; align-items: center; gap: 10px; padding: 6px 10px; flex-wrap: wrap; background: var(--panel-2); border-radius: 6px; cursor: pointer; }
+.cd-rule.open .cd-rule-head { border-radius: 6px 6px 0 0; }
+.cd-rule-head .muted { font-size: 12px; }
+.cd-rule-actions { margin-left: auto; display: inline-flex; gap: 4px; }
+.cd-caret { width: 12px; }
+.cd-id { min-width: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+.cd-const { font-size: 11px; color: var(--accent); }
+.cd-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 360px; }
+.cd-rule-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.cd-zone-list { font-size: 12px; line-height: 1.5; }

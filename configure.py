@@ -399,8 +399,9 @@ HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/poke
                              # The C-Gear pages' art, a member before the pictures (tools/paperwhite2/cgear_pages.py),
                              # with Home's rings merged from the C-Gear's own graphics (cgear_pages_rings.py) and the
                              # Map page's places from the town map's (res/town_map) and its routes' cells
-                             # (cgear_routes.py)
+                             # (cgear_routes.py), and the roamers' icons from roamers.json
                              "a/2/8/7": ["res/paperwhite2/cgear", "res/graphics/c_gear", "res/town_map",
+                                         "res/paperwhite2/roamers",
                                          "tools/paperwhite2/cgear_pages*.py", "tools/paperwhite2/cgear_routes.py",
                                          "tools/paperwhite2/roamers.py"],
                              "a/0/0/7": ["res/pokemon/**/icon*", "res/pokemon/**/*.pal", "res/pokemon/*/data.json",

@@ -456,12 +456,13 @@ Moltres), the **beasts'** (Raikou, Entei, Suicune) and the **forces of nature's*
 shape drawn in **index 1** and centred in its cell. The game's sheet is **24×8: three 8×8 cells**. The sheet's height
 sets the cells' size, so **48×16 (16×16 cells)** works too, and a sheet with a cell for each roamer (**Articuno, Zapdos,
 Moltres, Raikou, Entei, Suicune, Tornadus, Thundurus, Landorus** at 144×16 or 72×8, Landorus optional) is taken if
-`ROAMER_ICONS` points the roamers at its cells. The game puts each icon's cell middle on its route's anchor (an 8×8 cell
+each roamer's `icon` in `res/paperwhite2/roamers/roamers.json` points it at its cell. The game puts each icon's cell middle on its route's anchor (an 8×8 cell
 is centred where a 16×16 one is). The palette's entries 2-7 are the roamers' colours: **2** Zapdos and Raikou, **3**
 Moltres and Entei, **4** Articuno and Suicune, **5** Tornadus, **6** Thundurus, **7** Landorus. Each roamer shows its
 trio's cell with index 1 in its colour (the build makes a palette for each roamer from yours with its colour in 1).
-**Every other index is shared**: an outline or shading in 8-15 looks the same on every roamer. The table of which roamer
-takes which colour and which cell (its **shape**) is `ROAMER_ICONS` in `tools/paperwhite2/cgear_pages.py`. The check
+**Every other index is shared**: an outline or shading in 8-15 looks the same on every roamer. Which roamer
+takes which colour and which cell (its **shape**) is its `icon` in `roamers.json`, which the editor's **Roamers** page
+edits with a preview. The check
 warns of pixels in 2-7, which would show that one colour on every roamer. **Your `roamers.png` (64×32)** is taken as it
 is: when its second row has the three 8×8 shapes (y 16-23, the bird at x 0-7, the beast at 8-15, the force of nature at
 16-23, as of 2026-12-04), they are the icons and the old 16×16 silhouettes in the top row are ignored; with that row

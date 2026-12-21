@@ -24,7 +24,7 @@
     "roamer": {
       "type": "object",
       "additionalProperties": false,
-      "required": [ "name", "species", "level", "group", "odds", "methods", "weather" ],
+      "required": [ "name", "species", "level", "group", "odds", "methods", "weather", "icon" ],
       "properties": {
         "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Its ROAMER_<NAME> in the header and the scripts" },
         "species": { "type": "string", "x-constant": "SPECIES_" },
@@ -42,6 +42,16 @@
           "type": "array", "minItems": 1,
           "description": "The routes of routes.json it roams, by place; all of them when absent",
           "items": { "type": "string", "x-constant": "PLACE_" }
+        },
+        "icon": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [ "cell", "colour" ],
+          "description": "Its icon on the C-Gear's Map page: a cell of res/paperwhite2/cgear/map_roamers.png in a palette of its own, the sheet's with its colour in index 1 (tools/paperwhite2/cgear_pages.py)",
+          "properties": {
+            "cell": { "type": "integer", "minimum": 0, "maximum": 8, "description": "The cell of map_roamers.png its shape is, from the left; roamers may share one (the 8 by 8 sheet's 0 is the birds', 1 the beasts', 2 the forces of nature's)" },
+            "colour": { "type": "integer", "minimum": 2, "maximum": 7, "description": "The index of map_roamers.png's palette whose colour its shape's index 1 takes (2-7 are kept for the roamers' colours; 8-15 are outlines and shading every roamer shares)" }
+          }
         }
       }
     }

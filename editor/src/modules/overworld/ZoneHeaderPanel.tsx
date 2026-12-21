@@ -4,7 +4,7 @@
 // the events. What the Weather Editor and the Encounter Editor edit is linked, and the file itself opens in the Data
 // files form for anything else.
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { api } from "../../api.ts";
 import { documents } from "../../documents.ts";
 import { fromPlain, type JsonPath, type JsonValue } from "../../../shared/json.ts";
@@ -14,6 +14,7 @@ import { SearchSelect } from "../../shell/SearchSelect.tsx";
 import { useHeld } from "../followers/DocForm.tsx";
 import { BaseField, defaultFor, type FormContext } from "../schema-form/form.tsx";
 import { weatherLabel } from "../weather/weathers.ts";
+import { FollowerCameraFix } from "./FollowerCameraFix.tsx";
 import { headerLayout, type HeaderField } from "./zoneHeader.ts";
 
 const CALENDAR_SCHEMA = "res/field/weather_calendar/weather_calendar.schema.json";
@@ -76,14 +77,20 @@ export function ZoneHeaderPanel({ zone, constants, onEdit, open: openFile }: {
           <>
             <p className="muted ow-note">Saved with the rest (Ctrl+S); the build's check runs on it.</p>
             {headerLayout(schema).map((group) => (
-              <section key={group.title} className="ow-panel-box ow-section">
-                <h5>{group.title} <span className="muted">{group.about}</span></h5>
-                <div className="ow-condition ow-header-grid">
-                  {group.fields.map((f) => (
-                    <HeaderRow key={f.key} field={f} schema={schema} header={header} ctx={ctx} weathers={weathers} errors={errors} />
-                  ))}
-                </div>
-              </section>
+              <Fragment key={group.title}>
+                <section className="ow-panel-box ow-section">
+                  <h5>{group.title} <span className="muted">{group.about}</span></h5>
+                  <div className="ow-condition ow-header-grid">
+                    {group.fields.map((f) => (
+                      <HeaderRow key={f.key} field={f} schema={schema} header={header} ctx={ctx} weathers={weathers} errors={errors} />
+                    ))}
+                  </div>
+                </section>
+                {/* The follower's fix for the camera setup chosen here, right after the group that chooses it */}
+                {group.fields.some((f) => f.control === "camera") && typeof header.get("camera") === "number" && (
+                  <FollowerCameraFix setup={header.get("camera") as number} zone={`ZONE_${zone.toUpperCase()}`} constants={constants} onEdit={onEdit} />
+                )}
+              </Fragment>
             ))}
             <div className="ow-section-actions">
               <button onClick={() => openFile?.(path)} disabled={!openFile} title="The whole file as the generic form, or as text">Open {zone}.json in Data files</button>

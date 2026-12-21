@@ -223,7 +223,7 @@ MAP_MARKS_REGIONS = [
 MAP_BUTTONS_REGIONS = [
     (1, OBJ, 0, 0, 16, 16, "the Fly button's icon"),
 ]
-# map_roamers.png's layouts: a cell for each trio, left to right (cgear_pages.py's ROAMER_ICONS), 8 by 8 or 16 by 16
+# map_roamers.png's layouts: a cell for each trio, left to right (roamers.json's icons), 8 by 8 or 16 by 16
 MAP_ROAMER_NAMES = ["the birds' (Articuno, Zapdos, Moltres)", "the beasts' (Raikou, Entei, Suicune)",
                     "the forces of nature's (Tornadus, Thundurus, Landorus)"]
 

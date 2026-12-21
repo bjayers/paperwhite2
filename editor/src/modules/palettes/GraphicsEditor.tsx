@@ -2,7 +2,8 @@
 // imports sheets of OBJ art that the build packs whole, the C-Gear page the C-Gear's pages, pieces and button icons, the Item icons page imports an item's bag icon, the Type icons page the type labels' art and colors, the Palettes page edits every palette of res/, and the Shinies
 // page shows every Pokémon's normal and shiny colors side by side.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useToolParams } from "../../navigation.ts";
 import type { ToolProps } from "../types.ts";
 import { CGearArtPage } from "./CGearArtPage.tsx";
 import { ItemIconsPage } from "./ItemIconsPage.tsx";
@@ -20,6 +21,16 @@ export function GraphicsEditor({ constants }: ToolProps) {
   const [itemsSeen, setItemsSeen] = useState(false);
   const [typesSeen, setTypesSeen] = useState(false);
   const [cgearSeen, setCgearSeen] = useState(false);
+  // A link from another editor (#tool/graphics?page=cgear&target=map_roamers) opens a page, and the C-Gear page a target
+  const params = useToolParams("graphics");
+  const [cgearTarget, setCgearTarget] = useState<{ name: string } | undefined>();
+  useEffect(() => {
+    if (params.get("page") !== "cgear") return;
+    setPage("cgear");
+    setCgearSeen(true);
+    const target = params.get("target");
+    if (target) setCgearTarget({ name: target });
+  }, [params]);
   return (
     <div className="gfx-editor">
       <nav className="gfx-pages view-switch">
@@ -40,7 +51,7 @@ export function GraphicsEditor({ constants }: ToolProps) {
       </div>
       {cgearSeen && (
         <div className={`gfx-page${page === "cgear" ? "" : " hidden"}`}>
-          <CGearArtPage />
+          <CGearArtPage requested={cgearTarget} />
         </div>
       )}
       {/* Read when first shown (the list takes the build's Python a moment), then kept */}

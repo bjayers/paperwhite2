@@ -2677,8 +2677,9 @@ The redesign's research and plan: `docs/paperwhite2/design/cgear.md`. Done so fa
         0x3ac0). A connector lights whole cells, as routes do: the Clay Tunnel pixel's cell holds Route 6's end and Join
         Avenue's the Desert Resort's, and the two Reversal Mountain connectors share two cells.
       - **Roamer icons:** `map_roamers.png` has a cell for each roamer (Articuno to Thundurus, Landorus optional),
-        16×16 in a sheet 16 high or 8×8 in one 8 high; `cgear_pages.py`'s `ROAMER_ICONS` gives each roamer its colour
-        and its cell (several may share one). **Installed 2026-12-04 (the user's 8×8 shapes):** `ROAMER_ICONS` points
+        16×16 in a sheet 16 high or 8×8 in one 8 high; each roamer's `icon` in `roamers.json` gives its colour and its
+        cell (several may share one; `cgear_pages.py`'s `ROAMER_ICONS` table until 2026-12-21, the editor's Roamers
+        page now). **Installed 2026-12-04 (the user's 8×8 shapes):** `ROAMER_ICONS` points
         the birds (Articuno, Zapdos, Moltres) at cell 0, the beasts (Raikou, Entei, Suicune) at 1 and the forces
         (Tornadus, Thundurus, Landorus) at 2, `res/.../map_roamers.png` is the 24×8 sheet cut from the second row
         (y 16-23) of the user's 64×32 `roamers.png`; the packer reads that 64×32 file itself when its second row has a

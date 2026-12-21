@@ -46,7 +46,7 @@ async function pngSize(file: File): Promise<[number, number] | null> {
   return [head.getUint32(16), head.getUint32(20)];
 }
 
-export function CGearArtPage() {
+export function CGearArtPage({ requested }: { requested?: { name: string } } = {}) {
   const [targets, setTargets] = useState<CGearArtTarget[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState<string | null>(null);
@@ -70,6 +70,14 @@ export function CGearArtPage() {
   }, []);
 
   const target = targets?.find((t) => t.name === name) ?? null;
+
+  // A target another editor asked for (a new object each time, so the same one can be asked for again)
+  useEffect(() => {
+    if (requested && targets?.some((t) => t.name === requested.name)) {
+      setAnchorsOpen(false);
+      setName(requested.name);
+    }
+  }, [requested, targets]);
 
   const readCurrent = useCallback(() => {
     if (!name) return;

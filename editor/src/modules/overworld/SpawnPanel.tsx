@@ -3,6 +3,7 @@
 // and its instances, the NPCs its record can be, each opened on the map and in the panel.
 
 import { documents } from "../../documents.ts";
+import { navigate } from "../../navigation.ts";
 import { fromPlain, type JsonPath, type JsonValue } from "../../../shared/json.ts";
 import type { Constants, Schema } from "../../../shared/schema.ts";
 import { DocForm } from "../followers/DocForm.tsx";
@@ -15,8 +16,11 @@ import { SEASON_NAMES, TIME_NAMES, conditionSummary, type Condition, type Instan
 
 const label = (v: string) => v.replace("_", " ");
 
-/** A condition's controls: chips for what changes most, then the format's every field, a label beside each. */
-export function ConditionEditor({ value, path, schema, ctx }: { value: Condition; path: JsonPath; schema: Schema; ctx: FormContext }) {
+/** A condition's controls: chips for what changes most, then the format's every field, a label beside each. The
+ * chance's hint says when it is rolled (a spawn's once a day). */
+export function ConditionEditor({ value, path, schema, ctx, chanceHint = "of days it holds (rolled once a day)" }: {
+  value: Condition; path: JsonPath; schema: Schema; ctx: FormContext; chanceHint?: string;
+}) {
   const set = (field: string, v: unknown) => {
     const next = { ...value } as Record<string, unknown>;
     if (v === undefined || (Array.isArray(v) && !v.length)) delete next[field];
@@ -37,11 +41,13 @@ export function ConditionEditor({ value, path, schema, ctx }: { value: Condition
       <span className="ow-xyz">
         <ScrubNumber label="%" value={value.chance ?? 100} step={0.5} digits={0}
                      onChange={(n, phase) => { if (phase !== "end") set("chance", n >= 100 ? undefined : Math.max(1, Math.round(n))); }} />
-        <span className="muted">of days it holds (rolled once a day)</span>
+        <span className="muted">{chanceHint}</span>
       </span>
       <details className="ow-condition-more">
         <summary>More conditions: flags, variables, zones, the lead and the party</summary>
         <BaseField schema={schema} value={fromPlain(value)} path={path} ctx={ctx} />
+        <p className="muted small">The zone and terrain groups these name, and the scripts' own conditions, are edited on the{" "}
+          <button className="link" onClick={() => navigate("conditions")}>Conditions page</button>.</p>
       </details>
     </div>
   );

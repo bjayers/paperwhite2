@@ -15,7 +15,7 @@ a search of `editor/` for each path. `git diff w2-original -- res/` shows every 
 | File | Controls | Packed by | Edited by |
 | --- | --- | --- | --- |
 | `berry_flavours.json` (+ `.schema.json`) | Each berry's five flavour strengths, for the bag's flavour chart and the interaction menu's berry scoring | `berry_flavours.py` into `berry_flavours_config.h` | "Item" (a berry's Flavours section) |
-| `follower_camera_fixes.json` (+ `.schema.json`) | The follower shadow's camera fixes per camera setup (`z_buffer`, `near`, `scale_offset`, `w_pull`) | `following_camera_fixes.py` into a header | by hand (`camera_audit.py` finds the setups) |
+| `follower_camera_fixes.json` (+ `.schema.json`) | The follower shadow's camera fixes per camera setup (`z_buffer`, `near`, `scale_offset`, `w_pull`) | `following_camera_fixes.py` into a header | "Overworld Editor" (zone header's Follower camera fix) / by hand (`camera_audit.py` finds the setups) |
 | `palette_variation.json` (+ `.schema.json`) | The per-individual palette variation's settings | `palette_variation.py` into `palette_variation_config.h` | "Pokémon Editor" (palette variation) |
 | `type_colors.json` (+ `.schema.json`) | Each type's HUD fill and edge colours, Fairy's included | `type_colors.py` into `type_colors_config.h` | "Graphics & Palettes" (types) |
 | `level_scaling.json` | The wild and trainer level scaling by badge | `encounters.py` (the Pokédex area data, a/1/5/7) and the trainer-scaling pack | "Encounter Editor", "Trainer Editor" |
@@ -33,7 +33,7 @@ a search of `editor/` for each path. `git diff w2-original -- res/` shows every 
 | `battle/` | `damage_digits.png`, the damage numbers' digits | `damage_digits.py` into a/0/1/1 (colours from `entralink/buffs.json`) | "Graphics & Palettes" (Sprite sheets: import, tier colours and layout; pixels by hand) |
 | `cgear/` | The C-Gear's pages: map, home, loading and berry page art, the map's anchors and routes, game colours | `cgear_pictures.py`, `cgear_pages.py`, `cgear_routes.py`, `cgear_sprites.py` into a/2/8/7 | "C-Gear Pictures" (the pictures), "Graphics & Palettes"; the rest by hand (`cgear/README.md`) |
 | `cgear_pictures/` | The C-Gear's pictures the player can pick | `cgear_pictures.py` into a/2/8/7 | "C-Gear Pictures" |
-| `conditions/` | The condition table: zone and terrain groups, script conditions, debug samples (weather, time, season rules) | `conditions.py` into a/0/9/6 | by hand (read-only in the "Overworld Editor"'s event panel; `design/conditions.md`) |
+| `conditions/` | The condition table: zone and terrain groups, script conditions, debug samples (weather, time, season rules) | `conditions.py` into a/0/9/6 | "Conditions" (`design/conditions.md`) |
 | `dexnav/` | The DexNav's art templates (`templates/`) and README | `dexnav_templates.py` generates the art; nothing is packed from here | by hand (art) |
 | `encounters/` | Wild encounters: `settings.json`, `groups.json`, `areas/` (rates by season, time and weather), `species/` (overworld blocks) | `encounters.py` into a/1/2/7 and the Pokédex's habitat data (a/1/5/7, `res/pokedex/habitats`) | "Encounter Editor" (also read by "Overworld Editor" and "Weather Editor") |
 | `entralink/` | The Entralink roguelike: `run.json`, `buffs.json`, `items.json`, `legendaries.json`, `records.json`, `progress_ids.json`, `flower_tiles.json`, `rooms/`, `templates/`, marker and buff-icon art | `entralink_run.py`, `entralink_random.py`, `entralink_buffs.py`, `entralink_flowers.py`, `entralink_marker_art.py` into a/0/4/7 and headers | "Entree" |
@@ -45,7 +45,7 @@ a search of `editor/` for each path. `git diff w2-original -- res/` shows every 
 | `overworld/` | Per-zone overworld data: `groups.json`, one file per zone (`route_20.json`, `virbank_city.json`, ...) | `overworld.py` (with `res/field/events`) into a/1/2/6; `overworld_palettes.py` for palettes | "Overworld Editor" (also "Join Avenue", "Rig Editor", "Entree") |
 | `pokedex_art/` | The Pokédex screens' art: area icons, boxes, evolution balls, info pages | `pokedex_area.py`, `pokedex_evo.py`, `dex_flavour.py` into a/1/5/7 | by hand (art; `pokedex_templates.py` makes the templates) |
 | `pokemon_center/` | The Pokémon Center's services (`services.json`) | `pokemon_center.py` into a header | "Pokémon Center" |
-| `roamers/` | The roaming legendaries: `roamers.json`, `routes.json` | `roamers.py` into a header (a/2/8/7 for the C-Gear's visited places) | by hand (no page; the debug menu shows them) |
+| `roamers/` | The roaming legendaries: `roamers.json`, `routes.json` | `roamers.py` into a header (a/2/8/7 for the C-Gear's visited places) | "Roamers" (also each roamer's C-Gear Map icon: cell and colour) |
 | `scripts/` | The Script Editor's script language: `commands.json`, `globals.json`, `movements.json`, `notes.json`, `templates.json` | nothing (read by the Script Editor and the script translator) | "Script Editor", "Flag and Var Reference" |
 | `trainer_scaling/` | Trainer party scaling (`trainer_scaling.json`) | `trainer_scaling.py` | "Trainer Editor" |
 
@@ -73,5 +73,5 @@ a search of `editor/` for each path. `git diff w2-original -- res/` shows every 
 - `build/`, `extract/` and `orig/` are never committed. The build makes the Pokédex Flavour from the user's own other
   games' ROMs in `orig/dex_*` when they are there; without them the Flavour has fewer entries.
 - "Edited by" was found by searching `editor/src` and `editor/server` for each path; entries marked "/" are the
-  likelier of two and should be confirmed when the page is documented. `roamers/` and `conditions/` have no editor
-  page that writes them.
+  likelier of two and should be confirmed when the page is documented. `roamers/` and `conditions/` have their pages
+  since 2026-12-21 (Roamers, Conditions).

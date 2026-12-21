@@ -24,7 +24,7 @@ kind, as a form). A page can be linked to as `http://localhost:7420/#tool/<id>`.
 | --- | --- | --- | --- |
 | **Encounter Editor** (`encounters`) | Wild Pokémon: each species' habitats by season, time, weather and method; areas and groups; outbreaks; Hidden Grottoes; wanderer settings; rarity tiers and level scaling | `res/paperwhite2/encounters/`, `res/paperwhite2/level_scaling.json`, `res/field/grottoes/` | [README](../../../editor/README.md#the-encounter-editor), [../encounters.md](../encounters.md) |
 | **Graphics & Palettes** (`graphics`) | Seven pages: Screens (boot, copyright, title), Sprite sheets, C-Gear art, Item icons, Type icons, Palettes (every `.pal`), Shinies | the art's PNGs and `.pal` files under `res/`, `res/paperwhite2/cgear/`, `res/paperwhite2/type_colors.json` | [README](../../../editor/README.md#graphics--palettes) |
-| **Overworld Editor** (`overworld`) | A zone on its 3D map: NPCs, background events, triggers, warps, level scripts, the zone header, NPC spawn conditions and instances, ambients, buildings (props), camera areas, rails, collision paint | `res/field/events/<zone>.json`, `res/field/zones/<zone>.json`, `res/paperwhite2/overworld/<zone>.json`, `res/field/cameras/`, `res/field/rails/`, chunks' `terrain_*.csv` and `model.glb` | [README](../../../editor/README.md#the-overworld-editor), `../design/overworld-editor.md` |
+| **Overworld Editor** (`overworld`) | A zone on its 3D map: NPCs, background events, triggers, warps, level scripts, the zone header (with the follower's camera fix of its camera setup), NPC spawn conditions and instances, ambients, buildings (props), camera areas, rails, collision paint | `res/field/events/<zone>.json`, `res/field/zones/<zone>.json`, `res/paperwhite2/overworld/<zone>.json`, `res/field/cameras/`, `res/field/rails/`, chunks' `terrain_*.csv` and `model.glb`, `res/paperwhite2/follower_camera_fixes.json` | [README](../../../editor/README.md#the-overworld-editor), `../design/overworld-editor.md` |
 | **Map Editor** (`maps`) | Map chunks in 3D: faces, textures, collision, painting new terrain, an object library; **New map…** turns an unused zone into a map or route | `res/field/maps/models/<chunk>/`, `res/paperwhite2/map_projects/`, `map_objects/`, `map_styles/` | [README](../../../editor/README.md#the-map-editor), `../design/map-editor.md` |
 | **Follower Editor** (`followers`) | Following Pokémon: each follower row's settings, species dialogue, shared dialogue, item pools, interactions, emotes and balls | `res/field/actors/followers/`, `res/paperwhite2/following/` | [README](../../../editor/README.md#the-follower-editor), `../following-pokemon.md` |
 | **Text Editor** (`text`) | Every message bank, with the talk window preview | `res/text/script/`, `res/text/system/` | [README](../../../editor/README.md#the-text-editor) |
@@ -38,6 +38,8 @@ kind, as a form). A page can be linked to as `http://localhost:7420/#tool/<id>`.
 | **Join Avenue** (`joinavenue`) | The avenue's owners and visitors, their shops and lines | `res/field/join_avenue/09_people.json`, `res/text/script/global_10685.txt` | [README](../../../editor/README.md#join-avenue) |
 | **Pokémon Center** (`pokemoncenter`) | The upstairs attendants: Day Care, Training Services, Wonder Trade odds and pools, the Champion discount | `res/paperwhite2/pokemon_center/services.json` | [README](../../../editor/README.md#the-pokémon-center), `../design/pokemon-center.md` |
 | **Shop Editor** (`shops`) | Poké Mart tiers by badges, the other clerks, Shopping Mall Nine, markets, BP exchange, move tutors | `res/field/shops/` (and species' tutor moves) | [README](../../../editor/README.md#the-shop-editor) |
+| **Roamers** (`roamers`) | The roaming legendaries (species, level, group, odds, methods, weather, routes), their groups and movement, the route graph on the town map, and each roamer's C-Gear Map icon (cell and colour) | `res/paperwhite2/roamers/roamers.json`, `routes.json` | [README](../../../editor/README.md#roamers), `../design/roaming-legendaries.md` |
+| **Conditions** (`conditions`) | The shared condition table: the scripts' conditions, zone groups, terrain groups, the debug samples | `res/paperwhite2/conditions/` | [README](../../../editor/README.md#conditions), `../design/conditions.md` |
 | **Entree** (`entree`) | The Entralink roguelike: rooms (battles, NPCs, placed on the forest clearings), room templates, the run's settings (rounds, tiers, chances, hub shop, records), the item table, the buff catalogue | `res/paperwhite2/entralink/` (`rooms/`, `templates/`, `run.json`, `items.json`, `buffs.json`, `records.json`, `progress_ids.json`, `flower_tiles.json`) | below |
 | **C-Gear Pictures** (`cgear`) | The pictures the C-Gear's help button cycles over its rings | `res/paperwhite2/cgear_pictures/` | [README](../../../editor/README.md#c-gear-pictures) |
 | **Weather Editor** (`weather`) | Each zone's default weather and its calendar of dated weathers | `res/field/zones/<zone>.json` (`weather`), `res/field/weather_calendar/` | [README](../../../editor/README.md#the-weather-editor), `../design/weather-editor.md` |
@@ -185,20 +187,19 @@ it. **Templates** are the rooms every generated room of a type is made from.
 Conditions (season, time, weather, a chance a day, flags and more) are one format across the hack
 (`../design/conditions.md`). In the editor they appear on NPC spawns and instances and on ambients (Overworld Editor),
 on follower dialogue rules (**when**, Follower Editor) and on Entree rooms' spawns. The shared condition table itself
-(`res/paperwhite2/conditions/`) is edited by hand; the Overworld Editor's event panel shows it read only.
+(`res/paperwhite2/conditions/`: the scripts' conditions, zone groups, terrain groups and debug samples) is the
+**Conditions** page's, which the condition editor's **More conditions** links to.
 
 ## What the editor can't edit yet
 
 Edit these by hand (the JSON, against its `.schema.json`, or the art in an image editor), or ask a Claude session:
 
-- **Roaming legendaries** (`res/paperwhite2/roamers/`: `roamers.json`, `routes.json`): no page. Their C-Gear Map icons
-  import as art (Graphics & Palettes → C-Gear → Map roamers), but there is no pixel editor for the shapes, and which
-  roamer gets which colour and cell is a Python table (`ROAMER_ICONS`).
-- **The condition table** (`res/paperwhite2/conditions/`): read only in the Overworld Editor.
+- **Roaming legendaries' icon shapes** (`res/paperwhite2/cgear/map_roamers.png`): imported as art (Graphics & Palettes
+  → C-Gear → Map roamers), with no pixel editor; the Roamers page picks each roamer's cell and colour.
+- **The roamers' gate boards** (text naming a roamer's route): not built yet.
 - **Field tints** (`res/paperwhite2/field_tints/tints.json`): the Weather Editor and Entree read the tints' names but
   don't edit them (open the file under Data files).
-- **Follower camera fixes** (`res/paperwhite2/follower_camera_fixes.json`), the **Season app's and Alter Unova's
-  previews** (`season_preview.json`, `version_preview.json`): by hand.
+- The **Season app's and Alter Unova's previews** (`season_preview.json`, `version_preview.json`): by hand.
 - **Art drawn outside the editor:** the ROM banner (`res/paperwhite2/banner/`), the font glyphs (`fonts/`), the
   Pokédex's screens (`pokedex_art/`), the DexNav templates (`dexnav/`), the opening demo (`res/demo/`). The damage
   numbers' digits and the Pokédex Area icons are on Graphics & Palettes → **Sprite sheets** (import and colours, not

@@ -11,7 +11,7 @@ export interface HeaderField {
   /** What the schema leaves unsaid, said after its description. */
   note?: string;
   /** A control of its own for the key (zoneHeaderPanel's), where the schema's alone would not do. */
-  control?: "weather" | "bgm" | "fly" | "encounters";
+  control?: "weather" | "bgm" | "fly" | "encounters" | "camera";
 }
 
 export interface HeaderGroup {
@@ -42,7 +42,7 @@ export const HEADER_GROUPS: HeaderGroup[] = [
   { title: "Weather and look", about: "How the zone is drawn", fields: [
     { key: "weather", label: "Default weather", control: "weather" },
     { key: "projection", label: "Projection" },
-    { key: "camera", label: "Camera", note: "Its camera areas are the Cameras tab's." },
+    { key: "camera", label: "Camera", control: "camera", note: "Its camera areas are the Cameras tab's; the follower's fix for this setup is the section below." },
     { key: "transition", label: "Entry effect" },
   ] },
   { title: "Battle", about: "Wild Pokémon and fights here", fields: [
