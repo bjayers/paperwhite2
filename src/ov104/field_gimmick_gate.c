@@ -31,6 +31,7 @@
 #include "system/wordset.h"
 #include "text/system/gym_insect.h"
 #ifdef PAPERWHITE2
+#include "paperwhite2/gate_hints.h"
 #include "system/zone_weather.h"
 #endif
 
@@ -45,7 +46,13 @@ struct GimmickGateSave {
     u32 value;
     u32 boardTime;
     u16 flag;
+#ifdef PAPERWHITE2
+    // Paper White 2: the board's hint at a roamer (paperwhite2/gate_hints.h's GATE_HINT_*), in the original's padding,
+    // so that it stays the same while the player is in the gate; the gimmick's save is cleared at each map change
+    u16 roamerHint;
+#else
     u16 padding;
+#endif
     GimmickGateMessageList messages;
 };
 
@@ -115,6 +122,11 @@ void GimmickGate_GetRoamerZones(GimmickGateWork *work, GimmickGateZoneList *list
 void GimmickGate_FreeWork(GimmickGateWork *work);
 void GimmickGate_LoadZoneData(GimmickGateWork *work);
 GimmickGateSave *GimmickGate_GetSave(Field *field);
+#ifdef PAPERWHITE2
+static u32 GimmickGate_GetRoamerHint(GimmickGateWork *work);
+static void GimmickGate_AddLocalMessage(GimmickGateWork *work, u32 index, u32 hint);
+static BOOL GimmickGate_AddRoamerHintMessage(GimmickGateWork *work, u32 index, u32 hint);
+#endif
 
 // The board's scenes
 typedef enum GimmickGateScene {
@@ -591,13 +603,25 @@ void GimmickGate_SetupMessages(GimmickGateWork *work) {
 }
 
 void GimmickGate_SetupDefaultMessages(GimmickGateWork *work) {
+#ifdef PAPERWHITE2
+    u32 hint;
+
+#endif
     if (!Elboard_GetMessageCount(work->board) && work->zoneData && work->zoneData->enabled) {
         GimmickGate_AddSwarmMessage(work);
         GimmickGate_AddDateMessage(work);
         GimmickGate_AddWeatherMessage(work);
+#ifdef PAPERWHITE2
+        // Paper White 2: a roamer's hint may take one of the three local news' places (paperwhite2/gate_hints.h)
+        hint = GimmickGate_GetRoamerHint(work);
+        GimmickGate_AddLocalMessage(work, 3, hint);
+        GimmickGate_AddLocalMessage(work, 4, hint);
+        GimmickGate_AddLocalMessage(work, 5, hint);
+#else
         GimmickGate_AddWeekdayMessage3(work);
         GimmickGate_AddWeekdayMessage4(work);
         GimmickGate_AddWeekdayMessage5(work);
+#endif
         GimmickGate_AddWeekdayMessage6(work);
     }
 }
@@ -608,6 +632,11 @@ void GimmickGate_SetupHallOfFameMessages(GimmickGateWork *work) {
         GimmickGate_AddDateMessage(work);
         GimmickGate_AddWeatherMessage(work);
         GimmickGate_AddHallOfFameMessage(work);
+#ifdef PAPERWHITE2
+        // Paper White 2: a roamer's hint after the Hall of Fame's news, on the board's fifth texture, which it leaves
+        // free
+        GimmickGate_AddRoamerHintMessage(work, 4, GimmickGate_GetRoamerHint(work));
+#endif
         GimmickGate_AddWeekdayMessage6(work);
     }
 }
@@ -1119,3 +1148,64 @@ BOOL Scrcmd_FieldGimmickGate_GimmickGateViewBoard(VM *vm, FieldScriptEnv *env) {
     ScriptWork_CallEvent(scriptWork, event);
     return TRUE;
 }
+
+#ifdef PAPERWHITE2
+// Paper White 2: the gate's hint at a roamer, picked once when the player enters the gate (its save is cleared at each
+// map change) and kept while the field reloads in it, so that the board doesn't change after a menu
+static u32 GimmickGate_GetRoamerHint(GimmickGateWork *work) {
+    GimmickGateSave *save = GimmickGate_GetSave(work->field);
+
+    if (save->roamerHint == GATE_HINT_UNCHOSEN) {
+        save->roamerHint =
+            PaperWhite2_GateHints_Pick(work->gameData, Field_GetPlayerStateZoneID(work->field),
+                                       work->zoneData->fallbackZones, NELEMS(work->zoneData->fallbackZones));
+    }
+    return save->roamerHint;
+}
+
+// Paper White 2: one of the local news (board textures 3 to 5, the weekday messages), or the hint in its place: which
+// place the hint takes follows from the hint, so it's the same while the player stays
+static void GimmickGate_AddLocalMessage(GimmickGateWork *work, u32 index, u32 hint) {
+    if (hint != GATE_HINT_NONE && index == 3 + (GATE_HINT_SLOT(hint) + GATE_HINT_INDEX(hint)) % 3 &&
+        GimmickGate_AddRoamerHintMessage(work, index, hint)) {
+        return;
+    }
+    switch (index) {
+    case 3:
+        GimmickGate_AddWeekdayMessage3(work);
+        break;
+    case 4:
+        GimmickGate_AddWeekdayMessage4(work);
+        break;
+    case 5:
+        GimmickGate_AddWeekdayMessage5(work);
+        break;
+    }
+}
+
+// Paper White 2: a hint at a roaming roamer on board texture index, with its route's name; FALSE for none (the roamer
+// isn't roaming any more)
+static BOOL GimmickGate_AddRoamerHintMessage(GimmickGateWork *work, u32 index, u32 hint) {
+    ElboardMessageArg arg;
+    WordSet *wordSet;
+    u32 message;
+
+    wordSet = GFL_WordSetSystemCreateDefault(work->heapId);
+    message = PaperWhite2_GateHints_Format(work->gameData, hint, wordSet, work->heapId);
+    if (message == GATE_HINT_NONE) {
+        GFL_WordSetSystemFree(wordSet);
+        return FALSE;
+    }
+    arg.kind = sMessageKinds[index];
+    arg.name = sBoardNames[index];
+    arg.plName = sBoardPlNames[index];
+    arg.messageArc = ARCID_SYSTEM_MESSAGE;
+    arg.messageFile = TEXT_BANK_ROAMER_HINTS;
+    arg.messageId = message;
+    arg.wordSet = wordSet;
+    // Saved as the texture's own news would be (the kind only matters for an entry's, 8)
+    GimmickGate_AddBoardMessage(work, &arg, index + 1, 0);
+    GFL_WordSetSystemFree(wordSet);
+    return TRUE;
+}
+#endif

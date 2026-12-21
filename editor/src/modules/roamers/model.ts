@@ -192,3 +192,41 @@ export function setLink(routes: RouteEntry[], a: string, b: string, on: boolean)
 
 export const linked = (routes: RouteEntry[], a: string, b: string) =>
   routes.some((r) => (r.place === a && r.links.includes(b)) || (r.place === b && r.links.includes(a)));
+
+// ---- The gates' boards' hints -------------------------------------------------------------------------------------
+
+/** A hint's route token: the roamer's route's name on the board (roamers.py's ROUTE_TOKEN). */
+export const ROUTE_TOKEN = "{route}";
+
+/** A hint cut at its route tokens, for the page's chips: text, then a route, then text... */
+export type HintPart = { kind: "text"; text: string } | { kind: "route" };
+
+export function hintParts(text: string): HintPart[] {
+  const parts: HintPart[] = [];
+  text.split(ROUTE_TOKEN).forEach((piece, i) => {
+    if (i > 0) parts.push({ kind: "route" });
+    if (piece) parts.push({ kind: "text", text: piece });
+  });
+  return parts;
+}
+
+/** A hint's most characters, from its schema's pattern (^[^\n]{1,N}$), 100 if it has none. */
+export function hintLengthMax(pattern: string | undefined): number {
+  const match = pattern?.match(/\{1,(\d+)\}/);
+  return match ? Number(match[1]) : 100;
+}
+
+/** A control code of the text files: {TTTT} or {TTTT:a,b} (roamers.py's CONTROL_CODE). */
+const CONTROL_CODE = /^\{[0-9a-fA-F]{4}(:[0-9]+(,[0-9]+)*)?\}$/;
+
+/** What roamers.py's hint_line() refuses in a hint: a line break, or braces that are neither {route} nor a control
+ * code. Empty when the build takes it. */
+export function hintProblems(text: string): string[] {
+  const problems: string[] = [];
+  if (text.includes("\n")) problems.push("A hint is one line (the board scrolls it), without line breaks.");
+  for (const part of text.match(/\\.|\{[^}]*\}|[{}]/g) ?? []) {
+    if (part !== ROUTE_TOKEN && !part.startsWith("\\") && !CONTROL_CODE.test(part))
+      problems.push(`${part} is neither ${ROUTE_TOKEN} nor a control code ({TTTT:a,b}).`);
+  }
+  return problems;
+}

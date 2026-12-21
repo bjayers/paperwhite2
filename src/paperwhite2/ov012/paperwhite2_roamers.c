@@ -51,7 +51,6 @@ static void Roamers_Place(GameData *gameData, u32 slot);
 static void Roamers_Return(GameData *gameData, u32 slot);
 static void Roamers_CountDown(GameData *gameData, u32 slot, u32 elapsed);
 static u32 Roamers_GetTakenRoutes(GameData *gameData, RoamersSave *save, u32 slot);
-static void Roamers_GetDistances(u32 route, u8 *distances);
 static u32 Roamers_PickRoute(u32 routes);
 static void Roamers_MarkVisited(RoamersSave *save, u32 zoneId);
 
@@ -292,16 +291,19 @@ static u32 Roamers_GetTakenRoutes(GameData *gameData, RoamersSave *save, u32 slo
     return taken;
 }
 
-// Each route's links from route, by a search outward one link at a time; ROAMERS_NONE for one not reached
-static void Roamers_GetDistances(u32 route, u8 *distances) {
-    u32 pending = 1 << route;
+void Roamers_GetDistances(u32 routes, u8 *distances) {
+    u32 pending = routes;
     u32 distance = 0;
     u32 next;
     u32 i;
     u32 j;
 
     MI_CpuFill8(distances, ROAMERS_NONE, ROAMERS_ROUTE_COUNT);
-    distances[route] = 0;
+    for (i = 0; i < ROAMERS_ROUTE_COUNT; i++) {
+        if (routes & (1 << i)) {
+            distances[i] = 0;
+        }
+    }
     while (pending != 0) {
         distance++;
         next = 0;
@@ -360,7 +362,7 @@ BOOL Roamers_Move(GameData *gameData, u32 slot, u32 links) {
         Roamers_Place(gameData, slot);
         return roamer->zone != ROAMERS_ZONE_NONE;
     }
-    Roamers_GetDistances(route, distances);
+    Roamers_GetDistances(1 << route, distances);
     // The nearest free routes at least links away: a route between that is taken or not its own is passed over
     for (distance = links; distance < ROAMERS_ROUTE_COUNT; distance++) {
         routes = 0;

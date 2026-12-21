@@ -38,7 +38,7 @@ kind, as a form). A page can be linked to as `http://localhost:7420/#tool/<id>`.
 | **Join Avenue** (`joinavenue`) | The avenue's owners and visitors, their shops and lines | `res/field/join_avenue/09_people.json`, `res/text/script/global_10685.txt` | [README](../../../editor/README.md#join-avenue) |
 | **Pokémon Center** (`pokemoncenter`) | The upstairs attendants: Day Care, Training Services, Wonder Trade odds and pools, the Champion discount | `res/paperwhite2/pokemon_center/services.json` | [README](../../../editor/README.md#the-pokémon-center), `../design/pokemon-center.md` |
 | **Shop Editor** (`shops`) | Poké Mart tiers by badges, the other clerks, Shopping Mall Nine, markets, BP exchange, move tutors | `res/field/shops/` (and species' tutor moves) | [README](../../../editor/README.md#the-shop-editor) |
-| **Roamers** (`roamers`) | The roaming legendaries (species, level, group, odds, methods, weather, routes), their groups and movement, the route graph on the town map, and each roamer's C-Gear Map icon (cell and colour) | `res/paperwhite2/roamers/roamers.json`, `routes.json` | [README](../../../editor/README.md#roamers), `../design/roaming-legendaries.md` |
+| **Roamers** (`roamers`) | The roaming legendaries (species, level, group, odds, methods, weather, routes), their groups and movement, the route graph on the town map, each roamer's C-Gear Map icon (cell and colour), and the gates' electronic boards' hints at each roamer (its route a {route} chip) with their chance | `res/paperwhite2/roamers/roamers.json`, `routes.json` | [README](../../../editor/README.md#roamers), `../design/roaming-legendaries.md` |
 | **Conditions** (`conditions`) | The shared condition table: the scripts' conditions, zone groups, terrain groups, the debug samples | `res/paperwhite2/conditions/` | [README](../../../editor/README.md#conditions), `../design/conditions.md` |
 | **Entree** (`entree`) | The Entralink roguelike: rooms (battles, NPCs, placed on the forest clearings), room templates, the run's settings (rounds, tiers, chances, hub shop, records), the item table, the buff catalogue | `res/paperwhite2/entralink/` (`rooms/`, `templates/`, `run.json`, `items.json`, `buffs.json`, `records.json`, `progress_ids.json`, `flower_tiles.json`) | below |
 | **C-Gear Pictures** (`cgear`) | The pictures the C-Gear's help button cycles over its rings | `res/paperwhite2/cgear_pictures/` | [README](../../../editor/README.md#c-gear-pictures) |
@@ -201,7 +201,6 @@ Edit these by hand (the JSON, against its `.schema.json`, or the art in an image
 
 - **Roaming legendaries' icon shapes** (`res/paperwhite2/cgear/map_roamers.png`): imported as art (Graphics & Palettes
   → C-Gear → Map roamers), with no pixel editor; the Roamers page picks each roamer's cell and colour.
-- **The roamers' gate boards** (text naming a roamer's route): not built yet.
 - The **Season app's and Alter Unova's previews** (`season_preview.json`, `version_preview.json`): by hand.
 - **Art drawn outside the editor:** the ROM banner (`res/paperwhite2/banner/`), the font glyphs (`fonts/`), the
   Pokédex's screens (`pokedex_art/`), the DexNav templates (`dexnav/`), the opening demo (`res/demo/`). The damage

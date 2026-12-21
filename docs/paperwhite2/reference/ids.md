@@ -251,6 +251,7 @@ Messages are in `res/text/`; edited in the **Text Editor**.
 | System bank 496 | `TEXT_BANK_DEXNAV` | `res/text/system/dexnav.txt` | The DexNav |
 | System bank 497 | `TEXT_BANK_POKEDEX_DATA` | `res/text/system/pokedex_data.txt` | The Pokédex info page's sub-pages |
 | System bank 498 | `TEXT_BANK_WONDER_TRADE_NAMES` | `res/text/system/wonder_trade_names.txt` | The Wonder Trade's trainer names and nicknames, from `res/paperwhite2/pokemon_center/services.json` |
+| System bank 499 | `TEXT_BANK_ROAMER_HINTS` | `res/text/system/roamer_hints.txt` | The gates' boards' hints at the roaming legendaries, generated from each roamer's `hints` in `res/paperwhite2/roamers/roamers.json` (edit them on **Roamers**) |
 
 A message is named in scripts by its line in the bank, counted from 0. Add lines at a bank's end only (**Add line**):
 code and data that name a message by its number don't follow an insertion.

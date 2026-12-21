@@ -3,6 +3,7 @@
     "move_minutes": 15,
     "offline_moves_max": 4,
     "scatter_links": 2,
+    "hint_chance": 100,
     "groups": [ "birds", "beasts", "forces" ],
     "roamers": [
         {
@@ -13,6 +14,11 @@
             "odds": 50,
             "methods": [ "walk", "surf" ],
             "weather": "hail",
+            "hints": [
+                "◆ A hailstorm out of season is battering {route}!",
+                "◆ Hikers say ice glitters on every tree of {route}.",
+                "◆ A great blue bird was seen in the freezing winds over {route}."
+            ],
             "icon": {
                 "cell": 0,
                 "colour": 4
@@ -26,6 +32,11 @@
             "odds": 50,
             "methods": [ "walk", "surf" ],
             "weather": "dry_thunderstorm",
+            "hints": [
+                "◆ Reports of thunderstorms on {route}, though not a drop of rain fell!",
+                "◆ Lightning keeps striking {route}. Electric Pokémon are restless.",
+                "◆ A crackling yellow light flashed across the sky above {route}."
+            ],
             "icon": {
                 "cell": 0,
                 "colour": 2
@@ -39,6 +50,11 @@
             "odds": 50,
             "methods": [ "walk", "surf" ],
             "weather": "harsh_sun",
+            "hints": [
+                "◆ The sunlight on {route} is fierce today. Mind the heat!",
+                "◆ A blazing bird was seen in the sky over {route}.",
+                "◆ The grass of {route} is scorched, as if by wings of flame."
+            ],
             "icon": {
                 "cell": 0,
                 "colour": 3
@@ -52,6 +68,11 @@
             "odds": 50,
             "methods": [ "walk" ],
             "weather": "dry_thunderstorm",
+            "hints": [
+                "◆ Thunder without rain rolls over {route}!",
+                "◆ A roar like thunder echoes across {route}.",
+                "◆ A fast beast with a mane like storm clouds was spotted on {route}."
+            ],
             "icon": {
                 "cell": 1,
                 "colour": 2
@@ -65,6 +86,11 @@
             "odds": 50,
             "methods": [ "walk" ],
             "weather": "harsh_sun",
+            "hints": [
+                "◆ Harsh sunlight beats down on {route}!",
+                "◆ A roar like an erupting volcano was heard on {route}.",
+                "◆ People on {route} tell of a beast that burned like fire."
+            ],
             "icon": {
                 "cell": 1,
                 "colour": 3
@@ -78,6 +104,11 @@
             "odds": 50,
             "methods": [ "walk", "surf" ],
             "weather": "snow",
+            "hints": [
+                "◆ Snow is falling on {route}, whatever the season!",
+                "◆ The ponds of {route} were crystal clear this morning.",
+                "◆ A beast with a flowing mane was seen racing the north wind on {route}."
+            ],
             "icon": {
                 "cell": 1,
                 "colour": 4
@@ -91,6 +122,11 @@
             "odds": 50,
             "methods": [ "walk" ],
             "weather": "gusty_rain",
+            "hints": [
+                "◆ Gusty rain lashes {route}. Hold on to your hats!",
+                "◆ Gales from nowhere are tearing through {route}.",
+                "◆ A cloud with a face? Strange sightings over {route}."
+            ],
             "icon": {
                 "cell": 2,
                 "colour": 5
@@ -104,6 +140,11 @@
             "odds": 50,
             "methods": [ "walk" ],
             "weather": "thunderstorm",
+            "hints": [
+                "◆ Reports of thunderstorms on {route}!",
+                "◆ Lightning is damaging the crops on {route}.",
+                "◆ A figure riding a storm cloud was seen over {route}."
+            ],
             "icon": {
                 "cell": 2,
                 "colour": 6
