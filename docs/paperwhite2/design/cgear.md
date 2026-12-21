@@ -418,7 +418,7 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     extracts it into `map_marks.png` where the user can redraw it.
   - **Roamers:** the user's three silhouettes (bird, beast, force of nature) in index 1, each roamer's colour an entry
     of the palette (2 Zapdos and Raikou, 3 Moltres and Entei, 4 Articuno and Suicune, 5 Tornadus, 6 Thundurus, 7
-    Landorus for later): the build makes a palette row a roamer (the PNG's with its colour in 1), so the silhouettes'
+    Landorus for later; since 2026-12-21 each roamer's `icon` in `roamers.json`, the editor's Roamers page): the build makes a palette row a roamer (the PNG's with its colour in 1), so the silhouettes'
     tiles are shared and any other index (an outline later) is the same on all. Eight OBJ rows (0-7): the Map has no
     Pokémon icons, so they were free. Roamers never share a route, so icons never stack.
   - **Fly:** the button shows only where the party's Fly could be used (`CalcPlayerActionPossibilities` and
@@ -583,7 +583,7 @@ bar. As built, see plugins.md, C-Gear ("Pages"); the art's places and limits are
     Route 6's line (3 pixels away).
   - **Roamer icons:** one cell a roamer, 16×16 or 8×8 by the sheet's height, positioned by the cell's middle (the build
     centres an 8×8 cell in the 32×32 frame where a 16×16 one's middle is, so the page's code is the same); a shape
-    column (`ROAMER_ICONS`) lets roamers share a cell; the user's first sheet still works. The user's 8×8 shapes (2026-12-04) are one cell a trio (birds, beasts,
+    column (`ROAMER_ICONS`, since 2026-12-21 each roamer's `icon` in `roamers.json`) lets roamers share a cell; the user's first sheet still works. The user's 8×8 shapes (2026-12-04) are one cell a trio (birds, beasts,
     forces of nature) in a 24×8 sheet.
 - **Minor places' markers; the Local mode dropped (2026-12-04, the user's; as built, plugins.md, C-Gear, "Map"):**
   - **Markers:** every place with an anchor that is neither a town, a fly place nor a route (the caves, forests,

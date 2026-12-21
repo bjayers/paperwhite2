@@ -24,7 +24,7 @@ If Edge can't reach it, WSL isn't forwarding the port: check that `localhostForw
 ## What it does
 
 - **Specialty editors** at the top of the sidebar, under **Editors**: everything about one subject in one place. The
-  first are the **Encounter Editor**, **Graphics & Palettes**, the **Follower Editor**, the **Text Editor**, the **Script Editor**, the **Pokémon Editor**, the **Move Editor**, the **Ability Editor**, the **Rig Editor**, the **Trainer Editor**, the **Pokémon Center** and the **Weather Editor** (below). The per-file editors are under **Data files**, which folds away. A page
+  first are the **Encounter Editor**, **Graphics & Palettes**, the **Follower Editor**, the **Text Editor**, the **Script Editor**, the **Pokémon Editor**, the **Move Editor**, the **Ability Editor**, the **Rig Editor**, the **Trainer Editor**, the **Pokémon Center**, **Roamers**, **Conditions** and the **Weather Editor** (below). The per-file editors are under **Data files**, which folds away. A page
   of a tool can be linked to: `http://localhost:7420/#tool/encounters`.
 - **Every kind of data in `res/`, found by itself.** Each data file names its schema in `"$schema"`; the editor groups
   the files by schema, so a new kind of data, a new field or a new file shows up without changing the editor.
@@ -556,6 +556,14 @@ trainer's line of sight), Proxies (background events), Triggers, Warps and Level
   Other. It edits through the document store (undo, Save with the build's check; the default camera and NPC cache the
   map uses follow). The weather and the encounter table link to the Weather and Encounter Editors, and **Open
   <zone>.json in Data files** is the fallback.
+- **Follower camera fix** (right after Weather and look, where the camera setup is chosen; `FollowerCameraFix.tsx`,
+  `cameraFixes.ts`): the follower shadow's fix for the zone's camera setup in `res/paperwhite2/follower_camera_fixes.json`
+  (`docs/paperwhite2/following-pokemon.md`, "Where each camera setup stands"), or **none** with **Add a fix**. Every
+  field of the fixes' schema (where, Z-buffer it, near plane, scale the offset, offset factor, pull in W, pull built in,
+  low oval, note) with its hint, and **Remove the fix** to give the setup its vanilla camera back. A fix is the
+  setup's, not the zone's: the section says how many zones use the setup and lists them. The packer's own rules
+  (`following_camera_fixes.py`: a pull only on a setup that stays W-buffered, the offset factor only with scale the
+  offset, the near plane before the far one) show under the fields as they break. It saves with the zone (Ctrl+S).
 - **Warps:** a warp's panel links to the zone it leads to, with the warp it arrives at chosen. Each zone keeps its
   unsaved changes and its undo while another is shown; Save writes them all.
 - **Paint** (the map gets a light blue border) sets tiles' type (walkable, blocked, water, grass and the rest) or a
@@ -1094,6 +1102,55 @@ an optional weight, and for each item its share of the tier and "about 1 in N tr
 the languages with their weights and names, the forms' weights, the excluded species and forms, the never-tradeable
 forms and the special reward (enabled, chance, guaranteed trade, species, form, level, moves, nature, IVs, ability,
 gender, ball, held item). `tests/pokemon-center.test.ts` checks that edits round-trip and validate.
+
+## Roamers
+
+The roaming legendaries (`src/modules/roamers/`, `res/paperwhite2/roamers/`: `roamers.json` and `routes.json`, packed by
+`tools/paperwhite2/roamers.py`; `docs/paperwhite2/design/roaming-legendaries.md`), read from and saved to the files
+through the document store, each field's range, choices and hint from the schemas. Two tabs:
+
+- **Roamers:** **Movement** (minutes on a route, the most moves at once, how far a roamer scatters after a battle),
+  **Groups** (the groups a script releases together, ROAMER_GROUP_<NAME>; renaming one renames it for its roamers,
+  removing one needs it empty), and the roamers in their ROAMER_* order with their party and Map icons, **◀ Move**,
+  **Move ▶**, **+ Add roamer** (8 at most, the save's slots) and **Remove**. The chosen roamer's sections: **Roamer**
+  (name, species, form, level, group), **Encounters** (odds, how it is met: walk, surf, fish; the weather of its route
+  while it is there), **Routes** (every route, or chosen ones as toggles) and **Map icon**: its icon on the C-Gear's Map
+  page, a cell of `res/paperwhite2/cgear/map_roamers.png` in a palette of its own (the sheet's, with the roamer's colour
+  in index 1), as a pixel preview, the sheet's cells to pick from, the colours 2-7 of the sheet's palette as swatches
+  (with the roamers that share each) and every roamer's icon side by side. Each roamer's `icon` (cell and colour) is in
+  `roamers.json`, which `tools/paperwhite2/cgear_pages.py` reads. **Import icon art…** opens Graphics & Palettes → C-Gear
+  → Map roamers for new shapes. The gates' weather boards (text naming a roamer's route) aren't built yet, so the page
+  has nothing for them.
+- **Routes:** the routes on the town map (each a route place at its outdoor zone's town map position) with their links
+  drawn; click a route to choose it, Shift+click another to link or unlink them. The chosen route's place, links (both
+  sides shown; a link is listed on one side), note, **+ Add route** and **Remove** (which drops its links and takes it out
+  of the roamers that list it). The page checks what `roamers.py` checks of the graph itself (a place twice, a link to a
+  place that isn't a route, routes the first can't reach) and names any route the town map doesn't have; whether each
+  route has a step rate for a roamer's methods is the build's check.
+
+Save (Ctrl+S) writes both files with the build's validator. `tests/roamers-conditions.test.ts` checks the files
+round-trip, that the icons read the sheet as the packer does, and that the graph's checks match `roamers.py`'s.
+
+## Conditions
+
+The shared condition table's own files (`src/modules/conditions/`, `res/paperwhite2/conditions/`, compiled by
+`tools/paperwhite2/conditions.py`; `docs/paperwhite2/design/conditions.md`), four tabs:
+
+- **Script conditions** (`script_conditions.json`): the conditions scripts test with `CheckCondition`, each with its ID
+  (its place), its name and SCRIPT_CONDITION_ constant, a summary, and when opened the Overworld Editor's condition
+  editor (season, time, weather and chance chips, then every other field of the format). **+ Add condition** adds one at
+  the end; removing one asks first when it renumbers the ones after it.
+- **Zone groups** (`zone_groups.json`): each named group's parent zones and single zones as pickers, the zones it holds
+  (every zone whose header's parent is one of its parents, as the build counts them) and the rules on this page that
+  name it. Renaming a group (when the box is left) renames it in those rules; **+ Add group**, × to remove.
+- **Terrain groups** (`terrain_groups.json`): in their bits' order (TERRAIN_GROUP_<NAME>, ▲ ▼ to move), each with its
+  tile classes and flags (from `include/field/field_map.h`, as the build reads them) and whether the area being
+  outdoors or indoors counts; renaming one renames it in the rules on this page.
+- **Debug samples** (`debug_samples.json`): the debug menu's sample rules: the share, and each rule's name, priority,
+  weight and condition, in order.
+
+The Overworld Editor's condition editor links here (under **More conditions**). Save (Ctrl+S) writes the changed files
+with the build's validator; the build checks the rest (a group with no zone, an unknown tile class).
 
 ## Join Avenue
 

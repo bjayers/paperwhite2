@@ -1,0 +1,55 @@
+/* The Roamers page. Colours are the shell's tokens, so it follows the theme. Sections are laid out as the Ambients
+   panel's: a heading with a summary and its actions, a label column beside the controls, a hint under each. */
+
+.rm-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; background: var(--panel); }
+.rm-header { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+.rm-header h2 { margin: 0; font-size: 16px; }
+.rm-header .spacer { flex: 1; }
+.rm-header > * { white-space: nowrap; }
+.rm-header .rm-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rm-error { color: var(--error); font-size: 12px; }
+.rm-bar { margin: 8px 14px 0; }
+.rm-page { padding: 12px 20px 48px; max-width: 1000px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.rm-page > * { flex-shrink: 0; }
+.rm-tabs { margin: 4px 0; align-self: flex-start; }
+.rm-note { font-size: 12px; margin: 2px 0 8px; }
+.rm-box { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin: 6px 0; }
+.rm-box h5 { margin: 0 0 10px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.rm-actions { margin-left: auto; display: inline-flex; gap: 6px; font-weight: normal; }
+.rm-grid { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: start; }
+.rm-label { font-size: 13px; padding-top: 5px; }
+.rm-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.rm-hint { flex-basis: 100%; font-size: 12px; }
+.rm-number { width: 80px; }
+.rm-unit { font-size: 12px; color: var(--muted); }
+.rm-text { width: 130px; font-family: var(--mono); }
+.rm-text.invalid { border-color: var(--error); }
+.rm-wide { width: 100%; max-width: 560px; }
+.rm-x { padding: 0 7px; line-height: 20px; }
+.rm-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rm-chips .search-select { width: 180px; }
+.rm-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; font-size: 12px; }
+.rm-toggle { font-size: 12px; }
+.rm-toggle.active, .rm-control button.active, .rm-tabs button.active { border-color: var(--accent); background: var(--selected); }
+.rm-wrap { flex-wrap: wrap; }
+.rm-control .search-select { width: 220px; }
+.rm-roamer-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.rm-roamer { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; }
+.rm-roamer.active { border-color: var(--accent); background: var(--selected); }
+.rm-cell { image-rendering: pixelated; background: var(--panel-2); border-radius: 3px; display: inline-block; }
+.rm-preview { display: inline-flex; align-items: flex-end; gap: 12px; }
+.rm-cells, .rm-swatches, .rm-all-icons { display: flex; flex-wrap: wrap; gap: 6px; }
+.rm-cell-button { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; font-size: 11px; }
+.rm-swatch { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; font-size: 11px; }
+.rm-swatch-colour { width: 20px; height: 20px; border-radius: 3px; border: 1px solid var(--border); }
+.rm-all-icon { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; padding: 3px; border-radius: 4px; }
+.rm-all-icon.active { outline: 1px solid var(--accent); }
+.rm-map { width: 100%; max-width: 768px; aspect-ratio: 256 / 176; display: block; border-radius: 4px; }
+.rm-map-bg { fill: var(--panel-2); }
+.rm-map-link { stroke: var(--muted); stroke-width: 1.2; opacity: 0.8; }
+.rm-map-link.lit { stroke: var(--accent); stroke-width: 2; opacity: 1; }
+.rm-map-route { cursor: pointer; }
+.rm-map-route circle { fill: var(--panel); stroke: var(--text); stroke-width: 1; }
+.rm-map-route.linked circle { fill: var(--accent); opacity: 0.6; }
+.rm-map-route.chosen circle { fill: var(--accent); stroke: var(--accent); }
+.rm-map-route text { font-size: 6px; fill: var(--text); paint-order: stroke; stroke: var(--panel); stroke-width: 1.5px; pointer-events: none; }

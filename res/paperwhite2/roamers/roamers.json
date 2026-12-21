@@ -12,7 +12,11 @@
             "group": "birds",
             "odds": 50,
             "methods": [ "walk", "surf" ],
-            "weather": "hail"
+            "weather": "hail",
+            "icon": {
+                "cell": 0,
+                "colour": 4
+            }
         },
         {
             "name": "zapdos",
@@ -21,7 +25,11 @@
             "group": "birds",
             "odds": 50,
             "methods": [ "walk", "surf" ],
-            "weather": "dry_thunderstorm"
+            "weather": "dry_thunderstorm",
+            "icon": {
+                "cell": 0,
+                "colour": 2
+            }
         },
         {
             "name": "moltres",
@@ -30,7 +38,11 @@
             "group": "birds",
             "odds": 50,
             "methods": [ "walk", "surf" ],
-            "weather": "harsh_sun"
+            "weather": "harsh_sun",
+            "icon": {
+                "cell": 0,
+                "colour": 3
+            }
         },
         {
             "name": "raikou",
@@ -39,7 +51,11 @@
             "group": "beasts",
             "odds": 50,
             "methods": [ "walk" ],
-            "weather": "dry_thunderstorm"
+            "weather": "dry_thunderstorm",
+            "icon": {
+                "cell": 1,
+                "colour": 2
+            }
         },
         {
             "name": "entei",
@@ -48,7 +64,11 @@
             "group": "beasts",
             "odds": 50,
             "methods": [ "walk" ],
-            "weather": "harsh_sun"
+            "weather": "harsh_sun",
+            "icon": {
+                "cell": 1,
+                "colour": 3
+            }
         },
         {
             "name": "suicune",
@@ -57,7 +77,11 @@
             "group": "beasts",
             "odds": 50,
             "methods": [ "walk", "surf" ],
-            "weather": "snow"
+            "weather": "snow",
+            "icon": {
+                "cell": 1,
+                "colour": 4
+            }
         },
         {
             "name": "tornadus",
@@ -66,7 +90,11 @@
             "group": "forces",
             "odds": 50,
             "methods": [ "walk" ],
-            "weather": "gusty_rain"
+            "weather": "gusty_rain",
+            "icon": {
+                "cell": 2,
+                "colour": 5
+            }
         },
         {
             "name": "thundurus",
@@ -75,7 +103,11 @@
             "group": "forces",
             "odds": 50,
             "methods": [ "walk" ],
-            "weather": "thunderstorm"
+            "weather": "thunderstorm",
+            "icon": {
+                "cell": 2,
+                "colour": 6
+            }
         }
     ]
 }

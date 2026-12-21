@@ -174,7 +174,7 @@ MAP_SOURCE_PIECES = [
 # not as BG cells: file, width, height, palettes, title, what it is, and each sprite's (x, y, width, height). The
 # page (src/paperwhite2/ov082/paperwhite2_cgear_map.c, MAP_FRAME_*) shows them by their frames. map_marks.png has the
 # art's one palette (the theme in 13-15). map_roamers.png (the user's roamers.png) has a shape for each roamer in cells
-# of 16 by 16 or 8 by 8 (ROAMER_ICONS, roamer_layout()), drawn in index 1, and the roamers' colours in its palette's 2-7:
+# of 16 by 16 or 8 by 8 (roamers.json's icons, roamer_layout()), drawn in index 1, and the roamers' colours in its palette's 2-7:
 # the tool makes a frame for each roamer (its shape's cell, centred on the frame's (7, 7)) and a palette for each, the
 # PNG's with the roamer's colour in index 1
 SPRITES = [
@@ -190,18 +190,15 @@ SPRITES = [
      "The roamers' icons on the Map page: one cell for each trio, left to right the birds' (Articuno, Zapdos, "
      "Moltres), the beasts' (Raikou, Entei, Suicune) and the forces of nature's (Tornadus, Thundurus, Landorus): "
      "8 by 8 cells in a sheet 8 high (24 wide, the game's) or 16 by 16 in one 16 high (48 wide); a cell for each "
-     "roamer is still taken (ROAMER_ICONS names the cell of each: 72, 64, 144 or 128 wide). Each shape is drawn in "
-     "index 1 (0 clear) and centred in its cell; the palette's 2-7 are the roamers' colours: 2 Zapdos and Raikou, 3 "
-     "Moltres and Entei, 4 Articuno and Suicune, 5 Tornadus, 6 Thundurus, 7 Landorus; 8-15 are outlines and shading "
-     "every roamer shares. Each roamer shows its trio's cell in its colour, the cell's middle on its route. The "
+     "roamer is still taken (roamers.json names each roamer's cell and colour: 72, 64, 144 or 128 wide). Each shape is drawn in "
+     "index 1 (0 clear) and centred in its cell; the palette's 2-7 are the roamers' colours (the Roamers page picks "
+     "each roamer's: 2 Zapdos and Raikou, 3 Moltres and Entei, 4 Articuno and Suicune, 5 Tornadus, 6 Thundurus, 7 "
+     "Landorus); 8-15 are outlines and shading every roamer shares. Each roamer shows its trio's cell in its colour, the cell's middle on its route. The "
      "user's roamers.png (64 by 32: the old 16 by 16 silhouettes in the top row, the trio's 8 by 8 shapes at y 16-23, "
      "x 0-7, 8-15 and 16-23) is taken as it is, and the editor's import cuts it to the 24 by 8 sheet; without the 8 "
      "by 8 shapes the sheet gives the old silhouettes.",
      []),
 ]
-# map_roamers.png's colour of each roamer, in roamers.json's order (Articuno, Zapdos, Moltres, Raikou, Entei, Suicune,
-# Tornadus, Thundurus): the palette index whose colour its silhouette's index 1 takes. Landorus's is 7, for when it
-# roams. Every other index the silhouettes use (8-15 for outlines or shading) is shared, the same on every roamer
 ROAMERS_PNG = "map_roamers.png"
 # A sprite sheet's older, shorter layouts that are still taken: map_marks.png was 128 by 24 before the user added rows
 # 24-47 (MAP_MARKS_RESERVED), which such a sheet has empty
@@ -218,22 +215,17 @@ MAP_BUTTON_ICON = 16
 MAP_BUTTON_CENTRES = {"fly": (19, 70)}
 # The cell of Home's Trainer Card button, whose second object is the circle all the side buttons share
 HOME_BUTTON_CELL = 69
-# The roamers' icons: each roamer by its name in roamers.json, its colour (the palette index of map_roamers.png that
-# its shape's index 1 takes) and its shape (the cell of map_roamers.png it shows: several roamers may share one).
-# Landorus's is for when it roams. Every other index a shape uses (8-15 for outlines or shading) is shared, the same on
-# every roamer
-# (the user's 8 by 8 shapes: a cell for each trio, 0 the birds', 1 the beasts' and 2 the forces of nature's)
-ROAMER_ICONS = {
-    "articuno": (4, 0), "zapdos": (2, 0), "moltres": (3, 0), "raikou": (2, 1), "entei": (3, 1), "suicune": (4, 1),
-    "tornadus": (5, 2), "thundurus": (6, 2), "landorus": (7, 2),
-}
-ROAMER_COLOURS = sorted({colour for colour, _ in ROAMER_ICONS.values()})
+# The roamers' icons are roamers.json's (each roamer's "icon": the cell of map_roamers.png its shape is, several roamers
+# may share one, and its colour, the palette index of map_roamers.png that its shape's index 1 takes; the editor's
+# Roamers page edits them). ROAMER_COLOURS are the indices kept for the roamers' colours; every other index a shape uses
+# (8-15 for outlines or shading) is shared, the same on every roamer
+ROAMER_COLOURS = tuple(range(2, 8))
 ROAMER_SILHOUETTE = 1
-# map_roamers.png's cells: 16 by 16 in a sheet 16 high, 8 by 8 in one 8 high, at most one a roamer of ROAMER_ICONS; a
-# smaller cell is put in its frame so that its middle is where a 16 by 16 one's is (the page puts the frame's (7, 7)
-# on the route)
+# map_roamers.png's cells: 16 by 16 in a sheet 16 high, 8 by 8 in one 8 high, at most one for each of the three trios'
+# nine legendaries (roamers.schema.json's icon cell); a smaller cell is put in its frame so that its middle is where a
+# 16 by 16 one's is (the page puts the frame's (7, 7) on the route)
 ROAMER_CELL_SIZES = (16, 8)
-ROAMER_CELLS_MAX = len(ROAMER_ICONS)
+ROAMER_CELLS_MAX = 9
 # The old sheet, 64 by 32: three 16 by 16 silhouettes at y 0, each roamer its group's (roamers.json's groups' order)
 ROAMER_OLD_SIZE = (64, 32)
 # The user's roamers.png since 2026-12-04 is that sheet with three 8 by 8 shapes added in its second row, at y 16-23,
@@ -249,6 +241,13 @@ def roamers():
     return [(roamer["name"], data["groups"].index(roamer["group"])) for roamer in data["roamers"]]
 
 
+def roamer_icons():
+    """roamers.json's icons: {name: (colour, cell)}, for the roamers that have one (roamers.schema.json requires it)."""
+    data = json.loads(ROAMERS_JSON.read_text())
+    return {roamer["name"]: (roamer["icon"]["colour"], roamer["icon"]["cell"])
+            for roamer in data["roamers"] if "icon" in roamer}
+
+
 def roamer_trio(width, height, pixels):
     """Whether a sheet of the old size (64 by 32) has the trio's 8 by 8 shapes in its second row (ROAMER_TRIO_ROW)."""
     if (width, height) != ROAMER_OLD_SIZE or pixels is None:
@@ -261,14 +260,15 @@ def roamer_layout(width, height, pixels=None):
     """map_roamers.png's layout by its size: (cell size, cell count, each roamer's cell in roamers.json's order); an
     ArtError if the size isn't one. For the old size, its pixels say whether the trio's 8 by 8 shapes are there."""
     listed = roamers()
-    unknown = [name for name, _ in listed if name not in ROAMER_ICONS]
+    icons = roamer_icons()
+    unknown = [name for name, _ in listed if name not in icons]
     if unknown:
-        raise ArtError(f"roamers.json: {', '.join(unknown)} have no icon (cgear_pages.py's ROAMER_ICONS)")
+        raise ArtError(f"roamers.json: {', '.join(unknown)} have no icon")
     if (width, height) == ROAMER_OLD_SIZE:
         if roamer_trio(width, height, pixels):
-            return ROAMER_TRIO_ROW[1], ROAMER_TRIO_ROW[2], [ROAMER_ICONS[name][1] for name, _ in listed]
+            return ROAMER_TRIO_ROW[1], ROAMER_TRIO_ROW[2], [icons[name][1] for name, _ in listed]
         return 16, 3, [group for _, group in listed]
-    shapes = [ROAMER_ICONS[name][1] for name, _ in listed]
+    shapes = [icons[name][1] for name, _ in listed]
     needed = max(shapes) + 1
     if height not in ROAMER_CELL_SIZES or width % height or not needed <= width // height <= ROAMER_CELLS_MAX:
         sizes = " or ".join(f"{size * needed}" + (f" to {size * ROAMER_CELLS_MAX}" if needed < ROAMER_CELLS_MAX else "")
@@ -280,7 +280,8 @@ def roamer_layout(width, height, pixels=None):
 
 def roamer_sizes():
     """Every size map_roamers.png can be, as roamer_layout() takes them: [(width, height)], the old size last."""
-    shapes = [ROAMER_ICONS[name][1] for name, _ in roamers() if name in ROAMER_ICONS]
+    icons = roamer_icons()
+    shapes = [icons[name][1] for name, _ in roamers() if name in icons]
     needed = max(shapes) + 1 if shapes else 1
     return [(size * cells, size) for size in ROAMER_CELL_SIZES for cells in range(needed, ROAMER_CELLS_MAX + 1)] + \
         [ROAMER_OLD_SIZE]
@@ -819,8 +820,7 @@ def analyse_sprites(sprite, path=None):
         return pixels, colors
     if len(read_indexed_png(path)[3]) <= max(ROAMER_COLOURS):
         raise ArtError(f"{path.name}: its palette must have the roamers' colours in indices 2-{max(ROAMER_COLOURS)} "
-                       f"(2 Zapdos and Raikou, 3 Moltres and Entei, 4 Articuno and Suicune, 5 Tornadus, 6 Thundurus, "
-                       f"7 Landorus)")
+                       f"(roamers.json's icons pick each roamer's)")
     # Index 1 is each roamer's colour; any other index is a colour every roamer shares (an outline, shading), kept as
     # the PNG has it; the roamers' colour entries themselves would show the same on every roamer
     shared = sorted({v for v in pixels if v in ROAMER_COLOURS})
@@ -829,9 +829,10 @@ def analyse_sprites(sprite, path=None):
               f"that colour on every roamer (draw in 1 for each roamer's own colour, or in "
               f"{max(ROAMER_COLOURS) + 1}-15 for shared outlines and shading)", file=sys.stderr)
     out = []
+    icons = roamer_icons()
     for name, _ in roamers():
         palette = list(colors)
-        palette[ROAMER_SILHOUETTE] = colors[ROAMER_ICONS[name][0]]
+        palette[ROAMER_SILHOUETTE] = colors[icons[name][0]]
         out += palette
     return pixels, out
 

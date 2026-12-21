@@ -2,6 +2,30 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: the editor's Roamers and Conditions pages, follower camera fixes in the zone header (ROM session)
+
+- **Roamers page** (`editor/src/modules/roamers/`): `res/paperwhite2/roamers/roamers.json` and `routes.json` edited
+  from their schemas: movement, groups (a rename follows its roamers), each roamer (name, species, form, level, group,
+  odds, methods, weather, routes), the route graph on the town map (Shift+click links two routes; the graph's own
+  checks as `roamers.py` makes them) and each roamer's **Map icon** with a pixel preview.
+- **The roamers' icons moved into data:** `cgear_pages.py`'s `ROAMER_ICONS` table is gone; each roamer has an `icon`
+  (`cell` of `map_roamers.png`, `colour` 2-7 of its palette) in `roamers.json` (required by its schema), which
+  `roamer_icons()` reads. Landorus's old entry (cell 2, colour 7) waits for it to roam; the sheet still takes up to 9
+  cells. `configure.py`'s a/2/8/7 now depends on `res/paperwhite2/roamers` (it read `roamers.json` for the order before
+  without rebuilding when it changed). Checked: `cgear_pages.py member` byte-identical before and after, and the hack
+  build's `paperwhite2.nds` identical to the main checkout's (`verify_dsi_rom.py`: intact).
+- **Conditions page** (`editor/src/modules/conditions/`): the scripts' conditions (with their SCRIPT_CONDITION_ IDs),
+  zone groups (zone pickers, the zones each holds), terrain groups (tile classes and flags from `field_map.h`, the
+  outdoors switch, bit order) and the debug samples, each rule's condition in the Overworld Editor's condition editor,
+  which now links to the page. Renaming a zone or terrain group renames it in the page's rules.
+- **Follower camera fix** in the Overworld Editor's zone header, after Weather and look: the fix of the zone's camera
+  setup in `follower_camera_fixes.json` (or none, with Add a fix), every schema field, the packer's rules as warnings,
+  and the zones that share the setup.
+- Graphics & Palettes takes `#tool/graphics?page=cgear&target=map_roamers` (the Roamers page's Import icon art link).
+- Tests: `editor/tests/roamers-conditions.test.ts` (the icons as the packer reads them, the graph's checks, the script
+  constants and tile names as `conditions.py` makes them, zone groups' zones, the camera fixes' rules).
+- **Next:** the gates' weather boards don't exist yet (the Roamers page notes it); the user to try the pages.
+
 ## 2026-12-21: five script slots, rods through a Repel, flags 0xbdf-0xbf7 freed, Appletun's battle icon (ROM session)
 
 - **The berry gift said "It dropped something..." and nothing more (the user's report).** The field runs at most 3
