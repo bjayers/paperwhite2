@@ -28,6 +28,12 @@ this section wins.
   its row in "Status at a glance" and its section in the same commit as the work (with STATUS.md's dated entry), so
   the roadmap never needs a catch-up audit again (the 2026-11-25 one found Fairy, shiny palettes and the Entralink
   still listed as not done).
+- **Keep the user's reference docs current, in the same commit as the change** (the user asked for this on 2026-12-20,
+  for every feature or tweak from then on). Whatever the user needs while building the game goes in
+  `docs/paperwhite2/scripting.md` and the reference docs it links: new or changed script commands, Interact actions,
+  globals, card blocks and templates; item, species, move and ability IDs the hack adds; flags, variables and their
+  free ranges; data files under `res/paperwhite2/` and what each controls; editor pages and how to use them. A change
+  isn't done until a user could find it there without reading code.
 
 ## What changes from upstream's rules
 
