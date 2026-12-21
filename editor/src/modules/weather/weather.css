@@ -36,6 +36,7 @@
    controls, a hint under each */
 .we-box { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin: 6px 0; }
 .we-box h5 { margin: 0 0 10px; font-size: 13px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.we-box h5 .muted { font-weight: normal; }
 .we-grid { display: grid; grid-template-columns: 110px 1fr; gap: 12px 14px; align-items: start; }
 .we-label { font-size: 13px; padding-top: 5px; }
 .we-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
@@ -57,3 +58,21 @@
 .we-day:hover { outline: 2px solid var(--accent); outline-offset: 0; }
 .we-shares { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .we-share { display: inline-flex; align-items: center; gap: 5px; }
+
+/* The Tints page: the list (slot, a chip of grass under the tint, name, style and uses), then the chosen tint's
+   settings, its actions at the top, and a preview of a field under it, near to far */
+.we-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.we-tint-list { display: flex; flex-direction: column; gap: 2px; }
+.we-tint-item { display: grid; grid-template-columns: 22px 44px minmax(0, 1fr) 110px 70px; align-items: center; gap: 10px;
+  width: 100%; text-align: left; padding: 3px 8px; border: 1px solid transparent; border-radius: 4px; background: none; }
+.we-tint-item:hover { background: var(--hover); }
+.we-tint-item.selected { background: var(--selected); border-color: var(--accent); }
+.we-tint-slot { text-align: right; font-variant-numeric: tabular-nums; }
+.we-tint-chip { display: inline-block; width: 44px; height: 16px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.25); }
+.we-tint-preview { display: flex; flex-direction: column; gap: 3px; }
+.we-tint-row { display: grid; grid-template-columns: 50px 260px 40px; align-items: center; gap: 8px; font-size: 12px; }
+.we-tint-strip { display: block; height: 18px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.2); }
+.we-text { width: 260px; }
+.we-hex { width: 80px; font-family: var(--mono); }
+.we-swatch.big { width: 22px; height: 22px; }
+.we-uses { flex-direction: column; align-items: flex-start; gap: 3px; }

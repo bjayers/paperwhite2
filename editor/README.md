@@ -1022,7 +1022,23 @@ the game doesn't build from yet), or of one of its walking or follower sheets, b
 - **Review marks** (`res/paperwhite2/sprite_review.json`, kept apart for icons and for walking/follower sheets):
   hand-edited, set by any save that changes a sprite, and checked, the **Mark checked** toggle (C) for a pass over
   every sprite, with each kind's progress. The species picker shows them, **Show** filters by them (All, Not checked,
-  Checked, Hand-edited, Generated only), and ◀ ▶ (A, D) step through the filter, keeping the kind and frame.
+  Checked, Hand-edited, Generated only, Not made yet), and ◀ ▶ (A, D) step through the filter, keeping the kind and
+  frame.
+- **New species and forms** (`NewSprites.tsx`): every species and form with a vanilla icon is listed (`icon.png`,
+  `icon_female.png`, each `form_<n>/` with battle palettes), not only those with a battle-palette icon, so a new one
+  shows up by itself. One without shows **Icon (not made yet)** and its vanilla icon, and **Make battle-palette icon**
+  writes it (`sprite_edit.py generate-icon`: `icon_remap.py generate` in a temporary folder, the candidate its `apply`
+  would take, the choice in `icon_remap_choices.json` or IHM, canonical, marked generated, not hand-edited); **Show →
+  Not made yet** lists them. An icon that has one gets **Regenerate…** in its actions, which asks first (it replaces
+  the icon and any edits by hand, and clears the hand-edited mark).
+- **New walking sheet…** (on the Sprite row of a species or form with no sheet of its own, whose followers show
+  another's, as Flapple's and Appletun's show Budew's): **Start from** the sheet shown now (in the colours the follower
+  shows it in, through its palette `map`) or blank; **Frames** as it is, 6 (mirrored) or 8 (right-facing frames of its
+  own, from a 6-frame sheet the left ones mirrored). It shows the sheet it starts as and every file it writes;
+  **Create the sheet** runs `tools/paperwhite2/battle_sprite.py walking-new`: a new `OBJ_CODE_POKEMON_<NAME>` after the
+  walking Pokémon's in `generated/obj_codes.txt`, `res/field/actors/pokemon/<name>/` (`data.json` with the layout's
+  record fields and `"palette": {"pokemon": <group>}`, `sprite.png` on the battle palette) and the follower rows pointed
+  at it (`sprite`, the record fields, `animation_profile`; a palette `map` dropped). The sheet then opens to draw.
 - **Saving:** through `tools/paperwhite2/sprite_edit.py`, which checks and writes the files.
 
 ## The Move Editor and the Ability Editor
@@ -1158,10 +1174,23 @@ no weather, since the game would draw it inside.
   `tools/data/weather_calendar_data.py` (read when the server starts; 24, the original table, where it isn't there).
   Adding past it is refused. Special zones (the Entralink's forest, Route 7's event, Routes 14 and 15 on the birthday)
   say which rule of the game wins over their calendar.
+- **Custom tints** (first in the list; `TintsPage.tsx`, logic in `tints.ts`): Paper White 2's tints
+  (`res/paperwhite2/field_tints/tints.json`, packed by `tools/paperwhite2/field_tints.py`), which weathers
+  `WEATHER_CUSTOM_TINT_1` to `_12` are, in the list's order, and which calendars and the Entralink's rooms and runs pick.
+  The list shows each with a chip of grass under it, its style, strength and uses; **Add a tint** (to the 12 slots).
+  The chosen tint's section: **Move up / Move down / Remove** at its top; **Name**, **Colour** (picker, hex, R G B to
+  drag, and the colour as the DS rounds it), **Strength**, **Style** (flat or fog, with the schema's note on each) and,
+  for a fog, **Fog slope** and **Fog start** (or the defaults); a **Preview** of a field's colours near to far under
+  it; **Used by**, every data file and line of code that names it (**Find uses again** reads them again). Since a
+  tint's weather is its slot, a move or a removal renumbers the references in `res/`'s data files (strings, and a zone
+  header's `weather` number) so each keeps its tint, in the same undo step; a line of code that names a slot (the
+  Entralink hub's fogs name 7 to 9) can't follow, so a change that would shift one is refused with the line, and a tint
+  in use can't be removed. Ranges, comments and the list of every slot in code don't count.
 
 Save (Ctrl+S) checks every calendar against the packer's rules first (days in their month, no day twice, weathers of
 the enum, the table's zones and limit), then writes the files with the build's validator; a removed calendar's file
-goes on Save. Ctrl+Z and Ctrl+Y undo and redo a stroke or fill (every zone it painted).
+goes on Save, as do the tints and the files a tint's move renumbered. Ctrl+Z and Ctrl+Y undo and redo a stroke or fill
+(every zone it painted) and a tint's edit or move.
 
 ## Dragging values
 

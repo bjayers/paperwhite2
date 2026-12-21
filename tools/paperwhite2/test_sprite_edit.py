@@ -174,3 +174,37 @@ def test_sheets(tmp_path):
     for outside in ("pokemon/fakemon", "field/actors/../../pokemon/fakemon", "field/actors/pokemon/nomon"):
         with pytest.raises(sprite_edit.SpriteError, match="not a sheet"):
             sprite_edit.sheet_file(res, outside, pixels)
+
+
+def test_generate_icon(tmp_path):
+    """Make battle-palette icon and Regenerate: icon_remap.py's candidate (IHM without a choice, else the choice),
+    canonical, written unmarked; an existing icon only with --replace; a group with no icon to start from refused."""
+    from tools.paperwhite2 import icon_remap
+    root = fixture(tmp_path)
+    res = root / "res"
+    code, out = run(["generate-icon", "fakemon", "--res", str(res)])
+    assert code == 0 and out["method"] == "ihm" and out["replaced"] is False
+    assert out["written"] == ["res/pokemon/fakemon/icon_battle.png", "res/pokemon/fakemon/icon_battle.json"]
+    pixels, slots = sprite_edit.read_icon(res / "pokemon", "fakemon")
+    icon_remap.generate(res, icon_remap.species_order(root), tmp_path / "out", 1, {"fakemon"})
+    ihm = json.loads((tmp_path / "out" / "icons" / "fakemon" / "icon.json").read_text())["ihm"]
+    assert (pixels, slots) == sprite_edit.canonical(bytes.fromhex(ihm["pixels"]), ihm["slots"])
+    # A palette-only form takes its base's pixels on its own palettes
+    assert run(["generate-icon", "fakemon_form_1", "--res", str(res)])[0] == 0
+    assert sprite_edit.read_icon(res / "pokemon", "fakemon_form_1")[0] == pixels
+    # An existing icon: refused without --replace; with it, written again and the hand-edited mark cleared
+    code, out = run(["generate-icon", "fakemon", "--res", str(res)])
+    assert code == 1 and "already" in out["error"]
+    run(["mark", "icons", "fakemon", "hand_edited", "on", "--res", str(res)])
+    sprite_edit.write_files(sprite_edit.icon_files(res / "pokemon", "fakemon", icon_pixels([4]), [4]))
+    code, out = run(["generate-icon", "fakemon", "--replace", "--res", str(res)])
+    assert code == 0 and out["replaced"] is True
+    assert sprite_edit.read_icon(res / "pokemon", "fakemon") == (pixels, slots)
+    assert sprite_edit.read_review(res)["icons"]["hand_edited"] == []
+    # The user's choice is the one written (as apply does)
+    (res / icon_remap.CHOICES_FILE).parent.mkdir(parents=True, exist_ok=True)
+    (res / icon_remap.CHOICES_FILE).write_text(json.dumps({"choices": {"fakemon": "j"}}))
+    assert run(["generate-icon", "fakemon", "--replace", "--res", str(res)])[1]["method"] == "j"
+    # badmon has no battle palettes
+    code, out = run(["generate-icon", "badmon", "--res", str(res)])
+    assert code == 1 and "normal.pal" in out["error"]

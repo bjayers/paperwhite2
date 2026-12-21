@@ -17,6 +17,10 @@ import {
   sharedGroups, specialRule, tableOrder, writeMonths, zoneOfStem, type Months, type Year,
 } from "./calendar.ts";
 import { isSpecialWeather, weatherColor, weatherLabel, weatherNote } from "./weathers.ts";
+import { TintsPage } from "./TintsPage.tsx";
+
+/** The list's entry for the Tints page (not a zone). */
+const TINTS_PAGE = "@tints";
 
 const ZONE_SCHEMA = `${ZONES_DIR}/zone.schema.json`;
 const AREA_SCHEMA = `${AREAS_DIR}/area.schema.json`;
@@ -83,6 +87,8 @@ export function WeatherEditor({ constants }: ToolProps) {
   const [removing, setRemoving] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // The files the Tints page holds and may change (the tints, and the data files it renumbers), saved with the rest
+  const [tintPaths, setTintPaths] = useState<string[]>([]);
   // Undo steps: the files each step changed together (a group painted at once)
   const past = useRef<string[][]>([]);
   const future = useRef<string[][]>([]);
@@ -127,7 +133,8 @@ export function WeatherEditor({ constants }: ToolProps) {
   const groups = useMemo(() => sharedGroups(new Map([...years].map(([z, y]) => [z, y.year]))), [years]);
   const groupOf = (zone: string) => groups.find((g) => g.includes(zone)) ?? [zone];
 
-  const ownPaths = useMemo(() => new Set([ORDER, ...calendarZones.map(calendarPath), ...(loaded?.zones.map((z) => z.path) ?? [])]), [calendarZones, loaded]);
+  const ownPaths = useMemo(() => new Set([ORDER, ...calendarZones.map(calendarPath), ...(loaded?.zones.map((z) => z.path) ?? []), ...tintPaths]),
+    [calendarZones, loaded, tintPaths]);
   const unsaved = [...docs.values()].filter((d) => d.dirty && ownPaths.has(d.path));
   const pendingRemovals = [...removing];
 
@@ -161,6 +168,8 @@ export function WeatherEditor({ constants }: ToolProps) {
     if (!continuing && paths.length) { past.current.push(paths); future.current = []; }
     return paths.length > 0;
   }, [loaded]);
+  // An undo step of the Tints page: the files it changed together
+  const recordStep = useCallback((paths: string[]) => { past.current.push(paths); future.current = []; }, []);
   const editHeader = useCallback((path: string, weather: number) => {
     documents.edit(path, ["weather"], weather);
     past.current.push([path]);
@@ -284,6 +293,11 @@ export function WeatherEditor({ constants }: ToolProps) {
         <div className="we-list">
           <input className="filter" placeholder={`Filter ${loaded.zones.length} zones…`} value={filter} onChange={(e) => setFilter(e.target.value)} />
           <div className="we-list-items">
+            <div className="we-group">Tints</div>
+            <button className={`we-item${chosen === TINTS_PAGE ? " selected" : ""}`} onClick={() => setChosen(TINTS_PAGE)}>
+              <span className="we-item-name">Custom tints</span>
+              <span className="muted we-item-detail">add, recolour, reorder</span>
+            </button>
             <div className="we-group">With a calendar <span className="muted">{calendarZones.length}</span></div>
             {withCalendar.map((g, i) => (
               <div key={i} className={g.length > 1 ? "we-shared" : ""} title={g.length > 1 ? "These zones share all their dates" : undefined}>
@@ -300,7 +314,9 @@ export function WeatherEditor({ constants }: ToolProps) {
           </div>
         </div>
         <div className="we-detail">
-          {chosen && loaded.byZone.get(chosen)
+          {chosen === TINTS_PAGE
+            ? <TintsPage constants={constants} record={recordStep} onPaths={setTintPaths} />
+            : chosen && loaded.byZone.get(chosen)
             ? <ZonePage key={chosen} info={loaded.byZone.get(chosen)!} loaded={loaded} calendarZones={calendarZones}
                         year={years.get(chosen)?.year ?? null} group={groupOf(chosen)} headerWeather={headerWeather}
                         setYears={setYears} editHeader={editHeader} onAdd={(from) => addCalendar(chosen, from)} onRemove={() => removeCalendar(chosen)}

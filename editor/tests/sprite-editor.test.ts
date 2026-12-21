@@ -9,9 +9,9 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { detectLayout, parseJson } from "../shared/json.ts";
-import { markSprite, saveSprite } from "../server/spriteEditor.ts";
+import { generateIcon, markSprite, newSheetArgs, saveSprite } from "../server/spriteEditor.ts";
 import { readIndexedPng } from "../src/modules/palettes/png.ts";
-import { History, ICON_SLOTS, brushPixels, canonicalIcon, clearedPixels, fill, framesOf, iconFiles, iconKeyOf, indexColour,
+import { History, ICON_SLOTS, brushPixels, canonicalIcon, clearedPixels, fill, framesOf, iconFiles, iconKeyOf, iconKeys, indexColour,
   linePixels, markSets, matchesFilter, paint, paintIndex, readReview, replaceIndex, sheetKey, spriteColours, stepKey, swatchOfIndex, toHex,
   viewPalettes, applyMapping, currentRemap, mappingState, suggestMapping, usedIndices, type Rgb, type Sprite } from "../src/modules/spriteeditor/model.ts";
 
@@ -277,4 +277,56 @@ test("Revert to vanilla: used colours, suggestions, merges and applying a mappin
   // Applying keeps 0 at 0 and re-indexes the rest; an unmapped colour takes the given marker
   assert.deepEqual([...applyMapping(vanilla.pixels, new Map([[1, 5], [2, 4], [3, 6]]))], [0, 5, 4, 6, 6, 6, 5, 0]);
   assert.deepEqual([...applyMapping(vanilla.pixels, new Map([[1, 5]]), 16)], [0, 5, 16, 16, 16, 16, 5, 0]);
+});
+
+// ---------------------------------------------------------------- New species: icons not made yet, new sheets
+
+test("every species and form with a vanilla icon is listed, with whether its battle-palette icon exists", () => {
+  const keys = iconKeys({
+    icons: ["res/pokemon/fakemon/icon.png", "res/pokemon/newmon/icon.png", "res/pokemon/bad_egg/icon.png"],
+    femaleIcons: ["res/pokemon/fakemon/icon_female.png"],
+    palettes: ["res/pokemon/fakemon/normal.pal", "res/pokemon/fakemon/form_1/normal.pal", "res/pokemon/newmon/normal.pal",
+      "res/pokemon/stray/form_1/normal.pal"],
+    battle: ["res/pokemon/fakemon/icon_battle.png", "res/pokemon/fakemon/form_1/icon_battle.png", "res/pokemon/oldmon/icon_battle.png"],
+  });
+  const by = new Map(keys.map((k) => [k.key, k.hasBattle]));
+  // newmon (a new species) and the female icon are listed without one; the Bad Egg has no battle palettes; a form
+  // folder of a species with no icon isn't an icon; a battle icon the rest doesn't explain is still listed
+  assert.deepEqual([...by].sort(), [["fakemon", true], ["fakemon_female", false], ["fakemon_form_1", true], ["newmon", false], ["oldmon", true]]);
+});
+
+test("Not made yet shows the icons with no battle-palette file", () => {
+  const icons = markSets({ icons: { hand_edited: ["a"], checked: ["b"] }, followers: { hand_edited: [], checked: [] } }, "icons");
+  const missing = new Set(["c"]);
+  assert.deepEqual(["a", "b", "c"].filter((k) => matchesFilter([k], icons, "missing", missing)), ["c"]);
+  assert.deepEqual(["a", "b", "c"].filter((k) => matchesFilter([k], icons, "unchecked", missing)), ["a", "c"]);
+  assert.equal(matchesFilter(["c"], icons, "missing"), false, "nothing missing by default");
+});
+
+test("Make battle-palette icon and Regenerate through the server, on the fixture", async () => {
+  const root = fixture();
+  try {
+    const res = join(root, "res");
+    const made = await generateIcon(run, res, { key: "fakemon", replace: false });
+    assert.equal(made.ok, true, made.error);
+    assert.deepEqual(made.written, ["res/pokemon/fakemon/icon_battle.png", "res/pokemon/fakemon/icon_battle.json"]);
+    assert.equal(made.method, "ihm");
+    const again = await generateIcon(run, res, { key: "fakemon", replace: false });
+    assert.ok(!again.ok && /already/.test(again.error ?? ""), "an existing icon needs Regenerate");
+    assert.equal((await generateIcon(run, res, { key: "fakemon", replace: true })).replaced, true);
+    assert.equal((await generateIcon(run, res, { key: "../x", replace: false })).ok, false);
+    assert.equal((await generateIcon(run, res, { key: "fakemon" })).ok, false, "replace must be said");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a new walking sheet's request becomes the tool's arguments, and a malformed one is refused", () => {
+  assert.deepEqual(newSheetArgs({ species: "SPECIES_FLAPPLE", form: 0, template: "current", write: false }),
+    ["walking-new", "SPECIES_FLAPPLE", "--form", "0", "--template", "current"]);
+  assert.deepEqual(newSheetArgs({ species: "SPECIES_FLAPPLE", form: 1, frames: 8, template: "blank", write: true }),
+    ["walking-new", "SPECIES_FLAPPLE", "--form", "1", "--frames", "8", "--template", "blank", "--write"]);
+  for (const bad of [{ species: "flapple", form: 0, template: "current" }, { species: "SPECIES_X", form: -1, template: "current" },
+    { species: "SPECIES_X", form: 0, frames: 7, template: "current" }, { species: "SPECIES_X", form: 0, template: "other" }, null])
+    assert.ok(!Array.isArray(newSheetArgs(bad)), JSON.stringify(bad));
 });

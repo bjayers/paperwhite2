@@ -2,6 +2,30 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: the editor makes new species' sprites, and the tint editor (ROM session, a helper)
+
+- **Sprite Editor, Make battle-palette icon:** every species and form with a vanilla icon is listed now, not only
+  those with an `icon_battle.png`, so a new one shows up by itself as **Icon (not made yet)** (Show → **Not made
+  yet**). The button runs `sprite_edit.py generate-icon KEY` (new): `icon_remap.py generate` for that key in a
+  temporary folder, the candidate `apply` would take (the choice in `icon_remap_choices.json`, IHM without one),
+  canonical, written unmarked (not hand-edited). **Regenerate…** does it over an existing icon, after a confirm.
+  Note: Appletun's choice is G2 (the user's, 2026-11-22), so a Regenerate writes G2, not the IHM written by hand today.
+- **Sprite Editor, New walking sheet…** for a species or form whose followers show another's sheet (Flapple and
+  Appletun show Budew's): `battle_sprite.py walking-new` (new; `plan_new_sheet`) adds `OBJ_CODE_POKEMON_<NAME>`, the
+  sheet under `res/field/actors/pokemon/<name>/` on the battle palette (a copy of the sheet shown now in the colours
+  the row shows it in, or blank; 6 or 8 frames) and points the rows at it. What the build needs is in
+  `following-pokemon.md` ("A walking sheet to draw"). **Fixed** on the way: a new walking sprite (the import too) kept
+  the row's palette `map`, which would have coloured Flapple's own sheet through Budew's map; the row's `palette` now
+  goes. Packing a copy with Flapple's new sheet works. Nothing in `res/` was changed: Flapple and Appletun still have
+  no sheet until the user makes one.
+- **Weather Editor, Custom tints** (first in its list): add, rename, recolour (picker, hex, RGB, the DS's rounding),
+  strength, flat or fog with the fog's slope and start, reorder and remove, with a preview of a field near to far
+  and each tint's uses. A move or removal renumbers the references in `res/`'s data files (run.json's fogs, calendars,
+  zone headers) so each keeps its tint; code that names a slot (the Entralink hub's fogs, tints 7 to 9, in
+  `paperwhite2_entralink_progress.c`) refuses a change that would shift it; a tint in use can't be removed.
+- Tests: `test_sprite_edit.py` (generate-icon), `test_battle_sprite.py` (NewSheets), editor `sprite-editor.test.ts`
+  and the new `weather-tints.test.ts`; 363 editor tests pass. Screenshots were taken on a scratch copy.
+
 ## 2026-12-21: five script slots, rods through a Repel, flags 0xbdf-0xbf7 freed, Appletun's battle icon (ROM session)
 
 - **The berry gift said "It dropped something..." and nothing more (the user's report).** The field runs at most 3

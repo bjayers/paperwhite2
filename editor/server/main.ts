@@ -21,7 +21,7 @@ import { readRomOptions, writeRomOptions } from "./romOptions.ts";
 import { RefIndex } from "./refs.ts";
 import { UsageCache } from "./usage.ts";
 import { removable, weatherCalendarLimit } from "./weather.ts";
-import { BEFORE_REMAP, beforeRemapPaths, markSprite, saveSprite } from "./spriteEditor.ts";
+import { BEFORE_REMAP, beforeRemapPaths, generateIcon, markSprite, newSheet, saveSprite } from "./spriteEditor.ts";
 
 // The checkout this folder is in; PAPERWHITE_ROOT points it at another, as the tests do with a scratch copy.
 const ROOT = resolve(process.env.PAPERWHITE_ROOT ?? join(import.meta.dirname, "../.."));
@@ -1091,6 +1091,23 @@ const routes: Record<string, Handler> = {
   "POST /api/sprite-editor/mark": async (req, res) => {
     const result = await markSprite((script, args) => python.tool(script, args), join(ROOT, "res"), await readJson(req));
     if (result.ok) gitMayHaveChanged();
+    json(res, result);
+  },
+  // Make battle-palette icon and Regenerate (sprite_edit.py generate-icon), and a walking sheet of its own for a new
+  // species (battle_sprite.py walking-new, which adds an object code, so the constants are read again)
+  "POST /api/sprite-editor/generate-icon": async (req, res) => {
+    const result = await generateIcon((script, args) => python.tool(script, args), join(ROOT, "res"), await readJson(req));
+    if (result.ok) gitMayHaveChanged();
+    json(res, result);
+  },
+  "POST /api/sprite-editor/new-sheet": async (req, res) => {
+    const result = await newSheet((script, args) => python.tool(script, args), await readJson(req));
+    if (result.ok && "written" in result && result.written) {
+      gitMayHaveChanged();
+      python.invalidate();
+      constantsSeen = constantsStamp();
+      send({ type: "constants" });
+    }
     json(res, result);
   },
   "GET /api/sprite-editor/before-remap": async (_req, res, url) => {

@@ -37,7 +37,7 @@ a search of `editor/` for each path. `git diff w2-original -- res/` shows every 
 | `dexnav/` | The DexNav's art templates (`templates/`) and README | `dexnav_templates.py` generates the art; nothing is packed from here | by hand (art) |
 | `encounters/` | Wild encounters: `settings.json`, `groups.json`, `areas/` (rates by season, time and weather), `species/` (overworld blocks) | `encounters.py` into a/1/2/7 and the Pokédex's habitat data (a/1/5/7, `res/pokedex/habitats`) | "Encounter Editor" (also read by "Overworld Editor" and "Weather Editor") |
 | `entralink/` | The Entralink roguelike: `run.json`, `buffs.json`, `items.json`, `legendaries.json`, `records.json`, `progress_ids.json`, `flower_tiles.json`, `rooms/`, `templates/`, marker and buff-icon art | `entralink_run.py`, `entralink_random.py`, `entralink_buffs.py`, `entralink_flowers.py`, `entralink_marker_art.py` into a/0/4/7 and headers | "Entree" |
-| `field_tints/` | The field's light tints (`tints.json`) | `field_tints.py` into a header | by hand ("Weather Editor" and "Entree" read it) |
+| `field_tints/` | The field's light tints (`tints.json`) | `field_tints.py` into a header | "Weather Editor" (Custom tints; "Entree" reads it) |
 | `following/` | The follower runtime: `dialogue/`, `interactions.json`, `pools.json`, `emotes`, `effects`, ball art | `following_dialogue.py`, `following_assets.py` and the follower packers into a/0/4/7, a/0/4/8 and `following/` data | "Follower Editor"; the dialogue also in "Text Editor" |
 | `fonts/` | Glyph art that replaces the game's font characters (`font<N>_<hexcode>.png` + `.json`) | `font_glyphs.py` into a/0/2/3 | by hand (`fonts/README.md`) |
 | `interact/` | The interaction menu: `interact.json`, `species_flavours.json`, `menu.png` | `interact_data.py` into a header; `interact_menu_art.py` into a/0/2/5 | "Pokémon Editor", "Script Editor" |
@@ -54,8 +54,8 @@ a search of `editor/` for each path. `git diff w2-original -- res/` shows every 
 | Path | Controls | Packed by | Edited by |
 | --- | --- | --- | --- |
 | `res/pokedex/habitats/` | Template of the Habitat List; its species lists are generated from `res/paperwhite2/encounters/` at build time (`encounters.py habitats`, `HABITAT_SPECIES_MAX` 30 per area, the rest in the Habitat Dex file) | `tools/data/habitat_data.py` (a/2/9/6) | by hand (the species come from the Encounter Editor's data) |
-| `res/field/actors/followers/` | One row per follower (species, form, animation profile, sprite) and its sheet | `field_actor_data.py` | "Follower Editor", "Rig Editor" |
-| `res/field/actors/pokemon/` | Walking sprites of the added species and forms | `field_actor_data.py` | "Follower Editor" (walking sprites) |
+| `res/field/actors/followers/` | One row per follower (species, form, animation profile, sprite) and its sheet | `field_actor_data.py` | "Follower Editor", "Rig Editor", "Sprite Editor" (sheets' pixels; New walking sheet points the rows) |
+| `res/field/actors/pokemon/` | Walking sprites of the added species and forms | `field_actor_data.py` | "Follower Editor" (walking sprites), "Sprite Editor" (pixels; New walking sheet) |
 | `res/pokemon/*/form_N/`, new species folders | Added forms and species: `data.json`, art, palettes, icons | `species_data.py`, `pokemon_graphics.py`, `poke_icons.py` | "Pokémon Editor", "Sprite Editor", "Rig Editor" |
 | `res/field/cameras/` | Per-area camera setups (`areas/`, `defaults.json`) | `tools/data/camera_data.py` into a/1/5/6 | "Overworld Editor" / by hand |
 | `res/field/rails/` | Rails (fixed camera paths) of the added or changed maps | the rails packer | "Map Editor" / by hand |
