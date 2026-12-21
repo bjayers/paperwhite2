@@ -1867,8 +1867,11 @@ redesigned on 2026-11-09 with the Area icons:
   member 50's layout: rows 0-2 all's, 3-5 dark grass's), which `pokedex_evo.py` adds and `habitat_grid.py` derives
   from member 49's green rows 9-11 at build time: colours 1-4 of each row (the cell's line, the gaps, the shade, the
   box) become the grey of their luma for all, and the green times 0.72 for dark grass, so each keeps the green's
-  shades and the cursor's contrast (it fades between rows 9 and 10). The stamps still count the
-  original list (`PaperWhite2_HabitatDex_GetKind`). The touch bar's tabs and their "new" marks are hidden.
+  shades and the cursor's contrast (it fades between rows 9 and 10). The stamp shown is the chosen method's kind
+  of habitat's (`PaperWhite2_HabitatDex_GetKind`); since 2026-12-21 the stamps count every Pokémon of the area, from
+  the Habitat Dex's lists, not the original list's 30 (`PaperWhite2_HabitatDex_GetStates`, in main, hooked in
+  `pokedex_common.c` for the stamps and the area list's marks and in `scrcmd_leaves.c` for `PokeDexCheckHabitatList`;
+  encounters.md, Completion). The touch bar's tabs and their "new" marks are hidden.
 - **A touched Pokémon** opens its page at once (through the Info button's animation), and the Info page opens on
   Area (`PaperWhite2_HabitatDex_TakeInfoArea`, in main beside the list it leaves, taken once by
   `paperwhite2_pokedex_info.c`); every other way in opens on Stats. A then A on the cursor does the same.

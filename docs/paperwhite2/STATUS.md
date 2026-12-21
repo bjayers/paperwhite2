@@ -2,6 +2,30 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: habitat completion counts every species, not the original list's 30 (ROM session)
+
+- **The bug (proven).** Every reader of habitat completion counted the original Habitat List file, which
+  `encounters.py habitats` cuts at 30 species (31 areas have more): the stamps and the area list's marks
+  (`PokedexCommon_GetHabitatStates`, `src/ov302/pokedex_common.c`) and the script command `PokeDexCheckHabitatList`
+  (`CheckHabitatList`, `src/ov036/scrcmd_leaves.c`), which the original's habitat NPCs reward from: Virbank Complex 2
+  (land), Pinwheel Forest 2 and Route 3 (all three kinds) and Reversal Mountain 4/10 (land), all on "seen". In the
+  emulator (the user's save, Pinwheel Forest's flag set, the Pokédex poked so that exactly the original list's 30 of
+  its 78 species are caught and the other 48 unknown), the old build gave land, water and fishing state 2 (all caught)
+  and stamped Pinwheel Forest's Poké Ball. The hack's Habitat Dex has no completion of its own: it shows these stamps,
+  per kind of habitat over the whole area, never per page. `PokeDexEnableHabitatList` only turns the list on.
+- **The fix.** `PaperWhite2_HabitatDex_GetStates` (`src/paperwhite2/main/paperwhite2_habitat_dex_states.c`, in main)
+  counts each kind of habitat over the Habitat Dex's entries of the area (all of its species, every method; they
+  match `habitats()`'s uncut lists for all 58 areas), reading only the area's range of member 58; the stamps, the
+  area list and `PokeDexCheckHabitatList` use it (the original list where the member is missing). The list's kinds of
+  habitat now come from all the species, and the build's 30-cut message is a plain note on stdout.
+- **Checked:** with the fix the same poke gives land 0 (water and fishing stay 2: all their species are in the 30) and
+  no stamp; with all 78 caught, 2/2/2 and the stamp. Screenshots in the session scratchpad's `habitat_check/`. The NPC
+  check uses the same function (not run in the emulator).
+- **For the user:** Pokémon found only by special methods count for completion, as in the original, but the Habitat
+  Dex's grid doesn't list them: Audino (shaking grass) in most areas, dust clouds' and bridge shadows' Pokémon,
+  rippling water's (45 areas). A player missing one sees a full grid and no stamp. List them in the grid, or leave
+  them out of completion?
+
 ## 2026-12-21: five script slots, rods through a Repel, flags 0xbdf-0xbf7 freed, Appletun's battle icon (ROM session)
 
 - **The berry gift said "It dropped something..." and nothing more (the user's report).** The field runs at most 3

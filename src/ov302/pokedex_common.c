@@ -304,7 +304,13 @@ void PokedexCommon_BuildHabitatList(PokedexHabitatSave *habitat, PokedexHabitatL
                     area->complete = 1;
                     area->zone = entry->zone;
                     area->unk8 = file.unk6;
-                    PokedexCommon_GetHabitatStates(area->states, &file, pokedex);
+#ifdef PAPERWHITE2
+                    // Paper White 2: the stamps count every Pokémon of the area, the Habitat Dex's, not the file's 30
+                    if (!PaperWhite2_HabitatDex_GetStates(arc, entry->file, pokedex, area->states))
+#endif
+                    {
+                        PokedexCommon_GetHabitatStates(area->states, &file, pokedex);
+                    }
                     for (j = 0; j < 3; j++) {
                         area->values[j] = file.values[j];
                         if (file.conditions[j] == 1) {
@@ -390,7 +396,13 @@ void PokedexCommon_BuildHabitatSummary(PokedexHabitatSave *habitat, PokedexHabit
                 area->conditionsMet[0] = conditions.conditions[0];
                 area->conditionsMet[1] = conditions.conditions[1];
                 area->conditionsMet[2] = conditions.conditions[2];
-                PokedexCommon_GetHabitatStates(area->states, &file, pokedex);
+#ifdef PAPERWHITE2
+                // Paper White 2: the area list's marks too
+                if (!PaperWhite2_HabitatDex_GetStates(arc, entry->file, pokedex, area->states))
+#endif
+                {
+                    PokedexCommon_GetHabitatStates(area->states, &file, pokedex);
+                }
                 slot = habitatIndex;
                 for (j = 0; j < 3; j++) {
                     u8 done = PokedexHabitatSave_GetHabitatField(habitatSave, slot, j);
