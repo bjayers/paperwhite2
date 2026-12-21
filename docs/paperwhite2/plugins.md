@@ -3859,7 +3859,7 @@ The C-Gear's Party page's two additions of round 4 on the real party screen (ove
   deletes it after a join or a battle. Wrap 10858 in `MENU_HIDE`/`MENU_SHOW`: its yes/no would overlap the buttons.
 - **The save** (the Pokédex area, design/save-expansion.md section 8): `lastBerry` (0x00e), the berry list's first
   row; `flavoursLearned` (0xbf4, a bit a species), set by a reaction that isn't neutral (`BERRY_REACTION`), for the
-  Pokédex's Likes and Dislikes (phase 3). 164 bytes of the area stay free.
+  Pokédex's Likes and Dislikes (the Info page's Data panel, 2026-12-20). 164 bytes of the area stay free.
 - **More actions:** `MENU_SPECIES species` (the species the menu is for, for the C-Gear's berry page), `MENU_HIDE`,
   `MENU_SHOW`, `SET_CATCH_BONUS`, `CATCH_BONUS_FROM_MOOD`.
 - **The C-Gear's berry page:** its request is in ARM9 main (`paperwhite2/cgear_berry.h`): the berry list asks for it

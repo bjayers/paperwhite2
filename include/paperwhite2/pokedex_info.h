@@ -86,10 +86,10 @@ BOOL PokedexInfoMoves_SelectRow(PokedexInfoMoves *moves, u32 row);
 typedef struct PokedexInfoPanels PokedexInfoPanels;
 
 // font is the detail screen's font 0; the panels load font 1 for their small text. unit has the Matchups' type icons,
-// Moves' icons, cursor and scroll knob and Evo's party icons; moves is the set that Moves shows, the page's; pokedex
-// says which of Evo's species have been seen and caught
+// Moves' icons, cursor and scroll knob and Evo's party icons; moves is the set that Moves shows, the page's; gameData's
+// Pokédex says which of Evo's species have been seen and caught, and which species' likes and dislikes Data shows
 PokedexInfoPanels *PokedexInfoPanels_Create(HeapID heapId, Font *font, ClActUnit *unit, const PokedexInfoMoves *moves,
-                                            PokeDexSave *pokedex);
+                                            GameData *gameData);
 void PokedexInfoPanels_Free(PokedexInfoPanels *panels);
 // Shows the sub-page's art on POKEDEX_INFO_BUTTON_BG, replacing its whole screen, or clears it for a sub-page without
 // art; the page makes its buttons after it

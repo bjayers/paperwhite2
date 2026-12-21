@@ -26,6 +26,11 @@ online. Not just flavour.
 
 ## Favourite flavour (new data)
 
+**Built** as the species' likes and dislikes (2026-12-20): the table is `res/paperwhite2/interact/species_flavours.json`
+(by species, every form sharing it), and the Info page's Data panel shows **Likes** and **Dislikes** rows in place of
+the favourite flavour, "???" until the player has seen the species react to a berry (design/pokemon-interaction.md,
+section 6.1). The original's nature-based flavours are unchanged.
+
 Each species gets a favourite flavour, in place of the nature's liked flavour, so that feeding berries to wild Pokémon
 and followers is more interesting. It needs a table of its own (likely `res/paperwhite2/`, one value per species and
 form) and an editor column. To decide: whether the original's nature-based flavours (the confusion berries, Figy and
@@ -94,8 +99,8 @@ at run time, so the user's changes show. **Seen** and **caught** suggest what to
 
 ### New data
 
-- **Favourite flavour**, one per species and form, in a table of ours with an editor column. To decide: what feeding a
-  liked or disliked berry does (to followers, to wild Pokémon), and whether the confusion berries follow it.
+- **Favourite flavour**, one per species and form, in a table of ours with an editor column. Built as the likes and
+  dislikes (2026-12-20, above): by species, shown on Data as Likes and Dislikes once learned.
 
 ### Later
 
