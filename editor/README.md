@@ -1124,8 +1124,7 @@ shop with Max Repels).
   marked *new*, and **Copy previous** starts a tier from the one before.
 - **A shop's goods** are rows: drag ⠿ to reorder, ✕ to remove, **+ Add** at the section's top; each with its icon (the
   game's, from `/api/item-icons`) and a searchable picker. A mart's price is the item's own (its data's price × 10, as
-  `GetItemParam` gives it), shown but edited in the item; a BP or tutor price is the entry's. A list holds 45 (44 for
-  Virbank City's second clerk, which the hack adds the Shiny Candy to); an item twice or with no price is flagged.
+  `GetItemParam` gives it), shown but edited in the item; a BP or tutor price is the entry's. A list holds 45; an item twice or with no price is flagged.
 - **A move tutor's** moves show their type, price in shards, bit (#: its place in the tutor's list, which species'
   tutor moves name) and how many species learn it there, with links to them in the Pokémon Editor. Dragging changes
   the menu's order only. **+ Add move** puts a move last; no species learns it until the Pokémon Editor adds it to the
