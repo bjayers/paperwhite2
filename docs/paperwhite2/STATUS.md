@@ -25,6 +25,26 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   (offsets 0, +2, -2), its neighbours 1. Paging past the last page stays there. The hack builds and
   `verify_dsi_rom.py` passes.
 
+## 2026-12-21: wanderers 5 tiles apart, and none drawn into a full view (ROM session, a helper)
+
+The user's playtest: density about right, but patches of grass commonly showed 4 (the aim is 1-3), and a spot in
+Floccesy Ranch has 10 or more sprites on screen. `encounters.md`, "Wanderers: kept, and the route's population" (the
+table's Spacing and A full view rows, the Room and Measured bullets) has the details.
+- **Spacing:** at least 5 tiles apart (was 3), 8 or more twice as likely (was 5), 11 or more four times (was 8)
+  (`WANDERER_SPREAD_MIN/FAR/FARTHER`); still never a 4th within a screen round the new one (`WANDERERS_MAX` 3).
+- **A full view:** `Wanderers_CountView` counts, each frame, the field billboard scene's shown billboards within 8 by
+  6 tiles (player, follower, NPCs, ambients; the wanderers by their tiles) and the wanderers drawn within 10 by 8.
+  While the view holds 8 sprites (`WANDERER_CROWD`) or 3 wanderers are drawn near it (`WANDERERS_MAX`), none is
+  drawn as it comes near and none rises in view: it stays data until there's room. NPCs are never held back. A
+  wanderer not drawn no longer blocks steps (no invisible wall); one whose tile the player or an actor took goes.
+- **Measured (py-desmume, random walks on Routes 19 and 20, a sample every 10 frames):** before, wanderers in view 1
+  55%, 2 22%, 3 21%, 4 1.5%; 5 apart alone, 4 still 2.1% (walkers meeting); with the hold, never 4 (1, 2, 3 in 41%,
+  51%, 8% in the final build). The hold proven by raising the counted view to 8 (none drawn in 150 s, 13 within 100 s
+  of release). Floccesy Ranch's wheat by the breeders counted 9 sprites and drew no wanderer; the user's 10+ spot
+  wasn't reproduced in this save. Screenshots: the session scratchpad's `sil/wanderers/shots2/`.
+- **Memory:** overlay 36 +0x1e0; the DS arena 0x196c0 → 0x194e0 (101.2 KB left).
+- **For the user:** check the patches by eye; `WANDERER_CROWD` (8) and the spacing are one-line changes.
+
 ## 2026-12-21: habitat completion counts every species, not the original list's 30 (ROM session)
 
 - **The bug (proven).** Every reader of habitat completion counted the original Habitat List file, which

@@ -40,10 +40,11 @@
 // band of rows, and at its end the wanderers the area wants (by its grass, a few a screen) are placed there, the
 // Pokémon a step in that grass would bring (EventWildBattleCall_PickWanderer). Those far from the screen are data only
 // and stand still; those near it are drawn with their follower sprite, shiny or of their gender as rolled, made as they
-// come near and forgotten as they leave (their data kept). One placed in view rises out of its grass (or appears in a
+// come near and forgotten as they leave (their data kept), and held back as data while the view is full (WANDERERS_MAX
+// of them drawn near it, or WANDERER_CROWD sprites in it). One placed in view rises out of its grass (or appears in a
 // dust cloud where its tile has none); it wanders tile to tile in grass of the same kind with pauses, and sinks back
 // after its time, or goes unseen when its time is up off the screen. In deep sand it stands sunk in and leaves tracks,
-// and in sand or snow footprints. A wanderer is solid: an actor's step onto its tile, or the one it walks to, is
+// and in sand or snow footprints. A drawn wanderer is solid: an actor's step onto its tile, or the one it walks to, is
 // blocked (PaperWhite2_WanderersCheckGridCollision), and the player's touches it, as one stepping into the player does.
 // A touch, once the player is free, faces the two to each other, plays its cry and starts the single battle with it.
 // The field's going (a menu, the Bag, a battle) forgets their billboards; the next field draws them again where they
@@ -101,9 +102,15 @@
 // And spread out: never within WANDERER_SPREAD_MIN - 1 tiles of another wanderer (by tiles, the larger axis), more
 // likely the farther from the nearest one (from WANDERER_SPREAD_FAR twice, from WANDERER_SPREAD_FARTHER four times),
 // and never where a screen's tiles round it already hold WANDERERS_MAX
-#define WANDERER_SPREAD_MIN 3
-#define WANDERER_SPREAD_FAR 5
-#define WANDERER_SPREAD_FARTHER 8
+#define WANDERER_SPREAD_MIN 5
+#define WANDERER_SPREAD_FAR 8
+#define WANDERER_SPREAD_FARTHER 11
+// The most sprites in view with a wanderer among them (the field's billboards there: the player, the follower, the NPCs
+// and the ambients, and the wanderers drawn): while the others in view are this many, or WANDERERS_MAX wanderers are
+// drawn near it, none rises in view and none is drawn as it comes near (it waits as data until there's room)
+#define WANDERER_CROWD 8
+// A tile's width in a position's units
+#define WANDERER_TILE_UNITS FX32_CONST(16)
 // The most a step's ground may rise or drop, in units
 #define WANDERER_STEP_HEIGHT FX32_CONST(8)
 // How long a touch waits before the battle (as long as its "!" takes: FldeffEmotionBubble_StepAnimation's hop and 30
@@ -159,6 +166,10 @@ typedef struct {
     Field *field;
     // Frames until one may rise in view
     u16 spawnTimer;
+    // The sprites in view and the wanderers drawn near it this frame (Wanderers_CountView), each one more for each
+    // wanderer drawn since they were counted
+    u8 crowd;
+    u8 near;
     // The wanderer the player touched, or that touched the player (touchedPlayer), and how long its touch has waited
     s8 touch;
     u8 touchWait;
@@ -527,8 +538,66 @@ static s32 Wanderers_NearestOther(const Wanderer *self, s16 x, s16 z, u32 *onScr
     return nearest;
 }
 
+// The view counted: how many sprites are in it, the screen's tiles round the player (the field's billboards shown
+// there, the player's, the follower's, the NPCs' and the ambients', and the wanderers drawn there or loading), and how
+// many wanderers are drawn or loading near it, where they're drawn
+static void Wanderers_CountView(Field *field, BillboardActorSys *sys) {
+    FieldActor *player = FieldPlayer_GetActor(field->player);
+    BillboardActorScene *scene = BillboardActorSys_GetScene(sys);
+    Wanderer *list = Wanderers_List();
+    VecFx32 at;
+    // The wanderers' own billboards in the scene, which are counted by their tiles, below, with those still loading
+    u32 own[WANDERER_ACTORS];
+    u32 ownCount = 0;
+    u32 count = 0;
+    u32 i;
+    u32 j;
+
+    for (i = 0; i < WANDERER_POPULATION && ownCount < WANDERER_ACTORS; i++) {
+        if (list[i].state != WANDERER_FREE && list[i].actor != WANDERER_NONE &&
+            list[i].billboard[1] != BILLBOARD_ACTOR_NONE) {
+            own[ownCount++] = BillboardActorSys_GetSceneActor(sys, list[i].billboard[1]);
+        }
+    }
+    FieldPlayer_GetWPos(field->player, &at);
+    for (i = 0; i < scene->setup.actorCount; i++) {
+        const BillboardActor *billboard = &scene->actors[i];
+
+        if (billboard->material == BILLBOARD_ACTOR_MATERIAL_NONE || !billboard->visible ||
+            Wanderers_Abs(billboard->pos.x - at.x) > WANDERER_SCREEN_X * WANDERER_TILE_UNITS ||
+            Wanderers_Abs(billboard->pos.z - at.z) > WANDERER_SCREEN_Z * WANDERER_TILE_UNITS) {
+            continue;
+        }
+        j = 0;
+        while (j < ownCount && own[j] != i) {
+            j++;
+        }
+        if (j == ownCount) {
+            count++;
+        }
+    }
+    sWanderers.near = 0;
+    for (i = 0; i < WANDERER_POPULATION; i++) {
+        if (list[i].state == WANDERER_FREE || list[i].actor == WANDERER_NONE) {
+            continue;
+        }
+        if (Wanderers_IsWithin(player, list[i].x, list[i].z, WANDERER_SCREEN_X, WANDERER_SCREEN_Z)) {
+            count++;
+        }
+        if (Wanderers_IsWithin(player, list[i].x, list[i].z, WANDERER_SHOW_X, WANDERER_SHOW_Z)) {
+            sWanderers.near++;
+        }
+    }
+    sWanderers.crowd = (u8)(count < 0xff ? count : 0xff);
+}
+
+// Whether no more wanderers may be drawn near the view: WANDERERS_MAX are, or its sprites are WANDERER_CROWD
+static BOOL Wanderers_IsViewFull(void) {
+    return sWanderers.near >= WANDERERS_MAX || sWanderers.crowd >= WANDERER_CROWD;
+}
+
 // How likely a grass tile is to be picked for one more, 0 where none may go: free, not near the player, spread from the
-// others, not in view while one may not rise there yet; and whether it's in view (where one rises)
+// others, not in view while one may not rise there yet or the view is full; and whether it's in view (where one rises)
 static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, BOOL *inView) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     u8 facing = (u8)GetActorFaceDir(player);
@@ -542,7 +611,7 @@ static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, BOOL *inView) {
         return 0;
     }
     *inView = Wanderers_IsWithin(player, x, z, WANDERER_SHOW_X, WANDERER_SHOW_Z);
-    if (*inView && sWanderers.spawnTimer != 0) {
+    if (*inView && (sWanderers.spawnTimer != 0 || Wanderers_IsViewFull())) {
         return 0;
     }
     if (Wanderers_IsTaken(field, NULL, x, z)) {
@@ -937,7 +1006,9 @@ static void Wanderers_Loaded(Field *field, Wanderer *wanderer) {
 }
 
 // Whether a wanderer is drawn: those coming near the screen are (where an actor slot is free and its sprite can load),
-// those far past it aren't (their data kept). One that comes onto the screen with no room to be drawn goes, unseen
+// those far past it aren't (their data kept). One coming near while the view is full waits as data until there's
+// room; one whose tile the player or an actor came onto meanwhile goes, unseen, as does one that comes onto the screen
+// with no slot or sprite to be drawn
 static void Wanderers_Place(Field *field, Wanderer *wanderer) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
 
@@ -946,12 +1017,22 @@ static void Wanderers_Place(Field *field, Wanderer *wanderer) {
     }
     if (wanderer->actor == WANDERER_NONE) {
         if (Wanderers_IsWithin(player, wanderer->x, wanderer->z, WANDERER_SHOW_X, WANDERER_SHOW_Z)) {
-            s8 slot = Wanderers_FreeSlot();
+            s8 slot;
 
-            if (slot == WANDERER_NONE || !Wanderers_Show(field, wanderer, slot)) {
-                if (Wanderers_IsWithin(player, wanderer->x, wanderer->z, WANDERER_SCREEN_X, WANDERER_SCREEN_Z)) {
-                    Wanderers_Remove(field->actorSystem, wanderer);
-                }
+            if (Wanderers_IsPlayer(field, wanderer->x, wanderer->z) ||
+                Wanderers_IsTaken(field, wanderer, wanderer->x, wanderer->z)) {
+                Wanderers_Remove(field->actorSystem, wanderer);
+                return;
+            }
+            if (Wanderers_IsViewFull()) {
+                return;
+            }
+            slot = Wanderers_FreeSlot();
+            if (slot != WANDERER_NONE && Wanderers_Show(field, wanderer, slot)) {
+                sWanderers.crowd++;
+                sWanderers.near++;
+            } else if (Wanderers_IsWithin(player, wanderer->x, wanderer->z, WANDERER_SCREEN_X, WANDERER_SCREEN_Z)) {
+                Wanderers_Remove(field->actorSystem, wanderer);
             }
         }
     } else if (!Wanderers_IsWithin(player, wanderer->x, wanderer->z, WANDERER_HIDE_X, WANDERER_HIDE_Z)) {
@@ -1192,6 +1273,7 @@ void PaperWhite2_WanderersUpdate(Field *field) {
     }
     // Still while an event or a menu runs
     paused = GSYS_GetNowEvent(field->gameSystem) != NULL || Field_IsEventRunning(field) || field->fadeFlag;
+    Wanderers_CountView(field, sys);
     for (i = 0; i < WANDERER_POPULATION; i++) {
         Wanderer *wanderer = &store->list[i];
 
@@ -1226,12 +1308,13 @@ BOOL PaperWhite2_WanderersCheckGridCollision(const FieldActor *actor, s16 x, s16
     for (i = 0; i < WANDERER_POPULATION; i++) {
         Wanderer *wanderer = &list[i];
 
-        if (!Wanderers_Covers(wanderer, x, z)) {
+        // (one not drawn, held back from a full view or far off, is no wall: it goes if its tile is taken)
+        if (wanderer->actor == WANDERER_NONE || !Wanderers_Covers(wanderer, x, z)) {
             continue;
         }
-        // The player's step into one touches it, unless it's going or not drawn yet
-        if (actor == FieldPlayer_GetActor(field->player) && wanderer->state != WANDERER_SINKING &&
-            wanderer->actor != WANDERER_NONE && !wanderer->loading && sWanderers.touch == WANDERER_NONE) {
+        // The player's step into one touches it, unless it's going or its sprite is loading
+        if (actor == FieldPlayer_GetActor(field->player) && wanderer->state != WANDERER_SINKING && !wanderer->loading &&
+            sWanderers.touch == WANDERER_NONE) {
             wanderer->state = WANDERER_TOUCHED;
             sWanderers.touch = (s8)i;
             sWanderers.touchWait = 0;
