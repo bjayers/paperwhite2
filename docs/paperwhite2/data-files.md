@@ -30,7 +30,7 @@ a search of `editor/` for each path. `git diff w2-original -- res/` shows every 
 | --- | --- | --- | --- |
 | `art/` (`targets.json`) | Which graphics the palette page can edit (copyright notice, boot screen, title screen) | nothing (editor's list of targets) | "Graphics & Palettes" |
 | `banner/` | The ROM's banner: title, icon bitmap and palette, animation | the ROM rule in `configure.py` (`banner.yaml`) | by hand (PNG and YAML) |
-| `battle/` | `damage_digits.png`, the damage numbers' digits | `damage_digits.py` into a/0/1/1 (colours from `entralink/buffs.json`) | by hand (art) |
+| `battle/` | `damage_digits.png`, the damage numbers' digits | `damage_digits.py` into a/0/1/1 (colours from `entralink/buffs.json`) | "Graphics & Palettes" (Sprite sheets: import, tier colours and layout; pixels by hand) |
 | `cgear/` | The C-Gear's pages: map, home, loading and berry page art, the map's anchors and routes, game colours | `cgear_pictures.py`, `cgear_pages.py`, `cgear_routes.py`, `cgear_sprites.py` into a/2/8/7 | "C-Gear Pictures" (the pictures), "Graphics & Palettes"; the rest by hand (`cgear/README.md`) |
 | `cgear_pictures/` | The C-Gear's pictures the player can pick | `cgear_pictures.py` into a/2/8/7 | "C-Gear Pictures" |
 | `conditions/` | The condition table: zone and terrain groups, script conditions, debug samples (weather, time, season rules) | `conditions.py` into a/0/9/6 | by hand (read-only in the "Overworld Editor"'s event panel; `design/conditions.md`) |
@@ -63,7 +63,7 @@ a search of `editor/` for each path. `git diff w2-original -- res/` shows every 
 | `res/field/events`, `res/field/zones`, `res/field/scripts` | Zones' events, headers and scripts | `event_data.py`, `zone_data.py`, the script packer | "Overworld Editor", "Script Editor" |
 | `res/text/` | All the game's text | `tools/text/` | "Text Editor" |
 | `res/field/shops/` | Shops, tutors, Pokémon Center and Poké Mart stock | `shop_data.py` | "Shop Editor" |
-| `res/trainers/`, `res/moves/`, `res/abilities/`, `res/items/` | Trainers, moves, abilities, items (new entries are added through `tools/paperwhite2/{moves,abilities,items}.py`) | the matching `tools/data/` packers | "Trainer Editor", "Move Editor", "Ability Editor", "Item" |
+| `res/trainers/`, `res/moves/`, `res/abilities/`, `res/items/` | Trainers, moves, abilities, items (new moves and abilities through `tools/paperwhite2/{moves,abilities}.py`, which the editors run; a new item by hand in an unused slot, reference/ids.md) | the matching `tools/data/` packers | "Trainer Editor", "Move Editor", "Ability Editor", "Item" |
 
 ## Notes
 

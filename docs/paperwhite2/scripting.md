@@ -1,5 +1,7 @@
 # Writing scripts: a reference
 
+*All the reference docs (commands, flags and variables, IDs, the editor's pages): [reference/README.md](reference/README.md).*
+
 The script language the editor's Script Editor shows (its Text view): what you can write, in one place. The editor
 translates it to and from the `.s` files; the design and its reasons are in `design/script-language.md`, the hack's
 global scripts in `global-scripts.md`, and every command's arguments in the Script Editor's sidebar (click a line).

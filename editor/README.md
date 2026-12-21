@@ -1,5 +1,8 @@
 # Paper White 2 Editor
 
+*A user's guide to the pages, and every reference doc for building the game:
+[docs/paperwhite2/reference/README.md](../docs/paperwhite2/reference/README.md).*
+
 An editor for the hack's data in `res/`, in place, and a button that builds the ROM. It runs in WSL and opens in
 Edge.
 
