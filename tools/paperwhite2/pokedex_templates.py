@@ -136,7 +136,7 @@ TOP_FONT_BASE = 64
 TOP_TILE_LINE = 80
 # A sample species for the numbers: Tepig
 SAMPLE_STATS = [65, 63, 45, 45, 45, 45]
-SAMPLE_DATA = ["45 (11.9%)", "Medium Slow", "\u2015", "1 HP", "62", "70"]
+SAMPLE_DATA = ["45 (11.9%)", "Medium Slow", "Spicy, Sweet", "Sour", "1 HP", "62", "70"]
 SAMPLE_GENDER = ("\u2642 87.5%", " / ", "12.5% \u2640")
 SAMPLE_EGG = ("Field", "20", "5120 steps")
 # Tepig's types (Fire) for the Matchups, and its choices: Default (Blaze changes nothing), shown chosen, and Thick Fat
@@ -584,8 +584,8 @@ def buttons(canvas, d, m, font, labels, lift):
 
 def data_text(canvas, d, m, font, small):
     # As PokedexInfoPanels_DrawData and _DrawEgg
-    labels = ["GenderLabel", "CatchRateLabel", "GrowthLabel", "FlavorLabel", "EvYieldLabel", "BaseExpLabel",
-              "FriendshipLabel"]
+    labels = ["GenderLabel", "CatchRateLabel", "GrowthLabel", "LikesLabel", "DislikesLabel", "EvYieldLabel",
+              "BaseExpLabel", "FriendshipLabel"]
     rows = d["DATA_ROW_Y"], d["DATA_ROW_PITCH"]
     for i, label in enumerate(labels):
         canvas.text(small, m[label], d["DATA_LABEL_X"], rows[0] + i * rows[1] + d["DATA_LABEL_OFFSET_Y"],

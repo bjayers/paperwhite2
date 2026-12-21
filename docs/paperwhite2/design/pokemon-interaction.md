@@ -3,7 +3,7 @@
 Status: **phase 1 built** (2026-12-16; plugins.md, Pokémon interaction menu): the menu, the berry list, the command, the
 memory, the reactions and the test Patrat, plain windows and provisional numbers. Phase 2 in part (2026-12-16): the
 catch bonus, the shared routines, the last berry and learned flavours in the save, and the C-Gear berry page (6.5).
-The rest of phase 2 and phase 3 below are to come.
+The Pokédex's Likes and Dislikes rows are built (2026-12-20, 6.1). The rest of phase 3 below is to come.
 Designed 2026-12-11, revised 2026-12-13 (flavour strengths, tiers, the bag chart, the C-Gear berry page). Nothing is built until the user signs this off. The user's mockups
 (2026-12-10) set the look; the open questions are in section 11.
 
@@ -169,11 +169,15 @@ design/pokedex.md):
 
 The user is to pick each species' flavours.
 
-**The Pokédex's info page** has one flavour row now (Data, "Favorite flavor", with nothing behind it yet). Proposed:
-two rows, **Likes** and **Dislikes**, with the data rows' pitch from 16 to 15 pixels (eight rows end at y 154, inside
-the panel's 164). If two rows look cramped, the one row toggles between them on a tap. Each shows "???" until the
-player has seen that species react to it: a Likes or Loves reaction reveals its liked flavours, a Dislikes or Hates
-reaction its disliked one (two bits per species in the save, about 180 bytes; where: to decide when built).
+**The Pokédex's info page, built 2026-12-20** (`paperwhite2_pokedex_info_panels.c`, `PokedexInfoPanels_PrintFlavors`):
+the Data panel's one "Fav. Flavor" row is two, **Likes** and **Dislikes**, below Growth, with the data rows' pitch
+from 16 to 15 pixels (eight rows end at y 154, inside the panel's 164; two rows didn't look cramped, so no toggle).
+Each is worded as the C-Gear's berry page words them: one name, two as "Spicy, Sweet", a dash for none, and "???" until
+the player has seen that species react to a berry it likes or dislikes (`PaperWhite2_Interact_AreFlavoursLearned`).
+That is one bit per species in the save (`flavoursLearned`), not the two proposed here: any reaction that isn't
+neutral reveals both rows. The table is by species, so every form of a species shows the same likes. The labels and
+words are in `res/text/system/pokedex_data.txt` (`LikesLabel`, `DislikesLabel`, `Flavor`, `FlavorPair`,
+`FlavorsUnknown`).
 
 ### 6.2 Each berry's flavours: the strengths
 
@@ -444,8 +448,9 @@ The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on con
    learned-flavour bits in the save (plugins.md, Phase 2), the C-Gear berry page (plugins.md, "The C-Gear's berry
    page") and the editor columns. The Pokédex's Likes and Dislikes rows moved to phase 3 (the user, 2026-12-16); their
    save bits are in.
-3. **Phase 3** (the user's decisions or art): the Pokédex's Likes and Dislikes rows, docile wanderers, the pet and feed
-   pose (and the follower's recall during it), new bubbles, the real hexagons and panels, the final numbers.
+3. **Phase 3** (the user's decisions or art): the Pokédex's Likes and Dislikes rows (built 2026-12-20, 6.1), docile
+   wanderers, the pet and feed pose (and the follower's recall during it), new bubbles, the real hexagons and panels,
+   the final numbers.
 4. **The hexagon rework, built** 2026-12-18: the three choices in a row over or under the pair (section 2.1), the
    Interact list (2.4), hidden choices and a lone one made at once, Route 19's Patrat with Pet, Talk and Play. Still
    framed windows with words, for the user's art.

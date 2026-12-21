@@ -2,6 +2,21 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-20: the Pokédex's Likes and Dislikes rows (ROM session, a helper)
+
+- The Info page's Data panel (`paperwhite2_pokedex_info_panels.c`) has **Likes** and **Dislikes** rows below Growth
+  in place of the stub "Fav. Flavor" row, the rows' pitch 15 pixels instead of 16 (eight rows end at y 154 inside the
+  panel's 164; not cramped, so no tap toggle). Read from `PaperWhite2_Interact_GetSpeciesFlavours` and worded as the
+  C-Gear's berry page words them: "Sweet", "Sweet, Bitter", a dash for none, "???" until
+  `PaperWhite2_Interact_AreFlavoursLearned`. The table is by species, so every form shows the same rows; the learned
+  bit is one per species, so any non-neutral reaction reveals both rows.
+- The panels now take the `GameData` (`PokedexInfoPanels_Create`) rather than the Pokédex save, for the learned bits.
+  Text in `res/text/system/pokedex_data.txt`: `FlavorLabel` renamed `LikesLabel`, and `DislikesLabel`, `Flavor`,
+  `FlavorPair`, `FlavorsUnknown` added. `tools/paperwhite2/pokedex_templates.py` draws the two rows.
+- Checked in py-desmume with the user's save (Patrat not learned there): Patrat "???"/"???", then with the learned bit
+  set by a hook, Patrat "Sweet"/"Sour" and Watchog "Sweet, Bitter"/"Sour". Build and `verify_dsi_rom.py` pass.
+- Only Patrat and Watchog have table entries (test data); the user picks every species' flavours.
+
 ## 2026-12-20: script cards, round 5: undo, choosing by a slot, the file's closing alignment (ROM session, a helper)
 
 - **Undo and redo** in the cards (`undo.ts`): Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z, and ↶ ↷ in the toolbar. Each edit is a

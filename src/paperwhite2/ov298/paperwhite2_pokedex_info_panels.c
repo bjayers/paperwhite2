@@ -20,12 +20,14 @@
 #include "nitro/fx.h"
 #include "nitro/gx.h"
 #include "nitro/os.h"
+#include "paperwhite2/interact.h"
 #include "paperwhite2/pokedex_info.h"
 #include "paperwhite2/type_chart.h"
 #include "pml/move.h"
 #include "pml/personal.h"
 #include "system/app_menu_common.h"
 #include "system/bmp_winframe.h"
+#include "system/game_data.h"
 #include "system/gf_font.h"
 #include "system/printsys.h"
 #include "system/scroll_bar.h"
@@ -135,7 +137,7 @@
 #define DATA_PANEL_WIDTH 176
 #define DATA_PANEL_HEIGHT 144
 #define DATA_ROW_Y 34
-#define DATA_ROW_PITCH 16
+#define DATA_ROW_PITCH 15
 #define DATA_LABEL_X 14
 // Font 1's labels a little lower than font 0's values
 #define DATA_LABEL_OFFSET_Y 3
@@ -255,7 +257,8 @@ enum {
     DATA_ROW_GENDER,
     DATA_ROW_CATCH_RATE,
     DATA_ROW_GROWTH,
-    DATA_ROW_FLAVOR,
+    DATA_ROW_LIKES,
+    DATA_ROW_DISLIKES,
     DATA_ROW_EV_YIELD,
     DATA_ROW_BASE_EXP,
     DATA_ROW_FRIENDSHIP,
@@ -363,9 +366,9 @@ static const u16 sEvYieldMessages[] = {
 #define EV_YIELD_MAX NELEMS(sEvYieldMessages)
 
 static const u16 sDataLabels[] = {
-    PokedexData_Text_GenderLabel,     PokedexData_Text_CatchRateLabel, PokedexData_Text_GrowthLabel,
-    PokedexData_Text_FlavorLabel,     PokedexData_Text_EvYieldLabel,   PokedexData_Text_BaseExpLabel,
-    PokedexData_Text_FriendshipLabel,
+    PokedexData_Text_GenderLabel,  PokedexData_Text_CatchRateLabel,  PokedexData_Text_GrowthLabel,
+    PokedexData_Text_LikesLabel,   PokedexData_Text_DislikesLabel,   PokedexData_Text_EvYieldLabel,
+    PokedexData_Text_BaseExpLabel, PokedexData_Text_FriendshipLabel,
 };
 
 // By GROWTH_*
@@ -382,20 +385,14 @@ static const u16 sEggGroupNames[] = {
     PokedexData_Text_Water2,       PokedexData_Text_Ditto,   PokedexData_Text_Dragon,  PokedexData_Text_Undiscovered,
 };
 
-// The favorite flavors, which the species have no table of yet (design/pokedex.md)
-enum {
-    FLAVOR_SPICY,
-    FLAVOR_DRY,
-    FLAVOR_SWEET,
-    FLAVOR_BITTER,
-    FLAVOR_SOUR,
-    FLAVOR_NONE,
-};
-
-static const u16 sFlavorNames[] = {
+// By INTERACT_FLAVOR_*, the flavours of the species' likes and dislikes (paperwhite2/interact.h)
+static const u16 sFlavorNames[INTERACT_FLAVOR_COUNT] = {
     PokedexData_Text_Spicy,  PokedexData_Text_Dry,  PokedexData_Text_Sweet,
-    PokedexData_Text_Bitter, PokedexData_Text_Sour, PokedexData_Text_NoFlavor,
+    PokedexData_Text_Bitter, PokedexData_Text_Sour,
 };
+// The most flavours a row names: a species likes one or two and dislikes none or one
+// (res/paperwhite2/interact/species_flavours.json)
+#define FLAVOR_ROW_MAX 2
 
 // What an ability does to the damage of the moves it takes in: a type's, or the super-effective ones' (above 1), or
 // the others'. Their multiplier is times quarters / 4
@@ -507,6 +504,8 @@ static const u8 sSubpageLift[POKEDEX_INFO_SUBPAGE_COUNT] = { 2, 0, 0, 0, 0, 3 };
 
 struct PokedexInfoPanels {
     HeapID heapId;
+    // For Evo's seen and caught species and Data's learned likes and dislikes
+    GameData *gameData;
     Font *font;
     Font *smallFont;
     MsgData *msgData;
@@ -571,7 +570,7 @@ static void PokedexInfoPanels_FreeTypeIcons(PokedexInfoPanels *panels);
 static void PokedexInfoPanels_CreateMoveActors(PokedexInfoPanels *panels, ClActUnit *unit);
 static void PokedexInfoPanels_FreeMoveActors(PokedexInfoPanels *panels);
 static void PokedexInfoPanels_DrawStats(PokedexInfoPanels *panels, PersonalData *personal, BOOL caught);
-static void PokedexInfoPanels_DrawData(PokedexInfoPanels *panels, PersonalData *personal, BOOL caught);
+static void PokedexInfoPanels_DrawData(PokedexInfoPanels *panels, PersonalData *personal, u16 species, BOOL caught);
 static void PokedexInfoPanels_DrawEgg(PokedexInfoPanels *panels, PersonalData *personal, BOOL caught);
 static void PokedexInfoPanels_DrawMoves(PokedexInfoPanels *panels);
 static void PokedexInfoPanels_DrawMove(PokedexInfoPanels *panels, GFLBitmap *bitmap, const PokedexInfoMove *move,
@@ -596,14 +595,15 @@ static void PokedexInfoPanels_DrawGender(PokedexInfoPanels *panels, GFLBitmap *b
 static void PokedexInfoPanels_SetShare(WordSet *wordSet, u32 index, u32 permille);
 static u32 PokedexInfoPanels_GetFemalePermille(u32 sexRatio);
 static u32 PokedexInfoPanels_GetCatchPermille(u32 catchRate);
-static u32 PokedexInfoPanels_GetFavoriteFlavor(PersonalData *personal);
+static void PokedexInfoPanels_PrintFlavors(PokedexInfoPanels *panels, u32 flavors, BOOL learned, int y);
 
 PokedexInfoPanels *PokedexInfoPanels_Create(HeapID heapId, Font *font, ClActUnit *unit, const PokedexInfoMoves *moves,
-                                            PokeDexSave *pokedex) {
+                                            GameData *gameData) {
     PokedexInfoPanels *panels =
         GFL_HeapAllocate(heapId, sizeof(PokedexInfoPanels), TRUE, "paperwhite2_pokedex_info_panels.c", __LINE__);
 
     panels->heapId = heapId;
+    panels->gameData = gameData;
     panels->font = font;
     // Streamed, its glyphs read as they are drawn, as the panels draw little text and the page already holds font 0
     panels->smallFont = GFL_FontCreate(ARCID_FONT, 1, 0, FALSE, heapId);
@@ -625,7 +625,7 @@ PokedexInfoPanels *PokedexInfoPanels_Create(HeapID heapId, Font *font, ClActUnit
                                                  CONTENT_WINDOW_HEIGHT, PALETTE_PANELS, FALSE);
     PokedexInfoPanels_CreateArt(panels);
     // Evo and Area before the VBlank, which writes their icons' rows
-    panels->evo = PokedexInfoEvo_Create(heapId, font, panels->smallFont, unit, pokedex);
+    panels->evo = PokedexInfoEvo_Create(heapId, font, panels->smallFont, unit, GameData_GetPokedex(gameData));
     PokedexInfoPanels_CreateTypeIcons(panels, unit);
     PokedexInfoPanels_CreateMoveActors(panels, unit);
     // Area's icons are made with the type icons' palette resource, as Moves' are, rather than loading one
@@ -922,7 +922,7 @@ void PokedexInfoPanels_Show(PokedexInfoPanels *panels, u32 subpage, u16 species,
         PokedexInfoPanels_DrawStats(panels, personal, caught);
         break;
     case POKEDEX_INFO_SUBPAGE_DATA:
-        PokedexInfoPanels_DrawData(panels, personal, caught);
+        PokedexInfoPanels_DrawData(panels, personal, species, caught);
         PokedexInfoPanels_DrawEgg(panels, personal, caught);
         break;
     case POKEDEX_INFO_SUBPAGE_MOVES:
@@ -1128,13 +1128,16 @@ static void PokedexInfoPanels_DrawStats(PokedexInfoPanels *panels, PersonalData 
 }
 
 // The rows of the Data panel. The gender split, catch rate, EV yield and base Exp. show once the species is seen, as
-// the page only shows a seen one, and the others once it is caught
-static void PokedexInfoPanels_DrawData(PokedexInfoPanels *panels, PersonalData *personal, BOOL caught) {
+// the page only shows a seen one, the likes and dislikes once the player has seen the species react to a berry it
+// likes or dislikes, and the others once it is caught
+static void PokedexInfoPanels_DrawData(PokedexInfoPanels *panels, PersonalData *personal, u16 species, BOOL caught) {
     GFLBitmap *bitmap = BmpWin_GetBitmap(panels->contentWindow);
     u32 sexRatio = PML_PersonalGetParam(personal, PERSONAL_SEX_RATIO);
     u32 growth = PML_PersonalGetParam(personal, PERSONAL_GROWTH_RATE);
     u32 catchRate = PML_PersonalGetParam(personal, PERSONAL_CATCH_RATE);
     u32 catchPermille = PokedexInfoPanels_GetCatchPermille(catchRate);
+    BOOL learned = PaperWhite2_Interact_AreFlavoursLearned(panels->gameData, species);
+    u32 liked, disliked;
     u32 message;
     u32 count = 0;
     u32 i;
@@ -1158,8 +1161,10 @@ static void PokedexInfoPanels_DrawData(PokedexInfoPanels *panels, PersonalData *
     PokedexInfoPanels_PrintValue(panels,
                                  growth < NELEMS(sGrowthNames) ? sGrowthNames[growth] : PokedexData_Text_Unknown,
                                  caught, DATA_ROW_Y + DATA_ROW_GROWTH * DATA_ROW_PITCH);
-    PokedexInfoPanels_PrintValue(panels, sFlavorNames[PokedexInfoPanels_GetFavoriteFlavor(personal)], caught,
-                                 DATA_ROW_Y + DATA_ROW_FLAVOR * DATA_ROW_PITCH);
+    // By species, as the table is: every form shares them
+    PaperWhite2_Interact_GetSpeciesFlavours(species, &liked, &disliked);
+    PokedexInfoPanels_PrintFlavors(panels, liked, learned, DATA_ROW_Y + DATA_ROW_LIKES * DATA_ROW_PITCH);
+    PokedexInfoPanels_PrintFlavors(panels, disliked, learned, DATA_ROW_Y + DATA_ROW_DISLIKES * DATA_ROW_PITCH);
 
     // Each stat's yield and short name, in the word set's slots in pairs
     for (i = 0; i < NELEMS(sEvParams); i++) {
@@ -1604,8 +1609,26 @@ static u32 PokedexInfoPanels_GetCatchPermille(u32 catchRate) {
     return (chance + (1ULL << 47)) >> 48;
 }
 
-// The species' favorite flavor. Paper White 2 has no table of them yet: it will be read here, from the personal data's
-// species and form, once it exists (design/pokedex.md, "Favourite flavour")
-static u32 PokedexInfoPanels_GetFavoriteFlavor(PersonalData *personal) {
-    return FLAVOR_NONE;
+// A Likes or Dislikes row's value, worded as the C-Gear's berry page words them: the flavours' names, one or two, "???"
+// before the player has seen the species react to a berry it likes or dislikes, or a dash for none
+static void PokedexInfoPanels_PrintFlavors(PokedexInfoPanels *panels, u32 flavors, BOOL learned, int y) {
+    u32 count = 0;
+    u32 message;
+    u32 i;
+
+    for (i = 0; i < INTERACT_FLAVOR_COUNT && count < FLAVOR_ROW_MAX; i++) {
+        if (flavors & (1 << i)) {
+            GFL_MsgDataLoadStrbuf(panels->msgData, sFlavorNames[i], panels->message);
+            GFL_WordSetSetStrbuf(panels->wordSet, count, panels->message, 0, TRUE, 0);
+            count++;
+        }
+    }
+    if (!learned) {
+        message = PokedexData_Text_FlavorsUnknown;
+    } else if (count == 0) {
+        message = PokedexData_Text_NoFlavor;
+    } else {
+        message = count == 1 ? PokedexData_Text_Flavor : PokedexData_Text_FlavorPair;
+    }
+    PokedexInfoPanels_PrintValue(panels, message, TRUE, y);
 }

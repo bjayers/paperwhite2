@@ -433,7 +433,7 @@ BOOL PokedexInfoPage_Main(PokedexDetailProcSys *sys, int *seq, void *param_, voi
         PokedexInfoPage_AddSprite(wk);
 
         wk->panels = PokedexInfoPanels_Create(param->heapId, wk->font, PokedexDetailGraphic_GetClActUnit(graphic),
-                                              &wk->moves, pokedex);
+                                              &wk->moves, PokedexDetailCommon_GetGameData(common));
         wk->movePanel =
             PokedexMovePanel_Create(param->heapId, wk->font, PokedexDetailGraphic_GetClActUnit(graphic), wk->blendMain);
         wk->buttonRes = AppTaskMenuRes_Create(POKEDEX_INFO_BUTTON_BG, POKEDEX_INFO_BUTTON_PALETTE, wk->font,
