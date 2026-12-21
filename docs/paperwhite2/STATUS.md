@@ -2,6 +2,24 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: the reference for script commands, flags and variables (ROM session, a helper)
+
+- **New:** `docs/paperwhite2/reference/script-commands.md` (the nine hack commands with every action and constant:
+  `interact`, `entralink_run` with WARP_IN, `pokemon_center`, `roamers`, `check_condition`, `get_party_level`,
+  `reload_map_here`, `party_field_move_user`, `debug`; the original commands the hack changed; the original ones worth
+  knowing) and `reference/flags-and-variables.md` (the spaces and what clears them, the editor's free ranges, the
+  hack's and the user's own, the script variables the globals use). `scripting.md` links both.
+- **Fixed docs:** global-scripts.md's 10148-10149 and 10499-10501 described (`global_scripts.py`'s table);
+  plugins.md's command IDs (Interact 0x2fa, Debug 0x2fb); `commands.json`'s `get_version` (22/23, not 0/1),
+  `entralink_run` and `interact` descriptions; the comments of `interact_actions.h` (ADD_MOOD takes a plain number)
+  and `debug_actions.h` (the warp refuses on a trigger's tile or inside an NPC's, not next to one).
+- **Found, not fixed:** the editor doesn't add `#include "paperwhite2/interact_actions.h"` (or the other hack
+  headers) when a script uses their names, and the build doesn't catch a missing one: clang takes an undefined name
+  in a `.s` for an external symbol and `llvm-objcopy -O binary` writes 0 (checked with a one-line file), so an
+  `interaction` block in a file other than `route_19.s` builds with every `INTERACT_*` as 0; a misspelt constant
+  (`ITEM_POTIONN`) does the same. Worth a build check (no undefined symbols in a script object) and the editor adding
+  the include. The user's Route 20 Wurmple affection uses 0x4031, which the game's Kyurem freeze (a map replacement) uses.
+
 ## 2026-12-21: audit fixes, the build tools (ROM session, a helper)
 
 - **Deleted** the one-off trial importers of `tools/paperwhite2/` (`import_res`, `import_trainers`, `json_diff`,

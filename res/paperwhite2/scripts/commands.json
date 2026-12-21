@@ -4008,7 +4008,7 @@
             "aliases": [ "game_get_version" ],
             "frost": "GetVersion",
             "handler": "Scrcmd_GameState_GameGetVersion",
-            "description": "Returns 0 for white, 1 for black",
+            "description": "Puts the game's version in the variable: 22 White 2, 23 Black 2; in Paper White 2 also 23 in a place set to play as Black 2 (EVENT_FLAG_BLACK2_*)",
             "args": [
                 {
                     "name": "return_var",
@@ -11665,7 +11665,7 @@
             "macro": "EntralinkRun",
             "name": "entralink_run",
             "handler": "Scrcmd_PaperWhite2_EntralinkRun",
-            "description": "The Entralink roguelike's command (docs/paperwhite2/design/entralink-roguelike-prototype.md): runs the action (ENTRALINK_RUN_ACTION_*, paperwhite2/entralink_run_actions.h) and puts what it returns in the variable. CAN_LEAVE says whether the room's exits may be used, GET_SPECIES gives the room's first enemy's species, BATTLE starts the room's battle and BATTLE_RESULT says after it whether the room is cleared, the run won or lost (ENTRALINK_RUN_RESULT_*), WARP_HUB ends the run and warps to the hub's entrance, and WARP_IN (49) warps into the Entralink from an NPC's script as the C-Gear does, where the zone's entralink_warp is set (the script's last command but its unlock and end; docs/paperwhite2/scripting.md); the script waits for BATTLE, WARP_HUB and WARP_IN. The two arguments are for later actions",
+            "description": "The Entralink roguelike's command (docs/paperwhite2/design/entralink-roguelike-prototype.md): runs the action (ENTRALINK_RUN_ACTION_*, paperwhite2/entralink_run_actions.h) and puts what it returns in the variable. CAN_LEAVE says whether the room's exits may be used, GET_SPECIES gives the room's first enemy's species, BATTLE starts the room's battle and BATTLE_RESULT says after it whether the room is cleared, the run won or lost (ENTRALINK_RUN_RESULT_*), WARP_HUB ends the run and warps to the hub's entrance, and WARP_IN (49) warps into the Entralink from an NPC's script as the C-Gear does, where the zone's entralink_warp is set (the script's last command but its unlock and end; docs/paperwhite2/scripting.md); the script waits for BATTLE, WARP_HUB, WARP_IN and the Box picks. Most actions read arg1 and arg2: entralink_run_actions.h says what each takes (docs/paperwhite2/reference/script-commands.md)",
             "args": [
                 {
                     "name": "action",
@@ -11723,7 +11723,7 @@
             "macro": "Interact",
             "name": "interact",
             "handler": "Scrcmd_PaperWhite2_Interact",
-            "description": "The Pokémon interaction menu's command (docs/paperwhite2/design/pokemon-interaction.md): runs the action (INTERACT_ACTION_*, paperwhite2/interact_actions.h) and puts what it returns in the variable. MENU_OPEN puts the menu around the player and actor arg1 with the choices of mask arg2; MENU_CHOOSE waits for a choice (INTERACT_CHOICE_*, Feed after a berry is picked, GET_BERRY then gives it); MENU_CLOSE takes it down; BERRY_REACTION gives the tier of berry arg2 for species arg1; GET_MOOD, ADD_MOOD, FEED_MOOD, GET_MARKS, SET_MARK and CLEAR_MARK are actor arg1's memory until the area changes (moods as INTERACT_VALUE_ZERO plus the mood); EMOTE shows bubble arg2 over actor arg1 and waits",
+            "description": "The Pokémon interaction menu's command (docs/paperwhite2/design/pokemon-interaction.md): runs the action (INTERACT_ACTION_*, paperwhite2/interact_actions.h) and puts what it returns in the variable. MENU_OPEN puts the menu around the player and actor arg1 with the choices of mask arg2; MENU_CHOOSE waits for a choice (INTERACT_CHOICE_*, Feed after a berry is picked, GET_BERRY then gives it); MENU_CLOSE takes it down; BERRY_REACTION gives the tier of berry arg2 for species arg1; GET_MOOD, ADD_MOOD, FEED_MOOD, GET_MARKS, SET_MARK and CLEAR_MARK are actor arg1's memory until the area changes (moods and scores come back as INTERACT_VALUE_ZERO plus the value; ADD_MOOD takes a plain number); EMOTE shows bubble arg2 over actor arg1 and waits",
             "args": [
                 {
                     "name": "action",
