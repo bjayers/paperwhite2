@@ -11,8 +11,12 @@
 // INTERACT_MENU_LIKE_TALK in arg2 where an AUTO balloon over the actor would go (the top when it stands north of the
 // player), or as INTERACT_MENU_BELOW or INTERACT_MENU_ABOVE force. The menu shows while MENU_CHOOSE waits and hides
 // once a choice is made, until the next MENU_CHOOSE (or MENU_SHOW), so that the script's reactions show without it;
-// INTERACT_MENU_STAY keeps it up after a choice. arg2's INTERACT_MASK_* are the choices offered; the others aren't shown, nor
-// Feed while the bag has no berries, nor Interact while the list has no entries (LIST_ADD). Returns TRUE
+// INTERACT_MENU_STAY keeps it up after a choice. arg2's INTERACT_MASK_* are the choices offered; the others aren't
+// shown, nor Feed while the bag has no berries, nor Interact while the list has no entries (LIST_ADD). Each choice is
+// made once for the actor (its memory, until the area changes): Feed once a berry was chosen (INTERACT_MARK_FED, set as
+// it is chosen, eaten or refused), unless arg2 has INTERACT_MENU_REPEAT_FEED; an Interact entry once chosen, unless it
+// was added with INTERACT_ENTRY_REPEAT; Interact once all its entries are. A used choice stays, greyed, and its key or
+// A on it is refused with a shake and the beep, as a move that can't be made. Returns TRUE
 #define INTERACT_ACTION_MENU_OPEN 0
 // Waits for a choice (INTERACT_CHOICE_*). Left, Up (Down under the pair) and Right pick Feed, Battle and Interact, A
 // chooses: Battle is the result at once; Feed and Interact open their lists, where A gives the berry fed (GET_BERRY)
@@ -23,7 +27,8 @@
 // The berry fed by the last Feed
 #define INTERACT_ACTION_GET_BERRY 3
 // The value of the Interact list's entry chosen last; the list emptied; an entry added, message arg1 of the script's
-// own text (its words as the script set them) giving value arg2 (12 at most). The list stays until the menu closes
+// own text (its words as the script set them) giving value arg2 (1 to 15; 12 entries at most), with
+// INTERACT_ENTRY_REPEAT in arg2 for one that can be chosen again (MENU_OPEN). The list stays until the menu closes
 #define INTERACT_ACTION_GET_ENTRY 19
 #define INTERACT_ACTION_LIST_CLEAR 20
 #define INTERACT_ACTION_LIST_ADD 21
@@ -65,6 +70,11 @@
 #define INTERACT_MENU_ABOVE 0x200
 #define INTERACT_MENU_LIKE_TALK 0x400
 #define INTERACT_MENU_STAY 0x800
+// Feed offered again after a berry (MENU_OPEN)
+#define INTERACT_MENU_REPEAT_FEED 0x1000
+
+// LIST_ADD's value's flag for an entry that can be chosen again
+#define INTERACT_ENTRY_REPEAT 0x100
 
 // MENU_CHOOSE's results, and B
 #define INTERACT_CHOICE_BATTLE 0
@@ -80,8 +90,9 @@
 #define INTERACT_REACTION_DISLIKES 4
 #define INTERACT_REACTION_HATES 5
 
-// The marks; GONE keeps the actor from appearing again until the area changes (it is caught, beaten or has fled),
-// and the last two are the script's own
+// The marks; FED is set as a berry is chosen in Feed's list (which uses Feed up, MENU_OPEN), GONE keeps the actor
+// from appearing again until the area changes (it is caught, beaten or has fled), and the last two are the script's
+// own
 #define INTERACT_MARK_FED 0x1
 #define INTERACT_MARK_FED_LIKED 0x2
 #define INTERACT_MARK_PETTED 0x4

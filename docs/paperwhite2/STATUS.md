@@ -2,6 +2,34 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: interaction actions once a meeting, greyed after; moods tuned for one strong berry (ROM session)
+
+- **The exploit (the user's report):** Feed could be used berry after berry on one Pokémon, raising its mood as fast as
+  the bag allowed with a gift chance each time. Now **Feed and each Interact entry are used once a meeting**
+  (`design/pokemon-interaction.md` 2.5): a used one is greyed (the art's `LOOK_GREYED`; a used entry's row shows the
+  list's hexagon greyed and its name dimmer) and its key, or A on it, is refused with the shake and `SEQ_SE_BEEP` of a move that can't be made, along
+  its key's way. Greyed-and-refusing, not skipped: each button has its own key, so a skipped one would make a key do
+  nothing silently. The cursor moves off a used button to the next of Feed and Interact that can be chosen (never
+  Battle). The menu remembers it in the actor's memory: Feed by `INTERACT_MARK_FED`, now set by the menu as the berry
+  is picked (eaten or refused), the entries by a new `usedEntries` bit per value (`paperwhite2_interact_memory.c`,
+  6-byte entries). It lasts as the mood does: until the zone changes; a battle's return keeps it; not saved.
+- **Repeats:** the option `repeat_feed` (`INTERACT_MENU_REPEAT_FEED` 0x1000 in MENU_OPEN's mask) and
+  `entry(line, repeat)` (`INTERACT_ENTRY_REPEAT` 0x100 in LIST_ADD's value); in the card, "Feed again and again" in
+  the options and an "again and again" box on each entry. Old interactions read as once (the new usual). Route 19's
+  Patrat's Talk repeats (it only shows the mood); Feed, Pet and Play are once.
+- **Moods (`interact.json`):** favourite +8, loves +7, likes +4 (were 4/3/2); neutral 0, dislikes -1, hates -3 kept.
+  One loved (rare) berry and a pet reach 8, the best (×2.5, it asks to join); a favourite reaches 8 by itself; a liked
+  (basic) berry and a pet reach 5 (×2, a dropped berry). The standard pet now gives the dropped berry when the player
+  declines the joining (global 10252). The table is in `design/pokemon-interaction.md` 6.3.
+- Docs: scripting.md, reference/script-commands.md, design/script-language.md, design/pokemon-interaction.md (2.5,
+  5, 6.3). Editor: tsc clean, 354 tests pass (a new round trip of `repeat_feed` and `entry(line, repeat)`). The hack
+  builds without warnings and `verify_dsi_rom.py` passes.
+- **Checked in py-desmume** (Route 19's Patrat, a fresh walk; shots in the scratchpad's `interact_once/`): after a
+  Chesto (neutral) Feed is greyed, Left beeps (`SEQ_SE_BEEP`) and shakes it, the list doesn't open and the cursor sits
+  on Interact; Pet once (wary), then its row greyed and A beeps; Talk ran twice. Pecha (likes): mood 4, a pet 5 and a
+  dropped berry. Oran (its favourite): mood 8 and a dropped berry, a pet asks to join; declining gives another berry
+  and the menu comes back with Feed greyed. Loves (+7) wasn't tried: the save has no 25+ sweet berry.
+
 ## 2026-12-21: five script slots, rods through a Repel, flags 0xbdf-0xbf7 freed, Appletun's battle icon (ROM session)
 
 - **The berry gift said "It dropped something..." and nothing more (the user's report).** The field runs at most 3

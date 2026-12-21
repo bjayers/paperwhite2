@@ -9,7 +9,7 @@
 // Back: each statement its lines, a condition always as the stack's pushes and VMStackCmp with VMJumpIf CMP_STACK
 // (which jumps when the condition is false, Scrcmd_Vm_VMJumpIf), an if and its else with new labels.
 
-import { INTERACTION_ABILITIES, INTERACTION_CALLS, INTERACTION_GENDERS, JOIN_EITHER_ABILITY, JOIN_RATIO_GENDER, LEAD_LEVEL, NO_DEX, MENUS, POKEMON_GIFT_ARGS, WILD_SECTIONS, isVarText, trainerCanLose, negate, splitTop, type AssignOp, type CmpOp, type Expr, type Script, type Stmt, type Sub } from "./lang.ts";
+import { INTERACTION_ABILITIES, INTERACTION_CALLS, INTERACTION_GENDERS, INTERACTION_MENU_OPTIONS, JOIN_EITHER_ABILITY, JOIN_RATIO_GENDER, LEAD_LEVEL, NO_DEX, MENUS, POKEMON_GIFT_ARGS, WILD_SECTIONS, isVarText, trainerCanLose, negate, splitTop, type AssignOp, type CmpOp, type Expr, type Script, type Stmt, type Sub } from "./lang.ts";
 import { parseS, type SLine } from "./sfile.ts";
 import { SHORTCUTS, SHORTCUT_NAMES, messageArgs, shortcutArgs } from "./shortcuts.ts";
 import { showValue, storeValue, type ValueContext } from "./values.ts";
@@ -749,7 +749,12 @@ const STANDARD_LEAVES = new Set(["feed", "pet", "battle", "run_off"]);
 /** A section's standard, which a section that does only that leaves out. */
 const SECTION_STANDARD = { feed: "feed", battle: "battle", run: "run_off" } as const;
 const MASK_OPTIONS: [string, string][] = [["no_battle", "INTERACT_MASK_BATTLE"], ["no_feed", "INTERACT_MASK_FEED"]];
-const FLAG_OPTIONS: [string, string][] = [["stay", "INTERACT_MENU_STAY"], ["below", "INTERACT_MENU_BELOW"], ["above", "INTERACT_MENU_ABOVE"], ["like_talk", "INTERACT_MENU_LIKE_TALK"]];
+const FLAG_OPTIONS: [string, string][] = [["stay", "INTERACT_MENU_STAY"], ["below", "INTERACT_MENU_BELOW"], ["above", "INTERACT_MENU_ABOVE"], ["like_talk", "INTERACT_MENU_LIKE_TALK"],
+                                           ["repeat_feed", "INTERACT_MENU_REPEAT_FEED"]];
+/** LIST_ADD's value's flag for an entry that repeats (entry(line, repeat)). */
+const ENTRY_REPEAT_FLAG = "INTERACT_ENTRY_REPEAT";
+/** LIST_ADD's value for the entry of a number (1 up). */
+const entryValue = (n: number, repeat?: boolean) => (repeat ? `${n} | ${ENTRY_REPEAT_FLAG}` : String(n));
 
 /** MENU_OPEN's mask for an interaction's options: what is offered, then the menu's own flags. */
 function interactionMask(options: string[]): string {
@@ -764,7 +769,7 @@ function maskOptions(mask: string): string[] | null {
   const tokens = mask.split("|").map((t) => t.trim());
   const options = [...(tokens.includes("INTERACT_MASK_ALL") ? [] : MASK_OPTIONS.filter(([, m]) => !tokens.includes(m)).map(([o]) => o)),
                    ...FLAG_OPTIONS.filter(([, f]) => tokens.includes(f)).map(([o]) => o)];
-  const ordered = ["stay", "below", "above", "like_talk", "no_battle", "no_feed"].filter((o) => options.includes(o));
+  const ordered = INTERACTION_MENU_OPTIONS.filter((o) => options.includes(o));
   return interactionMask(ordered) === tokens.join(" | ") ? ordered : null;
 }
 
@@ -805,10 +810,14 @@ function readInteraction(stmts: Stmt[], first: number, names: Names, uses: Map<s
   const clear = interactArgs(stmts[at++], names, "INTERACT_ACTION_LIST_CLEAR");
   if (!clear || !same(clear, ["0", "0", RESULT_VAR])) return null;
   const lines: string[] = [];
+  const repeats: boolean[] = [];
   for (;;) {
     const add = interactArgs(stmts[at], names, "INTERACT_ACTION_LIST_ADD");
-    if (!add || add.length !== 3 || add[1] !== String(lines.length + 1) || add[2] !== RESULT_VAR) break;
+    if (!add || add.length !== 3 || add[2] !== RESULT_VAR) break;
+    const repeat = add[1] === entryValue(lines.length + 1, true);
+    if (!repeat && add[1] !== entryValue(lines.length + 1)) break;
     lines.push(add[0]);
+    repeats.push(repeat);
     at++;
   }
   const open = interactArgs(stmts[at++], names, "INTERACT_ACTION_MENU_OPEN");
@@ -896,7 +905,7 @@ function readInteraction(stmts: Stmt[], first: number, names: Names, uses: Map<s
   if (!runPart || !feedPart || !battlePart || entryParts.some((b) => !b)) return null;
   const standard = (list: Stmt[], name: string) => list.length === 1 && list[0].k === "call" && list[0].name === name && !list[0].args.length;
   const allOptions = [...options, ...[abilityOption, genderOption].filter(Boolean), ...(dexSpecies === null ? [NO_DEX] : [])];
-  const stmt: Extract<Stmt, { k: "interaction" }> = { k: "interaction", actor, species: species[0], options: allOptions, entries: lines.map((line, n) => ({ line, body: entryParts[n]! })) };
+  const stmt: Extract<Stmt, { k: "interaction" }> = { k: "interaction", actor, species: species[0], options: allOptions, entries: lines.map((line, n) => ({ line, ...(repeats[n] ? { repeat: true } : {}), body: entryParts[n]! })) };
   if (!standard(feedPart, SECTION_STANDARD.feed)) stmt.feed = feedPart;
   if (!standard(battlePart, SECTION_STANDARD.battle)) stmt.battle = battlePart;
   if (!standard(runPart, SECTION_STANDARD.run)) stmt.run = runPart;
@@ -1517,7 +1526,7 @@ export function compileScript(script: Script, label: string, names: Names, taken
           const act = (action: string, ...args: string[]) => `    ${INTERACT_MACRO} ${action}, ${args.join(", ")}`;
           if (!s.options.includes(NO_DEX)) out.push(`    ${DEX_MACRO} 0, ${plainArg(s.species)}`);
           out.push(act("INTERACT_ACTION_LIST_CLEAR", "0", "0", RESULT_VAR));
-          s.entries.forEach((e, n) => out.push(act("INTERACT_ACTION_LIST_ADD", plainArg(e.line), String(n + 1), RESULT_VAR)));
+          s.entries.forEach((e, n) => out.push(act("INTERACT_ACTION_LIST_ADD", plainArg(e.line), entryValue(n + 1, e.repeat), RESULT_VAR)));
           out.push(act("INTERACT_ACTION_MENU_OPEN", plainArg(s.actor), interactionMask(s.options), RESULT_VAR),
                    act("INTERACT_ACTION_MENU_SPECIES", plainArg(s.species), "0", RESULT_VAR), `${choose}:`,
                    `    WorkSetConst ${ABILITY_VAR}, ${INTERACTION_ABILITIES.find(([o]) => s.options.includes(o))?.[1] ?? JOIN_EITHER_ABILITY}`,

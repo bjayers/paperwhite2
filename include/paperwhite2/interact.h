@@ -8,8 +8,8 @@
 // Paper White 2: the Pokémon interaction menu (docs/paperwhite2/design/pokemon-interaction.md; the script command's
 // actions and values in paperwhite2/interact_actions.h). In ARM9 main (paperwhite2_interact_memory.c), so that the
 // field's overlays and the bag share them and a battle doesn't clear them: each berry's flavour strengths, the
-// species' flavours and the reactions, and the memory of the actors of the area, a mood and marks each, cleared when
-// the area changes
+// species' flavours and the reactions, and the memory of the actors of the area, a mood, marks and the Interact entries
+// chosen each, cleared when the area changes (in RAM only: not saved, so a continued save starts afresh too)
 
 // The flavours, in the berry charts' order, and their bits in the species' flavours
 enum {
@@ -40,6 +40,10 @@ s32 PaperWhite2_Interact_GetMood(u32 actorId);
 s32 PaperWhite2_Interact_AddMood(u32 actorId, s32 amount);
 u32 PaperWhite2_Interact_GetMarks(u32 actorId);
 void PaperWhite2_Interact_SetMarks(u32 actorId, u32 marks);
+// Whether the actor's Interact entry of a value (LIST_ADD's, 0 to 15) was chosen, which uses it up unless it repeats
+// (MENU_OPEN); the entry marked chosen
+BOOL PaperWhite2_Interact_IsEntryUsed(u32 actorId, u32 value);
+void PaperWhite2_Interact_UseEntry(u32 actorId, u32 value);
 // Whether a zone's actor is marked gone, so that it isn't made again (SpawnAllZoneNPCs)
 BOOL PaperWhite2_Interact_IsGone(u32 zoneId, u32 actorId);
 // The berry fed last, the berry list's first row next time (0 for none), kept in the save (the Pokédex area's

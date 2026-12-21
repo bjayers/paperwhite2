@@ -94,8 +94,8 @@ L_FeedEnd:
 
 // 10252, Pet: welcome once it is friendly (a heart, the mood up), wary below, and it runs off when upset. At the most
 // mood it asks to come along (global 10858, at four fifths of the lead's level, with the ability 0x8017 and the gender
-// 0x8018 that the interaction set, which nothing here changes); otherwise the first pet after a liked berry gets a
-// dropped berry (global 10857)
+// 0x8018 that the interaction set, which nothing here changes); otherwise, or when the player says no, the first pet
+// after a liked berry gets a dropped berry (global 10857). The menu offers Pet once for each meeting (MENU_OPEN)
 Script_3:
     WorkSetConst 0x8012, 0
     WordSetPokeSpecies 0, 0x8010
@@ -114,6 +114,8 @@ Script_3:
     Interact INTERACT_ACTION_GET_MOOD, 0x8013, 0, 0x8003
     WorkCmpConst 0x8003, INTERACT_MOOD_BEST
     VMJumpIf CMP_GE, L_PetJoin
+
+L_PetGift:
     WorkAnd 0x8004, INTERACT_MARK_FED_LIKED | INTERACT_MARK_PETTED
     WorkCmpConst 0x8004, INTERACT_MARK_FED_LIKED
     VMJumpIf CMP_NE, L_PetEnd
@@ -130,8 +132,10 @@ L_PetJoin:
     WorkMul 0x8011, 4
     WorkSetConst 0x8013, 0
     RTCallGlobal 10858
+    WorkSet 0x8013, 0x8014
+    // (declined, or no room: the berry it would have dropped)
     WorkCmpConst 0x8012, 1
-    VMJumpIf CMP_NE, L_PetEnd
+    VMJumpIf CMP_NE, L_PetGift
     Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
     Interact INTERACT_ACTION_SET_MARK, 0x8014, INTERACT_MARK_GONE, 0x800c
     ActorDelete 0x8014

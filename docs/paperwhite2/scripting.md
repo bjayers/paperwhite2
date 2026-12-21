@@ -287,6 +287,7 @@ script 13 {
   | `below`, `above` | the menu under or over the pair, whatever the messages do |
   | `like_talk` | the menu where a talk bubble over the NPC would not be (under it when the NPC is north of you) |
   | `no_battle`, `no_feed` | Battle or Feed not offered |
+  | `repeat_feed` | Feed can be used again and again (otherwise once a meeting: a Munchlax you can keep feeding) |
   | `first_ability`, `second_ability`, `hidden_ability` | the ability it joins with when `pet()` asks it along (otherwise either of its first two, at random) |
   | `male`, `female` | the gender it joins with (otherwise by the species' ratio) |
   | `no_dex` | its species isn't marked seen in the Pokédex (otherwise it is, silently, when the interaction opens) |
@@ -300,7 +301,15 @@ script 13 {
   for a new card. A new interaction filled from a gendered sprite (`res/field/actors/pokemon/*_female`, `*_male`:
   Venusaur, Combee, Gible and the rest) takes that gender.
 - **`entry(line) { ... }`:** an entry of the Interact list, named by a text line, and what choosing it does. The list
-  shows in the order written; the Interact choice isn't offered without entries.
+  shows in the order written; the Interact choice isn't offered without entries. `entry(line, repeat) { ... }` can be
+  chosen again and again (the card's "again and again" box).
+- **Once a meeting (since 2026-12-21):** Feed and each entry can be used once, then their button or row is greyed and
+  refuses with a shake and a beep, as a move that can't be made; Interact greys once every entry is used. Feed counts
+  as used once a berry is picked, whether it's eaten or refused. Battle ends the meeting anyway. The game remembers it
+  in the Pokémon's memory with its mood, which lasts until you leave the area (a zone change; a battle's return to the
+  same zone keeps it; it isn't saved, so continuing a save starts afresh): come back later and it's a new meeting.
+  `repeat_feed` and `entry(line, repeat)` lift it. An interaction written before then has neither word and reads as
+  once, the new usual.
 - **`on feed`, `on battle`, `on run { ... }`:** what Feed, Battle and B do. Left out, the standard runs.
 - **Inside the block**, these run the standard behaviours for its NPC and species:
 

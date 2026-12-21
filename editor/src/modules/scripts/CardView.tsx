@@ -1656,6 +1656,13 @@ function InteractionBlock({ card, list, index }: { card: Extract<Card, { t: "int
                     <Word>Entry</Word>
                     <Slot spec={{ name: "line", kind: "message" }} value={e.line}
                           onChange={(line) => v.edit(card.id, (c) => ({ ...c, entries: (c as typeof card).entries.map((x) => (x.id === e.id ? { ...x, line } : x)) }))} />
+                    <label className="sb-check" title="Unticked, the entry is chosen once for each meeting (until you leave the area), then greyed">
+                      <input type="checkbox" checked={!!e.repeat}
+                             onChange={() => v.edit(card.id, (c) => ({ ...c, entries: (c as typeof card).entries.map((x) => {
+                               if (x.id !== e.id) return x;
+                               const { repeat: _, ...rest } = x;
+                               return e.repeat ? rest : { ...x, repeat: true };
+                             }) }))} /> again and again</label>
                     <span className="spacer" />
                     <button className="sb-del" title="Remove this entry (its cards too)" onClick={() => {
                       if (e.body.length && !window.confirm("Remove this entry and its cards?")) return;
@@ -1698,7 +1705,7 @@ function InteractionBlock({ card, list, index }: { card: Extract<Card, { t: "int
   );
 }
 
-/** An interaction's options: where the menu goes, whether it stays, Battle and Feed offered. */
+/** An interaction's options: where the menu goes, whether it stays, Battle and Feed offered, Feed repeated. */
 function InteractionOptions({ id }: { id: string }) {
   const v = useView();
   const doc = useDocCard(id);
@@ -1721,6 +1728,8 @@ function InteractionOptions({ id }: { id: string }) {
       <div className="sb-pop-group">Offered</div>
       <label className="sb-check"><input type="checkbox" checked={!has("no_battle")} onChange={() => toggle("no_battle")} /> Battle</label>
       <label className="sb-check"><input type="checkbox" checked={!has("no_feed")} onChange={() => toggle("no_feed")} /> Feed</label>
+      <div className="sb-pop-group">Used once a meeting, then greyed (the entries' own boxes say theirs)</div>
+      <label className="sb-check"><input type="checkbox" checked={has("repeat_feed")} onChange={() => toggle("repeat_feed")} /> Feed again and again</label>
       {doc.options.some((o) => !INTERACTION_OPTIONS.includes(o)) && <p className="scr-error small">Unknown options: {doc.options.join(", ")}</p>}
     </div>
   );

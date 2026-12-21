@@ -34,7 +34,9 @@
 // feed(), pet(), battle(), run_off() and talk() run the standard behaviours, and leave; ends the interaction. Its
 // options after the menu's say how the Pokémon joins when pet() asks it along (first_ability, second_ability or
 // hidden_ability, else either at random; male or female, else by the species' ratio), and no_dex leaves its species
-// unmarked in the Pokédex (an interaction marks it seen when it opens).
+// unmarked in the Pokédex (an interaction marks it seen when it opens). Feed and each entry are used once for each
+// meeting (the Pokémon's memory, until the area changes), then greyed: repeat_feed lets Feed be used again, and
+// entry(46, repeat) { ... } an entry (an interaction written before 2026-12-21 reads as once, the new usual).
 //
 // A wild battle is a battle with a species at a level and what follows each way it can end, a loss blacking out by
 // itself: wild(504, four_fifths_lead) { on won { ... } on caught { ... } on ran { ... } }, the flags after the level
@@ -77,7 +79,7 @@ export type Stmt =
   | { k: "switch"; on: Expr; cases: { value: string; body: Stmt[] }[]; else?: Stmt[] }
   // A Pokémon interaction: the menu for an actor and a species, its options (INTERACTION_OPTIONS), its Interact list's
   // entries (a message's line and what choosing it does), and what Feed, Battle and B do (the standard where absent)
-  | { k: "interaction"; actor: string; species: string; options: string[]; entries: { line: string; body: Stmt[] }[];
+  | { k: "interaction"; actor: string; species: string; options: string[]; entries: { line: string; repeat?: boolean; body: Stmt[] }[];
       feed?: Stmt[]; battle?: Stmt[]; run?: Stmt[] }
   // An interaction's end, from inside it
   | { k: "leave" }
@@ -97,8 +99,10 @@ export type Stmt =
   | { k: "blank" };
 
 /** An interaction's menu options: the menu stays up after a choice; where it goes (under, over, or as a talk window over
- * the actor would); Battle or Feed not offered. */
-export const INTERACTION_MENU_OPTIONS = ["stay", "below", "above", "like_talk", "no_battle", "no_feed"];
+ * the actor would); Battle or Feed not offered; Feed offered again after a berry (else once a meeting). */
+export const INTERACTION_MENU_OPTIONS = ["stay", "below", "above", "like_talk", "no_battle", "no_feed", "repeat_feed"];
+/** An entry's word for one that can be chosen again (else once a meeting): entry(line, repeat). */
+export const ENTRY_REPEAT = "repeat";
 /** The ability the Pokémon joins with where it isn't either at random (global 10858's 0x8017), each option's value. */
 export const INTERACTION_ABILITIES: [string, string][] = [["first_ability", "0"], ["second_ability", "1"], ["hidden_ability", "3"]];
 /** Its gender where it isn't by the species' ratio (0x8018), each option's value. */
@@ -267,7 +271,7 @@ function printStmts(stmts: Stmt[], depth: number, out: string[]) {
           printStmts(body, depth + 2, out);
           out.push(`${pad}${INDENT}}`);
         };
-        for (const e of s.entries) part(`entry(${e.line})`, e.body);
+        for (const e of s.entries) part(`entry(${e.line}${e.repeat ? `, ${ENTRY_REPEAT}` : ""})`, e.body);
         for (const section of INTERACTION_SECTIONS) { const body = s[section]; if (body) part(`on ${section}`, body); }
         out.push(`${pad}}`);
         break;
@@ -637,8 +641,10 @@ function parseStmt(r: Reader): Stmt {
       if (r.keyword("entry")) {
         r.expect("(");
         const line = r.args().map((a) => a.trim());
-        if (line.length !== 1) r.fail("entry(line): the line of the entry's name");
-        s.entries.push({ line: line[0], body: parseBlock(r) });
+        if (line.length < 1 || line.length > 2 || (line.length === 2 && line[1] !== ENTRY_REPEAT)) {
+          r.fail(`entry(line) or entry(line, ${ENTRY_REPEAT}): the line of the entry's name, and ${ENTRY_REPEAT} for one chosen again and again`);
+        }
+        s.entries.push({ line: line[0], ...(line.length === 2 ? { repeat: true } : {}), body: parseBlock(r) });
         continue;
       }
       if (r.keyword("on")) {

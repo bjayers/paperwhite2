@@ -17,7 +17,7 @@ let lastId = 0;
 export const newId = () => `c${++lastId}`;
 
 export interface Step { id: string; t: "step"; name: string; count?: string }
-export interface Entry { id: string; line: string; body: Card[] }
+export interface Entry { id: string; line: string; repeat?: boolean; body: Card[] }
 export interface Case { id: string; value: string; body: Card[] }
 export type Section = (typeof INTERACTION_SECTIONS)[number];
 export type WildSection = (typeof WILD_SECTIONS)[number];
@@ -450,7 +450,7 @@ export function toCards(stmts: Stmt[]): Card[] {
       case "pokemon_gift": out.push({ id, t: "pokemon_gift", args: [...s.args], ...(s.noRoom ? { noRoom: toCards(s.noRoom) } : {}) }); break;
       case "interaction": {
         const card: Card = { id, t: "interaction", actor: s.actor, species: s.species, options: [...s.options],
-                             entries: s.entries.map((e) => ({ id: newId(), line: e.line, body: toCards(e.body) })) };
+                             entries: s.entries.map((e) => ({ id: newId(), line: e.line, ...(e.repeat ? { repeat: true } : {}), body: toCards(e.body) })) };
         for (const section of INTERACTION_SECTIONS) { const body = s[section]; if (body) card[section] = toCards(body); }
         out.push(card);
         break;
@@ -519,7 +519,7 @@ export function toStmts(cards: Card[], bad?: (card: Card) => Stmt): Stmt[] {
       case "menu": out.push({ k: "menu", name: c.name, args: [...c.args], body: toStmts(c.body, bad) }); break;
       case "interaction": {
         const s: Extract<Stmt, { k: "interaction" }> = { k: "interaction", actor: c.actor, species: c.species, options: [...c.options],
-                                                          entries: c.entries.map((e) => ({ line: e.line, body: toStmts(e.body, bad) })) };
+                                                          entries: c.entries.map((e) => ({ line: e.line, ...(e.repeat ? { repeat: true } : {}), body: toStmts(e.body, bad) })) };
         for (const section of INTERACTION_SECTIONS) { const body = c[section]; if (body) s[section] = toStmts(body, bad); }
         out.push(s);
         break;

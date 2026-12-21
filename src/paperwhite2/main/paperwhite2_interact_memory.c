@@ -16,6 +16,8 @@ typedef struct {
     u16 actorId;
     s8 mood;
     u8 marks;
+    // The Interact entries chosen, a bit each by its value
+    u16 usedEntries;
 } InteractMemory;
 
 static const u8 sStrengths[PAPERWHITE2_BERRY_COUNT][INTERACT_FLAVOR_COUNT] = PAPERWHITE2_BERRY_FLAVOURS;
@@ -165,6 +167,7 @@ static InteractMemory *GetMemory(u32 actorId) {
     memory->actorId = actorId;
     memory->mood = 0;
     memory->marks = 0;
+    memory->usedEntries = 0;
     return memory;
 }
 
@@ -195,6 +198,18 @@ u32 PaperWhite2_Interact_GetMarks(u32 actorId) {
 
 void PaperWhite2_Interact_SetMarks(u32 actorId, u32 marks) {
     GetMemory(actorId)->marks = marks;
+}
+
+BOOL PaperWhite2_Interact_IsEntryUsed(u32 actorId, u32 value) {
+    InteractMemory *memory = FindMemory(actorId);
+
+    return memory != NULL && value < 16 && (memory->usedEntries & (1 << value));
+}
+
+void PaperWhite2_Interact_UseEntry(u32 actorId, u32 value) {
+    if (value < 16) {
+        GetMemory(actorId)->usedEntries |= 1 << value;
+    }
 }
 
 BOOL PaperWhite2_Interact_IsGone(u32 zoneId, u32 actorId) {

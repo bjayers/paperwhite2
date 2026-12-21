@@ -251,7 +251,7 @@ export const COMPARISONS = ["==", "!=", "<", "<=", ">", ">="] as const;
 /** The interaction's options as the card shows them (scripting.md, Pokémon interactions). */
 export const INTERACTION_OPTION_WORDS: Record<string, string> = {
   stay: "menu stays up", below: "menu below", above: "menu above", like_talk: "menu where a talk bubble isn't",
-  no_battle: "no Battle", no_feed: "no Feed",
+  no_battle: "no Battle", no_feed: "no Feed", repeat_feed: "Feed again and again",
 };
 /** The joining Pokémon's ability and gender as the interaction card's dropdowns: each option and its words, "" for the
  * usual (either ability at random, the gender by the species' ratio). */

@@ -577,7 +577,7 @@ Script_13:
     // Route 19's Patrat, the Pokémon interaction menu's example (docs/paperwhite2/design/pokemon-interaction.md; its
     // spawn flag removed so it is always here): a greeting in a speech bubble, then the menu. Feed, Battle and B are the
     // standard ones; its Interact list has Pet (the standard), Talk (a line, then its cry and mood) and Play. It
-    // remembers until the area changes
+    // remembers until the area changes: Feed, Pet and Play once each, then greyed, and Talk again and again
     ActorsPauseAll
     ActorSetEyeToEye
     PVPlay SPECIES_PATRAT, 0
@@ -588,7 +588,7 @@ Script_13:
     PokeDexRegist 0, SPECIES_PATRAT
     Interact INTERACT_ACTION_LIST_CLEAR, 0, 0, 0x800c
     Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryPet, 1, 0x800c
-    Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryTalk, 2, 0x800c
+    Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryTalk, 2 | INTERACT_ENTRY_REPEAT, 0x800c
     Interact INTERACT_ACTION_LIST_ADD, Route19_Text_PatratEntryPlay, 3, 0x800c
     Interact INTERACT_ACTION_MENU_OPEN, 8, INTERACT_MASK_ALL, 0x800c
     Interact INTERACT_ACTION_MENU_SPECIES, SPECIES_PATRAT, 0, 0x800c

@@ -44,8 +44,10 @@ Feed, Battle and B do. A section left out runs the standard behaviour (global_10
 block's actor and species, and `leave;` ends the interaction. Options: `stay` (the menu stays up after a choice),
 `below`, `above`, `like_talk` (where it goes), `no_battle`, `no_feed`; since 2026-12-20 also the joining Pokémon's
 ability (`first_ability`, `second_ability`, `hidden_ability`; else either at random) and gender (`male`, `female`; else
-by the species' ratio), and `no_dex` (its species not marked seen in the Pokédex). A greeting is ordinary statements
-before the block, and the script ends after it.
+by the species' ratio), and `no_dex` (its species not marked seen in the Pokédex); since 2026-12-21 `repeat_feed`
+(Feed again and again, `INTERACT_MENU_REPEAT_FEED` in the mask), and `entry(line, repeat)` for an entry chosen again
+and again (`INTERACT_ENTRY_REPEAT` in its LIST_ADD value); without them each is once a meeting, which an older
+interaction reads as. A greeting is ordinary statements before the block, and the script ends after it.
 
 It compiles to the Interact command's actions in a fixed layout, which reads back as the block: `PokeDexRegist 0,
 species` (left out for `no_dex`), LIST_CLEAR, a LIST_ADD each entry (values 1 up), MENU_OPEN (the mask from the
