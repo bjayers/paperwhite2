@@ -221,6 +221,10 @@ static void EntralinkAmbients_Update(Field *field, RoomAmbient *ambient, u32 ind
     }
 }
 
+void PaperWhite2_EntralinkAmbientsReset(void) {
+    MI_CpuFill8(&sRoomAmbients, 0, sizeof(sRoomAmbients));
+}
+
 void PaperWhite2_EntralinkAmbientsUpdate(Field *field) {
     GameSystem *gsys = Field_GetGameSystem(field);
     EntralinkRunState *state;

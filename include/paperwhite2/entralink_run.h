@@ -337,6 +337,8 @@ FieldActor *EntralinkRun_SpawnAmbient(Field *field, u32 index);
 void EntralinkRun_RemoveAmbient(Field *field, u32 index);
 // The room's ambients' reactions to the player, every frame of the field's update (paperwhite2_entralink_ambients.c)
 void PaperWhite2_EntralinkAmbientsUpdate(Field *field);
+// Forgets the ambients' fades and flights, at a run's start: the last run's room of the same number isn't this one's
+void PaperWhite2_EntralinkAmbientsReset(void);
 // The script of the run's hidden item, if it lies on the tile at a position (the tile in front of the player, as A
 // is pressed: FieldEventProvider_Grid_CheckForEvent), else SCRID_NONE
 u16 EntralinkRun_CheckHiddenItem(u16 zoneId, const VecFx32 *pos);

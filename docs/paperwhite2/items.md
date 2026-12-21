@@ -88,7 +88,9 @@ from the party list's item mode in `src/ov165/plist_sys.c`).
   effect on an Egg or a shiny Pokémon.
 - **Obtained:** a wild shiny Pokémon the player defeats drops one half the time (`SHINY_CANDY_DROP_PERCENT`), and so
   does a shiny Pokémon released from the PC. The PID decides it, so loading the save again doesn't roll it again. The
-  drop's script is 2819 (`global_2800.s`).
+  drop's script is 2819 (`global_2800.s`). The Entralink hub's item shop sells it for Dream Shards
+  (`res/paperwhite2/entralink/records.json`'s `shard_shop`), and the debug menu's Give item gives it. (Virbank City's
+  second Mart clerk sold it for testing until 2026-12-21; that clerk is vanilla again.)
 - **Icon:** its own, in `res/items/shiny_candy/`.
 
 ## DexNav

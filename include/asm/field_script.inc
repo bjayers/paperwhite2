@@ -3833,7 +3833,7 @@
     .2byte \a3
     .endm
 
-    // Paper White 2: the Entralink roguelike's: runs one of its actions (ENTRALINK_RUN_ACTION_*, paperwhite2/entralink_run_actions.h) with two arguments and puts the result in a variable; its battle and warp are events the script waits for (include/paperwhite2/entralink_run.h)
+    // Paper White 2: the Entralink roguelike's: runs one of its actions (ENTRALINK_RUN_ACTION_*, paperwhite2/entralink_run_actions.h) with two arguments and puts the result in a variable; its battle and warps (to the hub, and WARP_IN's into the Entralink from anywhere the C-Gear could) are events the script waits for (include/paperwhite2/entralink_run.h)
     .macro EntralinkRun a0, a1, a2, a3
     FieldCommand 760
     .2byte \a0

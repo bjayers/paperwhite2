@@ -17,7 +17,10 @@
 // A shiny PID that keeps the low 18 bits of the old one: the low 16 give the sex (and Gen 5 keeps the nature in a
 // field of its own), bit 16 the ability slot, and bits 13 to 17 the order of the box data's blocks
 // (PML_PkmGetParamBlockCore), which a new PID doesn't reorder. Of the shiny high halves, it takes a random one that
-// also keeps the side that Wurmple evolves to, by the high half's last digit (evolution_check.c), where one does
+// also keeps the side that Wurmple evolves to, by the high half's last digit (evolution_check.c). One always does with
+// the hack's threshold of 64: the 16 choices set bits 2 to 5 of the high half to every value, so its last digit takes
+// every digit of its parity, both sides' (0 2 4 and 6 8, or 1 3 and 5 7 9); the fallback after the loop is for the
+// vanilla threshold of 8, whose 2 choices can both miss
 u32 PaperWhite2_MakeShinyPID(u32 id, u32 pid) {
     u32 high = pid >> 16;
     // The high half whose XOR with the other three halves is 0

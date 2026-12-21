@@ -18,6 +18,7 @@
 #include "field/field_actor.h"
 #include "field/field_event.h"
 #include "field/field_script.h"
+#include "field/player_state.h"
 #include "field/scrcmd_msg.h"
 #include "field/talkmsgwin.h"
 #include "field/zone.h"
@@ -957,6 +958,7 @@ void EntralinkRun_Start(GameData *gameData, BOOL skipRound) {
     if (room == ENTRALINK_RUN_ROOM_NONE) {
         return;
     }
+    PaperWhite2_EntralinkAmbientsReset();
     // The hub shop's picks bought are held from the start, before the room's offers are drawn
     EntralinkHubShop_HoldBought(gameData);
     state->tier = EntralinkRun_GetChosenTier(EntralinkRun_GetProgress(gameData));
@@ -970,6 +972,8 @@ void EntralinkRun_Start(GameData *gameData, BOOL skipRound) {
     EntralinkRun_EnterRoom(gameData);
     // The team, the party's copies at level 100 (paperwhite2/entralink_run_party.h), and the run's own bag, empty
     EntralinkRun_KeepParty(gameData);
+    // The hub shop's max-HP cards, held above before there were copies to raise
+    EntralinkRun_RefreshMaxHP();
     EntralinkRun_KeepBag(gameData);
     EntralinkRecords_StartRun(gameData);
 }
@@ -2122,6 +2126,20 @@ BOOL EntralinkRun_IsEveryRoomFound(EntralinkProgress *progress) {
     return TRUE;
 }
 
+// ENTRALINK_RUN_ACTION_WARP_IN: the C-Gear's warp into the Entralink, chained after the script's event (the debug
+// menu's DEBUG_ACTION_WARP_ENTRALINK's), and the script waits a frame and ends before it starts
+static BOOL EntralinkRun_WarpIn(GameSystem *gsys, u16 *result) {
+    u16 zoneId = PlayerState_GetZoneID(GameData_GetPlayerState(GSYS_GetGameData(gsys)));
+
+    if (GetZoneIsUnionRoom(zoneId) == TRUE || IsZone150Or151(zoneId) == TRUE) {
+        *result = FALSE;
+        return FALSE;
+    }
+    GameEvent_ChainNext(GSYS_GetNowEvent(gsys), func_ov033_021773e4(gsys, GSYS_GetField(gsys)));
+    *result = TRUE;
+    return TRUE;
+}
+
 BOOL Scrcmd_PaperWhite2_EntralinkRun(VM *vm, FieldScriptEnv *env) {
     u16 action = ScriptReadAny(vm, env);
     u16 arg = ScriptReadAny(vm, env);
@@ -2266,6 +2284,8 @@ BOOL Scrcmd_PaperWhite2_EntralinkRun(VM *vm, FieldScriptEnv *env) {
     case ENTRALINK_RUN_ACTION_WARP_HUB:
         ScriptWork_CallEvent(FieldScriptEnv_GetScriptWork(env), EntralinkRun_CreateHubWarp(gsys));
         return TRUE;
+    case ENTRALINK_RUN_ACTION_WARP_IN:
+        return EntralinkRun_WarpIn(gsys, result);
     case ENTRALINK_RUN_ACTION_RESERVE_COUNT:
     case ENTRALINK_RUN_ACTION_RESERVE_ADD_OPTIONS:
     case ENTRALINK_RUN_ACTION_RESERVE_PICK_BOX:

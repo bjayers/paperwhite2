@@ -300,7 +300,7 @@ static u32 EntralinkBuffs_GetWeight(u32 buff, u32 pool, u32 round, const Entrali
     if (entry->tier == ENTRALINK_BUFF_TIER_GOLD) {
         if (EntralinkBuffs_GetGoldRank(buff) != 0) {
             weight = weight * ENTRALINK_BUFF_RANK_UP_WEIGHT / 100;
-        } else if (weights->heldThemes & (1 << entry->theme)) {
+        } else if (entry->theme != ENTRALINK_BUFF_THEME_NONE && (weights->heldThemes & (1 << entry->theme))) {
             weight = weight * ENTRALINK_BUFF_HELD_THEME_WEIGHT / 100;
         }
     } else if (entry->related & weights->heldThemes) {
