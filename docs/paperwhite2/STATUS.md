@@ -2,6 +2,13 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: the first full backup (ROM session)
+
+- `paperwhite2_backup_2026-12-21.zip` (3.2 GB, 134,046 files, every CRC checked) in the user's Paper White folder: the
+  repository with its history, `orig/` (base ROMs, BIOS), local tools and settings, `~/pw2-worktree-leftovers`, the
+  saves and Claude's memory notes. `tools/paperwhite2/backup.py [FOLDER]` makes the next one (the user wants another
+  at feature-complete). Never committed or uploaded.
+
 ## 2026-12-21: scripts can't silently build a name as 0 (ROM session)
 
 - **The build:** a script whose name no included header defines (a missing `#include`, a misspelt constant) used to
