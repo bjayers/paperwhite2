@@ -338,7 +338,7 @@ script's words like a message, so a block runs a `..._WORDS` action before its l
 script's work variables are listed at the top of its Script_2.
 
 **One command, many actions.** The menu's work is done by one script command, `Debug action, arg1, arg2, result`
-(0x2f7), which runs the action with the two arguments, each a value or a variable, and puts what it returns in the
+(0x2fb), which runs the action with the two arguments, each a value or a variable, and puts what it returns in the
 variable result (the script uses 0x8025). So a new option needs a new action, not a new opcode. The actions are
 `#define`s in `include/paperwhite2/debug_actions.h`, not an enum, since the script includes the header too; the handler
 is `Scrcmd_PaperWhite2_Debug` (`src/paperwhite2/ov012/paperwhite2_debug_commands.c`), a switch on the action. The
@@ -461,10 +461,10 @@ hooks; the text stays.
 The hack's script commands follow the original's last, 0x2f2, in `EVCMD_TABLE` (`src/ov012/scrcmd_vm.c`), each with
 its row in `EVCMD_PERM_TABLE` (`src/ov012/script_sys.c`): the conditions' two (0x2f3, 0x2f4) and `ReloadMapHere`
 (0x2f5, Version places below), `PartyFieldMoveUser` (0x2f6, HMs by learners below), `PokemonCenter` (0x2f7) and
-`EntralinkRun` (0x2f8, Entralink roguelike below) and `Roamers` (0x2f9, Roaming legendaries below) under
-`PAPERWHITE2`, then `Debug` (0x2fa) under
-`PAPERWHITE2_DEBUG_MENU`, last, so that a
-build without the menu keeps the others' IDs. Its entry in
+`EntralinkRun` (0x2f8, Entralink roguelike below), `Roamers` (0x2f9, Roaming legendaries below) and `Interact`
+(0x2fa, Pokémon interaction below) under `PAPERWHITE2`, then `Debug` (0x2fb) under `PAPERWHITE2_DEBUG_MENU`, last, so
+that a build without the menu keeps the others' IDs. The user's reference for all of them is
+`reference/script-commands.md`. Its entry in
 `tools/script/field_commands.json` has a `"hack"` key, which `field_command_table.py` keeps when it writes the table
 again from the original ROM and `field_script.py inc` writes above the macro. To add another command (rarely needed
 now): its handler under `src/paperwhite2/`, its declaration in `include/paperwhite2/debug_commands.h`, its rows in
@@ -472,7 +472,7 @@ both tables, its entry in the JSON, then `python3 tools/script/field_script.py i
 
 | Command | ID | Arguments | Handler |
 | --- | --- | --- | --- |
-| `Debug action, arg1, arg2, result` | 0x2fa (762) | a `DEBUG_ACTION_*`, two arguments, each a value or a variable, and the variable for the result | `Scrcmd_PaperWhite2_Debug` (`src/paperwhite2/ov012/paperwhite2_debug_commands.c`); the actions above. A warp action waits a frame, as the map change commands do |
+| `Debug action, arg1, arg2, result` | 0x2fb (763) | a `DEBUG_ACTION_*`, two arguments, each a value or a variable, and the variable for the result | `Scrcmd_PaperWhite2_Debug` (`src/paperwhite2/ov012/paperwhite2_debug_commands.c`); the actions above. A warp action waits a frame, as the map change commands do |
 
 **Memory.** The menu costs about 4 KB of the budget (the main arena had 159 KB left before it, 155 KB after): the
 command's code and tables in overlay 12, the overrides and the shiny PID in main, the hooks. With everything the define
@@ -490,7 +490,7 @@ one JSON object; the editor's ROM Options page reads and writes it:
 
 `debugBuild` (`true` when the file or the key is missing, so a plain checkout builds as before) decides whether
 `configure.py --hack` defines `PAPERWHITE2_DEBUG_MENU`. `false` is a release build: no debug menu (START does nothing in
-the field), no `Debug` command (0x2fa) and no script 10201, no crash report, flag watch or Memory readout, and none of
+the field), no `Debug` command (0x2fb) and no script 10201, no crash report, flag watch or Memory readout, and none of
 the functions only they call (`Roamers_Debug*`, `EntralinkRanks_DebugRaise` and `_DebugReset`,
 `EntralinkRecords_Clear`, `Spawns_GetGroupInfo`, `PaperWhite2_WanderersGetInfo`, `PaperWhite2_AddPrestigeLevel`,
 `FollowingRender_ApplyCamera`, the follower's `FollowingDebug_*`). The save's layout is the same in both (the Entralink

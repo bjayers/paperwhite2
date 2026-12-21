@@ -90,8 +90,8 @@ changed without adding entries isn't listed.
 | 9605 | `res/field/scripts/global_9600.s` | Script_6 | The flags and work reset after the Hall of Fame, the original's subroutine of script 9601 given an entry by the hack's data; nothing starts it by its ID |
 | 10146 | `res/field/scripts/global_10130.s` | Script_17 | A Repel used from the C-Gear's Pocket page: the player used the item 0x8000 (`SCRID_CGEAR_REPEL_USED`, include/paperwhite2/cgear_event.h) |
 | 10147 | `res/field/scripts/global_10130.s` | Script_18 | A Repel touched on the C-Gear's Pocket page while one lasts (`SCRID_CGEAR_REPEL_LINGERS`) |
-| 10148 | `res/field/scripts/global_10130.s` | Script_19 | Not identified |
-| 10149 | `res/field/scripts/global_10130.s` | Script_20 | Not identified |
+| 10148 | `res/field/scripts/global_10130.s` | Script_19 | A message of the C-Gear's Party page: message 0x8000 (one of Global10130_Text_CGearParty*) with party slot 0x8001's name, item 0x8002 and number 0x8003 (`SCRID_CGEAR_PARTY_MESSAGE`, include/paperwhite2/cgear_event.h) |
+| 10149 | `res/field/scripts/global_10130.s` | Script_20 | A field move of the C-Gear's Party page that can't be used while someone is with the player, the move in 0x8000 (`SCRID_CGEAR_PARTY_WITH_SOMEONE`) |
 | 10201 | `res/field/scripts/global_10200.s` | Script_2 | The debug menu that START opens in the field (`SCRID_PAPERWHITE2_DEBUG_MENU`, src/ov036/fieldmap_event.c), with its submenus as labeled blocks, under PAPERWHITE2_DEBUG_MENU |
 | 10251 | `res/field/scripts/global_10250.s` | Script_2 | The interaction menu's standard Feed (an interact block's feed(), design/script-blocks.md): the berry chosen, by how much species 0x8010 likes it, with actor 0x8013's emote, mood and message; 0x8012 is 1 when it left |
 | 10252 | `res/field/scripts/global_10250.s` | Script_3 | The interaction menu's standard Pet (pet()): welcome once friendly, wary below, runs off when upset; joining at the most mood (10858, with the interaction's ability 0x8017 and gender 0x8018), a dropped berry after a liked one; 0x8012 is 1 when it left |
@@ -100,9 +100,9 @@ changed without adding entries isn't listed.
 | 10255 | `res/field/scripts/global_10250.s` | Script_6 | The interaction menu's usual Talk (talk()): species 0x8010's cry and actor 0x8013's mood as a bubble |
 | 10256 | `res/field/scripts/global_10250.s` | Script_7 | A Pokémon gift (the script language's pokemon_gift, design/script-blocks.md): species 0x8010 at level 0x8011 with form 0x8014, shiny 0x8015, item 0x8016, ball 0x8013, ability 0x8017 and gender 0x8018, to the party with the fanfare and a nickname, or to the PC; 0x8012 is 1 when given, 0 where neither had room |
 | 10498 | `res/field/scripts/global_10490.s` | Script_9 | The Entralink roguelike's room enemy: its cry and the room's battle, then the room cleared, or the run ended at the hub (`SCRID_ENTRALINK_RUN_ENEMY`, src/paperwhite2/ov012/paperwhite2_entralink_run.c) |
-| 10499 | `res/field/scripts/global_10490.s` | Script_10 | Not identified |
-| 10500 | `res/field/scripts/global_10490.s` | Script_11 | Not identified |
-| 10501 | `res/field/scripts/global_10490.s` | Script_12 | Not identified |
+| 10499 | `res/field/scripts/global_10490.s` | Script_10 | The Entralink roguelike's hidden item, found with A facing its flower tile, into the run's bag (`SCRID_ENTRALINK_RUN_HIDDEN_ITEM`, src/paperwhite2/ov012/paperwhite2_entralink_run.c) |
+| 10500 | `res/field/scripts/global_10490.s` | Script_11 | SELECT in an Entralink run: the buffs held and the run's Dream Dust (`SCRID_ENTRALINK_RUN_BUFFS`, include/paperwhite2/entralink_run_actions.h) |
+| 10501 | `res/field/scripts/global_10490.s` | Script_12 | An Entralink run's start with the skip_round reward: skip round 1?, its picks and Dream Dust, then into the forest (`SCRID_ENTRALINK_RUN_START`, include/paperwhite2/entralink_run_actions.h) |
 | 10851 | `res/field/scripts/global_10850.s` | Script_2 | The user's: the Pokémon Center lottery girl's daily gift, a random item by chance tiers (`EVENT_FLAG_DAILY_0x0af0`), from the Centers' events |
 | 10852 | `res/field/scripts/global_10850.s` | Script_3 | The user's: the seasonal NPC spawns, a map script that hides flags 500-599's NPCs and shows a random few of the current season's |
 | 10853 | `res/field/scripts/global_10850.s` | Script_4 | The user's: gives a random item, 0x8011 plus a random number below 0x8010, through script 2805; 0x8012 is whether the bag had no room (Aspertia City, Route 20) |

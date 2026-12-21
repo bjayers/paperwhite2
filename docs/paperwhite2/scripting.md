@@ -4,6 +4,15 @@ The script language the editor's Script Editor shows (its Text view): what you c
 translates it to and from the `.s` files; the design and its reasons are in `design/script-language.md`, the hack's
 global scripts in `global-scripts.md`, and every command's arguments in the Script Editor's sidebar (click a line).
 
+The reference pages beside it:
+
+- [`reference/script-commands.md`](reference/script-commands.md): every command the hack adds (`interact`,
+  `entralink_run`, `pokemon_center`, `roamers`, `check_condition`, `get_party_level`, `reload_map_here`,
+  `party_field_move_user`, `debug`) with all their actions and constants, the original commands the hack changed, and
+  the original ones worth knowing.
+- [`reference/flags-and-variables.md`](reference/flags-and-variables.md): what each range of flags and variables is,
+  the hack's and your own, the script variables the globals use, and the ranges free for your events.
+
 ## A script
 
 ```c
@@ -36,7 +45,9 @@ sub step_aside {
 
 - **Commands** are lowercase with underscores (`lock_all()`), with all their arguments.
 - **Flags and variables:** `flag(510)` (`if (flag(510))`, `!flag(510)`), `set_flag(510)`, `clear_flag(510)`; a
-  variable is its hex number, `0x4060` or `var(0x4060)` (0x4000-0x41AE are saved, 0x8000-0x8061 are the script's own).
+  variable is its hex number, `0x4060` or `var(0x4060)` (0x4000-0x41AE are saved, but 0x4000-0x401E and flags 1-99
+  are cleared at every map change; 0x8000-0x8061 are the script's own; which are free:
+  [reference/flags-and-variables.md](reference/flags-and-variables.md)).
   `0x4060 = 2;`, `+=`, `-=`, `*=`, `/=`, `%=`, and a variable from another: `0x8008 = var(0x4060);`. Comparisons:
   `==`, `!=`, `<`, `<=`, `>`, `>=`, joined with `&&` and `||`.
 - **Names for the file:** `alias hiker_talks = 0x4060;`, then `hiker_talks += 1;`.
@@ -301,7 +312,12 @@ script 13 {
 
   `leave;` ends the interaction. After a section or entry, the menu comes back for the next choice, unless the Pokémon
   left (it ran off, joined or was battled).
-- **Everything else** about the Pokémon is the `interact(...)` command's actions (`paperwhite2/interact_actions.h`):
+- **The include:** the block writes `INTERACT_*` names, so its file needs `paperwhite2/interact_actions.h` at its
+  top (as `route_19.s` has it). The editor doesn't add it, and without it the build doesn't fail: every `INTERACT_*`
+  name silently becomes 0 and the menu misbehaves. See
+  [reference/script-commands.md](reference/script-commands.md#three-rules-that-apply-to-every-command).
+- **Everything else** about the Pokémon is the `interact(...)` command's actions (`paperwhite2/interact_actions.h`,
+  each listed in [reference/script-commands.md](reference/script-commands.md#interact)):
   its mood (`INTERACT_ACTION_GET_MOOD`, `ADD_MOOD`), marks (`GET_MARKS`, `SET_MARK`), emotes (`EMOTE`), and more.
   Moods to compare with: `INTERACT_MOOD_UPSET`, `_FRIENDLY`, `_HAPPY`, `_FOND`, `_BEST`. The Blocks view shows each
   action as its own card, in words ("Get mood of NPC 8 → 0x8003", "Show emote Happy over NPC 8", "Add mood to NPC 8
@@ -316,14 +332,15 @@ script 13 {
 ## Warping into the Entralink
 
 An NPC can send the player into the Entralink as the C-Gear's Entralink button does, with
-`entralink_run(ENTRALINK_RUN_ACTION_WARP_IN, 0, 0, var)` (the `EntralinkRun` command, action 49):
+`entralink_run(ENTRALINK_RUN_ACTION_WARP_IN, 0, 0, var)` (the `EntralinkRun` command, action 49; its other actions
+are in [reference/script-commands.md](reference/script-commands.md#entralink_run)):
 
 ```c
 script 4 {
     lock_all();
     face_player();
     say(12);                                 // "Off you go!"
-    entralink_run(ENTRALINK_RUN_ACTION_WARP_IN, 0, 0, 0x8000);
+    entralink_run(ENTRALINK_RUN_ACTION_WARP_IN, 0, 0, var(0x8000));
     unlock_all();
     end();
 }
@@ -338,9 +355,10 @@ script 4 {
 - **What it does:** the hub's exit (and its NPC) bring the player back to where they stood, the field is the
   Entralink's, and the C-Gear's link is shut down, as with the C-Gear. In the Union Room it does nothing and the
   variable is 0; otherwise the variable is 1.
-- **The name:** `ENTRALINK_RUN_ACTION_WARP_IN` needs the file to include `paperwhite2/entralink_run_actions.h`. A
-  file that doesn't yet gets these lines at its top, after its other `#include`s (as `route_19.s` has them for
-  `interact_actions.h`); or write the number, `entralink_run(49, 0, 0, 0x8000)`.
+- **The name:** `ENTRALINK_RUN_ACTION_WARP_IN` needs the file to include `paperwhite2/entralink_run_actions.h`
+  (without it the name silently builds as 0, action CAN_LEAVE, and nothing happens). The editor doesn't add it: give a file that hasn't it these lines at its top, after its other `#include`s, in a text
+  editor (as `route_19.s` has them for `interact_actions.h`); or write the number,
+  `entralink_run(49, 0, 0, var(0x8000))`.
 
   ```c
   #ifdef PAPERWHITE2
@@ -353,8 +371,10 @@ script 4 {
 The Blocks view's templates (`res/paperwhite2/scripts/templates.json`, dropped from its sidebar) are statements of
 this language with placeholders, filled where one is dropped: `$npc` the NPC whose script it is, `$species` its species,
 `$gender` its gender where its sprite is a gendered one (`male` or `female`, an interaction's option; left out with its
-comma where it isn't, and an interaction for `$species` takes it without being written), `$new_flag` and `$new_flag2`... the next free flags, `$new_var` and `$new_var2`... the next free saved variables (the
-ranges kept for the hack, `editor/src/modules/scripts/refs.ts`), `$text` a text to pick. For example:
+comma where it isn't, and an interaction for `$species` takes it without being written), `$new_flag` and
+`$new_flag2`... the next free flags, `$new_var` and `$new_var2`... the next free saved variables (the ranges in
+[reference/flags-and-variables.md](reference/flags-and-variables.md#free-for-your-events)), `$text` a text to pick.
+For example:
 
 ```c
 lock_all();

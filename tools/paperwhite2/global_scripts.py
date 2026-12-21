@@ -118,6 +118,16 @@ HACK_SCRIPTS = {
     10146: "A Repel used from the C-Gear's Pocket page: the player used the item 0x8000 (`SCRID_CGEAR_REPEL_USED`, "
            "include/paperwhite2/cgear_event.h)",
     10147: "A Repel touched on the C-Gear's Pocket page while one lasts (`SCRID_CGEAR_REPEL_LINGERS`)",
+    10148: "A message of the C-Gear's Party page: message 0x8000 (one of Global10130_Text_CGearParty*) with party slot "
+           "0x8001's name, item 0x8002 and number 0x8003 (`SCRID_CGEAR_PARTY_MESSAGE`, include/paperwhite2/cgear_event.h)",
+    10149: "A field move of the C-Gear's Party page that can't be used while someone is with the player, the move in "
+           "0x8000 (`SCRID_CGEAR_PARTY_WITH_SOMEONE`)",
+    10499: "The Entralink roguelike's hidden item, found with A facing its flower tile, into the run's bag "
+           "(`SCRID_ENTRALINK_RUN_HIDDEN_ITEM`, src/paperwhite2/ov012/paperwhite2_entralink_run.c)",
+    10500: "SELECT in an Entralink run: the buffs held and the run's Dream Dust (`SCRID_ENTRALINK_RUN_BUFFS`, "
+           "include/paperwhite2/entralink_run_actions.h)",
+    10501: "An Entralink run's start with the skip_round reward: skip round 1?, its picks and Dream Dust, then into the "
+           "forest (`SCRID_ENTRALINK_RUN_START`, include/paperwhite2/entralink_run_actions.h)",
     10851: "The user's: the Pokémon Center lottery girl's daily gift, a random item by chance tiers "
            "(`EVENT_FLAG_DAILY_0x0af0`), from the Centers' events",
     10852: "The user's: the seasonal NPC spawns, a map script that hides flags 500-599's NPCs and shows a random few of "

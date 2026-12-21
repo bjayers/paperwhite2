@@ -3,8 +3,8 @@
 
 // Paper White 2: the actions of the Pokémon interaction menu's script command, Interact action, arg1, arg2, result
 // (0x2fa, src/paperwhite2/ov012/paperwhite2_interact_commands.c; docs/paperwhite2/design/pokemon-interaction.md),
-// and the values they take and give. Only defines, so that scripts include it. Signed values (moods, scores) are
-// given and taken as INTERACT_VALUE_ZERO plus the value
+// and the values they take and give. Only defines, so that scripts include it. Signed results (moods, scores) come
+// back as INTERACT_VALUE_ZERO plus the value; ADD_MOOD's change in arg2 is a plain signed number (65535 for -1)
 
 // The menu by the player and actor arg1 (its ID on the map): Feed, Battle and Interact in a row over them, out of the
 // way of the script's messages at the bottom, or under them when the script's last message went at the top; or with

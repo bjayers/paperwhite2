@@ -157,9 +157,10 @@
 // 52 and 53 were the Pokédex's Fill and National, removed
 
 // Warps into the Entralink as the Pass Power app's Entralink button did (func_ov033_021773e4, then
-// EventEntralinkWarpIn_Create), which refuses with its own message where the zone's entralink_warp flag is clear, on a
-// trigger or an NPC, surfing or with a partner. The hub's NPC warps back to where the player was. Returns FALSE, with
-// no warp, in the Union Room's zones, whose field has overlay 34 in place of overlay 33's warp code
+// EventEntralinkWarpIn_Create), which refuses with its own message where the zone's entralink_warp flag is clear,
+// standing on a trigger's tile or inside an NPC's (talking to one is fine), surfing or with a partner. The hub's NPC
+// warps back to where the player was. Returns FALSE, with no warp, in the Union Room's zones, whose field has overlay
+// 34 in place of overlay 33's warp code
 #define DEBUG_ACTION_WARP_ENTRALINK 54
 
 // Returns how many forms species arg1 has (its personal record's form count, 1 for none and for 0)
