@@ -47,7 +47,8 @@
 // encounters' data, in pages of a 6 by 5 grid, by one of the area's methods or all of them, filtered by season, time
 // and weather, in a bar of icons above the grid in place of the text box; the touch bar has no tabs. L and R, or the
 // arrows that changed the season (now in the bar), turn the pages; Left, Right and Select change the method. A touched
-// Pokémon opens its page at once, on the Info page's Area. The stamps still count the original list's Pokémon
+// Pokémon opens its page at once, on the Info page's Area. The stamps count every Pokémon of the area, the Habitat
+// Dex's, not the original list's 30 (PaperWhite2_HabitatDex_GetStates, through pokedex_common.c's area states)
 #endif
 
 // How far the two screens slide in

@@ -16,7 +16,8 @@
 // filtered by season, time and weather. The filter bar above the grid (the user's art, res/paperwhite2/pokedex_art/
 // habitat_bar.png) shows the methods the area has as the Area icons (the chosen one in colour, the others grey),
 // spread evenly over the top row, and the season, time and weather filters, each an icon that a touch cycles, "any"
-// among them. The map, the areas and the stamps stay the original's
+// among them. The map and the areas stay the original's; the stamps count every Pokémon of the area
+// (PaperWhite2_HabitatDex_GetStates)
 
 // The member after the Habitat List's areas (tools/data/habitat_data.py AREAS), its magic "PHDX" and version
 #define HABITAT_DEX_MEMBER 58
@@ -198,5 +199,26 @@ void PaperWhite2_HabitatDex_SetInfoList(const u16 *species, u32 count);
 u32 PaperWhite2_HabitatDex_TakeInfoList(u16 **list, HeapID heapId);
 // Whether the Info page opens on Area, as it does once after the Habitat List
 BOOL PaperWhite2_HabitatDex_TakeInfoArea(void);
+
+// An area's kinds of habitat, the Habitat List's (0 land, 1 water, 2 fishing)
+enum {
+    HABITAT_DEX_KIND_LAND,
+    HABITAT_DEX_KIND_WATER,
+    HABITAT_DEX_KIND_FISHING,
+    HABITAT_DEX_KIND_COUNT,
+};
+
+// What the player has of a kind of habitat, as the stamps count it: not every Pokémon seen, every one seen, every one
+// caught (PokedexHabitatArea's states)
+enum {
+    HABITAT_DEX_STATE_UNSEEN,
+    HABITAT_DEX_STATE_SEEN,
+    HABITAT_DEX_STATE_CAUGHT,
+};
+
+// In main: an area's (its Habitat List file's) state of each kind of habitat (HABITAT_DEX_KIND_COUNT of them) over
+// every Pokémon of the area, from the Habitat Dex's lists in the Habitat List's archive, open in arc; FALSE, with
+// states untouched, where the archive has no lists or not the area's
+BOOL PaperWhite2_HabitatDex_GetStates(ArcTool *arc, u32 file, PokeDexSave *pokedex, u32 *states);
 
 #endif // PAPERWHITE2_HABITAT_DEX_H

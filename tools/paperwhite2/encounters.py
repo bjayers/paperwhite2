@@ -812,7 +812,9 @@ def area_index_check(names: list[str]):
 
 
 HABITATS = ROOT / "res" / "pokedex" / "habitats"
-# The Habitat List's kinds of habitat and the methods of each; a list holds at most 30 species
+# The Habitat List's kinds of habitat and the methods of each; a list holds at most 30 species, so an area with more
+# keeps its first 30 there. Nothing counts on the list for completion: the stamps, the area list's marks and the
+# habitat NPCs' script command count the Habitat Dex's lists (PaperWhite2_HabitatDex_GetStates), which hold them all
 HABITAT_KINDS = {"land": ["grass", "dark_grass", "rustling"], "water": ["surf", "rippling_surf"],
                  "fishing": ["fishing", "rippling_fishing"]}
 HABITAT_SPECIES_MAX = 30
@@ -871,17 +873,20 @@ def habitats(output: Path):
         found = {species: kinds for species, kinds in found.items() if any(kinds.values())}
         order = [s["species"] for s in template["species"]]
         ranked = sorted(found, key=lambda s: (order.index(s), 0) if s in order else (len(order), numbers.get(s, 0)))
+        # The kinds of habitat the area has, from all its species: a kind whose species were all cut is still shown
+        kinds = {kind: any(found[s][kind] for s in ranked) for kind in HABITAT_KINDS}
         if len(ranked) > HABITAT_SPECIES_MAX:
             cut.append(f"{path.stem} ({len(ranked)})")
             ranked = ranked[:HABITAT_SPECIES_MAX]
         species_list = [{"species": s, **{kind: [season for season in SEASONS if season in found[s][kind]]
                                           for kind in HABITAT_KINDS}} for s in ranked]
-        result = {**template, "species": species_list,
-                  "habitats": {kind: any(s[kind] for s in species_list) for kind in HABITAT_KINDS}}
+        result = {**template, "species": species_list, "habitats": kinds}
         (output / path.name).write_text(json.dumps(result, ensure_ascii=False, indent=4) + "\n")
     if cut:
-        print(f"encounters.py habitats: more species than the list's {HABITAT_SPECIES_MAX} in {', '.join(cut)}; "
-              f"the rest are in the Habitat Dex's lists only", file=sys.stderr)
+        # A note, not a problem: completion counts the Habitat Dex's lists, which have every species
+        print(f"encounters.py habitats: the original Habitat List keeps {HABITAT_SPECIES_MAX} species of "
+              f"{len(cut)} areas with more ({', '.join(cut)}); the Habitat Dex, its stamps and the habitat NPCs "
+              f"count them all")
     (output / HABITAT_DEX_FILE).write_bytes(habitat_dex(data, zones))
 
 

@@ -36,6 +36,7 @@
 #include "system/vm.h"
 #include "text/system/scrcmd_bsubway_wbt_party.h"
 #ifdef PAPERWHITE2
+#include "paperwhite2/habitat_dex.h"
 #include "paperwhite2/species.h"
 #endif
 
@@ -167,6 +168,16 @@ BOOL Scrcmd_Leaves_PokeDexCheckHabitatList(VM *vm, FieldScriptEnv *env) {
     for (i = 0; i < 57; i++) {
         header = &HABITAT_LIST_HEADERS[i];
         if (header->zoneId == zoneId) {
+#ifdef PAPERWHITE2
+            // Paper White 2: every Pokémon of the area's kind of habitat, the Habitat Dex's, not the file's 30
+            u32 states[HABITAT_DEX_KIND_COUNT];
+
+            if (time < HABITAT_DEX_KIND_COUNT &&
+                PaperWhite2_HabitatDex_GetStates(arc, header->fileId, pokedex, states)) {
+                *result = states[time] >= (caught == TRUE ? HABITAT_DEX_STATE_CAUGHT : HABITAT_DEX_STATE_SEEN);
+                continue;
+            }
+#endif
             GFL_ArcToolRead(arc, header->fileId, &list);
             *result = CheckHabitatList(&list, pokedex, time, caught);
         }

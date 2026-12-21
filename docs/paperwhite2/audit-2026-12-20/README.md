@@ -40,8 +40,10 @@ Entralink ambients' room state between runs, `1 << 0xff`, `tierCount` unchecked,
 (`1-main-ov012.md`; **2026-12-21:** the ambients reset at a run's start, the shift guarded, `tierCount` checked; the
 load seed isn't a bug: word 4 is the keyed seed, "load, key 1", as its text says); unchecked tier lookups, `national` unset, the Area page's season loop (`4-dex-entralink.md`) — fixed 2026-12-21;
 `pocket = work->pocket` twice in the plain build's `#else` (`5-hooks.md`) — fixed 2026-12-21; the build tools' silent drops and the
-habitat file's missing dependency (`6-tools.md`) — fixed 2026-12-21, except the Habitat List's 30-species cut,
-which 31 areas exceed (Pinwheel Forest has 78): left for the user to decide.
+habitat file's missing dependency (`6-tools.md`) — fixed 2026-12-21; the Habitat List's 30-species cut (31 areas
+exceed it, Pinwheel Forest has 78) — fixed 2026-12-21: the cut made the stamps, the area list's marks and the habitat
+NPCs' `PokeDexCheckHabitatList` count only the first 30 (Pinwheel Forest stamped with 48 of 78 unseen, shown in the
+emulator); they now count the Habitat Dex's full lists, and the build's note says so (encounters.md, Completion).
 
 ## Decisions for the user
 

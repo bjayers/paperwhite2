@@ -101,8 +101,11 @@ of `a/1/2/7` (`configure.py`'s `HACK_ARCHIVE_MEMBERS`). Its docstring has the by
 
 `encounters.py habitats DIR` writes the Pokédex's Habitat List from this data, and the hack's build packs `a/2/9/6`
 from what it writes (`configure.py`'s `HACK_GENERATED_DATA`). `res/pokedex/habitats/` stays the template for each
-area's other fields and its species' order. The original list has seasons only, and holds 30 species an area (16
-areas have more, Pinwheel Forest 77); it still gives the areas, their kinds of habitat and the stamps.
+area's other fields and its species' order. The original list has seasons only, and holds 30 species an area (31
+areas have more, Pinwheel Forest 78), so an area with more keeps its first 30 there (the build says which, as a note);
+it still gives the areas and their kinds of habitat (from all the species, not the 30). Nothing counts on its 30
+for completion: the stamps, the area list's marks and the habitat NPCs' `PokeDexCheckHabitatList` count every
+species of the area from the Habitat Dex's lists (`PaperWhite2_HabitatDex_GetStates`, below).
 
 **The Habitat Dex.** The same command writes `paperwhite2_habitat_dex.bin`, which `habitat_data.py pack` makes the
 member after the areas: every Pokémon of each area, one entry for each method of each habitat, outbreak and shaking
@@ -116,7 +119,19 @@ the Area icons. No special methods (shaking grass and its own species, rippling 
 listed once, at its first method. The filters can't tell a habitat's extra conditions (`when`), so those Pokémon show
 whenever their seasons, times and weather allow. Info leaves the list for the Pokédex's page
 (`PaperWhite2_HabitatDex_SetInfoList`, taken by `PokedexCommon_LoadHabitatSpecies`), so the page opens on the Pokémon
-chosen, on its Area. The map, the areas and the stamps are the original's. The Pokédex's area map (archive 176) isn't
+chosen, on its Area. The map and the areas are the original's.
+
+**Completion.** A kind of habitat (land: walking, dark grass and shaking grass; water: surfing and rippling water;
+fishing: both rods) is seen or caught when every Pokémon of the area's Habitat Dex entries by its methods is, the
+whole area, never a page or a method's list (`src/paperwhite2/main/paperwhite2_habitat_dex_states.c`, in main). That
+gives the Habitat List's stamps and the area list's marks (`PokedexCommon_BuildHabitatList` and `_BuildHabitatSummary`
+in `src/ov302/pokedex_common.c`) and the script command `PokeDexCheckHabitatList` (`src/ov036/scrcmd_leaves.c`), which
+the original's habitat NPCs use for their rewards: Virbank Complex (land, seen), Pinwheel Forest and Route 3 (all
+three kinds, seen) and Reversal Mountain (land, seen). Until 2026-12-21 all of these counted the original list's 30,
+so 31 areas could be stamped, and those NPCs pay out, with most of their Pokémon unfound (Pinwheel Forest's Poké Ball
+stamp with 48 of its 78 Pokémon unseen, checked in the emulator). The special methods' Pokémon count too, as in the
+original, though the grid doesn't list them: Audino by shaking grass in most areas, dust clouds' and bridge shadows'
+Pokémon, rippling water's (45 areas have one found only that way). The Pokédex's area map (archive 176) isn't
 regenerated yet.
 
 **The Pokédex Info page's Area.** `encounters.py`'s `area_index` (plugins.md, Pokédex, Area) shows a species' rows as
