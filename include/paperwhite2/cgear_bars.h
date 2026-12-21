@@ -171,7 +171,7 @@ enum {
     // (map_bg.png), mixed by the build as the DS would blend them (the Map page has no grid; after the others, so that
     // their numbers stay)
     CGEAR_ART_MAP_BG,
-    // The Map page's routes: each route's cells on its art (CGearMapRoutes, paperwhite2/cgear_pages.h)
+    // The Map page's routes: each route's cells on its art (CGearMapLines, paperwhite2/cgear_pages.h)
     CGEAR_ART_MAP_ROUTES,
     // The Party page's menu (party_menu.png): its button and the button pressed
     CGEAR_ART_PARTY_MENU,
@@ -280,8 +280,11 @@ static inline u32 CGearArt_GetPagePiece(u32 page) {
 // 150 art and slot, 64 grid, 342 for the six slots' canvases), DexNav 617, Pocket 616 and Home 511 (its picture loads
 // when it shows) and Map 600 (40 bezel, then its art, vignette and bottom layer, which share CGEAR_MAP_TILES_MAX, 580:
 // 296, 140 and 144 by default, any split the user's art needs; its sprites are OBJs), all below the change's first
-// (620: the icons 620-661, the clock 662-685, the loading screen 686-767). The Map page takes its characters by the
-// pieces' sizes (CGearPage_AllocChars), and the build checks the three together (tools/paperwhite2/cgear_pages.py)
+// (620: the icons 620-661, the clock 662-685, the loading screen 686-767). Party's menu, open only while the page
+// stays, also takes the change's: its piece and labels from Party's end up past 620, the labels skipping the clock's
+// 662-685 to the loading screen's (paperwhite2_cgear_party.c, CGearParty_DrawButton). The Map page takes its
+// characters by the pieces' sizes (CGearPage_AllocChars), and the build checks the three together
+// (tools/paperwhite2/cgear_pages.py)
 #define CGEAR_BEZEL_TILES 40
 #define CGEAR_CHARS_MAX 768
 #define CGEAR_LOADING_TILES_MAX 82

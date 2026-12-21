@@ -59,7 +59,7 @@ void CGearPages_Free(CGearPages *pages);
 // active is whether no event runs: the page takes touches and is lit only then
 void CGearPages_Update(CGearPages *pages, BOOL active);
 GameEvent *CGearPages_CheckEvent(CGearPages *pages, BOOL enabled);
-// The Pocket page's copies (overlay 84) and the Map page's (overlay 85), which the field's touch screen calls for them
+// The Pocket page's copies (overlay 84), which the field's touch screen calls for them
 CGearPages *CGearPocketPages_Create(FieldSubscreen *subscreen, GameSystem *gsys, u32 page);
 void CGearPocketPages_Free(CGearPages *pages);
 void CGearPocketPages_Update(CGearPages *pages, BOOL active);
@@ -189,6 +189,9 @@ BOOL CGearParty_IsReady(CGearParty *party);
 void CGearParty_VBlank(CGearParty *party);
 // Whether a menu is open or a second Pokémon is being chosen: the tabs wait
 BOOL CGearParty_IsBusy(CGearParty *party);
+// Whether the party has more or fewer Pokémon than when the page started (an event's gift, egg or trade): the page
+// starts again for its slots
+BOOL CGearParty_HasCountChanged(CGearParty *party);
 // What a CGEAR_REQUEST_PARTY's appParam does in the field, as the party screen does it: GIVE opens the bag in the
 // party's Give mode, READ the mail, a field move its event (Fly the Town Map to fly with the Pokémon), TAKE and sharing
 // HP happen at once; each failure and result is the party screen's message, in the field's window
@@ -218,9 +221,9 @@ void CGearPocket_VBlank(CGearPocket *pocket);
 // if nothing can open (the bag in the Black Tower and White Treehollow)
 GameEvent *CGearPocket_UseItem(GameSystem *gsys, Field *field, u32 item);
 
-// The Map page (paperwhite2_cgear_map.c, overlay 85): the user's map (its art over its land, blended over its still
+// The Map page (paperwhite2_cgear_map.c, overlay 82): the user's map (its art over its land, blended over its still
 // background, map_bg.png), the player marker at the place the town map shows for the player's zone, the released
-// roamers' icons on their routes, the visited places' fills and routes' lines (CGearMapRoutes, below), and the Fly
+// roamers' icons on their routes, the visited places' fills and routes' lines (CGearMapLines, below), and the Fly
 // button where Fly can be used: in the fly mode a touch of a visited place flies there (docs/paperwhite2/plugins.md,
 // C-Gear, "Map")
 typedef struct CGearMap CGearMap;

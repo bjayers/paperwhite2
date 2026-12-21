@@ -70,7 +70,8 @@
 // Paper White 2: five markers, each with its lamp: red, yellow and blue as before, then green and purple
 #define LAMP_COUNT 5
 #define MARKER_COUNT 5
-// The lamp palettes of 13.pal, the original's nine and the new markers' dark green and dark purple
+// The lamp palettes of 13.pal: the original's nine, two more rows (9 and 10, the original's beacon colours, read in
+// CGearSw_LoadObjRes) and the new markers' dark green and dark purple (11 and 12)
 #define LAMP_PALETTE_COUNT 13
 #else
 #define LAMP_COUNT 3
@@ -2329,7 +2330,20 @@ static void CGearSw_BlendPanel(CGearSw *work, u8 panel, u8 fraction, u16 color) 
 #endif
     for (i = 0; i < MARKER_COUNT; i++) {
         if (panel == CGearSw_GetMarkerPanel(work, i)) {
+#ifdef PAPERWHITE2
+            // Paper White 2: the marker's own row (sMarkerPalettes), the green and purple ones' 7 and 8 too (audit
+            // 2026-12-20)
+            PaletteFade_BlendBuffer(work->fade, PALFADE_BUFFER_SUB_OBJ, sMarkerPalettes[i] * 16 + 1, 3, fraction,
+                                    color);
+#else
+            // BUG: the panel's row, not the marker's (CGearSw_LoadMarkerColors): a marker on panel 0 or 1 blends
+            // another marker's row, and one on panel 3 or 4 rows 5 or 6
+#ifdef BUGFIX
+            PaletteFade_BlendBuffer(work->fade, PALFADE_BUFFER_SUB_OBJ, i * 16 + 0x21, 3, fraction, color);
+#else
             PaletteFade_BlendBuffer(work->fade, PALFADE_BUFFER_SUB_OBJ, panel * 16 + 0x21, 3, fraction, color);
+#endif
+#endif
         }
     }
     switch (panel) {
@@ -2375,6 +2389,13 @@ static void CGearSw_SetPanelVisible(CGearSw *work, int panel, BOOL visible) {
             if (!work->beacons && i > ACTOR_POWER) {
                 continue;
             }
+#ifdef PAPERWHITE2
+            // Paper White 2: the save button stays hidden where the field menu has no Save (CGearSw_SetActorsVisible;
+            // audit 2026-12-20)
+            if (i == ACTOR_POWER && !work->saveUsable) {
+                continue;
+            }
+#endif
             ClActor_SetVisible(work->actors[i], visible);
         }
         break;
@@ -2417,7 +2438,7 @@ static void CGearSw_PlaceMarker(CGearSw *work, int marker, int pos) {
 }
 
 #ifdef PAPERWHITE2
-// Paper White 2: the green and purple markers' first places, below the red and the blue, and the yellow's in the
+// Paper White 2: the green and purple markers' first places, below the red and the yellow, and the blue's in the
 // middle, its original place being under the tab bar
 static const u8 sDefaultMarkerPos[MARKER_COUNT] = { 12, 21, 42, 18, 15 };
 

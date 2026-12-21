@@ -926,6 +926,12 @@ static BOOL CGearBerryPage_DrawLabels(CGearBerryPage *page) {
                              corner[0] / RADAR_CHART_SUB + CANVAS_LEFT + sLabels[i].x,
                              corner[1] / RADAR_CHART_SUB + CANVAS_TOP + sLabels[i].y, sLabels[i].align);
     }
+    // Within the chart's cache: a full-length corner (a strength of 40, the Enigma Berry's spicy) with its margin
+    // reaches a pixel past it, and the cache has nothing there to draw
+    page->shapeBox[0] = page->shapeBox[0] < -CHART_REACH ? -CHART_REACH : page->shapeBox[0];
+    page->shapeBox[1] = page->shapeBox[1] < -CHART_REACH ? -CHART_REACH : page->shapeBox[1];
+    page->shapeBox[2] = page->shapeBox[2] > CHART_REACH ? CHART_REACH : page->shapeBox[2];
+    page->shapeBox[3] = page->shapeBox[3] > CHART_REACH ? CHART_REACH : page->shapeBox[3];
     page->shapeRow = page->shapeBox[1];
     return TRUE;
 }

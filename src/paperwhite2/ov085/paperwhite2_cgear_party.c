@@ -363,6 +363,9 @@ typedef struct {
     u8 prestige;
     // The status condition's badge (APP_STATUS_ICON_*)
     u8 condition;
+    // Paper White 2: the form, so that a change of form alone (the Griseous Orb taken) loads the icon again (audit
+    // 2026-12-20)
+    u8 form;
     u32 personality;
     // The held item, for its mark
     u16 item;
@@ -934,6 +937,7 @@ static BOOL CGearParty_ReadSlot(CGearParty *party, u32 slot, PartyPkm *pkm) {
     now.prestige = level->prestige;
     now.egg = PokeParty_GetParam(pkm, PKM_PARAM_IS_EGG, NULL);
     now.condition = AppMenuCommon_GetStatusIcon(pkm);
+    now.form = (u8)form;
     now.personality = PokeParty_GetParam(pkm, PKM_PARAM_PID, NULL);
     now.item = PokeParty_GetParam(pkm, PKM_PARAM_ITEM, NULL);
     PokeParty_EncryptPkm(pkm, wasEncrypted);
@@ -1120,6 +1124,10 @@ BOOL CGearParty_IsReady(CGearParty *party) {
 
 BOOL CGearParty_IsBusy(CGearParty *party) {
     return party->state != PARTY_STATE_SLOTS || party->dragFrom < SLOT_COUNT;
+}
+
+BOOL CGearParty_HasCountChanged(CGearParty *party) {
+    return PokeParty_GetPkmCount(party->party) != party->count;
 }
 
 // ------------------------------------------------------------------------------------------------ The menu
@@ -1330,7 +1338,8 @@ static void CGearParty_DrawButton(CGearParty *party, u32 button, BOOL pressed) {
         if (menu->nextChar + cells * MENU_BUTTON_HEIGHT > CGEAR_CHARS_MAX) {
             menu->nextChar = menu->firstChar + menu->piece->tileCount - 1;
         }
-        if (menu->nextChar < CGEAR_SWAP_CLOCK_FIRST_CHAR &&
+        // Paper White 2 (audit 2026-12-20): also a label that would start on the clock's characters
+        if (menu->nextChar < CGEAR_LOADING_FIRST_CHAR &&
             menu->nextChar + cells * MENU_BUTTON_HEIGHT > CGEAR_SWAP_CLOCK_FIRST_CHAR) {
             menu->nextChar = CGEAR_LOADING_FIRST_CHAR;
         }
@@ -1943,18 +1952,21 @@ BOOL CGearParty_Update(CGearParty *party, BOOL active, CGearPageRequest *request
         party->frame ^= 1;
         CGearParty_ShowFrame(party);
     }
-    if (++party->refreshWait >= REFRESH_FRAMES) {
+    // Paper White 2: no slot read again once the party's size changed, until the page starts again for it
+    // (CGearPages_Update; audit 2026-12-20)
+    if (++party->refreshWait >= REFRESH_FRAMES && !CGearParty_HasCountChanged(party)) {
         BOOL changed = FALSE;
 
         party->refreshWait = 0;
         for (i = 0; i < party->count; i++) {
             PartyPkm *pkm = PokeParty_GetPkm(party->party, i);
             u16 species = party->shown[i].species;
+            u8 form = party->shown[i].form;
             u32 personality = party->shown[i].personality;
 
             if (CGearParty_ReadSlot(party, i, pkm)) {
-                if (i < party->nextIcon &&
-                    (species != party->shown[i].species || personality != party->shown[i].personality)) {
+                if (i < party->nextIcon && (species != party->shown[i].species || form != party->shown[i].form ||
+                                            personality != party->shown[i].personality)) {
                     ClActor_SetVisible(party->icons[i], FALSE);
                     ClActor_SetVisible(party->itemMarks[i], FALSE);
                     party->reloads |= 1 << i;

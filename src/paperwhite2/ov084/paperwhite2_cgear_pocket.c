@@ -752,8 +752,8 @@ static void CGearPocket_ShowPage(CGearPocket *pocket, u32 page) {
     }
 }
 
-// A palette row for a slot's icon: an earlier slot's with the same palette file (shared TRUE), else the next free one
-// (OBJ rows first). ICON_ROW_NONE if none is left
+// A palette row for a slot's icon: an earlier slot's OBJ row with the same palette file (shared TRUE), else the next
+// free one (OBJ rows first). ICON_ROW_NONE if none is left. A BG row is never shared: its canvas is the one slot's
 static u32 CGearPocket_FindRow(CGearPocket *pocket, u32 index, BOOL *shared) {
     CGearPocketSlot *slot = &pocket->slots[index];
     u32 used = 0;
@@ -766,7 +766,8 @@ static u32 CGearPocket_FindRow(CGearPocket *pocket, u32 index, BOOL *shared) {
         if (other->row == ICON_ROW_NONE) {
             continue;
         }
-        if (other->paletteFile == slot->paletteFile) {
+        // Paper White 2 (audit 2026-12-20): not a BG row, or two slots would draw one canvas
+        if (other->paletteFile == slot->paletteFile && other->row < OBJ_ICON_ROWS) {
             *shared = TRUE;
             return other->row;
         }

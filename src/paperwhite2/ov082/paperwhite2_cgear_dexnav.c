@@ -530,8 +530,8 @@ static void CGearDexnav_DrawAll(CGearDexnav *dexnav) {
     CGearDexnav_ResetGrid(dexnav);
 }
 
-// A palette row for a cell's icon: the "?" icon's row if another cell has it, else the next free one (OBJ rows
-// first). ICON_ROW_NONE if none is left
+// A palette row for a cell's icon: the "?" icon's row if another cell has it on an OBJ row, else the next free one (OBJ
+// rows first). ICON_ROW_NONE if none is left. A BG row is never shared: its canvas is the one cell's
 static u32 CGearDexnav_FindRow(CGearDexnav *dexnav, u32 cell, BOOL unseen) {
     u32 used = 0;
     u32 i;
@@ -542,7 +542,8 @@ static u32 CGearDexnav_FindRow(CGearDexnav *dexnav, u32 cell, BOOL unseen) {
         if (dexnav->cellRows[i] == ICON_ROW_NONE) {
             continue;
         }
-        if (unseen && !other->seen) {
+        // Paper White 2 (audit 2026-12-20): a "?" on a BG row isn't shared, or two cells would draw one canvas
+        if (unseen && !other->seen && dexnav->cellRows[i] < OBJ_ICON_ROWS) {
             return dexnav->cellRows[i];
         }
         used |= 1 << dexnav->cellRows[i];
