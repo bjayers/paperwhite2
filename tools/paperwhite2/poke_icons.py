@@ -14,6 +14,11 @@ What OUT has (include/paperwhite2/icon_palettes.h reads it):
   colour;
 - after them, one member of 64 bytes per entry: the icon's 16 normal colours, then its 16 shiny ones, RGB555. Index 0
   is the battle palette's colour 0 (transparent), 1-13 the slots' colours, unused slots colour 0, 14-15 the greys;
+- then the alternate shiny palettes' member (tools/paperwhite2/shiny_variants.py, ICON_BATTLE_VARIANTS_MEMBER): two
+  u32s, the count of battle alternates and of entries; the battle alternates' 16 colours each, RGB555, in the order of
+  shiny_variants_config.h's table; a u16 an entry, the index of its block (0xffff for none); the blocks, an entry's
+  icon colours for each of its group's alternates (shiny_2.pal on, toned as its shiny ones), three rows of 16 with the
+  shiny ones in those its group doesn't have;
 - then one member per entry, the icon's characters on its slots, in the format of its own file.
 An entry is an icon file from the archive's 8th (its shared files come first), then each palette-only form in its
 forms.sprite_offset + form - 1 order. Eggs, the egg species' placeholder, and icons without icon_battle.png keep their
@@ -37,7 +42,7 @@ from tools.data.form_groups import ORIGINAL_FORM_GROUPS, palette_form_groups  # 
 from tools.data.narc import read_narc, write_narc  # noqa: E402
 from tools.data.nitro_2d import (character_pixels, color5, patch_characters, read_indexed_png,  # noqa: E402
                                  read_palette)
-from tools.paperwhite2 import icon_tone  # noqa: E402
+from tools.paperwhite2 import icon_tone, shiny_variants  # noqa: E402
 
 POKEMON = ROOT / "res" / "pokemon"
 FIRST_FILE = len(graphics.ICON_FILES)
@@ -110,12 +115,18 @@ def read_battle_icon(png: Path):
     return pixels, data["slots"], data["greys"]
 
 
-def battle_palettes(folder: Path):
-    """A group folder's normal.pal and shiny.pal, its species' where a form has none."""
+def palette_folder(folder: Path) -> Path:
+    """The group folder whose battle palettes an icon's folder uses: its own, its species' where a form has none."""
     for d in (folder, folder.parent):
         if (d / "normal.pal").is_file():
-            return read_palette(d / "normal.pal"), read_palette(d / "shiny.pal")
+            return d
     raise ValueError(f"{folder}: no normal.pal for its icon_battle.png")
+
+
+def battle_palettes(folder: Path):
+    """A group folder's normal.pal and shiny.pal, its species' where a form has none."""
+    d = palette_folder(folder)
+    return read_palette(d / "normal.pal"), read_palette(d / "shiny.pal")
 
 
 def battle_png(icon: Path) -> Path:
@@ -143,6 +154,32 @@ def toned_colours(pixels, normal_colours, shiny_colours, tone):
     return rgb555(normal_colours) + rgb555(shiny_colours)
 
 
+def variant_block(pixels, slots, greys, folder: Path, tone) -> bytes | None:
+    """An icon's colours for each of its group's alternate shiny palettes, toned as its shiny ones are, padded to
+    three with its shiny ones; None where its group has none."""
+    found = shiny_variants.alternates(palette_folder(folder))
+    if found is None:
+        return None
+    _, alternates = found
+    shiny = read_palette(palette_folder(folder) / "shiny.pal")
+    padded = [*alternates, *([shiny] * (shiny_variants.MAX_VARIANTS - 1 - len(alternates)))]
+    counts = icon_tone.pixel_counts(pixels) if tone is not None else None
+    rows = []
+    for palette in padded:
+        colours = icon_colours(slots, greys, palette)
+        rows.append(rgb555(icon_tone.tone(colours, counts, tone) if tone is not None else colours))
+    return b"".join(rows)
+
+
+def variants_member(blocks: list, root: Path) -> bytes:
+    """The alternate shiny palettes' member: the battle alternates, then each entry's block (blocks, None for none)."""
+    battle = [rgb555(colours) for _, _, _, alternates in shiny_variants.groups(root) for colours in alternates]
+    unique = list(dict.fromkeys(block for block in blocks if block is not None))
+    index = [0xFFFF if block is None else unique.index(block) for block in blocks]
+    return (struct.pack("<II", len(battle), len(blocks)) + b"".join(battle) +
+            b"".join(struct.pack("<H", i) for i in index) + b"".join(unique))
+
+
 def archive(source: Path, output: Path, root: Path = POKEMON, tone_file: Path = icon_tone.TONE_FILE):
     graphics.EXTRACTED = ROOT / "extract" / "w2_us" / "files"
     tone = icon_tone.load(tone_file)
@@ -153,11 +190,13 @@ def archive(source: Path, output: Path, root: Path = POKEMON, tone_file: Path = 
                          "ICON_BATTLE_PALETTES_MEMBER expects")
     banks = read_palette(root / "shared" / graphics.ICON_FILES[0])
     palettes = []
+    blocks = []
     chars = []
     for index in range(FIRST_FILE, len(files)):
         blob = files[index]
         if not blob:
             palettes.append(bytes(COLOURS * 4))
+            blocks.append(None)
             chars.append(b"")
             continue
         path, _, options = graphics.icon_file(root, index)
@@ -165,6 +204,7 @@ def archive(source: Path, output: Path, root: Path = POKEMON, tone_file: Path = 
         png = battle_png(path)
         if is_egg(index) or not png.is_file():
             palettes.append(rgb555(bank) * 2)
+            blocks.append(None)
             chars.append(blob)
             continue
         try:
@@ -172,7 +212,8 @@ def archive(source: Path, output: Path, root: Path = POKEMON, tone_file: Path = 
             normal, shiny = battle_palettes(path.parent)
             vanilla = bytes(character_pixels(blob, *SIZE)[2])
             fallback, normal_colours, shiny_colours = entry(battle, slots, greys, normal, shiny, vanilla, bank)
-        except (ValueError, KeyError, IndexError) as error:
+            blocks.append(variant_block(battle, slots, greys, path.parent, tone))
+        except (ValueError, KeyError, IndexError, shiny_variants.datajson.DataError) as error:
             raise ValueError(f"{png}: {error}") from error
         files[index] = blob if fallback == vanilla else patch_characters(blob, *SIZE, fallback)
         palettes.append(toned_colours(battle, normal_colours, shiny_colours, tone))
@@ -185,17 +226,23 @@ def archive(source: Path, output: Path, root: Path = POKEMON, tone_file: Path = 
         png = folder / "icon_battle.png"
         if not png.is_file():
             palettes.append(palettes[base - FIRST_FILE])
+            blocks.append(blocks[base - FIRST_FILE])
             chars.append(chars[base - FIRST_FILE])
             continue
         try:
             battle, slots, greys = read_battle_icon(png)
             normal, shiny = battle_palettes(folder)
-        except (ValueError, KeyError, IndexError) as error:
+            blocks.append(variant_block(battle, slots, greys, folder, tone))
+        except (ValueError, KeyError, IndexError, shiny_variants.datajson.DataError) as error:
             raise ValueError(f"{png}: {error}") from error
         palettes.append(toned_colours(battle, icon_colours(slots, greys, normal), icon_colours(slots, greys, shiny),
                                       tone))
         chars.append(patch_characters(files[base], *SIZE, battle))
-    files += [b"".join(palettes), *chars]
+    try:
+        variants = variants_member(blocks, root)
+    except shiny_variants.datajson.DataError as error:
+        raise ValueError(str(error)) from error
+    files += [b"".join(palettes), variants, *chars]
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(write_narc(files))
 

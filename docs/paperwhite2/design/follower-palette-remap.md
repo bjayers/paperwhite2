@@ -283,7 +283,8 @@ fine). Nothing outside the followers named a `_SHINY` code.
   build with the `remap` command to run; a row whose group can't colour its sheet (neither its group nor a form with
   the same art) stops it too, asking for a map or an opt-out. It writes the followers' palettes as `a/0/4/7` member
   24 (`FOLLOWING_PALETTES_FILE`): "FWCL", version 1, a u16 per follower code (the index of its pair, 0xffff for
-  none) and the distinct (normal, shiny) pairs, 32 + 32 bytes; 1302 codes, 1288 with a pair, 699 pairs, 47,348 bytes.
+  none) and the distinct (normal, shiny) pairs, 32 + 32 bytes; 1302 codes, 1288 with a pair, 699 pairs, 47,348 bytes. Since 2026-12-21 version 2: a u16 a pair after the codes' indices points to the pair's alternate shiny
+  palettes, if its group has any (shiny-palettes.md, "As built").
   The Entralink markers moved to member 25 (`entralink_run.MARKER_FIRST_MEMBER`).
 - **Editing a battle `normal.pal` and rebuilding** recolours every overworld sheet of the group, NPCs and ambients
   included; `shiny.pal` the shiny followers and wanderers.

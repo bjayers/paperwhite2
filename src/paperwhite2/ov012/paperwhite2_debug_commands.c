@@ -41,6 +41,7 @@
 #include "paperwhite2/roamers.h"
 #include "paperwhite2/season.h"
 #include "paperwhite2/shiny_candy.h"
+#include "paperwhite2/shiny_variants.h"
 #include "paperwhite2/spawns.h"
 #include "paperwhite2/species.h"
 #include "paperwhite2/terrain_groups.h"
@@ -311,6 +312,35 @@ BOOL Scrcmd_PaperWhite2_Debug(VM *vm, FieldScriptEnv *env) {
 
     *result = DebugCommands_Run(env, action, arg1, arg2, &wait);
     return wait;
+}
+
+// A shiny Pokémon's next shiny variant (paperwhite2/shiny_variants.h): its PID's second byte moved on to the next value
+// that picks it, the high half changed with the low so that it stays shiny. DEBUG_SHINY_ALREADY where its group has
+// one shiny palette only; else DEBUG_SHINY_VARIANT, with the variant and the count in the words
+static u32 DebugCommands_NextShinyVariant(FieldScriptEnv *env, PartyPkm *pkm) {
+    u32 species = PokeParty_GetParam(pkm, PKM_PARAM_SPECIES, NULL);
+    u32 form = PokeParty_GetParam(pkm, PKM_PARAM_FORM, NULL);
+    u32 pid = PokeParty_GetParam(pkm, PKM_PARAM_PID, NULL);
+    u32 count = PaperWhite2_GetShinyVariantCount(species, form);
+    u32 next = PaperWhite2_GetShinyVariant(species, form, pid) % count + SHINY_VARIANT_FIRST;
+    u32 low = pid & 0xffff;
+    u32 newLow;
+    u32 step;
+
+    if (count <= SHINY_VARIANT_FIRST) {
+        return DEBUG_SHINY_ALREADY;
+    }
+    for (step = 1; step < 0x100; step++) {
+        newLow = (low & 0xff) | ((((low >> 8) + step) & 0xff) << 8);
+        if (PaperWhite2_GetShinyVariant(species, form, newLow) == next) {
+            break;
+        }
+    }
+    // The setter decrypts the party data with the old PID, then encrypts it with the new one and sums it again
+    PokeParty_SetParam(pkm, PKM_PARAM_PID, (((pid >> 16) ^ low ^ newLow) << 16) | newLow);
+    DebugCommands_SetWordNumber(env, PARTY_WORD_VALUE, next);
+    DebugCommands_SetWordNumber(env, PARTY_WORD_NAME, count);
+    return DEBUG_SHINY_VARIANT;
 }
 
 static u32 DebugCommands_Run(FieldScriptEnv *env, u16 action, u16 arg1, u16 arg2, BOOL *wait) {
@@ -700,7 +730,7 @@ static u32 DebugCommands_Run(FieldScriptEnv *env, u16 action, u16 arg1, u16 arg2
             return DEBUG_SHINY_EGG;
         }
         if (PokeParty_IsRare(pkm)) {
-            return DEBUG_SHINY_ALREADY;
+            return DebugCommands_NextShinyVariant(env, pkm);
         }
         // The setter decrypts the party data with the old PID, then encrypts it with the new one and sums it again
         PokeParty_SetParam(pkm, PKM_PARAM_PID,

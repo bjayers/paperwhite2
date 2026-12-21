@@ -245,7 +245,8 @@ DEBUG                           L_DebugMenu
     Set IVs...                      the six stats and All, then 0 / 15 / 31
     Set level...                    number: the level's first experience, then the stats; the moves stay
     Nature...                       number (0-24), with the nature's name
-    Make shiny                      the Shiny Candy's PID (PaperWhite2_MakeShinyPID); not an Egg or a shiny one
+    Make shiny                      the Shiny Candy's PID (PaperWhite2_MakeShinyPID); not an Egg; on a shiny of a
+                                    group with alternate shiny palettes, its next one (Shiny variants, below)
     Friendship...                   0 / 70 / 255
     Heal party                      PokeParty_RecoverAll, as a Center
     Give Pokémon...                 number: species, its form (only for a species with more than one), then level;
@@ -4535,6 +4536,23 @@ a pending individual for the next load), `mcss_tool.c`, `btlv_mcss.c`, `hall_of_
 (`PokeGra_LoadClActPaletteByBoxData`); the follower and the wanderers draw palettes of their own
 (`src/paperwhite2/ov036/paperwhite2_actor_palettes.c`, hooks in `field_actor_billboard.c`, `billboard.c`,
 `paperwhite2_following_field.c` and `paperwhite2_wanderers.c`). Editor: the Pokémon Editor's Palette variation card.
+
+### Shiny variants (alternate shiny palettes, 2026-12-21)
+
+`docs/paperwhite2/design/shiny-palettes.md`, "As built": a battle group may have up to three alternate shiny palettes
+(`res/pokemon/<group>/shiny_2.pal` to `shiny_4.pal`) with weights (`shiny_variants.json`, schema
+`res/pokemon/shiny_variants.schema.json`); a shiny shows one for life, picked from its PID's second byte (mixed, then
+by the weights). `src/paperwhite2/main/paperwhite2_shiny_variants.c` (`include/paperwhite2/shiny_variants.h`) with
+the table `paperwhite2/shiny_variants_config.h` from `tools/paperwhite2/shiny_variants.py`. The colours: the icon
+archive's `ICON_BATTLE_VARIANTS_MEMBER` (battle alternates and each icon's, `poke_icons.py`) and the followers'
+palettes member, version 2 (`overworld_palettes.py`). Hooks: `mcss.c` (`MCSSSys_VaryPalette`: every MCSS sprite with a
+pending individual: battle, summary, evolution, trade, hatching, Hall of Fame), `PaperWhite2_VaryClActPalette` (the PC's
+preview and the other `PokeGra_LoadClActPaletteByBoxData` screens), `paperwhite2_icon_palettes.c` (every icon screen
+through `IconPkm_Read`; the `shiny` argument of the icon functions is a variant, `TRUE` meaning `shiny.pal`), the
+battle command screen's icons (`btlv_scd.c`), and the follower's and wanderers' slots (`paperwhite2_actor_palettes.c`).
+Not: the Pokédex and the field's "show Pokémon" picture (no PID: `shiny.pal`), the musical. Debug menu: Party, Make
+shiny on a shiny of a group with alternates moves it to its next one (`DEBUG_SHINY_VARIANT`, "now shows shiny palette
+n of N"). Editor: the Pokémon Editor's Shiny variants section (`editor/README.md`).
 
 ## Adding global scripts
 

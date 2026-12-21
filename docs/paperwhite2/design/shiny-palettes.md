@@ -1,7 +1,7 @@
 # Shiny palettes: design
 
 Design for the shiny palette system decided in `ROADMAP.md` ("Shiny palettes"), researched 2026-10-30 from the code
-and data. Nothing here is built. "Verified" means read in the code or run on the data; "inferred" means reasoned,
+and data. What was built is in "As built" just below; the rest is the original research, parts of it superseded. "Verified" means read in the code or run on the data; "inferred" means reasoned,
 not checked. The dry-run scripts are in the ROM session's scratchpad (`.../scratchpad/shiny2/`: `remap.py`,
 `dry2.py`, `icons.py`, `walk.py`, `rend2.py`, `rend3.py`, results in `dry.json`) and are the prototype of the remap
 tool below.
@@ -12,6 +12,61 @@ sheet), its colours written from `normal.pal` at build time, and a shiny followe
 the per-actor palette slots (`a/0/4/7` member 24), not a patch on load; the 174 `_shiny` sheets and every shiny
 follower row are gone. See [follower-palette-remap.md](follower-palette-remap.md) section 9; sections 1.3, 2.3 and
 4.2 below describe the earlier plan.
+
+## As built: up to four shinies a group, by weight (2026-12-21)
+
+The user's decisions (2026-12-21) replace sections 0-6 where they differ: weights instead of `% N`, a cap of 4, the
+alternates' colours read at load time instead of follower variant rows or icon slot caches.
+
+**Data.** A battle group's folder (`res/pokemon/<species>`, `<species>/form_<n>`, Arceus' `arceus/form_<n>`) may have
+`shiny_2.pal` to `shiny_4.pal` (16 colours, `normal.pal`'s index roles) and `shiny_variants.json`:
+`{"$schema": "../shiny_variants.schema.json", "weights": [3, 1]}`, `shiny.pal`'s weight first, 2-4 weights of 1-255.
+Without the file a group has `shiny.pal` only (every group so far). A missing or stray `shiny_<k>.pal`, or weights that
+leave a variant none of the 256 byte values, stop the build. One palette a variant colours every graphic.
+
+**The pick** (`tools/paperwhite2/shiny_variants.py` is the reference; the C and the editor's
+`editor/shared/shinyVariants.ts` follow it, `test_shiny_variants.py` and `editor/tests/shiny-variants.test.ts` pin the
+same vectors). b = (PID >> 8) & 0xff, the byte palette variation reads and nothing in game rewrites (the Shiny Candy's
+`PaperWhite2_MakeShinyPID` keeps it; Gen 5 keeps the nature apart, so a Pokémon Center change doesn't touch it), so a
+Pokémon's variant is fixed for life, shiny or not yet. It is mixed first so that a variant doesn't always take one end
+of the variation (variation's hue is b's low nibble, brightness bits 4-5, saturation 6-7):
+
+    m = ((b ^ 0x4a) * 157) & 0xff;  m ^= m >> 2          (both steps bijections of the byte)
+    L_i = 256 * (w_1 + ... + w_i) // (w_1 + ... + w_N)    for i = 1 .. N - 1
+    variant = 1 + (the number of L_i <= m)                1 is shiny.pal, k is shiny_<k>.pal
+
+The weights hold exactly to the rounding of 256 (3:1 gives 192 and 64 values); each variant of a 1:1 group takes every
+hue step 6-10 times of 16. Changing a group's weights or count reshuffles its existing shinies. Evolution re-picks with
+the new species' weights (question 3 below, left as it is).
+
+**Runtime.**
+- `paperwhite2/shiny_variants_config.h` (main): the groups with alternates by their shiny palette's member of
+  `a/0/0/4` (what `GetPokemonPaletteDataNo` gives a shiny), with count, limits and first battle alternate, 8 bytes a
+  group and an end. `PaperWhite2_GetShinyVariant(species, form, pid)` finds the group from that member, so forms and
+  palette-only forms resolve as the sprites do; `PaperWhite2_GetShinyVariantOfPkm` gives 0 when not shiny or an egg.
+- Battle sprites: `PaperWhite2_ApplyShinyVariant(colours, paletteFile, pid)` in `MCSSSys_VaryPalette` (every MCSS
+  sprite with a pending individual: battle with its reloads, summary, evolution, trade, hatching, Hall of Fame) and in
+  `PaperWhite2_VaryClActPalette` (the PC preview, move tutor, Hall of Fame list, Mystery Gift), before the variation.
+- Icons: `ICON_BATTLE_VARIANTS_MEMBER` of the icon archive (after the palettes member; the characters moved one on):
+  the battle alternates' colours, then a u16 an icon entry and its block of three icon palettes (toned as its shiny,
+  `shiny.pal`'s where its group has fewer). The icon functions' `shiny` argument is a variant (`TRUE` is `shiny.pal`);
+  `IconPkm_Read` gives every `...OfPkm` screen the Pokémon's own, the battle command screen passes it too. No new
+  palette rows: an alternate replaces the shiny row's colours, so no VRAM for anyone.
+- Followers and wanderers: the followers' palettes member (`FOLLOWING_PALETTES_FILE`) is version 2: the pairs as
+  before, a u16 a pair indexing an alternates block (count, limits, three palettes through the row's map). The actor
+  slot picks from the PID it already holds; no variant rows, no registry change, no new slots.
+- Not: the Pokédex and the field's "show Pokémon" picture (species only, no PID: `shiny.pal`), musicals.
+
+**Costs** (the build of 2026-12-21, no group with alternates): ARM9 main +0x210 (`paperwhite2_shiny_variants.o`
+0x162, the icon reads +0xa4, mcss and variation +0x22), overlay 12 +0xc4 (the debug action), overlay 36 +0x8c (the
+slot's read), all in the arena's chain: 0x194e0 to 0x19120 (-960 bytes, 100 KB left). Per group with alternates: 8
+bytes of main. ROM: the icon archive's member 3,078 bytes (+32 a battle alternate, +96 an icon block), the followers'
+member +1.4 KB (+100 a block). No heap, no VRAM, no extra file reads for groups without alternates.
+
+**Checked** (py-desmume, the user's save, 2026-12-21; scratchpad `shiny_alt/`): Chandelure given a temporary
+`shiny_2.pal` (the shiny's channels rotated, weights 1:1, reverted after), the lead made shiny with PID byte 0x01
+(variant 2) and 0x00 (variant 1): the follower, the party icon, the summary and a wild battle's back sprite all showed
+the alternate's green flames, and `shiny.pal`'s orange with 0x00 (`compare.png`).
 
 ## 0. What is decided, and what this design adds
 

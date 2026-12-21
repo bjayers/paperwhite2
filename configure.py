@@ -296,6 +296,9 @@ DATA_PACKS = [
     # Entralink run's markers and item icons (tools/paperwhite2/entralink_run.py)
     ("tools/data/field_actor_data.py", "res/field/actors", ["a/0/4/7", "a/0/4/8"], False,
      ["res/paperwhite2/following", "res/paperwhite2/entralink/markers", "res/paperwhite2/entralink/npc_markers",
+      # Paper White 2: the battle palettes, normal, shiny and alternate, that colour the overworld Pokémon sheets
+      # and the followers' rows (tools/paperwhite2/overworld_palettes.py)
+      "res/pokemon",
       # Step 6: the item room's items' bag icons, by the item table, from the items' icons and pml_item.c's table
       "res/paperwhite2/entralink/items.json", "src/system/pml_item.c", "res/items"]),
     # Trainers, their parties, and the table of their messages with its offsets
@@ -405,7 +408,8 @@ HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/poke
                                          "tools/paperwhite2/cgear_pages*.py", "tools/paperwhite2/cgear_routes.py",
                                          "tools/paperwhite2/roamers.py"],
                              "a/0/0/7": ["res/pokemon/**/icon*", "res/pokemon/**/*.pal", "res/pokemon/*/data.json",
-                                         "res/paperwhite2/icon_tone.json"],
+                                         "res/paperwhite2/icon_tone.json", "res/pokemon/**/shiny_variants.json",
+                                         "res/pokemon/shiny_variants.schema.json"],
                              # The digits' member's number (DAMAGE_DIGITS_MEMBER) and the tiers' colours
                              # (buffs.json's settings.damage_numbers)
                              "a/0/1/1": ["include/paperwhite2/damage_numbers.h",
@@ -1375,6 +1379,21 @@ def main():
                           *script_imports("tools/paperwhite2/palette_variation.py"),
                           "res/paperwhite2/palette_variation.schema.json", "tools/data/datajson.py",
                           "generated/species.txt"])
+        constant_headers.append(output)
+        # Paper White 2: the battle groups with alternate shiny palettes, from res/pokemon/**/shiny_variants.json
+        # (docs/paperwhite2/design/shiny-palettes.md)
+        n.rule("shiny_variants", "$python tools/paperwhite2/shiny_variants.py header $out", "Generating $out",
+               restat="1")
+        output = Path(GENERATED_INCLUDE_DIR) / "paperwhite2" / "shiny_variants_config.h"
+        variant_sources = sorted(str(p.relative_to(ROOT)) for pattern in ("**/shiny_variants.json",
+                                                                          "**/shiny_[0-9].pal")
+                                 for p in (ROOT / "res" / "pokemon").glob(pattern))
+        n.build([output], "shiny_variants", variant_sources,
+                implicit=["tools/paperwhite2/shiny_variants.py",
+                          *script_imports("tools/paperwhite2/shiny_variants.py"),
+                          "res/pokemon/shiny_variants.schema.json", "res/pokemon/forms.json",
+                          *(str(p.relative_to(ROOT)) for p in sorted((ROOT / "res" / "pokemon").glob("*/data.json"))),
+                          source_list(Path("build"), "shiny_variants", variant_sources)])
         constant_headers.append(output)
         # Paper White 2: the roaming legendaries and their route graph, from res/paperwhite2/roamers/
         # (docs/paperwhite2/design/roaming-legendaries.md)
