@@ -696,6 +696,9 @@ export function removeCard(doc: Doc, id: string): Doc {
   return where ? updateList(doc, where.list, (cards) => cards.filter((c) => c.id !== id)) : doc;
 }
 
+/** The cards taken out (Delete on the cards chosen), those inside a block going with it. */
+export const removeCards = (doc: Doc, ids: Iterable<string>): Doc => [...ids].reduce(removeCard, doc);
+
 // ---- Folding
 
 /** The large blocks, which fold while a card is dragged below them: an interaction, a wild battle. */
