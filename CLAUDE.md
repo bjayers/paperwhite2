@@ -28,6 +28,10 @@ this section wins.
   its row in "Status at a glance" and its section in the same commit as the work (with STATUS.md's dated entry), so
   the roadmap never needs a catch-up audit again (the 2026-11-25 one found Fairy, shiny palettes and the Entralink
   still listed as not done).
+- **Never install third-party skills, plugins or MCP servers** (skills.sh, `npx skills`, community marketplaces or
+  any repository not the user's or Anthropic's): in December 2026 skills.sh's top thousands of entries were malware
+  that ran when an agent read their SKILL.md. Project skills are written here, in `.claude/skills/` and
+  `.agents/skills/`, and reviewed in git. Ask the user before adding any outside one, naming its source.
 - **Keep the user's reference docs current, in the same commit as the change** (the user asked for this on 2026-12-20,
   for every feature or tweak from then on). Whatever the user needs while building the game goes in
   `docs/paperwhite2/scripting.md` and the reference docs it links: new or changed script commands, Interact actions,
