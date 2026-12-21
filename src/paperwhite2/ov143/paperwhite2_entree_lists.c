@@ -60,10 +60,9 @@ static EntreeInfo sInfo;
 
 // ---- The description, on top ----------------------------------------------------------------------------------------
 
-// The BGs of the text and of the background, and the background's file (the pass powers' description screen's)
+// The BGs of the text and of the art's panels (ENTREE_ART_LIST_TOP)
 #define INFO_BG_TEXT 0
 #define INFO_BG 2
-#define INFO_SCREEN_FILE 14
 
 enum {
     INFO_WINDOW_TITLE,
@@ -74,6 +73,8 @@ enum {
 typedef struct {
     BmpWin *windows[INFO_WINDOW_COUNT];
     PrintWindow prints[INFO_WINDOW_COUNT];
+    // The art's characters' size, for Entree_HideArt
+    u32 artSize;
 } EntreeInfoWork;
 
 static const BGSetup sInfoBGSetups[2] = {
@@ -119,7 +120,7 @@ static BOOL EntreeInfo_Init(GameProc *proc, u32 *state, void *param, void *work)
     GFL_BGSysCreateBG(INFO_BG, &sInfoBGSetups[1], BGMODE_TEXT);
     GFL_BGSysFillScrArea(INFO_BG_TEXT, 0, 0, 0, 32, 32, 17);
     GFL_BGSysFillScrArea(INFO_BG, 0, 0, 0, 32, 32, 17);
-    loadBGScrToVramByFileNoReserveNegAlign(screen->work->arc, INFO_SCREEN_FILE, INFO_BG, 0, 0, TRUE, HEAPID_MONOLITH);
+    iw->artSize = Entree_ShowArt(screen->work, ENTREE_ART_LIST_TOP);
     iw->windows[INFO_WINDOW_TITLE] = EntreeInfo_CreateWindow(INFO_BG_TEXT, 2, 0, 28, 3, &iw->prints[INFO_WINDOW_TITLE]);
     iw->windows[INFO_WINDOW_TEXT] = EntreeInfo_CreateWindow(INFO_BG_TEXT, 2, 4, 28, 20, &iw->prints[INFO_WINDOW_TEXT]);
     GFL_BGSysLoadScr(INFO_BG);
@@ -145,6 +146,7 @@ static BOOL EntreeInfo_Exit(GameProc *proc, u32 *state, void *param, void *work)
     if (PrintQueue_IsEmpty(screen->work->printQueue) == FALSE) {
         return FALSE;
     }
+    Entree_HideArt(screen->work, ENTREE_ART_LIST_TOP, iw->artSize);
     GFL_BGSysSetEnabledBGsA(GX_PLANEMASK_BG3);
     for (i = 0; i < INFO_WINDOW_COUNT; i++) {
         BmpWin_Free(iw->windows[i]);
@@ -161,10 +163,9 @@ const GameProcFunctions ENTREE_INFO_PROC_FUNCTIONS = { EntreeInfo_Init, EntreeIn
 
 // ---- The list, on the bottom screen ---------------------------------------------------------------------------------
 
-// The BGs of the list's text and of the background, and the background's file (the monolith's records screen's)
+// The BGs of the list's text and of the art's panels (ENTREE_ART_LIST)
 #define LIST_BG_TEXT 4
 #define LIST_BG 6
-#define LIST_SCREEN_FILE 5
 
 // The list's window and the rows it shows
 #define LIST_X 2
@@ -196,6 +197,8 @@ typedef struct {
     StrBuf *label;
     u16 ids[LIST_MAX];
     u32 count;
+    // The art's characters' size, for Entree_HideArt
+    u32 artSize;
 } EntreeListWork;
 
 static const TouchRect sListTouchRects[] = {
@@ -789,7 +792,7 @@ static BOOL EntreeList_Init(GameProc *proc, u32 *state, void *param, void *work)
     GFL_BGSysCreateBG(LIST_BG, &sListBGSetups[1], BGMODE_TEXT);
     GFL_BGSysFillScrArea(LIST_BG_TEXT, 0, 0, 0, 32, 32, 17);
     GFL_BGSysFillScrArea(LIST_BG, 0, 0, 0, 32, 32, 17);
-    loadBGScrToVramByFileNoReserveNegAlign(screen->work->arc, LIST_SCREEN_FILE, LIST_BG, 0, 0, TRUE, HEAPID_MONOLITH);
+    lw->artSize = Entree_ShowArt(screen->work, ENTREE_ART_LIST);
     EntreeList_Create(screen, lw);
     MonolithTool_CreateReturnButton(screen->work, &lw->returnButton);
     GFL_BGSysLoadScr(LIST_BG);
@@ -843,6 +846,7 @@ static BOOL EntreeList_Exit(GameProc *proc, u32 *state, void *param, void *work)
     if (PrintQueue_IsEmpty(screen->work->printQueue) == FALSE) {
         return FALSE;
     }
+    Entree_HideArt(screen->work, ENTREE_ART_LIST, lw->artSize);
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG3);
     MonolithTool_DeleteReturnButton(&lw->returnButton);
     EntreeList_Free(lw);

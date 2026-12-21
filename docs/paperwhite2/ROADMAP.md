@@ -32,6 +32,9 @@ item marks; Party in overlay 85, Map in 82) and Home's green marker the Medal Bo
 | Fairy type | Done |
 | Entralink roguelike (the Entree) | Built and playtested; screens' art, C-Gear run display and reaching it in play left |
 | Roaming legendaries | Phase 1 built (roaming, encounters, weather, debug menu), with harsh sun and the dry thunderstorm; the editor's Roamers page (roamers, routes, Map icons) built 2026-12-21; the gates' boards' hints (placeholder texts, edited on the Roamers page) built 2026-12-21; the story's releases left |
+
+| Entralink roguelike (the Entree) | Built and playtested; the screens' art is importable (the user's drawing left), C-Gear run display and reaching it in play left |
+| Roaming legendaries | Phase 1 built (roaming, encounters, weather, debug menu), with harsh sun and the dry thunderstorm; the editor's Roamers page (roamers, routes, Map icons) built 2026-12-21; DexNav page, gate board, story left |
 | Harsh sun and the dry thunderstorm (new field weathers) | Built 2026-11-27, night embers made motes of light 2026-11-28; the user's look check and the 3DS shimmer check left |
 | Final wireless removal | Done 2026-12-08: 9 wireless-only screens are shells; the final pass's round 1 (the field overlays' wireless code, the boot's Wi-Fi start and heap, the title's Mystery Gift, Game Sync and WFC Settings) and round 2 (the wireless libraries in ARM9 main, the Subway's and the musical's wireless choices, the beacons' receiving); the arena 0x4460 → 0x1e6c0 |
 | Pokémon interaction menu (Feed with the berry picker, Battle, Interact's list: Pet, Talk, Play...) | Phase 1 built (2026-12-16: the menu in plain windows, the berry list, the `Interact` command, the area's memory, reactions, bubbles, Route 19's Patrat as the test); the bag's berry flavour chart (2026-12-14-15); phase 2 in part (2026-12-16: the catch bonus, the shared routines, the last berry and learned flavours in the save, the C-Gear berry page; 2026-12-17 its grid fixed, the bag's layout, an optional art piece and 3 to 4 times as quick); the three-hexagon layout (2026-12-18: a row over the pair, or under it when the script's messages go at the top, the script's Interact list, hidden choices, a lone one made at once) with the user's hexagon art as sprites the same day; the Pokédex's Likes and Dislikes rows (2026-12-20); each action once a meeting, greyed after, with `repeat_feed` and repeating entries, and the moods tuned for one strong berry (2026-12-21); rare friendly wanderers with their own global script, gifts, joining and an enraged attack (+1 Attack and Sp. Atk, the user's approved exception to vanilla battles, 2026-12-21); the rest of phase 3 and berry trees left (`design/pokemon-interaction.md`) |
@@ -181,8 +184,10 @@ Nightmare Ball, Dream Dust, shops, the hub shop and Dream Shards, markers and fo
 catalogue (phases 1-7), enemy scaling, records, the Entree's menu, ranks and their rewards, and the difficulty tiers
 (Daydream, Reverie, Delusion, Nightmare) with their modifiers. Playtested three times and rebalanced.
 
-Left: the proper buff and Entree screens with the user's art (from Claude's specs), the C-Gear's run display, the
-records page's layout tweaks the user listed, and how the player reaches the Entralink in normal play (the prototype
+The Entree's screens' backgrounds are importable art (2026-12-21, `design/entree-art.md`: the top screens, the
+touch-screen pages, the menu and the page arrows, on Graphics & Palettes → Screens), with the Records' page number on
+the title bar between arrows and even margins. Left: the user's drawings for them, the proper buff screens, the C-Gear's
+run display, the records page's other layout tweaks the user listed, and how the player reaches the Entralink in normal play (the prototype
 doc says it is reached by the debug menu; check before building anything on it).
 
 ## NPC spawn system: mostly done

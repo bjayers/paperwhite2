@@ -65,6 +65,26 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
 - **Also:** `a/0/4/7` now rebuilds when a battle palette in `res/pokemon` changes (it reads them for the overworld
   sheets and the followers' palettes, but didn't depend on them).
 
+## 2026-12-21: the Entree's backgrounds importable, page numbers on the title bar, even margins (ROM session, a helper)
+
+- **Art:** every Entree screen with a background is a target of Graphics & Palettes → Screens (`Entree: …`): Status
+  (top), list description (top), Status page, Records pages, lists, menu (touch screen), and the page arrows. Each
+  is the monolith's two layers, a backdrop and half see-through panels on one sheet and palette, as new members 20-45
+  of `res/graphics/monolith/` whose first contents are the original's, so the game looks as before. Download as PNG
+  and import give back the same picture for every target (checked). The spec to draw from, with every text area,
+  limit and palette row: `docs/paperwhite2/design/entree-art.md`. Not done: a combined backdrop+panels preview in the
+  editor (each layer previews alone), and the buffs' proper screen.
+- **Why two layers, not one picture:** the original's panels are blended over the backdrop by the hardware, so a
+  flattened picture has up to 30 colours in a tile and can't be converted; the user can still draw everything on the
+  backdrop and leave the panels empty.
+- **Pages:** the Status and Records pages' number is on the title bar's right ("1/2", the text now without the
+  `< >`), between small arrows of their own art, shown only where there is a page that way and touchable; paging
+  stops at the ends instead of wrapping. The rows have 16 px margins on both sides (the left was 8).
+- **Checked in py-desmume** (the user's save, booted fresh: a savestate from before a rebuild reads the old ROM's file
+  table): menu, Status, Records 1/2 and 2/2 by keys and by touch, Buffs, back to the menu; a test art (colours swapped,
+  a magenta frame) converted into `entree_records` showed in the game and the menu was the original's again after.
+  Screenshots before and after: the scratchpad's `entree/`. The hack builds and `verify_dsi_rom.py` passes.
+
 ## 2026-12-21: the Habitat Dex's grid lists the special methods' Pokémon, as completion counts them (ROM session)
 
 - **The user's decision:** Pokémon found only by special methods stay required for the stamps and the habitat NPCs,

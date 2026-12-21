@@ -23,7 +23,7 @@ kind, as a form). A page can be linked to as `http://localhost:7420/#tool/<id>`.
 | Page (`#tool/<id>`) | What it edits | Files it writes | Details |
 | --- | --- | --- | --- |
 | **Encounter Editor** (`encounters`) | Wild Pokémon: each species' habitats by season, time, weather and method; areas and groups; outbreaks; Hidden Grottoes; wanderer settings; rarity tiers and level scaling | `res/paperwhite2/encounters/`, `res/paperwhite2/level_scaling.json`, `res/field/grottoes/` | [README](../../../editor/README.md#the-encounter-editor), [../encounters.md](../encounters.md) |
-| **Graphics & Palettes** (`graphics`) | Seven pages: Screens (boot, copyright, title), Sprite sheets, C-Gear art, Item icons, Type icons, Palettes (every `.pal`), Shinies | the art's PNGs and `.pal` files under `res/`, `res/paperwhite2/cgear/`, `res/paperwhite2/type_colors.json` | [README](../../../editor/README.md#graphics--palettes) |
+| **Graphics & Palettes** (`graphics`) | Seven pages: Screens (boot, copyright, title, Pokédex pages, the Entree's screens), Sprite sheets, C-Gear art, Item icons, Type icons, Palettes (every `.pal`), Shinies | the art's PNGs and `.pal` files under `res/`, `res/paperwhite2/cgear/`, `res/paperwhite2/type_colors.json` | [README](../../../editor/README.md#graphics--palettes) |
 | **Overworld Editor** (`overworld`) | A zone on its 3D map: NPCs, background events, triggers, warps, level scripts, the zone header (with the follower's camera fix of its camera setup), NPC spawn conditions and instances, ambients, buildings (props), camera areas, rails, collision paint | `res/field/events/<zone>.json`, `res/field/zones/<zone>.json`, `res/paperwhite2/overworld/<zone>.json`, `res/field/cameras/`, `res/field/rails/`, chunks' `terrain_*.csv` and `model.glb`, `res/paperwhite2/follower_camera_fixes.json` | [README](../../../editor/README.md#the-overworld-editor), `../design/overworld-editor.md` |
 | **Map Editor** (`maps`) | Map chunks in 3D: faces, textures, collision, painting new terrain, an object library; **New map…** turns an unused zone into a map or route | `res/field/maps/models/<chunk>/`, `res/paperwhite2/map_projects/`, `map_objects/`, `map_styles/` | [README](../../../editor/README.md#the-map-editor), `../design/map-editor.md` |
 | **Follower Editor** (`followers`) | Following Pokémon: each follower row's settings, species dialogue, shared dialogue, item pools, interactions, emotes and balls | `res/field/actors/followers/`, `res/paperwhite2/following/` | [README](../../../editor/README.md#the-follower-editor), `../following-pokemon.md` |
@@ -214,7 +214,8 @@ Edit these by hand (the JSON, against its `.schema.json`, or the art in an image
 - **The Habitat List's template** (`res/pokedex/habitats/`): its species come from the encounter data.
 - **New items:** no "Add item" yet; an item takes an unused ID by hand ([ids.md](ids.md#items)).
 - **Rail cameras** are edited by number only; rails' points and lines in the Overworld Editor's **Rails** tab.
-- **The Entree's records screens and lists** still use the original background art.
+- **The Entree's screens' art** is imported on Graphics & Palettes → Screens (`Entree: …`), drawn in an image editor
+  from the spec in `docs/paperwhite2/design/entree-art.md`; their first art is the original's.
 - **Battle-palette icons** for Appletun and the Spiky-eared Pichu don't exist yet (`icon_battle.png`).
 
 `../data-files.md` lists every data file with the page that edits it.

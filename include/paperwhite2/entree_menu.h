@@ -37,6 +37,25 @@ enum {
     ENTREE_ITEM_COUNT,
 };
 
+// The screens' backgrounds, the user's art (res/paperwhite2/art/targets.json's entree_*,
+// docs/paperwhite2/design/entree-art.md): the Status and the lists' description on top, the Status page, the
+// Records, the lists and the menu on the touch screen
+enum {
+    ENTREE_ART_STATUS_TOP,
+    ENTREE_ART_LIST_TOP,
+    ENTREE_ART_STATUS,
+    ENTREE_ART_RECORDS,
+    ENTREE_ART_LIST,
+    ENTREE_ART_MENU,
+    ENTREE_ART_COUNT,
+};
+
+// Shows a screen's art: its sheet, palette and backdrop in place of the monolith's (main BG 3 or sub BG 7, which the
+// touch bar is drawn on again), and its panels on BG 2 or 6, which the caller has made and loads. Returns the size of
+// its characters, for Entree_HideArt, which puts the monolith's own back as the screen ends
+u32 Entree_ShowArt(MonolithWork *wk, u32 art);
+void Entree_HideArt(MonolithWork *wk, u32 art, u32 charsSize);
+
 // The procs of the screens (paperwhite2_entree_menu.c and paperwhite2_entree_lists.c)
 extern const GameProcFunctions ENTREE_STATUS_PROC_FUNCTIONS;
 extern const GameProcFunctions ENTREE_MENU_PROC_FUNCTIONS;

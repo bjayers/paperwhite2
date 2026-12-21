@@ -1227,6 +1227,15 @@ lists), and `monolith_main.c`'s screen table under `PAPERWHITE2`. Text: the end 
 | Records | Status | rows (8 a page, left/right or L/R to page): deepest point (round and room), runs started, runs won, the current and best win streaks, Shards earned, the biggest hit and its Pokémon's move, the best run's total turns, rooms discovered and beaten (of the rooms of `rooms/`) |
 | A list | the list's name and the entry under the cursor described | a scrolling list (`BmpMenuList`, left/right a page) |
 
+**Backgrounds and page numbers (2026-12-21):** every screen has its own art, which the user draws
+(`entree-art.md` is the spec; the editor's Graphics & Palettes → Screens, targets `entree_*`): the Status and the
+lists' description on top, the Status page, the Records, the lists and the menu on the touch screen, each a backdrop
+and a half see-through panels layer over one sheet and palette, members 20-42 of the monolith's archive; the first
+art is the original's. The Status and Records pages' page number is on the title bar's right ("1/2", x 192-223),
+between page arrows (x 176-191 and 224-239, their own art `entree_page_arrows`, touchable) shown only where there is
+a page that way; paging stops at the first and last page. Their rows are 16 px in from both edges (they were 8 on the
+left), so the art has the same room on either side. The lists' layout is as it was.
+
 The lists:
 
 - **Nightmares** (the codex's Nightmare species) and **Special** (records.json's forms): "?????" until met, then the
