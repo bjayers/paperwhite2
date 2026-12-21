@@ -40,7 +40,8 @@ Entralink ambients' room state between runs, `1 << 0xff`, `tierCount` unchecked,
 (`1-main-ov012.md`; **2026-12-21:** the ambients reset at a run's start, the shift guarded, `tierCount` checked; the
 load seed isn't a bug: word 4 is the keyed seed, "load, key 1", as its text says); unchecked tier lookups, `national` unset, the Area page's season loop (`4-dex-entralink.md`) — fixed 2026-12-21;
 `pocket = work->pocket` twice in the plain build's `#else` (`5-hooks.md`) — fixed 2026-12-21; the build tools' silent drops and the
-habitat file's missing dependency (`6-tools.md`).
+habitat file's missing dependency (`6-tools.md`) — fixed 2026-12-21, except the Habitat List's 30-species cut,
+which 31 areas exceed (Pinwheel Forest has 78): left for the user to decide.
 
 ## Decisions for the user
 
