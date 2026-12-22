@@ -189,6 +189,9 @@ static const s8 sShakeOffsets[] = { 2, -2, 2, -2, 1, -1, 0 };
 // The frames the last bubble frame stays before the bubble goes
 #define EMOTE_END_FRAMES 16
 
+// The frames RECALL waits for its start (an effect that plays, a wanderer's sprite loading) before it gives up
+#define RECALL_WAIT_MAX 60
+
 // Where the menu goes: over the pair, or under it when the script's messages go at the top (GetPlace)
 enum {
     PLACE_ABOVE,
@@ -296,8 +299,19 @@ typedef struct {
     u32 age;
 } InteractEmote;
 
+// RECALL's actor and ball, and the variable it answers in once it starts
+typedef struct {
+    MMSys *system;
+    u16 *result;
+    u16 actorId;
+    u16 ball;
+    u16 wait;
+    BOOL started;
+} InteractRecall;
+
 static InteractMenu *sMenu;
 static InteractEmote sEmote;
+static InteractRecall sRecall;
 static u16 sBerryFed;
 static u16 sEntryChosen;
 static s32 sScore;
@@ -1227,6 +1241,36 @@ static BOOL StartEmote(FieldScriptEnv *env, u32 actorId, u32 bubble) {
     return TRUE;
 }
 
+// RECALL's start, once no effect plays: on the map's actor of the ID, or a friendly wanderer met. FALSE while it can't
+// start yet
+static BOOL StartRecall(void) {
+    FieldActor *actor;
+
+    if (FollowingEffects_IsBusy()) {
+        return FALSE;
+    }
+    actor = FindFieldActor(sRecall.system, sRecall.actorId);
+    if (actor != NULL) {
+        return FollowingEffects_RecallActor(actor, sRecall.ball);
+    }
+    return PaperWhite2_WanderersRecall(sRecall.actorId, sRecall.ball);
+}
+
+// Its start waited for (a wanderer's sprite still loading after a nickname's screen, the follower's own effect), then
+// its end
+static BOOL WaitRecall(VM *vm, void *data) {
+    if (!sRecall.started) {
+        if (StartRecall()) {
+            sRecall.started = TRUE;
+            *sRecall.result = TRUE;
+        } else if (++sRecall.wait >= RECALL_WAIT_MAX) {
+            return TRUE;
+        }
+        return FALSE;
+    }
+    return !FollowingEffects_IsBusy();
+}
+
 // The ID of the actor in front of the player, or 0xffff
 static u32 GetActorInFront(FieldScriptEnv *env) {
     FieldActor *actor = FieldPlayer_GetActorInFront(Field_GetPlayer(GetField(env)));
@@ -1362,6 +1406,20 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         PaperWhite2_WanderersEndMeeting(arg1);
         *result = TRUE;
         return FALSE;
+    case INTERACT_ACTION_RECALL:
+        sRecall.system = GetScrEnvActorSys(env);
+        sRecall.actorId = arg1;
+        // (the item's ball ID: the HGSS balls' items are far past their IDs; 0 for an item that isn't a ball)
+        sRecall.ball = PML_ItemGetMonsBallID(arg2);
+        sRecall.result = result;
+        sRecall.wait = 0;
+        sRecall.started = FALSE;
+        *result = FALSE;
+        if (WaitRecall(vm, NULL)) {
+            return FALSE;
+        }
+        VM_SetNativeCallback(vm, WaitRecall);
+        return TRUE;
     }
     *result = 0;
     return FALSE;

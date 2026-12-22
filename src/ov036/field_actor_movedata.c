@@ -15,6 +15,9 @@
 #include "field/field_actor_movecode_pair.h"
 #include "field/field_comm_actor.h"
 #include "field/fld_act_rail.h"
+#ifdef PAPERWHITE2
+#include "paperwhite2/following_effects.h"
+#endif
 
 // The functions of each move code (constants/move_codes.h), by move code, except that MOVE_CODE_TURN_RANDOM_UP_DOWN
 // and MOVE_CODE_TURN_RANDOM_LEFT_RIGHT follow MOVE_CODE_TURN_RANDOM_DOWN_LEFT_RIGHT, MOVE_CODE_SWING follows
@@ -692,6 +695,10 @@ const ActorAcmdFunc *const ACTOR_ACTION_COMMAND_TABLES[] = {
     ACMD_MARK_WAIT_NOTE_NO_SE_TABLE,
     data_ov036_021cacb4,
     ACMD_DRAW_READY_WAIT_INIT13_TABLE,
+#ifdef PAPERWHITE2
+    // Paper White 2: the recall into a Poké Ball (ACMD_PAPERWHITE2_RECALL, paperwhite2/following_effects.h)
+    PAPERWHITE2_ACMD_RECALL_TABLE,
+#endif
 };
 
 // The rail actors' functions of the action commands: fld_act_rail.c's, field_actor_acmd.c's for the commands that work
@@ -890,6 +897,10 @@ const ActorAcmdFunc *const ACTOR_ACTION_COMMAND_TABLES_RAIL[] = {
     ACMD_MARK_WAIT_NOTE_NO_SE_TABLE,
     RAIL_ACMD_NEXT_STATE_TABLE,
     NULL,
+#ifdef PAPERWHITE2
+    // Paper White 2: the recall into a Poké Ball, as on the grid (ACMD_PAPERWHITE2_RECALL), after command 192's NULL
+    PAPERWHITE2_ACMD_RECALL_TABLE,
+#endif
 };
 
 // The commands of each direction (up, down, left and right) of a command that differs only by direction, by command,

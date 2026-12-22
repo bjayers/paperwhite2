@@ -316,7 +316,7 @@ script 13 {
   | Call | What it does |
   | --- | --- |
   | `feed()` | the berry just chosen, by how much the species likes it: eaten with an emote and a message (its favourite drops a berry), or refused; the mood changes |
-  | `pet()` | welcome once it likes you (a heart, the mood up; at the most mood it asks to join; the first pet after a liked berry drops one), wary below, runs off when upset |
+  | `pet()` | welcome once it likes you (a heart, the mood up; at the most mood it asks to join, and once it has joined it goes into its ball as a recalled follower does; the first pet after a liked berry drops one), wary below, runs off when upset |
   | `battle()` | the menu closes, a wild battle with its mood's catch bonus, then it's gone until you leave the area |
   | `run_off()` | it runs off away from you and is gone until you leave the area |
   | `talk()` | its cry and its mood as an emote |
@@ -333,6 +333,18 @@ script 13 {
   Moods to compare with: `INTERACT_MOOD_UPSET`, `_FRIENDLY`, `_HAPPY`, `_FOND`, `_BEST`. The Blocks view shows each
   action as its own card, in words ("Get mood of NPC 8 → 0x8003", "Show emote Happy over NPC 8", "Add mood to NPC 8
   1"), with only its own slots and the action as a dropdown.
+- **Into a ball, as a follower is recalled (2026-12-22):** any NPC of the map, a Pokémon or not, can go into a ball
+  with the Following Pokémon's recall: its white silhouette shrinks into the ball, with the ball's sound, and the ball
+  goes. Two ways:
+  - `interact(INTERACT_ACTION_RECALL, npc, ball, var(0x800c));` (the card "Recall NPC 8 into the Ultra Ball"): `ball`
+    is an item (`ITEM_ULTRA_BALL`; 0, or a ball with no art of its own, is the Poké Ball). The script waits for it,
+    then the NPC stays hidden: remove it with `remove_npc(npc);` (`ActorDelete`) after. The result is 1 when it
+    played, 0 when it couldn't (the NPC is then left as it was).
+  - The movement step `recall_into_ball` (`apply_movement(npc, [recall_into_ball]);` then `wait_movement();`), always
+    into a Poké Ball, for a recall among other steps; the NPC stays hidden after it, for the script to delete.
+
+  Only one ball effect plays at a time: either waits for the follower's own effect to end first. The standard pet's
+  joining uses the action (into the ball it joined in), and so does a friendly wanderer's.
 - **The Pokédex:** `pokedex_mark_seen(0, species)` (`PokeDexRegist`, field command 222; the card "Mark seen in the
   Pokédex") marks a species seen, without a message; kind 1 does nothing. Its old names, `species_display_de` and
   `poke_dex_regist`, still read.

@@ -3018,6 +3018,31 @@ BOOL PaperWhite2_WanderersEmote(u32 actorId, u32 emote) {
                                            emote);
 }
 
+BOOL PaperWhite2_WanderersRecall(u32 actorId, u32 ball) {
+    Field *field = sWanderers.field;
+    Wanderer *wanderer;
+    VecFx32 feet;
+    u16 objCode;
+
+    if (field == NULL || actorId < WANDERER_ACTOR_FIRST || actorId >= WANDERER_ACTOR_FIRST + WANDERER_POPULATION) {
+        return FALSE;
+    }
+    wanderer = &Wanderers_List()[actorId - WANDERER_ACTOR_FIRST];
+    if (wanderer->state == WANDERER_FREE || wanderer->actor == WANDERER_NONE || wanderer->loading ||
+        Wanderers_Drawn(wanderer) == BILLBOARD_ACTOR_NONE) {
+        return FALSE;
+    }
+    // (the sprite it shows now, as Wanderers_Drawn's billboard)
+    objCode = wanderer->inFlight && wanderer->hasFly ? Wanderers_FlyCode(wanderer) : wanderer->objCode;
+    Wanderers_Feet(wanderer, &feet);
+    if (!FollowingEffects_RecallQuad(field->actorSystem, Wanderers_Drawn(wanderer), objCode, &feet, ball)) {
+        return FALSE;
+    }
+    // (the silhouette is the effect's own copy of its quad)
+    Wanderers_Remove(field->actorSystem, wanderer);
+    return TRUE;
+}
+
 void PaperWhite2_WanderersEndMeeting(u32 outcome) {
     Field *field = sWanderers.field;
     Wanderer *wanderer;

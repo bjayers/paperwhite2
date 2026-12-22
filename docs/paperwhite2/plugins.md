@@ -1761,7 +1761,8 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   script ends the meeting with `Interact INTERACT_ACTION_WANDERER_END` (22): it stays (back to wandering, and met again
   on the next touch with its used choices greyed), runs off (it goes at once in its way of going, while the script's
   message shows),
-  joined (gone), or its battle once the script is done (the wanderer's own, `store->battle`, with the catch bonus the
+  joined (gone; the script first sends it into its Poké Ball with `RECALL`, below, which takes it away), or its battle
+  once the script is done (the wanderer's own, `store->battle`, with the catch bonus the
   script set), or enraged: friendly no more, its battle with `PaperWhite2_Interact_SetEnraged`, which
   `PaperWhite2_EnragedBattle_Start` (`src/paperwhite2/ov167/paperwhite2_enraged_battle.c`, from
   `BtlServerFlow_InitWork`) turns into an event item raising each foe's Attack and Sp. Atk by 1 as it first comes in
@@ -3970,12 +3971,30 @@ The C-Gear's Party page's two additions of round 4 on the real party screen (ove
   0x8010, level 0x8011, ball 0x8013 or 0 for a Poké Ball: yes/no, to the party or the PC when it is full, a nickname;
   0x8012 1 if it joined); **10859** a battle with the catch bonus of actor 0x8013's mood, then Script_5's wild battle
   (species 0x8010, its cry, four fifths of the lead's level; 0x8012 as Script_5's). The caller marks the actor gone and
-  deletes it after a join or a battle. Wrap 10858 in `MENU_HIDE`/`MENU_SHOW`: its yes/no would overlap the buttons.
+  deletes it after a join or a battle; the standard pet (10252) first recalls a joined one into its ball (`RECALL`). Wrap 10858 in `MENU_HIDE`/`MENU_SHOW`: its yes/no would overlap the buttons.
 - **The save** (the Pokédex area, design/save-expansion.md section 8): `lastBerry` (0x00e), the berry list's first
   row; `flavoursLearned` (0xbf4, a bit a species), set by a reaction that isn't neutral (`BERRY_REACTION`), for the
   Pokédex's Likes and Dislikes (the Info page's Data panel, 2026-12-20). 164 bytes of the area stay free.
 - **More actions:** `MENU_SPECIES species` (the species the menu is for, for the C-Gear's berry page), `MENU_HIDE`,
   `MENU_SHOW`, `SET_CATCH_BONUS`, `CATCH_BONUS_FROM_MOOD`.
+- **Into a ball (2026-12-22, the user's):** `RECALL actor, ball` (23) plays the Following Pokémon's recall on any map
+  actor, or a friendly wanderer met: its white silhouette shrinks into the ball (the item in arg2, with its own art
+  where `ball_assets`' 25 balls have one, else the Poké Ball), then the ball, then nothing, and the script waits for it
+  (`WaitRecall`, a native callback; it first waits, up to 60 frames, for an effect that plays, the follower's, or a
+  wanderer's sprite still loading). An actor is hidden as the silhouette takes its place
+  (`FollowingEffects_RecallActor`, `FOLLOWING_ACTOR_FLAG_HIDDEN`) and the script deletes it; a wanderer is taken away at
+  once (`PaperWhite2_WanderersRecall`, `Wanderers_Remove`), the silhouette being the effect's own copy of its quad
+  (`FollowingEffects_RecallQuad`, its object code's sheet). The effect is the follower's one (`paperwhite2_following_effects.c`):
+  `RecallOther` reads and binds the body's white sheet at once (as a recall in the update that read the follower's
+  sheet does), takes the silhouette from the body's quad as the field drew it (`TakeQuad`, split from
+  `FollowingEffects_Snapshot`), and shows its ball through `sBallOther`, so the follower's own ball type
+  (`sBallWant`) comes back with its next effect; the resting ball's hop and trail don't move it. Only one ball effect
+  plays at a time. Global 10252's joining recalls the Pokémon into the ball it joined in, 10257's into a Poké Ball.
+  **The movement step** `recall_into_ball` (action command 193, `ACMD_PAPERWHITE2_RECALL`,
+  `PAPERWHITE2_ACMD_RECALL_TABLE`): `ACTOR_ACTION_COMMAND_TABLES` gets a 194th entry and the rails' table one after
+  its NULL (both under `PAPERWHITE2`, `src/ov036/field_actor_movedata.c`); its steps wait for an effect that plays,
+  recall into a Poké Ball (hidden even where the effect can't play), and end once it has. The Following Pokémon's
+  scene treats it as a step that moves nothing (`CheckAction`), so it doesn't recall the follower for it.
 - **The C-Gear's berry page:** its request is in ARM9 main (`paperwhite2/cgear_berry.h`): the berry list asks for it
   on opening and every scroll, and hides it on closing.
 - **Patrat** uses them: Battle through 10859; its favourite's and the pet's gifts through 10857; at mood 8 a pet asks
@@ -4098,7 +4117,8 @@ bubble shows and back after.
   `include/paperwhite2/interact_actions.h` (MENU_OPEN, MENU_CHOOSE, which waits, MENU_CLOSE, GET_BERRY,
   BERRY_REACTION, GET_SCORE, GET_MOOD, ADD_MOOD, FEED_MOOD, GET_MARKS, SET_MARK, CLEAR_MARK, EMOTE, which waits,
   ACTOR_IN_FRONT, SET_CATCH_BONUS, CATCH_BONUS_FROM_MOOD, MENU_SPECIES, MENU_HIDE, MENU_SHOW, GET_ENTRY, LIST_CLEAR,
-  LIST_ADD, WANDERER_END (a friendly wanderer's meeting, Wanderers above); INTERACT_MENU_BELOW and INTERACT_MENU_ABOVE in the mask force the row's place). Signed values are `INTERACT_VALUE_ZERO` (100) plus the value.
+  LIST_ADD, WANDERER_END (a friendly wanderer's meeting, Wanderers above), RECALL, which waits (below);
+  INTERACT_MENU_BELOW and INTERACT_MENU_ABOVE in the mask force the row's place). Signed values are `INTERACT_VALUE_ZERO` (100) plus the value.
 - **The memory** (`src/paperwhite2/main/paperwhite2_interact_memory.c`, ARM9 main): each actor's mood (-8 to 8) and
   marks (fed, fed a liked berry, petted, talked, angered, gone, two for the script), 32 at once, cleared when the zone
   differs from the last (`ZoneChange_OnMapChange`, `ZoneChange_OnFieldLoad`, the field's seamless change); a battle's

@@ -397,6 +397,7 @@ leaves the area.
 | 20 | `LIST_CLEAR` | | | empties the Interact list | Clear the list |
 | 21 | `LIST_ADD` | a text line of the map | a value (1-15), with `\| INTERACT_ENTRY_REPEAT` for one chosen again and again | adds an entry (12 at most); the count | Add to list … as … |
 | 22 | `WANDERER_END` | an ending, `INTERACT_WANDERER_*`: `STAYS` 0, `RUNS_OFF` 1, `JOINED` 2, `BATTLE` 3, `ATTACKS` 4 | | a friendly wanderer's meeting (global script 10257) ends so: it stays; it sinks away now; it's gone now; its battle once the script ends (with the catch bonus set), or enraged (its Attack and Sp. Atk +1 at the start); 1. The wanderer's actor ID (0xf000 and on) works as an NPC's in the other actions | none (global script 10257 only) |
+| 23 | `RECALL` | NPC (any of the map's, or a friendly wanderer met) | a ball item (`ITEM_ULTRA_BALL`; 0, or one with no art of its own, is the Poké Ball) | **waits**: the NPC goes into the ball as a recalled follower does (its white silhouette shrinks into it, the ball's sound, the ball goes). The NPC is then hidden: remove it with `remove_npc` (`ActorDelete`); a wanderer is gone at once. Waits first for an effect that plays (the follower's). 1, or 0 where it couldn't play (the NPC left as it was) | Recall NPC … into the … |
 
 - **Mask** (MENU_OPEN's arg2, joined with `|`): choices `INTERACT_MASK_BATTLE` 0x1, `_FEED` 0x2, `_INTERACT` 0x4,
   `_ALL` 0x7; placement `INTERACT_MENU_BELOW` 0x100, `_ABOVE` 0x200, `_LIKE_TALK` 0x400 (where a talk bubble over the
@@ -433,6 +434,16 @@ has no operator for; for a yes/no about the visit a map-local flag is simpler ([
 
 The standard behaviours (`feed()`, `pet()`, `battle()`, `run_off()`, `talk()`) are global scripts 10251-10255, and the
 gift and joining 10857-10858: [scripting.md](../scripting.md#named-globals), [global-scripts.md](../global-scripts.md).
+
+`RECALL` works on any NPC, not only an interaction's (2026-12-22): a trainer sending a Pokémon NPC back, a Pokémon
+caught in a cutscene. The movement step `recall_into_ball` (action code 193, the hack's after the game's 0-192) does
+the same inside a movement, into a Poké Ball: `apply_movement(npc, [recall_into_ball]); wait_movement();
+remove_npc(npc);` ([scripting.md](../scripting.md#pokémon-interactions)).
+
+```c
+interact(INTERACT_ACTION_RECALL, 8, ITEM_ULTRA_BALL, var(0x800c));
+remove_npc(8);
+```
 
 ## debug
 

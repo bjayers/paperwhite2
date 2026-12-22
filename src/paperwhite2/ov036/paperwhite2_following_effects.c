@@ -130,6 +130,10 @@ typedef struct {
 #define BOUNCE_TICKS 10u
 #define HOP_STEPS 8u
 
+// The movement flag that ends an action command, which the decomp doesn't name (FieldAcmdTCB_SetAcmdEnd sets it, and
+// FieldAcmdTCB_Update ends the command on it)
+#define ACMD_END_MOVEMENT_FLAG 0x400
+
 typedef struct {
     G3DResource *resources[3];
     G3DModel *models[2];
@@ -202,6 +206,10 @@ static BOOL sDrop;
 // The ball ID in the ball's texture, 0 while HeartGold's art is still there and can't be swapped; and the follower's
 static u8 sBallShown;
 static u8 sBallWant = BALL_POKE;
+// Paper White 2 (2026-12-22): the ball of the recall that plays for another body (FollowingEffects_RecallActor and
+// _RecallQuad: a Pokémon joining, an NPC a script recalls), 0 while the effect is the follower's. The follower's ball,
+// sBallWant, comes back with the next effect
+static u8 sBallOther;
 // Whether the ball's art, rewritten, waits for the field's VBlank task to send it (FollowingEffects_VBlank)
 static BOOL sBallUpload;
 static FollowingRestBall sRest;
@@ -210,6 +218,8 @@ static FollowingEmote sEmote;
 static const u8 sBounce[BOUNCE_TICKS] = { 0, 3, 5, 6, 5, 3, 0, 1, 1, 0 };
 
 static BOOL Init(MMSys *system);
+static void TakeQuad(const BillboardActor *quad, BillboardActorScene *scene);
+static BillboardActor *GetSceneQuad(MMSys *system, u32 index, BillboardActorScene **scene);
 static void DrawEmote(G3DCamera *camera, G3DLight *lights);
 
 // GFL_G3DResUploadTexData, which BillboardActorMaterial_BindTexture also calls, is NNS_G3dTexLoad(tex, TRUE): it maps
@@ -442,6 +452,7 @@ static void HoldEffects(void) {
 
 void FollowingEffects_Cancel(void) {
     sFx.mode = EFFECT_NONE;
+    sBallOther = 0;
 }
 
 void FollowingEffects_SetResourceCount(u32 count) {
@@ -544,16 +555,23 @@ static void PutBall(u32 ball) {
 
 // Between effects only: a recall keeps the ball it began with
 static void ApplyBall(void) {
-    if (sFx.ready != 1 || sBallShown == 0 || sBallShown == sBallWant) {
+    u32 ball = sBallOther != 0 ? sBallOther : sBallWant;
+
+    if (sFx.ready != 1 || sBallShown == 0 || sBallShown == ball) {
         return;
     }
-    PutBall(sBallWant);
+    PutBall(ball);
     // Sent by the field's VBlank task, before the GPU draws this frame's ball
     sBallUpload = TRUE;
 }
 
+// A ball with its own art, else the Poké Ball
+static u8 GetBall(u32 ball) {
+    return (u8)(ball != 0 && ball <= FOLLOWING_BALL_COUNT ? ball : BALL_POKE);
+}
+
 void FollowingEffects_SetBall(u32 ball) {
-    sBallWant = (u8)(ball != 0 && ball <= FOLLOWING_BALL_COUNT ? ball : BALL_POKE);
+    sBallWant = GetBall(ball);
     if (sFx.mode == EFFECT_NONE) {
         ApplyBall();
     }
@@ -771,6 +789,17 @@ void FollowingEffects_Snapshot(FieldActor *actor) {
     if (quad == NULL || quad->material >= scene->setup.materialCount) {
         return;
     }
+    TakeQuad(quad, scene);
+    if (FollowingRender_EffectPose(actor, &sFx.billboard.pos, &submitted)) {
+        sFx.billboard.pos = submitted.position;
+        sFx.billboard.scaleX = submitted.scaleX;
+        sFx.billboard.scaleY = submitted.scaleY;
+    }
+}
+
+// The silhouette's quad, made from a body's quad of the field's scene with the white sheet's keys: the body as the
+// field drew it
+static void TakeQuad(const BillboardActor *quad, BillboardActorScene *scene) {
     sFx.billboard = *quad;
     sFx.material = scene->materials[quad->material];
     // The field's header isn't copied: the recall's flash is a second submit. The quad stands on its bottom edge, as
@@ -793,11 +822,6 @@ void FollowingEffects_Snapshot(FieldActor *actor) {
     // silhouette invisible
     sFx.billboard.lights = 0;
     sFx.billboard.visible = TRUE;
-    if (FollowingRender_EffectPose(actor, &sFx.billboard.pos, &submitted)) {
-        sFx.billboard.pos = submitted.position;
-        sFx.billboard.scaleX = submitted.scaleX;
-        sFx.billboard.scaleY = submitted.scaleY;
-    }
     // The faces' layout stays the field's; the white sheet's keys, already in VRAM, are bound
     sFx.material.texResource = sFx.white;
     sFx.material.texAddr = sFx.whiteMaterial.texAddr;
@@ -843,6 +867,90 @@ void FollowingEffects_Recall(FieldActor *actor) {
     GFL_SndSEPlay(SEQ_SE_BOWA2);
 }
 
+// Paper White 2 (2026-12-22): the follower's recall for another body, a config's sheet as its silhouette from quad (in
+// scene; NULL for the ball alone), into ball at at. The body's sheet is read and bound at once, as a recall in the
+// update that read the follower's does, so the follower's next preparation can't take its place first
+static BOOL RecallOther(MMSys *system, const FieldActorConfig *config, const BillboardActor *quad,
+                        BillboardActorScene *scene, const VecFx32 *at, u32 ball) {
+    u16 id = config->rscIndices.res1;
+
+    if (sFx.mode != EFFECT_NONE || GFL_HeapGetFreeSize(system->fieldHeapId) < HEAP_KEPT_EFFECTS || !Init(system)) {
+        return FALSE;
+    }
+    PrepareSheet(system, config);
+    if (sFx.white != NULL && sFx.whiteId == id && sFx.whitePending) {
+        WaitVramWindow();
+        BindWhite();
+    }
+    sFx.snapshot = FALSE;
+    if (sFx.white != NULL && sFx.whiteId == id && quad != NULL && quad->material < scene->setup.materialCount) {
+        TakeQuad(quad, scene);
+    }
+    sBallOther = GetBall(ball);
+    ApplyBall();
+    SetBallAt(at);
+    sFx.mode = EFFECT_RECALL;
+    sFx.age = 0;
+    GFL_SndSEPlay(SEQ_SE_BOWA2);
+    return TRUE;
+}
+
+BOOL FollowingEffects_RecallActor(FieldActor *actor, u32 ball) {
+    BillboardActorScene *scene = NULL;
+    BillboardActor *quad = NULL;
+
+    // A hidden actor's quad isn't the body the player sees
+    if (!(actor->flags & FOLLOWING_ACTOR_FLAG_HIDDEN)) {
+        quad = GetQuad(actor, &scene);
+    }
+    if (!RecallOther(actor->actorSystem, &actor->config, quad, scene, &actor->wPos, ball)) {
+        return FALSE;
+    }
+    SetActorFlag(actor, FOLLOWING_ACTOR_FLAG_HIDDEN);
+    return TRUE;
+}
+
+BOOL FollowingEffects_RecallQuad(MMSys *system, u32 quadIndex, u16 objCode, const VecFx32 *at, u32 ball) {
+    FieldActorConfig config;
+    BillboardActorScene *scene = NULL;
+    BillboardActor *quad;
+
+    GetNPCMdlInfoForOBJCODE(system, objCode, &config);
+    if (config.uid != objCode) {
+        return FALSE;
+    }
+    quad = GetSceneQuad(system, quadIndex, &scene);
+    return RecallOther(system, &config, quad, scene, at, ball);
+}
+
+// ACMD_PAPERWHITE2_RECALL's steps: the recall once no effect plays, then its end
+static BOOL AcmdRecallStart(FieldActor *actor) {
+    if (FollowingEffects_IsBusy()) {
+        return FALSE;
+    }
+    if (!FollowingEffects_RecallActor(actor, BALL_POKE)) {
+        SetActorFlag(actor, FOLLOWING_ACTOR_FLAG_HIDDEN);
+    }
+    FieldActor_NextAcmdState(actor);
+    return FALSE;
+}
+
+static BOOL AcmdRecallWait(FieldActor *actor) {
+    if (FollowingEffects_IsBusy()) {
+        return FALSE;
+    }
+    FieldActor_NextAcmdState(actor);
+    return TRUE;
+}
+
+// As the original commands' last step: the command's end (FieldAcmdTCB_SetAcmdEnd)
+static BOOL AcmdRecallEnd(FieldActor *actor) {
+    SetActorMovementFlag(actor, ACMD_END_MOVEMENT_FLAG);
+    return FALSE;
+}
+
+const ActorAcmdFunc PAPERWHITE2_ACMD_RECALL_TABLE[] = { AcmdRecallStart, AcmdRecallWait, AcmdRecallEnd };
+
 // A switch with nothing allowed to come out: the closed ball where the follower stands, a short shake, the beep
 void FollowingEffects_Cue(const VecFx32 *at) {
     GFL_SndSEPlay(SEQ_SE_BEEP);
@@ -868,7 +976,8 @@ void FollowingEffects_RestAt(const VecFx32 *at) {
         sRest.bounce = 0;
     }
     moved = sRest.on && (sRest.at.x != at->x || sRest.at.z != at->z);
-    if (sRest.on && (sFx.mode == EFFECT_RECALL || sFx.mode == EFFECT_CUE)) {
+    // (another body's recall stays where it began)
+    if (sRest.on && sBallOther == 0 && (sFx.mode == EFFECT_RECALL || sFx.mode == EFFECT_CUE)) {
         fx32 dx = at->x - sRest.at.x;
         fx32 dy = at->y - sRest.at.y;
         fx32 dz = at->z - sRest.at.z;
@@ -1077,9 +1186,10 @@ static void DrawBall(fx32 dx) {
     VecFx32 at = sFx.transform.translation;
 
     sFx.transform.translation.x += dx;
-    if (sRest.bounce > 1) {
+    // (another body's ball isn't the resting one, and doesn't hop)
+    if (sBallOther == 0 && sRest.bounce > 1) {
         sFx.transform.translation.y += sBounce[sRest.bounce - 1u] * FX32_ONE;
-    } else if (sRest.on) {
+    } else if (sBallOther == 0 && sRest.on) {
         sFx.transform.translation.y += hop[sRest.step % HOP_STEPS] * FX32_ONE;
     }
     GFL_G3DSysDrawObj(sFx.actors[0], &sFx.transform);

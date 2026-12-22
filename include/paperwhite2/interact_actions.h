@@ -66,6 +66,12 @@
 // or enraged (its stats raised at the battle's start, paperwhite2/enraged_battle.h). Without the action it stays.
 // Returns TRUE
 #define INTERACT_ACTION_WANDERER_END 22
+// Actor arg1 (any NPC of the map, or a friendly wanderer met) goes into ball arg2 (an item ID; 0 or one with no art of
+// its own is the Poké Ball) as a recalled follower does: its white silhouette shrinks into the ball, with the ball's
+// sound, waited for (an effect that plays first, the follower's, is waited for too). The NPC is hidden then, and the
+// script deletes it (ActorDelete); a wanderer is gone at once. Returns FALSE where the effect couldn't play (the NPC is
+// then left as it was)
+#define INTERACT_ACTION_RECALL 23
 
 // The choices of MENU_OPEN's mask, and where the menu goes when the script decides
 #define INTERACT_MASK_BATTLE 0x1
