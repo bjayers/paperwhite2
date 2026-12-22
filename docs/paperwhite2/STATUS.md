@@ -28,6 +28,55 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
 - Docs: the prototype doc (the codex, and a table of every limit), plugins.md, editor/README.md, reference/editor.md,
   ROADMAP.md.
 
+## 2026-12-21: wanderers on water, half-sunk with the rippling water's ring (ROM session, a helper)
+
+- **Built** (`encounters.md`, "Wanderers on water"): surf tiles are swept (one in 4 counting for the density); a
+  surf encounter's Pokémon sits 8 units into the water, the map's translucent water covering its bottom half (no
+  billboard or VRAM trick), keeps to the water, rises out and dives in.
+- **Under it** (`sWaterLook`, a debug byte in overlay 36): the rippling water phenomenon's ring, scaled 1.25 (the
+  default, the user's choice); the actors' oval shadow; the shallow water's ripple (only where a field loads it, not on
+  Route 20); or none. Comparison: the scratchpad's `wanderers4/water_looks.png` (ripples, shadow, none, puddle).
+- **Proven in py-desmume** (Route 20): Azurill, Marill and Bidoof in the water, half-sunk; a dive with its ring.
+  Not tried: a surfing player's battle with one. Memory: overlay 36 +0x1c0, arena 90.25 → 89.8 KB.
+- **For the user:** which look (the toggle's default is the ring), the water density (one in 4 tiles), and art of
+  their own for the ring or oval if wanted.
+
+## 2026-12-21: wanderers' own walking and flying sprites, Pidove first (ROM session, a helper)
+
+- **Data:** `overworld.sprite` (walking, its follower sprite by default) and `overworld.fly_sprite` (shown as it
+  swoops in to land and flies away) in `species/<species>.json`; `encounters.py` version 4 packs a table of them;
+  `PaperWhite2_Encounters_GetSpeciesSprites`. Pidove: `OBJ_CODE_POKEMON_PIDOVE` walking, `OBJ_CODE_FOLLOWER_PIDOVE`
+  flying. `encounters.md`, "Wanderers: walking and flying sprites".
+- **Runtime:** both billboards while it's drawn, the other hidden; a lander switches to walking as it lands, a flier to
+  flying as it takes off. A shiny one keeps its follower sprite where the walking one isn't a follower code (no shiny
+  colours for the others).
+- **Grass:** the walking sprite's is the species' `grass`; the flying sprite is only shown in the air, so no separate
+  setting was added for it (it would never stand in grass).
+- **Editor:** the Overworld card's Sprites row (the Overworld Editor's sprite picker) and a link to the Sprite
+  Editor's New walking sheet for the species (`#tool/sprite-editor?species=`, new).
+- **Proven in py-desmume** (Route 19, forced Pidove): it swooped in flapping, landed standing in its grass, and took
+  off flapping, away from the player. Memory: ARM9 +0x2e0, overlay 36 +0x2a0, arena 91.6 → 90.25 KB.
+- **For the user:** which other species get a flying or walking sprite (the sprite bank's Pokémon and followers).
+
+## 2026-12-21: wanderers flee on a path, faster than the bicycle; fliers always away (ROM session, a helper)
+
+- **The user's playtest:** runners lingered and a chasing player caught them; a Spearow flew off toward the player.
+  Built as `encounters.md`, "Wanderers: fleeing that works" (the speeds, the path search, the proof, the memory).
+- **Runs:** a path searched for once (best-first, 20 steps at most, spread over frames by a budget of terrain queries,
+  the sweep waiting) to a goal off the screen straight away from the player; a tile in 1.67 field frames (the
+  bicycle's is 2); gone silently past the screen; goes where it is with no path, after 3 seconds, or once a chasing
+  player is within 2 tiles. One going is no wall for the player.
+- **Flee speed** per species (`overworld.flee_speed`, normal, fast or slow; the Encounter Editor's Overworld card,
+  Runs): slow by default from 200 kg (a lumber of a tile or two, then it sinks). Bits 5 and 6 of the overworld byte.
+- **Fliers** heading away from the player on the screen: one south of the player flies off to its side and up, never
+  toward the camera (the old rule mirrored a way south to the north, which was toward the player). Sinks, vanishes,
+  flights and a burrow's dust cloud play faster.
+- **Trees: not built.** The map has no tree data at run time (trees are faces of the terrain model on generic blocked
+  tiles); a hand-made or derived list of tree tiles would be needed (encounters.md has the finding).
+- **Proven in py-desmume** (Route 20, the user's save; shots in the scratchpad's `wanderers4/`). Memory: overlay 36
+  +0xd80, the arena 95 KB → 91.6 KB.
+- **For the user:** the feel of the run speed and the 3-second limit (the constants in `paperwhite2_wanderers.c`).
+
 ## 2026-12-21: each shiny variant previewed on the battle sprite; Reshiram's black shiny checked in game (ROM session, a helper)
 
 - **Editor:** the Pokémon Editor's Battle sprite card replaces its Shiny checkbox with a **Normal / Shiny / Shiny 2…**

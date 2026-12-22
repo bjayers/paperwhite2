@@ -63,10 +63,10 @@ FieldEffectTask *EncountTask_Start(EncountSystem *system, FieldEffects *effects,
 void EncountTask_SetPaused(FieldEffectTask *task, BOOL paused);
 void EncountTask_SetDrawHidden(FieldEffectTask *task, BOOL hidden);
 #ifdef PAPERWHITE2
-// Paper White 2: a phenomenon's animation (an ENCOUNT_EFFECT_*) played once at a place, cut off after maxFrames (0
-// for none), for what appears or goes without an actor (the wanderers); the frames it plays for, 0 where the field
-// has none
-u32 EncountTask_PlayOnceAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, u32 maxFrames);
+// Paper White 2: a phenomenon's animation (an ENCOUNT_EFFECT_*) played once at a place, cut off after maxFrames of its
+// own (0 for none), at a speed (FX32_ONE as the field plays it, more for faster) and a scale (FX32_ONE as it is), for
+// what appears or goes without an actor (the wanderers); the frames it plays for, 0 where the field has none
+u32 EncountTask_PlayOnceAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, u32 maxFrames, fx32 speed, fx32 scale);
 #endif
 // The effects that actors make on the terrain
 void FldeffShadow_Start(FieldActor *actor, FieldEffects *effects);
@@ -145,6 +145,11 @@ enum {
 };
 void ReflectTask_SetActor(MMSys *system, FieldActor *actor, FieldEffects *effects, u32 kind);
 void FldeffRipple_Start(FieldEffects *effects, FieldActor *actor, u32 big, u32 atInit);
+#ifdef PAPERWHITE2
+// Paper White 2: a ripple at a place, at a scale (FX32_ONE as an actor's), without an actor (the wanderers on water);
+// FALSE where the field has no ripples
+BOOL FldeffRipple_StartAt(FieldEffects *effects, const VecFx32 *pos, fx32 scale);
+#endif
 void FldeffSplash_AddModel(FieldEffects *effects, FieldActor *actor);
 void D06Electric_StartSpark(FieldActor *actor, FieldEffects *effects);
 void FldeffLeaves_Start(FieldEffects *effects, FieldActor *actor);

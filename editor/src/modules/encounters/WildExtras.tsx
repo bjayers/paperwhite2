@@ -3,9 +3,13 @@
 // to one replaces the entry it is put in.
 
 import { useState } from "react";
+import { navigate } from "../../navigation.ts";
+import type { Constants } from "../../../shared/schema.ts";
+import { ModelPicker, SpriteImage } from "../overworld/fields.tsx";
+import { constantLabel } from "../schema-form/form.tsx";
 import type { EditorState } from "./EncounterEditor.tsx";
-import { ALL_TIMES, ARRIVES, LEAVES, METHODS, SEASONS, newKey, styleDefaults, type Arrive, type Leave, type Method, type Outbreak,
-  type Overworld, type Season, type SpeciesEncounters, type SpeciesInfo } from "./model.ts";
+import { ALL_TIMES, ARRIVES, FLEE_SPEEDS, LEAVES, METHODS, SEASONS, fleeDefault, newKey, styleDefaults, type Arrive, type FleeSpeed,
+  type Leave, type Method, type Outbreak, type Overworld, type Season, type SpeciesEncounters, type SpeciesInfo } from "./model.ts";
 import { Chips, PlacesPicker, TimePicker, label } from "./ui.tsx";
 
 const APPEARS: { value: NonNullable<Overworld["appears"]>; label: string; note: string }[] = [
@@ -20,10 +24,15 @@ const WANDERS: { value: NonNullable<Overworld["wanders"]>; label: string; note: 
 ];
 
 const LEAVE_LABELS: Record<Leave, { label: string; note: string }> = {
-  run: { label: "Runs off", note: "runs off over free tiles, away from the player (walls, water, ledges and NPCs stop it), gone past the screen" },
+  run: { label: "Runs off", note: "runs off along a path to the screen's edge, away from the player (walls, water, ledges and NPCs stop it), gone past the screen, or goes where it is when it has no way out or the player catches up" },
   fly: { label: "Flies away", note: "flies up and away from the player, its shadow under it" },
   teleport: { label: "Teleports", note: "vanishes in a sparkle" },
-  burrow: { label: "Burrows", note: "sinks into its grass (or a puff of dust)" },
+  burrow: { label: "Burrows", note: "sinks into its grass at once (or a dust cloud)" },
+};
+const FLEE_LABELS: Record<FleeSpeed, { label: string; note: string }> = {
+  normal: { label: "Normal", note: "Runs off a little faster than the player's bicycle, along a path to the screen's edge, and is gone past it." },
+  fast: { label: "Fast", note: "Runs off faster still, along a path to the screen's edge, and is gone past it." },
+  slow: { label: "Slow", note: "Lumbers a tile or two away from the player, then sinks (or goes in a dust cloud)." },
 };
 const ARRIVE_LABELS: Record<Arrive, { label: string; note: string }> = {
   rise: { label: "Rises", note: "rises out of its grass (or a dust cloud)" },
@@ -33,14 +42,19 @@ const ARRIVE_LABELS: Record<Arrive, { label: string; note: string }> = {
 
 /** A species as a wanderer: where it's met, how it wanders, whether it stands in grass, and how it goes and comes (its
  * file's "overworld"). */
-export function OverworldCard({ info, entry, update }: { info: SpeciesInfo; entry: SpeciesEncounters; update(change: Partial<SpeciesEncounters>): void }) {
+export function OverworldCard({ info, entry, constants, update }: {
+  info: SpeciesInfo; entry: SpeciesEncounters; constants: Constants; update(change: Partial<SpeciesEncounters>): void;
+}) {
   const o = entry.overworld ?? {};
+  const [picking, setPicking] = useState<"sprite" | "fly_sprite" | null>(null);
   const appears = o.appears ?? "both";
   const wanders = o.wanders ?? "random";
   const grass = o.grass ?? true;
   const defaults = styleDefaults(info.types, grass);
   const leaves = o.leaves ?? defaults.leaves;
   const arrives = o.arrives ?? defaults.arrives;
+  const fleeFallback = fleeDefault(info.weight);
+  const flee = o.flee_speed ?? fleeFallback;
   /** A list of ways changed: never empty; the default's is left out of the file. */
   const setList = (key: "leaves" | "arrives", value: string[], fallback: string[]) => {
     if (!value.length) return;
@@ -87,6 +101,30 @@ export function OverworldCard({ info, entry, update }: { info: SpeciesInfo; entr
           </span>
           <p className="small muted">{grass ? "Drawn standing in its grass, as an NPC is." : "Drawn over its grass without it, for one that flies or hovers."}</p>
         </div>
+        <span className="enc-overworld-label">Sprites</span>
+        <div>
+          <div className="enc-overworld-sprites">
+            {(["sprite", "fly_sprite"] as const).map((k) => (
+              <div key={k} className="enc-overworld-sprite">
+                <span className="small">{k === "sprite" ? "Walking" : "Flying"}</span>
+                {o[k] ? <SpriteImage model={o[k]!} size={40} /> : <span className="enc-overworld-sprite-none muted small">{k === "sprite" ? "its follower" : "none"}</span>}
+                <span className="small enc-overworld-sprite-name" title={o[k] ?? ""}>{o[k] ? constantLabel(o[k]!, "OBJ_CODE_") : ""}</span>
+                <span>
+                  <button disabled={appears === "steps"} onClick={() => setPicking(k)} title="Choose from the sprite bank">Browse…</button>
+                  {o[k] && <button className="icon" title={k === "sprite" ? "Its follower sprite" : "No flying sprite"} onClick={() => set(k, undefined, undefined)}>×</button>}
+                </span>
+              </div>
+            ))}
+            <button className="enc-overworld-new" onClick={() => navigate("sprite-editor", { species: info.folder })}
+                    title="Opens the Sprite Editor on this species, with its New walking sheet panel where it has no sheet of its own; the new sheet is then in the sprite bank to choose here">
+              New sheet in the Sprite Editor…</button>
+          </div>
+          <p className="small muted">
+            {appears === "steps" ? "It's never seen walking." : `Walking: ${o.sprite ? "this sprite" : "its follower sprite"}, ${grass ? "standing in its grass" : "floating over its grass"} (Grass, above). `
+              + (o.fly_sprite ? "Flying: this sprite, floating with no grass under it, as it swoops in to land and as it flies away; it lands on its walking sprite and takes off on this one." : "No flying sprite: it flies with its walking one.")
+              + (o.sprite ? " A shiny one keeps its follower sprite unless this is a follower sprite (only those have shiny colours)." : "")}
+          </p>
+        </div>
         <span className="enc-overworld-label">Goes</span>
         <div>
           <Chips<Leave> all={LEAVES} on={leaves} labelOf={(v) => LEAVE_LABELS[v].label}
@@ -94,6 +132,17 @@ export function OverworldCard({ info, entry, update }: { info: SpeciesInfo; entr
           <p className="small muted">
             {appears === "steps" ? "It's never seen walking." : `At its time out, and as soon as the player runs from its battle, it ${ways(leaves, LEAVE_LABELS)}.`}
             {o.leaves ? "" : " The default for its type and grass."}
+          </p>
+        </div>
+        <span className="enc-overworld-label">Runs</span>
+        <div>
+          <span className="view-switch">
+            {FLEE_SPEEDS.map((f) => <button key={f} className={flee === f ? "active" : ""} disabled={appears === "steps" || !leaves.includes("run")}
+                                            onClick={() => set("flee_speed", f, fleeFallback)}>{FLEE_LABELS[f].label}</button>)}
+          </span>
+          <p className="small muted">
+            {appears === "steps" || !leaves.includes("run") ? "It doesn't run off." : FLEE_LABELS[flee].note}
+            {o.flee_speed ? "" : ` The default for its weight (${((info.weight ?? 0) / 10).toFixed(1)} kg; 200 kg or more is slow).`}
           </p>
         </div>
         <span className="enc-overworld-label">Comes</span>
@@ -106,6 +155,10 @@ export function OverworldCard({ info, entry, update }: { info: SpeciesInfo; entr
           </p>
         </div>
       </div>
+      {picking && (
+        <ModelPicker constants={constants} value={o[picking] ?? ""} onClose={() => setPicking(null)}
+                     onPick={(m) => { set(picking, m, undefined); setPicking(null); }} />
+      )}
     </div>
   );
 }

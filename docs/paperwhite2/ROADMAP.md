@@ -199,7 +199,11 @@ route's population"); rare friendly wanderers met with the interaction menu, an 
 (2026-12-21, `encounters.md`, "Wanderers: a rare friendly one"); wanderers coming and going in their species' ways
 (rising, landing, appearing; running off, flying away, teleporting, burrowing), going at once after the player runs
 from their battle, and kept 3 tiles from NPCs (2026-12-21, `encounters.md`, "Wanderers: how they come and go"; which
-species does what is the next data pass); the user's hand placements up to Castelia ported.
+species does what is the next data pass); runners on a path off the screen, faster than the bicycle, slow heavy ones,
+fliers always away from the player and quicker ways of going (2026-12-21, "Wanderers: fleeing that works"; running
+into trees not built: the map doesn't mark trees); a species' own walking and flying sprites, Pidove first (2026-12-21,
+"Wanderers: walking and flying sprites"); wanderers on water, half-sunk with the rippling water's ring (2026-12-21,
+"Wanderers on water"); the user's hand placements up to Castelia ported.
 
 Left:
 - a script's `SpawnRefresh`, and NPCs walking off when their time is over (plugins.md, NPC spawns, "Not yet");

@@ -101,6 +101,8 @@
         }
     ],
     "overworld": {
-        "wanders": "passive"
+        "wanders": "passive",
+        "sprite": "OBJ_CODE_POKEMON_PIDOVE",
+        "fly_sprite": "OBJ_CODE_FOLLOWER_PIDOVE"
     }
 }

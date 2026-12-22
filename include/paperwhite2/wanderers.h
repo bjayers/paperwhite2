@@ -93,6 +93,15 @@ typedef struct {
     u8 friendly;
     u8 met;
     u8 gender;
+    // Whether it shows its species' flying sprite now (swooping in to land, flying away), where its species has one
+    // (PaperWhite2_Encounters_GetSpeciesSprites); that sprite's billboard while it's drawn, as billboard
+    // (BILLBOARD_ACTOR_NONE without one), whether it has one, and whether that sprite has one animation a direction
+    u8 inFlight;
+    u16 flyBillboard[2];
+    u8 hasFly;
+    u8 flyByDirection;
+    // One on water (its encounter type ENCOUNTERS_SURF): the frames to its next ripple
+    u16 rippleNext;
 } Wanderer;
 
 // The zone's wanderers, in main so that they outlive the field's overlay (a battle unloads it): whether there is a

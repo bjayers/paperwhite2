@@ -21,6 +21,10 @@ typedef struct {
 typedef struct {
     FieldEffectRipple *ripple;
     VecFx32 pos;
+#ifdef PAPERWHITE2
+    // Paper White 2: its scale (FldeffRipple_StartAt; FX32_ONE for an actor's)
+    fx32 scale;
+#endif
 } RippleTaskParams;
 
 typedef struct {
@@ -102,8 +106,28 @@ void FldeffRipple_Start(FieldEffects *effects, FieldActor *actor, u32 big, u32 a
     }
     params.ripple = FieldEffects_GetHandleData(effects, FLDEFF_RIPPLE);
     params.pos = pos;
+#ifdef PAPERWHITE2
+    params.scale = FX32_CONST(1);
+#endif
     FieldEffects_TCBCreate(effects, &RIPPLE_TASK_VTABLE, NULL, 0, &params, 0);
 }
+
+#ifdef PAPERWHITE2
+// Paper White 2: a ripple at a place and a scale, without an actor (the wanderers on water,
+// src/paperwhite2/ov036/paperwhite2_wanderers.c); as the actors' but for where and how big
+BOOL FldeffRipple_StartAt(FieldEffects *effects, const VecFx32 *pos, fx32 scale) {
+    RippleTaskParams params;
+
+    if (!FieldEffects_IsLoaded(effects, FLDEFF_RIPPLE)) {
+        return FALSE;
+    }
+    params.ripple = FieldEffects_GetHandleData(effects, FLDEFF_RIPPLE);
+    params.pos = *pos;
+    params.scale = scale;
+    FieldEffects_TCBCreate(effects, &RIPPLE_TASK_VTABLE, NULL, 0, &params, 0);
+    return TRUE;
+}
+#endif
 
 static void RippleTask_Init(FieldEffectTask *task, void *work) {
     RippleTask *rippleTask = work;
@@ -116,8 +140,13 @@ static void RippleTask_Init(FieldEffectTask *task, void *work) {
     FieldEffects_SetObjectPos(task, &params->pos);
     billboardActor = rippleTask->ripple->billboardActor;
     request.texMat = rippleTask->ripple->matIndex;
+#ifdef PAPERWHITE2
+    request.scaleX = params->scale;
+    request.scaleY = params->scale;
+#else
     request.scaleX = FX32_CONST(1);
     request.scaleY = FX32_CONST(1);
+#endif
     request.alpha = 31;
     request.visible = TRUE;
     request.lights = 1;

@@ -18,7 +18,7 @@
 
 // The member's magic, "PENC", and its version
 #define ENCOUNTERS_MAGIC 0x434e4550
-#define ENCOUNTERS_VERSION 3
+#define ENCOUNTERS_VERSION 4
 // The runtime's limits, which the packer checks: the tiers, an area's block, the slots of one encounter (the
 // candidates, the rustling spots' species and the outbreaks) and the outbreak entries
 #define ENCOUNTERS_TIER_MAX 8
@@ -27,6 +27,8 @@
 #define ENCOUNTERS_OUTBREAK_MAX 128
 // The species table's most entries (the packer's SPECIES_MAX)
 #define ENCOUNTERS_SPECIES_MAX 1024
+// The most species with their own wanderer sprites (the packer's SPRITES_MAX)
+#define ENCOUNTERS_SPRITES_MAX 64
 
 // A species' wanderer settings, its byte in the species table (species/<species>.json's overworld block): where it's
 // met (ENCOUNTERS_APPEARS_*), how it wanders (ENCOUNTERS_WANDERS_*, from ENCOUNTERS_WANDERS_SHIFT) and whether it
@@ -41,6 +43,14 @@
 #define ENCOUNTERS_WANDERS_AGGRESSIVE 1
 #define ENCOUNTERS_WANDERS_PASSIVE 2
 #define ENCOUNTERS_NO_GRASS 0x10
+// How fast it runs off (from ENCOUNTERS_FLEE_SHIFT, species/<species>.json's overworld flee_speed, by default slow from
+// ENCOUNTERS_FLEE_SLOW_WEIGHT and normal under it): a little faster than the player's bicycle, faster still, or a
+// lumber of a tile or two before it sinks
+#define ENCOUNTERS_FLEE_SHIFT 5
+#define ENCOUNTERS_FLEE_MASK 0x3
+#define ENCOUNTERS_FLEE_NORMAL 0
+#define ENCOUNTERS_FLEE_FAST 1
+#define ENCOUNTERS_FLEE_SLOW 2
 // A species' ways of going and coming as a wanderer, its byte in the species table's second half (version 3;
 // species/<species>.json's overworld leaves and arrives, each its default where it has none): a bit for each way it
 // may go (ENCOUNTERS_LEAVES_*), and from ENCOUNTERS_ARRIVES_SHIFT a bit for each way it may come
@@ -124,11 +134,21 @@ typedef struct {
     u8 rustlingFrom;
     u32 outbreaks;
     u32 index;
-    // The species table's offset and count (version 2)
+    // The species table's offset and count (version 2), and how many species have their own wanderer sprites
+    // (version 4: EncountersSprites after the table, at its two halves' end rounded up to 4 bytes)
     u32 species;
     u16 speciesCount;
-    u16 pad;
+    u16 spriteCount;
 } EncountersHeader;
+
+// A species' own wanderer sprites (version 4; species/<species>.json's overworld sprite and fly_sprite, object codes):
+// its walking one, 0 for its follower sprite, and its flying one, 0 for none (it flies with its walking one)
+typedef struct {
+    u16 species;
+    u16 sprite;
+    u16 flySprite;
+    u16 pad;
+} EncountersSprites;
 
 // One area of one outbreak; an outbreak of several areas has an entry for each, with the same id
 typedef struct {
@@ -241,6 +261,9 @@ u8 PaperWhite2_Encounters_GetSpeciesOverworld(u16 species);
 // A species' ways of going and coming as a wanderer (ENCOUNTERS_LEAVES_*, ENCOUNTERS_ARRIVES_*), 0 where the table has
 // none
 u8 PaperWhite2_Encounters_GetSpeciesStyles(u16 species);
+// A species' own wanderer sprites, its walking one (0 for its follower sprite) and its flying one (0 for none); FALSE
+// where it has neither
+BOOL PaperWhite2_Encounters_GetSpeciesSprites(u16 species, u16 *sprite, u16 *flySprite);
 void PaperWhite2_Encounters_SetForWanderer(BOOL forWanderer);
 // After FieldEncount_SetupFromData made a param from a slot: notes the slot and rolls its hidden ability
 void PaperWhite2_Encounters_SetupParam(const WildEncSlot *slot, WildPkmParam *param);
