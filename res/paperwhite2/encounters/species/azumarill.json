@@ -165,6 +165,7 @@
         }
     ],
     "overworld": {
-        "wanders": "passive"
+        "wanders": "passive",
+        "water_cut": 5
     }
 }
