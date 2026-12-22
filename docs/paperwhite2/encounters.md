@@ -296,6 +296,17 @@ Feed, Battle and Interact (Pet and Talk), each used once a meeting, greyed after
 friendly (2), so Pet is welcome without a berry first; it remembers the meeting (mood, what was used) while it's out,
 until the zone changes.
 
+**The bubbles' height** (2026-12-22, after the user's playtest: the note sat well above a Pokémon in the water, and a
+little high in grass). Its note, and the "!" or note as it's touched, stand 3 pixels over the top of its sprite as it's
+drawn (`WANDERER_NOTE_GAP`), not at an actor's height: the first drawn row of its facing's face (each facing's
+animation's first face, read as it's shown, `PaperWhite2_ActorSprite_GetFaceRows`), less what the water cuts off it and
+what deep sand sinks it. `FldeffEmotionBubble_SetPos` takes a lift over an actor's height, as the camera sees it
+(1 unit a sprite's pixel); the bubble's bottom stands 33 pixels over the sprite's bottom at an actor's height
+(`WANDERER_NOTE_BOTTOM`, measured in py-desmume). The interaction's bubbles in a meeting
+(`FollowingEffects_EmoteBeginQuad`) take the same rows over its head. **Proven in py-desmume** (Route 20, the user's
+save; the scratchpad's `wanderers6/note_height.png`): a note 3 pixels over an Azurill cut at the waterline and over a
+Bidoof on the ground; before, the note over the water's Azurill stood 25 pixels over it.
+
 | Choice | Its mood or the berry | Reaction |
 | --- | --- | --- |
 | Feed | favourite | heart, mood +8, drops a random berry |
@@ -610,8 +621,8 @@ keeps its encounter type), as a grass one keeps to its grass.
 **How it sits** (reworked the same day, after the user's screenshot of Route 20). Its billboard is drawn cut at the
 waterline: the bottom of its frame is cut off and the rest lowered by as much, so the cut edge sits where its feet
 were, at its tile on the water, and it looks half out of the water. The cut is 40% of the rows its sprite draws
-(`WANDERER_WATER_CUT`) and the empty rows under them, read from its sheet's first frame as it's shown
-(`PaperWhite2_ActorSprite_GetDrawnRows`, a few hundred bytes of the sheet's file; 30% of the frame where they can't be
+(`WANDERER_WATER_CUT`) and the empty rows under them, read from its sheet's first face as it's shown
+(`PaperWhite2_ActorSprite_GetFaceRows`, a few hundred bytes of the sheet's file; 30% of the frame where they can't be
 read), so a small Azurill and a tall Pokémon both lose about the same share of themselves. `BillboardActorScene_Draw`
 draws a cut actor's quad with its top brought down and its texture stopped short by whole rows
 (`paperwhite2/billboard_cuts.h`: a table of 8 cut actors beside the scene, so its actors' layout stays the original's;

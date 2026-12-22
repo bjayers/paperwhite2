@@ -81,8 +81,9 @@ void FollowingEffects_Draw(G3DCamera *camera, G3DLight *lights);
 // two frames from emote, counted from FOLLOWING_EMOTE_FILE, above actor's head: FALSE when it can't be shown
 BOOL FollowingEffects_EmoteBegin(FieldActor *actor, u32 emote);
 // The same over a billboard that no actor owns, by its index in the field's billboard scene (a wanderer's,
-// paperwhite2/wanderers.h), placed where its owner puts it
-BOOL FollowingEffects_EmoteBeginQuad(MMSys *system, u32 quadIndex, u32 emote);
+// paperwhite2/wanderers.h), placed where its owner puts it, over its head top rows below its frame's top (its face's
+// first drawn row, and what the water cuts off it)
+BOOL FollowingEffects_EmoteBeginQuad(MMSys *system, u32 quadIndex, u32 top, u32 emote);
 // Shows frame (0 or 1) of the bubble
 void FollowingEffects_EmoteFrame(FieldActor *actor, u32 frame);
 void FollowingEffects_EmoteEnd(void);

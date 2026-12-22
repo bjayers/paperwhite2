@@ -106,6 +106,11 @@ typedef struct {
     u16 rippleNext;
     u16 waterCut;
     FieldEffectTask *ring;
+    // Its walking sprite's faces (the first of each facing's animation), read as it's shown: each one's first and last
+    // rows with a pixel drawn, and their height (0 where they couldn't be read), for its note over its head
+    u8 faceTop[4];
+    u8 faceBottom[4];
+    u8 faceHeight;
 } Wanderer;
 
 // The zone's wanderers, in main so that they outlive the field's overlay (a battle unloads it): whether there is a

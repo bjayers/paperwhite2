@@ -38,6 +38,10 @@
 #define ACTOR_SPRITE_DICT_OFS_ENTRY 3
 #define ACTOR_SPRITE_ENTRY_DATA 4
 #define ACTOR_SPRITE_ROWS_READ 128
+// A texture's entry's size in the dictionary's data (its image parameters, then its extra ones), and the most rows of a
+// face read (a 64-pixel sheet's)
+#define ACTOR_SPRITE_ENTRY_SIZE 8
+#define ACTOR_SPRITE_ROWS_MAX 64
 // The overworld Pokémon's palettes' header: "FWCL", its version, the count of follower codes it covers, the count of
 // pairs and the count of walking codes; then a u16 a follower code, the index of its pair of palettes (normal, then
 // shiny) or ACTOR_PALETTE_NONE; a u16 a pair, the index of its alternates block or ACTOR_PALETTE_NONE; a walking code
@@ -213,66 +217,80 @@ static BOOL ActorPalettes_ReadFromArchive(MMSys *actorSystem, u16 objCode) {
     return TRUE;
 }
 
-BOOL PaperWhite2_ActorSprite_GetDrawnRows(MMSys *actorSystem, u16 objCode, u32 *top, u32 *bottom, u32 *height) {
+BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, u16 objCode, const u16 *faces, u32 count, u8 *tops,
+                                         u8 *bottoms, u32 *height) {
     ArcTool *arc = GetMMSysDataArcHandle(actorSystem);
     NNSG3dResTex tex;
     u16 dictHeader[ACTOR_SPRITE_DICT_HEADER_SIZE / sizeof(u16)];
-    u32 entry;
+    u32 entries;
     u32 param;
     u8 rows[ACTOR_SPRITE_ROWS_READ];
     u32 fileId;
     u32 length;
     u32 blockOfs;
-    u32 image;
-    u32 rowSize;
-    u32 rowCount;
+    u32 face;
     u32 row;
     u32 i;
-    BOOL found = FALSE;
 
     if (!ActorPalettes_ReadTexBlock(actorSystem, objCode, &fileId, &length, &blockOfs, &tex) ||
         tex.texInfo.ofsDict >= length - blockOfs || length - blockOfs - tex.texInfo.ofsDict < sizeof(dictHeader)) {
         return FALSE;
     }
-    // The texture dictionary's header, then its first entry's data (the entries' header comes first): the first
-    // texture's image parameters, its offset in units of 8 bytes and its size, as GX_TexImageParam packs them
+    // The texture dictionary's header, then its entries' data (the entries' header comes first): each texture's image
+    // parameters, its offset in units of 8 bytes and its size, as GX_TexImageParam packs them, a face a texture.
+    // (The header's first u16 holds its revision, then its count of entries)
     GFL_ArcToolReadRange(arc, fileId, blockOfs + tex.texInfo.ofsDict, sizeof(dictHeader), dictHeader);
-    entry = blockOfs + tex.texInfo.ofsDict + dictHeader[ACTOR_SPRITE_DICT_OFS_ENTRY] + ACTOR_SPRITE_ENTRY_DATA;
-    // (the header's first u16 holds its revision, then its count of entries)
-    if (dictHeader[0] >> 8 == 0 || entry > length || length - entry < sizeof(param)) {
+    if (dictHeader[0] >> 8 == 0) {
         return FALSE;
     }
-    GFL_ArcToolReadRange(arc, fileId, entry, sizeof(param), &param);
-    if (((param >> 26) & 7) != GX_TEXFMT_PLTT16) {
-        return FALSE;
-    }
-    image = blockOfs + tex.texInfo.ofsTex + ((param & 0xffff) << 3);
-    // (4 bits a pixel)
-    rowSize = (8 << ((param >> 20) & 7)) / 2;
-    rowCount = 8 << ((param >> 23) & 7);
-    if (rowSize > sizeof(rows) || image > length || length - image < rowSize * rowCount) {
-        return FALSE;
-    }
-    *height = rowCount;
-    // Its rows a few at a time, for the first and last with a pixel drawn (colour 0 is transparent)
-    for (row = 0; row < rowCount; row += sizeof(rows) / rowSize) {
-        u32 count = sizeof(rows) / rowSize;
+    entries = blockOfs + tex.texInfo.ofsDict + dictHeader[ACTOR_SPRITE_DICT_OFS_ENTRY] + ACTOR_SPRITE_ENTRY_DATA;
+    for (face = 0; face < count; face++) {
+        // (a face past the entries reads the first)
+        u32 entry = entries + (faces[face] < (u32)(dictHeader[0] >> 8) ? faces[face] : 0) * ACTOR_SPRITE_ENTRY_SIZE;
+        u32 image;
+        u32 rowSize;
+        u32 rowCount;
+        BOOL found = FALSE;
 
-        if (count > rowCount - row) {
-            count = rowCount - row;
+        if (entry > length || length - entry < sizeof(param)) {
+            return FALSE;
         }
-        GFL_ArcToolReadRange(arc, fileId, image + row * rowSize, count * rowSize, rows);
-        for (i = 0; i < count * rowSize; i++) {
-            if (rows[i] != 0) {
-                if (!found) {
-                    *top = row + i / rowSize;
-                    found = TRUE;
+        GFL_ArcToolReadRange(arc, fileId, entry, sizeof(param), &param);
+        if (((param >> 26) & 7) != GX_TEXFMT_PLTT16) {
+            return FALSE;
+        }
+        image = blockOfs + tex.texInfo.ofsTex + ((param & 0xffff) << 3);
+        // (4 bits a pixel)
+        rowSize = (8 << ((param >> 20) & 7)) / 2;
+        rowCount = 8 << ((param >> 23) & 7);
+        if (rowSize > sizeof(rows) || rowCount > ACTOR_SPRITE_ROWS_MAX || image > length ||
+            length - image < rowSize * rowCount) {
+            return FALSE;
+        }
+        *height = rowCount;
+        // Its rows a few at a time, for the first and last with a pixel drawn (colour 0 is transparent); a face with
+        // nothing drawn counts as drawn whole
+        tops[face] = 0;
+        bottoms[face] = (u8)(rowCount - 1);
+        for (row = 0; row < rowCount; row += sizeof(rows) / rowSize) {
+            u32 read = sizeof(rows) / rowSize;
+
+            if (read > rowCount - row) {
+                read = rowCount - row;
+            }
+            GFL_ArcToolReadRange(arc, fileId, image + row * rowSize, read * rowSize, rows);
+            for (i = 0; i < read * rowSize; i++) {
+                if (rows[i] != 0) {
+                    if (!found) {
+                        tops[face] = (u8)(row + i / rowSize);
+                        found = TRUE;
+                    }
+                    bottoms[face] = (u8)(row + i / rowSize);
                 }
-                *bottom = row + i / rowSize;
             }
         }
     }
-    return found;
+    return TRUE;
 }
 
 // The overworld Pokémon's palettes' member's counts. FALSE where it isn't there

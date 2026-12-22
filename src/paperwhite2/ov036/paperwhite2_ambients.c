@@ -940,7 +940,7 @@ static void Ambients_StartReaction(Field *field, Ambient *ambient, const VecFx32
     ambient->reaction = AMBIENT_REACTING;
     Ambients_AlertOthers(ambient, pos);
     if (record->reactEmote != 0) {
-        FldeffEmotionBubble_SetPos(field->fieldEffects, pos, record->reactEmote - 1, TRUE);
+        FldeffEmotionBubble_SetPos(field->fieldEffects, pos, record->reactEmote - 1, TRUE, 0);
     }
     if (record->reactCry != 0 && !GFL_SndIsLoadThreadRunning()) {
         PokeVoice_Play(record->reactCry, 0, AMBIENT_CRY_PAN, 0, 0, 0, 0, NULL);

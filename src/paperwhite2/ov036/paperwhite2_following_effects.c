@@ -176,9 +176,10 @@ typedef struct {
     u32 frame;
     FieldActor *actor;
     // Or, for a bubble over a billboard that no actor owns (a wanderer's, FollowingEffects_EmoteBeginQuad), the actor
-    // system and the billboard's index in the field's scene
+    // system, the billboard's index in the field's scene and the rows of its frame over its head
     MMSys *quadSystem;
     u16 quad;
+    u8 quadTop;
     u8 bottomInset[2];
     // The bind and the first submit mustn't be in the same scan: the first draw after the bind is skipped
     u8 hold;
@@ -1184,7 +1185,7 @@ static BillboardActor *GetSceneQuad(MMSys *system, u32 index, BillboardActorScen
 
 // The bubble's frames loaded and its scene made from the body's quad, over actor (or, with none, the scene's billboard
 // quadIndex)
-static BOOL BeginEmote(MMSys *system, FieldActor *actor, u32 quadIndex, u32 emote) {
+static BOOL BeginEmote(MMSys *system, FieldActor *actor, u32 quadIndex, u32 quadTop, u32 emote) {
     BillboardActorScene *scene;
     BillboardActor *quad;
     u32 i;
@@ -1247,6 +1248,7 @@ static BOOL BeginEmote(MMSys *system, FieldActor *actor, u32 quadIndex, u32 emot
     if (actor == NULL) {
         sEmote.quadSystem = system;
         sEmote.quad = (u16)quadIndex;
+        sEmote.quadTop = (u8)quadTop;
     }
     sEmote.billboard.material = 0;
     sEmote.frame = 0;
@@ -1254,11 +1256,11 @@ static BOOL BeginEmote(MMSys *system, FieldActor *actor, u32 quadIndex, u32 emot
 }
 
 BOOL FollowingEffects_EmoteBegin(FieldActor *actor, u32 emote) {
-    return BeginEmote(actor->actorSystem, actor, 0, emote);
+    return BeginEmote(actor->actorSystem, actor, 0, 0, emote);
 }
 
-BOOL FollowingEffects_EmoteBeginQuad(MMSys *system, u32 quadIndex, u32 emote) {
-    return BeginEmote(system, NULL, quadIndex, emote);
+BOOL FollowingEffects_EmoteBeginQuad(MMSys *system, u32 quadIndex, u32 top, u32 emote) {
+    return BeginEmote(system, NULL, quadIndex, top, emote);
 }
 
 void FollowingEffects_EmoteFrame(FieldActor *actor, u32 frame) {
@@ -1319,7 +1321,7 @@ static void DrawEmote(G3DCamera *camera, G3DLight *lights) {
     sEmote.billboard.scaleX = large ? pose.scaleX / 2 : pose.scaleX;
     sEmote.billboard.scaleY = large ? pose.scaleY / 2 : pose.scaleY;
     size = large ? 64 : 32;
-    top = 0;
+    top = actor == NULL ? sEmote.quadTop : 0;
     if (actor != NULL && sFx.white != NULL && sFx.whiteId == actor->config.rscIndices.res1 && sFx.outlineSize == size &&
         body->face < sFx.outlineFrames) {
         top = body->flipT ? size - 1 - sFx.outlineBottom[body->face] : sFx.outlineTop[body->face];

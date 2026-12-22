@@ -32,10 +32,11 @@ void PaperWhite2_ActorPalettes_Bind(u32 slot, MMSys *actorSystem, u16 billboard)
 // Whether a sprite's object code has its battle group's colours (a follower code, or a walking Pokémon sheet's that
 // doesn't opt out), so that a shiny one shows shiny on it
 BOOL PaperWhite2_ActorPalettes_HasBattleColors(MMSys *actorSystem, u16 objCode);
-// The first and last rows of a sprite's first frame with a pixel drawn, and the frame's height, read from its sheet's
-// file in the field actors' archive (a few hundred bytes); FALSE where it isn't a 16-colour texture or has nothing
-// drawn
-BOOL PaperWhite2_ActorSprite_GetDrawnRows(MMSys *actorSystem, u16 objCode, u32 *top, u32 *bottom, u32 *height);
+// The first and last rows with a pixel drawn of count of a sprite's faces (each a texture of its sheet, by index; one
+// with nothing drawn counts as drawn whole), and a face's height, read from its sheet's file in the field actors'
+// archive (a few hundred bytes a face); FALSE where it isn't a 16-colour texture
+BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, u16 objCode, const u16 *faces, u32 count, u8 *tops,
+                                         u8 *bottoms, u32 *height);
 // The slot's palette freed, its billboard (if still out) back on its shared material, and the slot emptied
 void PaperWhite2_ActorPalettes_Release(u32 slot);
 // Every slot of sys freed, as the field's billboards go (FldBillboardActor_Exit)

@@ -2,6 +2,20 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: wanderers' bubbles 3 pixels over their heads (ROM session, a helper)
+
+- **The bug (the user's playtest):** a friendly wanderer's note sat well above a Pokémon in the water (its sprite is
+  cut at the waterline and lowered) and a little high in grass: the bubble stood at an actor's height over its feet.
+- **Built** (`encounters.md`, "Wanderers: a rare friendly one", "The bubbles' height"): each facing's face's drawn rows
+  are read as a wanderer is shown (`PaperWhite2_ActorSprite_GetFaceRows`, which replaces `_GetDrawnRows`); its note and
+  its touch's "!" or note stand 3 pixels over its sprite's first drawn row, less the water's cut and deep sand's sink
+  (`FldeffEmotionBubble_SetPos` takes a lift); a meeting's interaction bubbles take the same rows over its head
+  (`FollowingEffects_EmoteBeginQuad`). The water cut is unchanged (still from the sheet's first face).
+- **Proven in py-desmume** (Route 20, the user's save): a note 3 pixels over an Azurill cut at the waterline and over a
+  Bidoof on the ground (the scratchpad's `wanderers6/note_height.png`); before, 25 pixels over the water's Azurill.
+  The meeting's bubbles weren't run in the emulator.
+- Memory: ARM9 main +0xc0, overlay 36 +0x1a0, arena 86.4 → 85.8 KB.
+
 ## 2026-12-21: a fleeing wanderer may dash into a tree (ROM session, a helper)
 
 - **The trees' data** (`encounters.md`, "Wanderers: into the trees"): `tools/paperwhite2/tree_tiles.py` marks each

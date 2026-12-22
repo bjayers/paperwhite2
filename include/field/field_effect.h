@@ -32,8 +32,10 @@ enum {
 // the second's ends itself. Then whether a bubble is done, which a NULL one is
 FieldEffectTask *FldeffEmotionBubble_SetActor(FieldEffects *effects, FieldActor *actor, u32 kind, BOOL playSE);
 #ifdef PAPERWHITE2
-// Paper White 2: a bubble over a place, for what is drawn without an actor
-FieldEffectTask *FldeffEmotionBubble_SetPos(FieldEffects *effects, const VecFx32 *pos, u32 kind, BOOL playSE);
+// Paper White 2: a bubble over a place, for what is drawn without an actor, lift higher than over an actor (as the
+// camera sees it, in units: a sprite's pixels; less than 0 lower)
+FieldEffectTask *FldeffEmotionBubble_SetPos(FieldEffects *effects, const VecFx32 *pos, u32 kind, BOOL playSE,
+                                            fx32 lift);
 #endif
 FieldEffectTask *FldeffEmotionBubble_StartHeld(FieldEffects *effects, FieldActor *actor, u32 kind, BOOL playSE);
 BOOL FldeffEmotionBubble_IsFinished(FieldEffectTask *task);

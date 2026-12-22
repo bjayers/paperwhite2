@@ -38,8 +38,10 @@ typedef struct {
     FieldActorIdentity identity;
     Field *field;
 #ifdef PAPERWHITE2
-    // Paper White 2: where a bubble without an actor stands (FldeffEmotionBubble_SetPos)
+    // Paper White 2: where a bubble without an actor stands, and how much higher than over an actor
+    // (FldeffEmotionBubble_SetPos)
     VecFx32 pos;
+    fx32 lift;
 #endif
 } EmotionBubbleTaskParams;
 
@@ -150,7 +152,8 @@ FieldEffectTask *FldeffEmotionBubble_SetActor(FieldEffects *effects, FieldActor 
 #ifdef PAPERWHITE2
 // Paper White 2: a bubble over a place rather than an actor, for what is drawn without one (a wanderer,
 // paperwhite2_wanderers.c)
-FieldEffectTask *FldeffEmotionBubble_SetPos(FieldEffects *effects, const VecFx32 *pos, u32 kind, BOOL playSE) {
+FieldEffectTask *FldeffEmotionBubble_SetPos(FieldEffects *effects, const VecFx32 *pos, u32 kind, BOOL playSE,
+                                            fx32 lift) {
     EmotionBubbleTaskParams params;
 
     MI_CpuFill8(&params, 0, sizeof(params));
@@ -159,6 +162,7 @@ FieldEffectTask *FldeffEmotionBubble_SetPos(FieldEffects *effects, const VecFx32
     params.emotionBubble = FieldEffects_GetHandleData(effects, FLDEFF_EMOTION_BUBBLE);
     params.actor = NULL;
     params.pos = *pos;
+    params.lift = lift;
     params.field = FieldEffects_GetField(effects);
     if (playSE == TRUE) {
         FldeffEmotionBubble_PlaySe(kind);
@@ -224,14 +228,20 @@ static void FldeffEmotionBubble_UpdateTask(FieldEffectTask *task, void *work) {
     VecFx32 pos;
 
 #ifdef PAPERWHITE2
-    // Paper White 2: a bubble without an actor stays at its place (FldeffEmotionBubble_SetPos)
+    // Paper White 2: a bubble without an actor stays at its place, lifted as it was asked (FldeffEmotionBubble_SetPos)
     if (emotionBubbleTask->params.actor == NULL) {
+        VecFx32 lift = { 0, 0, 0 };
+
         if (emotionBubbleTask->done == TRUE) {
             FieldEffects_DeleteObject(task);
             return;
         }
         pos = emotionBubbleTask->params.pos;
         FldeffEmotionBubble_StepAnimation(emotionBubbleTask, &pos);
+        lift.y = emotionBubbleTask->params.lift;
+        FldeffEmotionBubble_RotateByCamera(
+            FieldCamera_GetG3DCamera(Field_GetCameraSystem(emotionBubbleTask->params.field)), &lift, &lift);
+        VEC_Add(&lift, &pos, &pos);
         FieldEffects_SetObjectPos(task, &pos);
         return;
     }

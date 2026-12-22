@@ -240,6 +240,11 @@ enum {
 #define WANDERER_FRIENDLY_LIFE_MORE (20 * WANDERER_FRAMES_A_SECOND)
 #define WANDERER_NOTE_EVERY (4 * WANDERER_FRAMES_A_SECOND)
 #define WANDERER_NOTE_HOLD 40
+// The note's place over its head: WANDERER_NOTE_GAP pixels over the top of its sprite as drawn (its facing's face's
+// first drawn row, less what the water cuts off or the sand sinks), where the bubble's bottom stands
+// WANDERER_NOTE_BOTTOM pixels over the sprite's bottom at an actor's height (measured in py-desmume, 2026-12-22)
+#define WANDERER_NOTE_GAP 3
+#define WANDERER_NOTE_BOTTOM 33
 // The meeting's script's work: the wanderer's species, level, actor ID, form, shininess (1 for a shiny one), ability
 // (2 either of its two, 3 its hidden one) and sex (0 male, 1 female, 2 none), as the gift routine (global 10256)
 // takes them
@@ -1105,14 +1110,50 @@ static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, BOOL *inView) {
     return weight;
 }
 
-// The share of its walking sprite's frame the water cuts off one on water: WANDERER_WATER_CUT of its drawn rows (its
-// frame's first, facing down), and the empty rows under them
-static u16 Wanderers_WaterCut(Field *field, const Wanderer *wanderer) {
-    u32 top;
-    u32 bottom;
+// Its walking sprite's faces' drawn rows (Wanderer's faceTop), a face for each facing: its animation's first, by its
+// sprite's animation set (one a direction, or a person's, whose walk is past its first 8)
+static void Wanderers_ReadFaces(Field *field, Wanderer *wanderer, const FieldActorConfig *config) {
+    const FieldBillboardAnimSet *set = &FIELD_BILLBOARD_ANIM_SETS[config->spriteControllerType];
+    u16 faces[4];
     u32 height;
+    u32 d;
 
-    if (!PaperWhite2_ActorSprite_GetDrawnRows(field->actorSystem, wanderer->objCode, &top, &bottom, &height)) {
+    for (d = 0; d < 4; d++) {
+        u32 anim = wanderer->byDirection ? d : d + 2 * 4;
+
+        faces[d] = anim < set->count && set->animations[anim][0].face < BILLBOARD_ACTOR_ANIM_CMD_GOTO
+                       ? set->animations[anim][0].face
+                       : 0;
+    }
+    wanderer->faceHeight = 0;
+    if (PaperWhite2_ActorSprite_GetFaceRows(field->actorSystem, wanderer->objCode, faces, 4, wanderer->faceTop,
+                                            wanderer->faceBottom, &height)) {
+        wanderer->faceHeight = (u8)height;
+    }
+}
+
+// The rows of its walking sprite's frame over its head as it's drawn now: its facing's face's first drawn row, and the
+// water's cut in whole rows (as the billboard's) while it sits in the water; 0 where its faces couldn't be read
+static u32 Wanderers_HeadRows(const Wanderer *wanderer) {
+    u32 rows = wanderer->faceTop[wanderer->facing];
+
+    if (wanderer->faceHeight == 0) {
+        return 0;
+    }
+    if (Wanderers_IsInWater(wanderer) && wanderer->state != WANDERER_LANDING && wanderer->state != WANDERER_FLYING) {
+        rows += (wanderer->faceHeight * wanderer->waterCut + FX32_HALF) >> FX32_SHIFT;
+    }
+    return rows < wanderer->faceHeight ? rows : wanderer->faceHeight - 1;
+}
+
+// The share of its walking sprite's frame the water cuts off one on water: WANDERER_WATER_CUT of its drawn rows (its
+// first animation's face), and the empty rows under them
+static u16 Wanderers_WaterCut(const Wanderer *wanderer) {
+    u32 top = wanderer->faceTop[0];
+    u32 bottom = wanderer->faceBottom[0];
+    u32 height = wanderer->faceHeight;
+
+    if (height == 0) {
         return WANDERER_WATER_CUT_FRAME;
     }
     return (u16)(((height - 1 - bottom) * FX32_ONE + (bottom - top + 1) * WANDERER_WATER_CUT) / height);
@@ -1159,8 +1200,9 @@ static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
                                                  : wanderer->y;
     PaperWhite2_ActorPalettes_Set((u32)slot, wanderer->inFlight ? flyCode : wanderer->objCode, wanderer->param.species,
                                   wanderer->param.pid, wanderer->shiny);
+    Wanderers_ReadFaces(field, wanderer, &config);
     if (Wanderers_IsInWater(wanderer)) {
-        wanderer->waterCut = Wanderers_WaterCut(field, wanderer);
+        wanderer->waterCut = Wanderers_WaterCut(wanderer);
     }
     FldBillboardActor_AddActorPosOrReserve(field->actorSystem, &config, wanderer->billboard, &at, NULL, NULL,
                                            func_ov012_02166fc0(field->actorSystem));
@@ -1912,12 +1954,26 @@ static void Wanderers_Loaded(Field *field, Wanderer *wanderer) {
     }
 }
 
-// A friendly one's music note over its head (the field's own bubble, silent), and it holds still while it shows
-static void Wanderers_Note(Field *field, Wanderer *wanderer) {
+// A bubble over its head (the field's own), WANDERER_NOTE_GAP pixels over its sprite as it's drawn (where its faces
+// couldn't be read, as high as over an actor)
+static void Wanderers_Bubble(Field *field, const Wanderer *wanderer, u32 kind, BOOL playSE) {
     VecFx32 feet;
+    fx32 lift = 0;
 
+    if (wanderer->faceHeight != 0) {
+        lift = ((s32)(wanderer->faceHeight - Wanderers_HeadRows(wanderer)) + WANDERER_NOTE_GAP - WANDERER_NOTE_BOTTOM) *
+               FX32_ONE;
+        if (wanderer->sunk) {
+            lift -= WANDERER_DEEP_SAND_SINK;
+        }
+    }
     Wanderers_Feet(wanderer, &feet);
-    FldeffEmotionBubble_SetPos(field->fieldEffects, &feet, EMOTION_BUBBLE_NOTE, FALSE);
+    FldeffEmotionBubble_SetPos(field->fieldEffects, &feet, kind, playSE, lift);
+}
+
+// A friendly one's music note over its head, silent, and it holds still while it shows
+static void Wanderers_Note(Field *field, Wanderer *wanderer) {
+    Wanderers_Bubble(field, wanderer, EMOTION_BUBBLE_NOTE, FALSE);
     wanderer->noteNext = WANDERER_NOTE_EVERY;
     if (wanderer->timer < WANDERER_NOTE_HOLD) {
         wanderer->timer = WANDERER_NOTE_HOLD;
@@ -2656,22 +2712,17 @@ static GameEventReturnCode Wanderers_TouchEvent(GameEvent *event, u32 *state, vo
     switch (*state) {
     case 0: {
         u8 dir = Wanderers_DirTo(wanderer->x - GetGPosX(player), wanderer->z - GetGPosZ(player));
-        VecFx32 at;
 
         SetActorFaceDir(player, dir);
         // (DIR_UP and DIR_DOWN, DIR_LEFT and DIR_RIGHT are each other's)
         wanderer->facing = (u8)(dir ^ 1);
         // A "!" over the one walked into, the surprised one, with the bubble's sound; a friendly one's note
         if (touch->friendly) {
-            ConvGXZToVector(wanderer->x, wanderer->z, &at);
-            at.y = wanderer->y;
-            FldeffEmotionBubble_SetPos(field->fieldEffects, &at, EMOTION_BUBBLE_NOTE, TRUE);
+            Wanderers_Bubble(field, wanderer, EMOTION_BUBBLE_NOTE, TRUE);
         } else if (touch->touchedPlayer) {
             FldeffEmotionBubble_SetActor(field->fieldEffects, player, EMOTION_BUBBLE_EXCLAMATION, TRUE);
         } else {
-            ConvGXZToVector(wanderer->x, wanderer->z, &at);
-            at.y = wanderer->y;
-            FldeffEmotionBubble_SetPos(field->fieldEffects, &at, EMOTION_BUBBLE_EXCLAMATION, TRUE);
+            Wanderers_Bubble(field, wanderer, EMOTION_BUBBLE_EXCLAMATION, TRUE);
         }
         if (!GFL_SndIsLoadThreadRunning()) {
             PokeVoice_Play(touch->param.species, touch->param.form, WANDERER_CRY_PAN, 0, 0, 0, 0, NULL);
@@ -2786,7 +2837,8 @@ BOOL PaperWhite2_WanderersEmote(u32 actorId, u32 emote) {
         wanderer->billboard[1] == BILLBOARD_ACTOR_NONE) {
         return FALSE;
     }
-    return FollowingEffects_EmoteBeginQuad(field->actorSystem, wanderer->billboard[1], emote);
+    return FollowingEffects_EmoteBeginQuad(field->actorSystem, wanderer->billboard[1], Wanderers_HeadRows(wanderer),
+                                           emote);
 }
 
 void PaperWhite2_WanderersEndMeeting(u32 outcome) {

@@ -1742,7 +1742,9 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   reactions): 1 passive one in 100 (`WANDERER_FRIENDLY_PERCENT`, rolled at its spawn) is friendly, kept in its record
   (`friendly`, `met`, `noteNext`, `gender`; the record 84 bytes then, 88 with the ways of coming and going). It wanders at random, never away
   from nor into the player, lives 20 seconds longer, and while it stands a music note (the field's own
-  `EMOTION_BUBBLE_NOTE` at its feet, silent) pops over it every 4 seconds, holding it still for 40 frames. A step into
+  `EMOTION_BUBBLE_NOTE`, silent) pops over it every 4 seconds, holding it still for 40 frames; since 2026-12-22 its
+  bubbles stand 3 pixels over its sprite as drawn (its facing's face's first drawn row, less the water's cut; the lift
+  `FldeffEmotionBubble_SetPos` takes, and the rows over its head `FollowingEffects_EmoteBeginQuad` takes). A step into
   it, or A in front of it (`Wanderers_CheckTalk`, the grid event's check, now before the follower's A), touches it:
   the two face each other, a note (with its sound) and its cry, then global script 10257 (`SCRID_WANDERER_FRIENDLY`,
   `global_10250.s`) with its species, level, actor ID, form, shininess, ability and sex in 0x8020-0x8026. Its actor
