@@ -4,22 +4,28 @@
     entralink_records.py OUTPUT_HEADER     # writes paperwhite2/entralink_records_config.h
     entralink_records.py --check           # only checks the data
 
-The Nightmare codex (docs/paperwhite2/design/entralink-roguelike-prototype.md, "Records") records the added species
-that never enter the Pokédex ("pokedex": false in their data.json, not retired), in every form, and records.json's
-special forms, each alone. The header's ENTRALINK_RECORDS_CODEX lists them for
-src/paperwhite2/ov012/paperwhite2_entralink_records.c: a species as its number, a special form as
-ENTRALINK_RECORDS_CODEX_KEY(species, form) with ENTRALINK_RECORDS_CODEX_SPECIAL. The save holds at most CODEX_MAX
-entries (ENTRALINK_RECORDS_CODEX_MAX, include/paperwhite2/entralink_progress.h). Only the hack's build runs this.
+The Nightmare codex (docs/paperwhite2/design/entralink-roguelike-prototype.md, "Records") is made from the rooms'
+enemies (rooms/ and templates/), so it follows the rooms the editor saves: the Nightmares, added species that never
+enter the Pokédex ("pokedex": false in their data.json, not retired) that a room has, each counted in every form; and
+the special forms, the hack's own forms of the other species (a form past the original game's count, from the
+extracted personal archive) that a room has, each alone. The header's ENTRALINK_RECORDS_CODEX lists them for
+src/paperwhite2/ov012/paperwhite2_entralink_records.c and the Entree's lists: a species as its number, a special
+form as ENTRALINK_RECORDS_CODEX_KEY(species, form) with ENTRALINK_RECORDS_CODEX_SPECIAL. The save holds at most
+CODEX_MAX entries (ENTRALINK_RECORDS_CODEX_MAX, include/paperwhite2/entralink_progress.h). Only the hack's build runs
+this.
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.data import datajson, species_list  # noqa: E402
+from tools.data import datajson, form_groups, species_list  # noqa: E402
 
 SOURCE = ROOT / "res" / "paperwhite2" / "entralink"
+# The rooms and templates the codex is made from (the same folder; apart for the tests)
+ENTRALINK = SOURCE
 POKEMON = ROOT / "res" / "pokemon"
 GUARD = "POKEBW2_PAPERWHITE2_ENTRALINK_RECORDS_CONFIG_H"
 # The save's codex entries, and a key's parts (include/paperwhite2/entralink_records.h)
@@ -44,6 +50,29 @@ def nightmares(pokemon: Path = POKEMON) -> list[int]:
 
 def form_count(number: int, pokemon: Path = POKEMON) -> int:
     return species_list.species_data(number, pokemon).get("forms", {}).get("count", 1)
+
+
+def original_form_count(number: int) -> int:
+    """A species' forms in the original game (1 for an added species): the forms from this one on are the hack's."""
+    if number >= species_list.FIRST_ADDED:
+        return 1
+    return form_groups.original_form_counts().get(form_groups.species_names()[number], 1)
+
+
+def room_enemies(entralink: Path = ENTRALINK) -> list[tuple[int, int]]:
+    """Every enemy of the rooms of rooms/ (and the templates, which have none today) as (species, form), each once, in
+    the rooms' ID order and their battles' order."""
+    constants = datajson.constants()
+    files = sorted((entralink / "rooms").glob("*.json")) + sorted((entralink / "templates").glob("*.json"))
+    found = []
+    for path in files:
+        room = json.loads(path.read_text())
+        for battle in room.get("battles", []):
+            for enemy in battle.get("enemies", []):
+                key = (constants[enemy["species"]], enemy.get("form", 0))
+                if key not in found:
+                    found.append(key)
+    return found
 
 
 def load(directory: Path = SOURCE) -> dict:
@@ -89,34 +118,40 @@ def shard_shop(records: dict) -> list[tuple[str, int, int]]:
     return goods
 
 
-def codex(directory: Path = SOURCE, pokemon: Path = POKEMON) -> list[tuple[str, int]]:
-    """The codex's entries: (a name for the header's comment, the entry), or a datajson.DataError."""
-    records = load(directory)
-    constants = datajson.constants()
-    entries = [(datajson.name("SPECIES_", number), number) for number in nightmares(pokemon)]
-    for special in records["special_forms"]:
-        number = constants[special["species"]]
-        if special["form"] >= form_count(number, pokemon):
-            raise datajson.DataError(f"records.json: {special['species']} has no form {special['form']} "
-                                     f"(its forms: {form_count(number, pokemon)})")
-        entries.append((f"{special['species']}, form {special['form']}",
-                        number | special["form"] << SPECIES_BITS | SPECIAL))
+def codex(entralink: Path = ENTRALINK, pokemon: Path = POKEMON) -> list[tuple[str, int]]:
+    """The codex's entries: (a name for the header's comment, the entry), or a datajson.DataError. Both kinds come
+    from the rooms' enemies, so that every entry can be met and the lists follow the rooms as they change: the
+    Nightmares (species with "pokedex": false, not retired) that a room has, in ID order, in every form under their
+    number; then the special forms, the hack's own forms of the other species (a form past the original game's count)
+    that a room has, in the rooms' order."""
+    hidden = set(nightmares(pokemon))
+    enemies = room_enemies(entralink)
+    met = {species for species, _ in enemies}
+    entries = [(datajson.name("SPECIES_", number), number) for number in sorted(hidden & met)]
+    for species, form in enemies:
+        if species in hidden or form < original_form_count(species):
+            continue
+        if form >= form_count(species, pokemon):
+            raise datajson.DataError(f"a room's {datajson.name('SPECIES_', species)} has no form {form} "
+                                     f"(its forms: {form_count(species, pokemon)})")
+        entries.append((f"{datajson.name('SPECIES_', species)}, form {form}",
+                        species | form << SPECIES_BITS | SPECIAL))
     if len(entries) > CODEX_MAX:
-        raise datajson.DataError(f"records.json: the codex has {len(entries)} species and special forms, more than "
-                                 f"the save's {CODEX_MAX}")
+        raise datajson.DataError(f"the rooms have {len(entries)} Nightmare species and special forms, more than "
+                                 f"the save's codex holds ({CODEX_MAX})")
     return entries
 
 
-def header(directory: Path = SOURCE, pokemon: Path = POKEMON) -> str:
-    entries = codex(directory, pokemon)
+def header(directory: Path = SOURCE, pokemon: Path = POKEMON, entralink: Path = ENTRALINK) -> str:
+    entries = codex(entralink, pokemon)
     records = load(directory)
     ranks = black_ranks(records)
     rows = [f"    0x{entry:04x}, /* {name} */ \\" for name, entry in entries] or ["    0, \\"]
     return "\n".join([
         f"#ifndef {GUARD}", f"#define {GUARD}", "",
         f"// Generated by tools/paperwhite2/entralink_records.py from {datajson.label(directory / 'records.json')}",
-        "// and the species' data, edit those instead", "",
-        "// The Nightmare codex: its species (a number), then records.json's special forms",
+        "// the rooms' enemies and the species' data, edit those instead", "",
+        "// The Nightmare codex, from the rooms' enemies: its Nightmare species (a number), then the special forms",
         f"#define ENTRALINK_RECORDS_CODEX_COUNT {max(len(entries), 1)}",
         "#define ENTRALINK_RECORDS_CODEX { \\", *rows, "}",
         "",

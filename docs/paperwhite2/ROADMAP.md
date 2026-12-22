@@ -183,7 +183,7 @@ catalogue (phases 1-7), enemy scaling, records, the Entree's menu, ranks and the
 
 The Entree's screens' backgrounds are importable art (2026-12-21, `design/entree-art.md`: the top screens, the
 touch-screen pages, the menu and the page arrows, on Graphics & Palettes → Screens), with the Records' page number on
-the title bar between arrows and even margins. Left: the user's drawings for them, the proper buff screens, the C-Gear's
+the title bar between arrows and even margins. Screen changes fade cleanly, the lists show their entry's Pokémon, and every list and record (Nightmares and Special too) follows the rooms and species as edited (2026-12-21). Left: the user's drawings for them, the proper buff screens, the C-Gear's
 run display, the records page's other layout tweaks the user listed, and how the player reaches the Entralink in normal play (the prototype
 doc says it is reached by the debug menu; check before building anything on it).
 

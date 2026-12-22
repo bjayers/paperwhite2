@@ -157,6 +157,10 @@ static BOOL Monolith_Init(GameProc *proc, u32 *state, void *param, void *work) {
 
     GX_SetMasterBrightness(-16);
     GXS_SetMasterBrightness(-16);
+#ifdef PAPERWHITE2
+    // Paper White 2: the Entree's screens start covered and fade in themselves once their art has loaded
+    Entree_CoverAll();
+#endif
     GFL_BGSysSetEnabledBGsA(0);
     GFL_BGSysSetEnabledBGsB(0);
     GX_SetVisiblePlane(0);
@@ -200,9 +204,15 @@ static BOOL Monolith_Main(GameProc *proc, u32 *state, void *param, void *work) {
     GSYS_GetGameCommSystem(monolithParam->gsys);
     switch (*state) {
     case MONOLITH_SEQ_FADE_IN:
+#ifdef PAPERWHITE2
+        // Paper White 2: no fade-in over the monolith's own backgrounds, which the Entree's art would replace in view;
+        // its screens fade in once loaded (Entree_Uncover)
+        *state = MONOLITH_SEQ_MAIN;
+#else
         GFL_WipeSet(WIPE_MODE_BOTH, WIPE_TYPE_FADE_IN, WIPE_TYPE_FADE_IN, WIPE_COLOR_BLACK, 6, 1,
                     HEAPID_TAIL(HEAPID_MONOLITH));
         (*state)++;
+#endif
         break;
     case MONOLITH_SEQ_FADE_IN_NEXT:
         (*state)++;
@@ -473,6 +483,10 @@ static void Monolith_VBlank(TCB *tcb, void *data) {
 
     ClActSys_VBlank();
     PaletteFade_Transfer(wk->fade);
+#ifdef PAPERWHITE2
+    // Paper White 2: the Entree's screens' fades, after their colors
+    Entree_FadeVBlank();
+#endif
 }
 
 // Moves the Entralink's story on once the player has a pass power

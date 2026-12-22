@@ -25,6 +25,23 @@
                     },
                     "max_tiles": { "type": "integer", "minimum": 1, "maximum": 1024, "description": "The most different tiles the screens' character sheet may have, from the game's VRAM layout for them; 1024 by default" },
                     "offset_y": { "type": "integer", "minimum": 0, "maximum": 191, "description": "Pixels that the game scrolls the screens' BG up by while it shows them, 0 by default: the art is converted as many pixels lower, so it shows where it was drawn, and the rows it pushes past the screen's 192 must be transparent. Rendering and previews show the screen scrolled, as the game does" },
+                    "guides": {
+                        "type": "array",
+                        "description": "Where the game draws over the art (text, sprites, bars), which the editor outlines on the screens to draw around; nothing is converted from them",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [ "label", "x", "y", "width", "height" ],
+                            "properties": {
+                                "label": { "type": "string", "description": "What the game draws there" },
+                                "screens": { "type": "array", "items": { "type": "string" }, "description": "The screens it is outlined on (by name); every screen of the target by default" },
+                                "x": { "type": "integer", "minimum": 0, "maximum": 255 },
+                                "y": { "type": "integer", "minimum": 0, "maximum": 191 },
+                                "width": { "type": "integer", "minimum": 1, "maximum": 256 },
+                                "height": { "type": "integer", "minimum": 1, "maximum": 192 }
+                            }
+                        }
+                    },
                     "screens": {
                         "type": "array", "minItems": 1,
                         "items": {

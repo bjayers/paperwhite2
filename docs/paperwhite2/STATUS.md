@@ -2,6 +2,39 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: the Entree's clean screen changes, the lists' Pokémon, every list from the data (ROM session, a helper)
+
+- **The flicker (the user's report), proven:** a screen's art took about 6 frames to load, and its sheet, maps and
+  palette landed on different frames, mid-scan, while visible (exec hooks with the scan line: `Entree_HideArt`'s sheet
+  at one VBlank and its map at line 141 of the next; `Entree_ShowArt`'s sheet at a VBlank and its maps at lines 91-130
+  of the next; the palette several frames later). Captured with a tinted test art: jumbled tiles, the new art in the
+  old colours, the original monolith backdrop and the list's unprinted text window between screens
+  (scratchpad `entree2/before_nightmares.png`). **Fix:** a changing screen fades to black and back (4 frames each
+  way, master brightness at VBlank), loads while covered, uncovers once loaded; only the screen that changes; the
+  opening fades in once the first screens are loaded; closing no longer flashes the original art. After:
+  `after_nightmares.png`, `after_open.png`, `exit.png` (every frame a clean fade step). `entree-art.md`, "Changing
+  screens".
+- **The lists' Pokémon:** Nightmares, Bosses, Special and Catchable show the entry's battle sprite's 96×96 still
+  (species and form) at x 144-239, y 24-119 of the top screen once it is known; the descriptions' lines fit beside
+  it (x 16-143; the locked and catchable messages break their lines, a boss's enemies one a line). Checked:
+  Catchable's Darkrai, Dialga, Giratina form 1 (Origin), Palkia, a change swapping in one frame. Bosses and the codex
+  lists weren't seen with a known entry (the save has none met or found); they use the same code.
+- **Editor:** Graphics & Palettes → Screens outlines where the game draws over each Entree screen (`targets.json`'s
+  new `guides`, a Guides checkbox), the Pokémon's box included; the target's description says it too.
+- **What the lists are (the user's question):** Nightmares are the hack's own **species** with "Show in Pokédex" off
+  (none exist yet); **Special** is the **alternate forms**, the hack's own forms (Primal Dialga, Shadow Lugia). Special
+  was a hand-kept list (`records.json`'s `special_forms`); now both come from the rooms' enemies at build time, so a
+  form added and put on a forest room's enemy joins Special (and the codex, "Meet every Nightmare" and the form NPC)
+  at the next build. A Nightmare or form no room uses isn't listed (it couldn't be met).
+- **Every list checked** (table in the prototype doc, "The Entree's menu"): Bosses, Catchable, Records, milestones,
+  shop cap and picks, ranks, rewards all come from the rooms, `run.json`, `buffs.json` and `records.json`. Also fixed:
+  the first milestone's fixed "Defeat Darkrai" now names the first final room's Pokémon ("Win a run" with none; the
+  editor's label is "Beat the final room"); `entralink_run.py` refuses more than 16 boss and final rooms (the save's
+  table). Left fixed in code: the save's table sizes and 160 entries a list.
+- **Tests:** `test_entralink_records.py` rewritten for the rooms (16 pass), `test_entralink_run.py` passes, the editor's
+  typecheck and tests (380) pass. The hack builds and `verify_dsi_rom.py` passes. Overlay 143 +0x340 only
+  (`memory.md`).
+
 ## 2026-12-21: wanderers: a rare friendly one, with the interaction menu (ROM session, a helper)
 
 - **The user's design:** 1 passive wanderer in 100 is friendly: a music note pops over it now and then, and touching

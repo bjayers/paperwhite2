@@ -1154,11 +1154,24 @@ refuses a room without one, two rooms with one, one at or past `next_room`, and 
 
 ### The codex and the special forms
 
-`records.json`'s `special_forms` lists the forest-only forms (species and form) counted alone, today Primal Dialga
-(Dialga form 1) and Shadow Lugia (Lugia form 1), the hack-added forms the rooms use (Giratina's Origin form is the
-original game's; the Pokéstar Giantess is a species, not a form: neither is listed). Every added species with
-`"pokedex": false` that isn't retired is a Nightmare, counted in every form under form 0's key (none exist yet). The
-generated `ENTRALINK_RECORDS_CODEX` holds both; an enemy of neither isn't recorded. The editor doesn't edit the file yet.
+**Since 2026-12-21 the codex is made from the rooms**, with nothing to keep by hand (`records.json`'s `special_forms`
+is gone): `tools/paperwhite2/entralink_records.py` reads every enemy of `rooms/` (and `templates/`) and the species'
+data, and the build regenerates `ENTRALINK_RECORDS_CODEX` whenever a room or a species' `data.json` changes.
+
+- **Nightmares** are the hack's own **species** (not forms) with "Show in Pokédex" off (`"pokedex": false` in
+  `data.json`) and not retired: the forest's monsters that never enter the Pokédex. Each one a room has is listed,
+  counted in every form under form 0's key. None exist yet, so the list says "Nothing here yet."; a Nightmare species
+  that no room uses isn't listed (it couldn't be met, and "Meet every Nightmare" would never be reached).
+- **Special** is the **alternate forms**: every form of the hack's own (a form number at or past the species' form
+  count in the original game, read from the extracted personal archive; every form past the first of an added species)
+  of a Pokédex species that a room's enemy uses, each counted alone. Today Primal Dialga (Dialga form 1) and Shadow
+  Lugia (Lugia form 1). Giratina's Origin form is the original game's, so it isn't one (Time and Space's Giratina is
+  in Catchable); the Pokéstar Giantess is a species of its own (in the Pokédex), not a form.
+
+So a form the user adds in the Pokémon Editor and puts on an enemy of a forest room in the Entree page joins Special,
+the codex and "Meet every Nightmare" at the next build; a Nightmare species put in a room joins Nightmares. The same
+table gives the form NPC's forms (`form_change`). The save keeps 64 codex entries; the packer refuses more. An enemy
+that is neither isn't recorded in the codex (it is still in Bosses or Catchable if its room makes it one).
 
 ### When they are written
 
@@ -1238,8 +1251,9 @@ left), so the art has the same room on either side. The lists' layout is as it w
 
 The lists:
 
-- **Nightmares** (the codex's Nightmare species) and **Special** (records.json's forms): "?????" until met, then the
-  name; met, caught, times beaten. "Nothing here yet." while there are none (no Nightmare species exists yet).
+- **Nightmares** (the codex's Nightmare species) and **Special** (the codex's special forms; both from the rooms'
+  enemies, "The codex and the special forms" above): "?????" until met, then the name; met, caught, times beaten.
+  "Nothing here yet." while there are none (no Nightmare species exists yet).
 - **Bosses**: each boss and final room of `rooms/`, by its first enemy, "?????" until its room is discovered; its
   enemies (each species once), times beaten and fewest turns, or never beaten.
 - **Catchable**: every catchable enemy of the rooms of `rooms/` (a catch once): caught; locked, with the battles to win
@@ -1251,6 +1265,29 @@ The lists:
 - **Hall of Fame**: "Won in N turns", the team by nickname (species with form, shiny, held item), then the golds held
   at their ranks with their descriptions. A list rather than the original Hall of Fame viewer, which is a full app of
   its own.
+
+**The lists' Pokémon (2026-12-21):** on Nightmares, Bosses, Special and Catchable the top screen shows the entry's
+Pokémon (species and form) as its battle sprite's 96×96 still at x 144-239, y 24-119, the description beside it
+(`entree-art.md`, "Entree: list description (top)", has the layout to draw around).
+
+**Where every list and record comes from (checked 2026-12-21):** nothing is kept by hand; each follows the data the
+editor edits, at build time (the generated headers) or when the screen opens.
+
+| List or record | From | Made |
+| --- | --- | --- |
+| Nightmares, Special | the rooms' enemies and the species' `data.json` (`entralink_records.py`, above) | build |
+| Bosses | every room of `rooms/` with role `boss` or `final` and battles, by its first enemy (the run's room table, `entralink_run.py`) | build (table), screen (found or not) |
+| Catchable | every enemy of the rooms of `rooms/` with a catch (`catch`), each catch once, with its `requires` | build (table), screen |
+| Buffs, Hall of Fame | `buffs.json`'s catalogue; the save's records | build, screen |
+| Records page | the save's records; rooms beaten and discovered of the rooms of `rooms/` (those with a record id); the undiscovered rooms by round from the rooms' rounds and `run.json`'s rounds | screen |
+| Milestones | `records.json`'s `white_milestones` say which count; Defeat ... names the first final room of `rooms/`'s first Pokémon ("Win a run" with none); Catch every catchable Pokémon is every catch of the rooms; Meet every Nightmare every codex entry; Buy every pick in the hub shop `run.json`'s `hub_shop.total_cap`; Discover every room every room of `rooms/` | build, screen |
+| Black Tree ranks, rewards, shard shop | `records.json` | build |
+| Hub shop picks | the blue and purple cards of `buffs.json`, prices and cap from `run.json`'s `hub_shop` | build |
+
+Fixed in code: the save's table sizes (64 codex entries and 16 boss and final rooms, both refused by the packers above
+them; 128 rooms by record id; 128 cards), and a list shows at most 160 entries (`LIST_MAX`). Before 2026-12-21
+`records.json`'s `special_forms` was a hand-kept list of the special forms, and the first milestone's label was the
+fixed text "Defeat Darkrai".
 
 ### The ranks
 
@@ -1320,7 +1357,7 @@ the packer. `EntralinkRanks_HasReward` compares with the rank now. The defaults:
 | White 2 | `fog` | the fog NPC (id 8, script 18): the hub's fog, pink, purple, black (the rounds' tints `WEATHER_CUSTOM_TINT_9`, `_8`, `_7`) or none, saved at the progress block's 0x620 (`hubFog`) and shown at once (`FieldSetWeather 0xffff`, which reads `GetWeatherAll`'s new hub hook) |
 | White 3 | `shard_shop` | the item shop NPC (id 9, script 19): the Poké Mart's screen (shop ID `ENTRALINK_SHARD_SHOP_ID` 0xfb, currency Dream Shards) selling `shard_shop`'s goods into the real bag: a Nightmare Ball for 15, a Shiny Candy for 60. Shards spent here are spent for good (the buff shop's reset gives back only its own) |
 | White 4 | `skip_round` | stepping into the forest asks "Skip the forest's first round?": Yes starts at round 2's first room with a head start, `skip_round`'s picks (6) each chosen from an offer of round 1's (an enemy room's odds) with the usual chooser, and its Dream Dust (250); No (or B) starts as before |
-| White 5 | `form_change` | the form NPC (id 10, script 20): a party Pokémon picked whose species has a special form (`special_forms`: Lugia, Dialga) takes it, or goes back to form 0 (`PokeParty_ChangeForme`, stats recalculated); cosmetic |
+| White 5 | `form_change` | the form NPC (id 10, script 20): a party Pokémon picked whose species has a special form (the codex's special forms, from the rooms: Lugia, Dialga today) takes it, or goes back to form 0 (`PokeParty_ChangeForme`, stats recalculated); cosmetic |
 
 - **The hub's NPCs** stay in `res/field/events/entralink.json` (placeholder sprites and places for the user to move:
   (26, 43), (36, 43), (26, 40), (36, 40)); the hub's init script (Script_1, `ENTRALINK_RUN_ACTION_RANKS` 0) deletes
