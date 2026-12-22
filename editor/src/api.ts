@@ -286,8 +286,9 @@ export interface BattleSpriteSide {
   origin: [number, number];
   frames: number;
   step: number;
-  /** By sheet (front, front_female): the new art's strip, normal and shiny, and the current art's first frame. */
-  sheets: Record<string, { normal: string; shiny: string; current: string }>;
+  /** By sheet (front, front_female): the new art's strip, normal and shiny, in each alternate shiny palette
+   * (shiny_2.pal on, none without them), and the current art's first frame. */
+  sheets: Record<string, { normal: string; shiny: string; alternates?: string[]; current: string }>;
 }
 
 /** What tools/paperwhite2/battle_sprite.py says of battle sprite art: check, or import with write. */

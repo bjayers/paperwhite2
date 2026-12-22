@@ -2,6 +2,20 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: each shiny variant previewed on the battle sprite; Reshiram's black shiny checked in game (ROM session, a helper)
+
+- **Editor:** the Pokémon Editor's Battle sprite card replaces its Shiny checkbox with a **Normal / Shiny / Shiny 2…**
+  switch (the editor's segmented `view-switch`), only the variants the group has; an import's preview shows its shiny
+  in the one chosen. `battle_sprite.py`'s preview gives each sheet's strip in every alternate (`alternates`, from
+  `shiny_variants.alternates`, none while the group's files disagree), tested in `test_battle_sprite.py`.
+- **In game** (py-desmume, the user's save, the lead made a Reshiram in memory; the user's `reshiram/shiny_2.pal` and
+  `shiny_variants.json`, 1:1, still only in the main checkout's working tree, not committed): PID byte 0x01 picks
+  `shiny_2.pal` (the black one), 0x00 `shiny.pal`. The black variant showed on the follower, the party icon, the
+  summary's front sprite, a wild battle's foe (a step encounter on Route 20 forced to a shiny Reshiram with byte 0x01
+  by a hook on `PaperWhite2_Debug_OverrideWilds`) and its own back sprite; byte 0x00 gave the main shiny everywhere.
+  Shots: the scratchpad's `reshiram_black/compare.png`.
+- **For the user:** commit `res/pokemon/reshiram/shiny_2.pal` and `shiny_variants.json` when happy with them.
+
 ## 2026-12-21: wanderers: a rare friendly one, with the interaction menu (ROM session, a helper)
 
 - **The user's design:** 1 passive wanderer in 100 is friendly: a music note pops over it now and then, and touching

@@ -198,6 +198,22 @@ class Edits(unittest.TestCase):
             self.assertEqual([p.rsplit("/", 1)[-1] for p in result["changed"]], ["shiny.pal"])
             self.assertEqual(color5(read_palette(work.folder / "shiny.pal")[3]), (0, 31, 0))
 
+    def test_the_preview_has_each_alternate_shiny(self):
+        """A group with shiny_2.pal previews its animation in it too; one without has no alternates."""
+        with Workspace("pichu") as work:
+            result = battle_sprite.check(work.folder, [], False, False)
+            sheet = result["preview"]["sides"]["front"]["sheets"]["front"]
+            self.assertEqual(sheet["alternates"], [])
+            colours = list(read_palette(work.folder / "shiny.pal"))
+            colours[3] = (0, 255, 0)
+            (work.folder / "shiny_2.pal").write_text(write_palette(colours))
+            (work.folder / "shiny_variants.json").write_text('{\n    "weights": [ 1, 1 ]\n}\n')
+            result = battle_sprite.check(work.folder, [], False, False)
+            self.assertEqual(result["message"], "Nothing changes: the art is the same as the sprite's")
+            sheet = result["preview"]["sides"]["front"]["sheets"]["front"]
+            self.assertEqual(len(sheet["alternates"]), 1)
+            self.assertNotEqual(sheet["alternates"][0], sheet["shiny"])
+
     def test_stills_from_the_sheets(self):
         """Pichu's back still is exactly its back's first frame; its front still has 8 pixels touched up."""
         with Workspace("pichu") as work:
