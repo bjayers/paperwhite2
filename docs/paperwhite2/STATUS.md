@@ -2,6 +2,36 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: wanderers on screen at a zone seam leave in their own way; no wrong-colour flash as one goes (ROM session, a helper)
+
+- **The mechanism (from the code):** a seamless zone change is `Field_SwapZoneByMatrix`, from `Field_CheckDoRealTimeLoad`
+  in `FieldRoutine_Run` before the actors' update: it deletes the old zone's actors and spawns the new zone's NPCs in
+  the same field (no `FieldRoutine_Open`, no `PaperWhite2_WanderersReset`, the same billboard system and map). The
+  wanderers' update then saw another zone and cleared its store. A warp, gate or fade makes the field again.
+- **Now (`paperwhite2_wanderers.c`, `encounters.md` "Wanderers: leaving at a seam"):** a zone change with the same
+  billboard system is a seam: those drawn on the screen are marked `leaving` and go in their species' way (run with
+  the flee's path and trees, fly, teleport, burrow; after a step or a rise ends), the rest go unseen, and the new
+  zone's population starts. Leaving ones count for nothing in the new zone (population, spacing, the screen's 3, the
+  view's crowd) and sit in 5 spare records (`WANDERER_RECORDS` = 21, the store 2.5 KB); a battle or menu forgets them;
+  a pending touch is let go; crossing back leaves them going. Warps, gates and fades keep the full reset.
+- **The flash (the user's extra item), proven in the melonDS DSi harness:** with the old reset, a Ducklett dropped at
+  the seam showed red and black for one frame (twice in two runs, frame by frame): the screen still shows the last
+  field frame's geometry for up to 3 screen frames after a billboard is deleted (30 field frames a second), and its
+  palette copy's VRAM, freed at once, was taken by the new NPCs' sprites, whose colours went in at the next VBlank.
+  Fix (`paperwhite2_actor_palettes.c`): a freed copy's palette VRAM is held 3 field frames
+  (`PaperWhite2_ActorPalettes_Tick`), freed with the field's billboards; `PaperWhite2_BillboardActorScene_FreeMaterialOwnPltt`
+  (billboard.c) gives the key back. It covers every removal (zone change, off screen, time up, battle, recall, a
+  take-off's sprite switch) and the follower. The same run with the fix (instant reset kept, to compare): right
+  colours until gone. Uploads were already at the VBlank.
+- **Tested:** py-desmume (the user's save, Route 19 into Floccesy Town, wanderers moved next to the seam in memory):
+  Sentret ran, Patrat ran and sank, Ducklett and Roggenrola flew; crossing straight back, the runner kept going and
+  Route 19 filled again. melonDS DSi: Ducklett flew, Sentret ran, no exception. Frames in the session scratchpad's
+  `seams/shots/` (`ds_run_sink.png`, `dsi_leave.png`, `mbase2_wide.png` the flash, `mfix0_zoom.png` without it).
+  Not tested in the emulator: a battle starting during a leave (by the code: freed with the field).
+- **For the user:** cross Route 19 ↔ Floccesy or Floccesy ↔ Route 20 with wanderers in view. A Roggenrola flew away
+  (its species file sets no ways of going, so it took a default; not looked into); the Encounter Editor's ways of
+  going set it if that looks wrong.
+
 ## 2026-12-22: wanderers in view by where the camera shows them (ROM session, a helper)
 
 - **Cause (proven in py-desmume, the user's save):** wanderers were drawn within a box of tiles round the player (10 by

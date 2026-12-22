@@ -30,6 +30,10 @@
 #define ACTOR_PALETTE_COLORS 16
 // How many sprites' colours are kept, the oldest replaced first unless a slot shows it
 #define ACTOR_PALETTE_CAPTURES 8
+// A freed copy's palette VRAM's field frames held (PaperWhite2_ActorPalettes_Tick): the frame it went in, drawn without
+// it, then one more for a frame that takes longer; and how many are held at once, two a slot
+#define ACTOR_PALETTE_HOLD_FRAMES 3
+#define ACTOR_PALETTE_HELD (2 * ACTOR_PALETTES)
 // The kind of a G3D file's texture block, "TEX0"
 #define ACTOR_PALETTE_TEX_BLOCK 0x30584554
 // A texture dictionary's header's size and the index of its entries' offset in it (as u16s), where an entry's data
@@ -96,8 +100,16 @@ typedef struct {
     u16 colors[ACTOR_PALETTE_COLORS];
 } ActorPalette;
 
+// A copy's palette VRAM freed, held until no frame on the screen draws with it (PaperWhite2_ActorPalettes_Tick): its
+// key and its field frames left, 0 for an empty entry
+typedef struct {
+    NNSGfdPlttKey key;
+    u32 framesLeft;
+} HeldPalette;
+
 static ActorPalette sSlots[ACTOR_PALETTES];
 static CapturedPalette sCaptured[ACTOR_PALETTE_CAPTURES];
+static HeldPalette sHeld[ACTOR_PALETTE_HELD];
 static u32 sAge;
 
 static CapturedPalette *ActorPalettes_FindCaptured(u16 objCode) {
@@ -437,7 +449,25 @@ static void ActorPalettes_Upload(ActorPalette *slot) {
     slot->changed = FALSE;
 }
 
-// The slot's copy freed, and its billboard, if still on it, put back on the shared material
+// A copy's palette VRAM held from now (PaperWhite2_ActorPalettes_Tick); where every entry holds one, the one nearest
+// its end is freed now for it
+static void ActorPalettes_Hold(NNSGfdPlttKey key) {
+    HeldPalette *entry = &sHeld[0];
+    u32 i;
+
+    for (i = 0; i < ACTOR_PALETTE_HELD; i++) {
+        if (sHeld[i].framesLeft < entry->framesLeft) {
+            entry = &sHeld[i];
+        }
+    }
+    if (entry->framesLeft != 0) {
+        NNS_GfdFreePlttVram(entry->key);
+    }
+    entry->key = key;
+    entry->framesLeft = ACTOR_PALETTE_HOLD_FRAMES;
+}
+
+// The slot's copy freed (its palette VRAM held), and its billboard, if still on it, put back on the shared material
 static void ActorPalettes_Unbind(ActorPalette *slot) {
     BillboardActorScene *scene;
 
@@ -454,7 +484,7 @@ static void ActorPalettes_Unbind(ActorPalette *slot) {
             BillboardActorScene_SetActorMaterial(scene, actor, &slot->source);
         }
     }
-    PaperWhite2_BillboardActorScene_FreeMaterialOwnPltt(scene, slot->material);
+    ActorPalettes_Hold(PaperWhite2_BillboardActorScene_FreeMaterialOwnPltt(scene, slot->material));
     slot->bound = FALSE;
 }
 
@@ -562,6 +592,23 @@ void PaperWhite2_ActorPalettes_ReleaseAll(BillboardActorSys *sys) {
     for (i = 0; i < ACTOR_PALETTES; i++) {
         if (sSlots[i].bound && sSlots[i].sys == sys) {
             ActorPalettes_Unbind(&sSlots[i]);
+        }
+    }
+    // (the field's screen is gone)
+    for (i = 0; i < ACTOR_PALETTE_HELD; i++) {
+        if (sHeld[i].framesLeft != 0) {
+            NNS_GfdFreePlttVram(sHeld[i].key);
+            sHeld[i].framesLeft = 0;
+        }
+    }
+}
+
+void PaperWhite2_ActorPalettes_Tick(void) {
+    u32 i;
+
+    for (i = 0; i < ACTOR_PALETTE_HELD; i++) {
+        if (sHeld[i].framesLeft != 0 && --sHeld[i].framesLeft == 0) {
+            NNS_GfdFreePlttVram(sHeld[i].key);
         }
     }
 }

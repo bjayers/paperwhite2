@@ -39,8 +39,13 @@ BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, u16 objCode, const 
                                          u8 *bottoms, u32 *height);
 // The slot's palette freed, its billboard (if still out) back on its shared material, and the slot emptied
 void PaperWhite2_ActorPalettes_Release(u32 slot);
-// Every slot of sys freed, as the field's billboards go (FldBillboardActor_Exit)
+// Every slot of sys freed, as the field's billboards go (FldBillboardActor_Exit), with the palette VRAM still held
 void PaperWhite2_ActorPalettes_ReleaseAll(BillboardActorSys *sys);
+// A field frame on, called once a frame (PaperWhite2_WanderersUpdate): a copy's palette VRAM, held from its freeing for
+// ACTOR_PALETTE_HOLD_FRAMES field frames, is freed. The frames already drawn with it may still be on the screen until
+// the next ones' geometry replaces them (the field draws at 30 frames a second, the screen at 60), and another palette
+// put there meanwhile (a new NPC's sprite at a zone change) showed on the billboard that went, for a frame
+void PaperWhite2_ActorPalettes_Tick(void);
 // FldBillboardActor_LoadMaterial's hook, before the sheet is uploaded: keeps the colours of a follower sprite or of a
 // sprite a slot waits for
 void PaperWhite2_ActorPalettes_Capture(u16 objCode, G3DResource *resource);

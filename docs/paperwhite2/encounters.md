@@ -204,14 +204,15 @@ Before, a menu, the Bag or a battle rebuilt the field and its wanderers started 
 closing a menu rerolled them (for a rare or shiny one); and only the 3 near the screen existed, so running or biking
 left them behind where they rose and a route felt empty ahead.
 
-**Kept.** The wanderers live in ARM9 main (`WandererStore`, 16 records of 76 bytes then, 88 since the ways of coming and going, 1.4 KB of BSS): a battle unloads
+**Kept.** The wanderers live in ARM9 main (`WandererStore`, 16 records of 76 bytes then, 88 since the ways of coming and going, 1.4 KB of BSS; 21 of 120 since the seams, below): a battle unloads
 overlay 36, whose BSS goes with it. The field's going (`PaperWhite2_WanderersReset`, from `FieldRoutine_Open` and the
 unload, as before) now only forgets their billboards and effects: one walking ends on the tile it was going to, one
 rising is up, one sinking is gone. The next field draws those near the screen again, standing where they were, with
 the same species, form, level, PID (so shininess and sex), state and time left. They're still while the field is
 gone and while an event or a menu runs. So a menu, the Bag, the party, the C-Gear's apps, a save, a trainer's or a
 step's battle keep them all. Only a zone change (a warp, a door, or walking into the next zone of the matrix) starts a
-new population, besides their own going over time.
+new population, besides their own going over time; at a seam those on the screen leave in their ways ("Wanderers:
+leaving at a seam").
 
 - **After its own battle** (the record is marked as the touch starts it, `store->battle`, and settled at the next
   field by the last battle's result): beaten (`BTL_RESULT_VICTORY`), caught, fled (Roar, Whirlwind, its own escape) or a
@@ -787,6 +788,63 @@ arena 0x16740 → 0x16040 (88.1 KB left).
 
 **Art the user might draw:** a ripple ring or an oval of its own for the water wanderers; the rippling water ring is
 the phenomenon's, so a real rippling spot and a wanderer look alike.
+
+## Wanderers: leaving at a seam
+
+The user's request of 2026-12-22. Walking from one zone into the next without a gate or a fade (Route 19 into
+Floccesy Town, Floccesy into Route 20, Virbank City into the Complex), the old zone's NPCs vanish at once, as in the
+original, and so did the wanderers, whose population is the zone's. Now those on the screen leave in their own ways.
+
+**The mechanism.** Every field frame `FieldRoutine_Run` calls `Field_CheckDoRealTimeLoad` (`fieldmap.c`) before the actors'
+update: when the player's tile is of another zone in the matrix (`Field_ShouldSwapZone`), `Field_SwapZoneByMatrix`
+deletes the old zone's actors (`DeleteAllActors`; not the player), loads the new zone's entities and spawns its
+NPCs, and sets the player's zone. The field isn't made again: no `FieldRoutine_Open`, no `PaperWhite2_WanderersReset`,
+the same billboard system, effects and loaded map. The wanderers' update, later that frame, saw the zone differ from
+its store's and cleared the store (`Wanderers_Clear`). A warp, a door, a gate or a fly makes the field again, which
+resets overlay 36's state (`sWanderers.sys` back to none) before the next update.
+
+**Now.** The update tells the two apart: a zone change with the same billboard system as the frame before is a seam.
+There `Wanderers_Depart` starts the new zone's population (empty, swept at the filling pace, the first rise in view
+after 2 seconds) and, of the old one's:
+
+- those drawn and on the screen (`WANDERER_VIEW_SCREEN`) are marked `leaving` and go in one of their species' ways
+  (`Wanderers_StartLeave`: run, with the flee's path search and its trees; fly; teleport; burrow), at once where they
+  stand, or once a step, a rise, a landing or an appearing ends (`leaveNow`, which now waits for one standing). A touch
+  waiting for the player is let go, and the one touched leaves too; a friendly one leaves like the others;
+- the others (off the screen, drawn just past it, or a sprite still loading) go at once, unseen, as before;
+- those already leaving go on, so crossing back at once doesn't stop them.
+
+One leaving is no part of the new zone: not counted in its population (`Wanderers_SweepEnd`, `Wanderers_FreeRecord`),
+its spacing or the screen's 3 (`Wanderers_NearestOther`), or the view's crowd and drawn count
+(`Wanderers_CountView`), so the new zone fills as it would with none; a new one isn't placed on its tile
+(`Wanderers_IsLeavingAt`). It keeps its actor slot (its palette) until it's gone, so at most 5 are drawn as ever. The
+store has room for it: `WANDERER_RECORDS`, the population's 16 and 5 more (each leaving one is drawn, so one an actor
+slot), 21 records of 120 bytes (2.5 KB of main's BSS); a new zone's population takes a spare record only while it
+has fewer than 16. It goes as any going one does: at its way's end, past the screen, into its tree. It can't be
+battled or met (going, or waiting to with `leaveNow`, which the touch and A skip), and a battle or a menu that makes
+the field again forgets it (`PaperWhite2_WanderersReset` frees a leaving one's record), so it isn't seen to leave
+after. Its run uses the map as it is, the same loaded map, with the new zone's NPCs in its way. A gate or a fade keeps
+the old reset: all go with the old field.
+
+**The flash as one went.** The user saw wanderers that vanished at a zone change show other colours for a moment.
+Proven in the melonDS DSi harness (the base build, the instant reset at the seam, filmed a frame at a time, twice: a
+Ducklett drawn red and black for one frame before it was gone, the frame after the store had dropped it): the field
+draws at 30 frames a second and the screen shows the last frame's geometry until the next one's replaces it, so a
+billboard deleted in an update is still on the screen for up to 3 of the screen's frames. Its palette slot's copy
+(`paperwhite2_actor_palettes.c`) freed its palette VRAM at once, and the new zone's NPCs' sprites, loaded that frame,
+took it; their colours were sent at the next VBlank, while the old geometry still drew the wanderer with that
+palette. The fix holds a freed copy's palette VRAM for 3 field frames (`ActorPalettes_Hold`,
+`PaperWhite2_ActorPalettes_Tick` from the wanderers' update, all freed with the field's billboards in
+`PaperWhite2_ActorPalettes_ReleaseAll`; `PaperWhite2_BillboardActorScene_FreeMaterialOwnPltt` now gives the key back
+instead of freeing it). It covers every way a wanderer or the follower lets its palette go: a zone change, going off
+the screen, its time up, a battle, a recall into its ball, a sprite switched as it takes off or lands. The same
+filmed crossing with the fix showed the right colours until each was gone (py-desmume didn't show the
+flash in either build). Palettes were already sent at the VBlank (the billboard system's transfer).
+
+**Checked** (Route 19 into Floccesy Town, a wanderer moved next to the seam in memory): in py-desmume a Sentret ran
+off and a Patrat ran and sank, a Ducklett and a Roggenrola flew away; crossing back at once, the Sentret kept running
+and Route 19's population filled again. In the melonDS DSi harness a Ducklett flew away and a Sentret ran off, with no
+exception. Frames in the session's scratchpad, `seams/shots/`.
 
 ## To test
 
