@@ -117,7 +117,7 @@ export function SpeciesPage({ state, constants, selected, select }: {
         </div>
       </aside>
       <section className="enc-detail">
-        {current ? <SpeciesDetail key={current} state={state} info={loaded.species.get(current)!} ways={ways.get(current) ?? []}
+        {current ? <SpeciesDetail key={current} state={state} constants={constants} info={loaded.species.get(current)!} ways={ways.get(current) ?? []}
                                   family={familyOf.get(current)!} select={select} /> :
           <p className="muted pad">No Pokémon matches.</p>}
       </section>
@@ -125,8 +125,9 @@ export function SpeciesPage({ state, constants, selected, select }: {
   );
 }
 
-function SpeciesDetail({ state, info, ways, family, select }: {
+function SpeciesDetail({ state, constants, info, ways, family, select }: {
   state: EditorState;
+  constants: Constants;
   info: SpeciesInfo;
   ways: Obtain[];
   family: Family;
@@ -233,7 +234,7 @@ function SpeciesDetail({ state, info, ways, family, select }: {
         </div>
       </div>
 
-      <OverworldCard info={info} entry={entry} update={update} />
+      <OverworldCard info={info} entry={entry} constants={constants} update={update} />
       <Habitats state={state} info={info} entry={entry} update={update} />
       <OutbreaksCard state={state} info={info} entry={entry} update={update} />
       <GrottoesCard state={state} info={info} />

@@ -3,6 +3,10 @@
 // to one replaces the entry it is put in.
 
 import { useState } from "react";
+import { navigate } from "../../navigation.ts";
+import type { Constants } from "../../../shared/schema.ts";
+import { ModelPicker, SpriteImage } from "../overworld/fields.tsx";
+import { constantLabel } from "../schema-form/form.tsx";
 import type { EditorState } from "./EncounterEditor.tsx";
 import { ALL_TIMES, ARRIVES, FLEE_SPEEDS, LEAVES, METHODS, SEASONS, fleeDefault, newKey, styleDefaults, type Arrive, type FleeSpeed,
   type Leave, type Method, type Outbreak, type Overworld, type Season, type SpeciesEncounters, type SpeciesInfo } from "./model.ts";
@@ -38,8 +42,11 @@ const ARRIVE_LABELS: Record<Arrive, { label: string; note: string }> = {
 
 /** A species as a wanderer: where it's met, how it wanders, whether it stands in grass, and how it goes and comes (its
  * file's "overworld"). */
-export function OverworldCard({ info, entry, update }: { info: SpeciesInfo; entry: SpeciesEncounters; update(change: Partial<SpeciesEncounters>): void }) {
+export function OverworldCard({ info, entry, constants, update }: {
+  info: SpeciesInfo; entry: SpeciesEncounters; constants: Constants; update(change: Partial<SpeciesEncounters>): void;
+}) {
   const o = entry.overworld ?? {};
+  const [picking, setPicking] = useState<"sprite" | "fly_sprite" | null>(null);
   const appears = o.appears ?? "both";
   const wanders = o.wanders ?? "random";
   const grass = o.grass ?? true;
@@ -94,6 +101,30 @@ export function OverworldCard({ info, entry, update }: { info: SpeciesInfo; entr
           </span>
           <p className="small muted">{grass ? "Drawn standing in its grass, as an NPC is." : "Drawn over its grass without it, for one that flies or hovers."}</p>
         </div>
+        <span className="enc-overworld-label">Sprites</span>
+        <div>
+          <div className="enc-overworld-sprites">
+            {(["sprite", "fly_sprite"] as const).map((k) => (
+              <div key={k} className="enc-overworld-sprite">
+                <span className="small">{k === "sprite" ? "Walking" : "Flying"}</span>
+                {o[k] ? <SpriteImage model={o[k]!} size={40} /> : <span className="enc-overworld-sprite-none muted small">{k === "sprite" ? "its follower" : "none"}</span>}
+                <span className="small enc-overworld-sprite-name" title={o[k] ?? ""}>{o[k] ? constantLabel(o[k]!, "OBJ_CODE_") : ""}</span>
+                <span>
+                  <button disabled={appears === "steps"} onClick={() => setPicking(k)} title="Choose from the sprite bank">Browse…</button>
+                  {o[k] && <button className="icon" title={k === "sprite" ? "Its follower sprite" : "No flying sprite"} onClick={() => set(k, undefined, undefined)}>×</button>}
+                </span>
+              </div>
+            ))}
+            <button className="enc-overworld-new" onClick={() => navigate("sprite-editor", { species: info.folder })}
+                    title="Opens the Sprite Editor on this species, with its New walking sheet panel where it has no sheet of its own; the new sheet is then in the sprite bank to choose here">
+              New sheet in the Sprite Editor…</button>
+          </div>
+          <p className="small muted">
+            {appears === "steps" ? "It's never seen walking." : `Walking: ${o.sprite ? "this sprite" : "its follower sprite"}, ${grass ? "standing in its grass" : "floating over its grass"} (Grass, above). `
+              + (o.fly_sprite ? "Flying: this sprite, floating with no grass under it, as it swoops in to land and as it flies away; it lands on its walking sprite and takes off on this one." : "No flying sprite: it flies with its walking one.")
+              + (o.sprite ? " A shiny one keeps its follower sprite unless this is a follower sprite (only those have shiny colours)." : "")}
+          </p>
+        </div>
         <span className="enc-overworld-label">Goes</span>
         <div>
           <Chips<Leave> all={LEAVES} on={leaves} labelOf={(v) => LEAVE_LABELS[v].label}
@@ -124,6 +155,10 @@ export function OverworldCard({ info, entry, update }: { info: SpeciesInfo; entr
           </p>
         </div>
       </div>
+      {picking && (
+        <ModelPicker constants={constants} value={o[picking] ?? ""} onClose={() => setPicking(null)}
+                     onPick={(m) => { set(picking, m, undefined); setPicking(null); }} />
+      )}
     </div>
   );
 }

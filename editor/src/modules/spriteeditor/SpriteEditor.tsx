@@ -12,6 +12,7 @@ import { api } from "../../api.ts";
 import { documents } from "../../documents.ts";
 import { SearchSelect, type Option } from "../../shell/SearchSelect.tsx";
 import { useToolActive } from "../active.ts";
+import { useToolParams } from "../../navigation.ts";
 import { FIELD_ACTOR_SCHEMA } from "../followers/data.ts";
 import { fromHex, parsePal, snap, toHex as rgbHex, writePal } from "../palettes/pal.ts";
 import { VARIANTS_FILE, limits, readWeights, shares } from "../../../shared/shinyVariants.ts";
@@ -275,6 +276,17 @@ export function SpriteEditor({ constants }: ToolProps) {
   }, [shown, key, subjects]);
   const subject = subjects?.find((s) => s.key === key) ?? null;
   const sheets = useMemo(() => (key ? sheetsByKey.get(key) ?? [] : []), [key, sheetsByKey]);
+  // A link from another editor (#tool/sprite-editor?species=<folder>, the Encounter Editor's Overworld card): that
+  // species chosen (its form 0), with its New walking sheet panel open where it has no sheet of its own
+  const params = useToolParams("sprite-editor");
+  useEffect(() => {
+    const species = params.get("species");
+    const found = species ? subjects?.find((s) => s.species === species && s.form === 0 && !s.female) : undefined;
+    if (!found) return;
+    setFilter("all");
+    setKey(found.key);
+    setNewSheet(!(sheetsByKey.get(found.key) ?? []).length);
+  }, [params, subjects]); // eslint-disable-line react-hooks/exhaustive-deps
   // Progress of the pass: each kind's sprites checked
   const progress = useMemo(() => {
     const icons = subjects?.map((s) => s.key) ?? [];

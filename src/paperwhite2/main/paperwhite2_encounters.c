@@ -56,6 +56,9 @@ static const EncountersArea *GetArea(void) {
 static u8 sSpeciesOverworld[ENCOUNTERS_SPECIES_MAX];
 static u8 sSpeciesStyles[ENCOUNTERS_SPECIES_MAX];
 static BOOL sForWanderer;
+// The species with their own wanderer sprites, and how many
+static EncountersSprites sSpeciesSprites[ENCOUNTERS_SPRITES_MAX];
+static u16 sSpriteCount;
 
 u8 PaperWhite2_Encounters_GetSpeciesOverworld(u16 species) {
     return sHeaderRead && species < sHeader.speciesCount ? sSpeciesOverworld[species] : 0;
@@ -63,6 +66,19 @@ u8 PaperWhite2_Encounters_GetSpeciesOverworld(u16 species) {
 
 u8 PaperWhite2_Encounters_GetSpeciesStyles(u16 species) {
     return sHeaderRead && species < sHeader.speciesCount ? sSpeciesStyles[species] : 0;
+}
+
+BOOL PaperWhite2_Encounters_GetSpeciesSprites(u16 species, u16 *sprite, u16 *flySprite) {
+    u32 i;
+
+    for (i = 0; i < sSpriteCount; i++) {
+        if (sSpeciesSprites[i].species == species) {
+            *sprite = sSpeciesSprites[i].sprite;
+            *flySprite = sSpeciesSprites[i].flySprite;
+            return TRUE;
+        }
+    }
+    return FALSE;
 }
 
 void PaperWhite2_Encounters_SetForWanderer(BOOL forWanderer) {
@@ -94,11 +110,15 @@ void PaperWhite2_Encounters_Load(ArcTool *arc, u16 zoneId, u8 season, EncData *e
         }
         GFL_ArcToolReadRange(arc, member, sHeader.outbreaks, sHeader.outbreakCount * sizeof(EncountersOutbreak),
                              sOutbreaks);
-        if (sHeader.speciesCount > ENCOUNTERS_SPECIES_MAX) {
+        if (sHeader.speciesCount > ENCOUNTERS_SPECIES_MAX || sHeader.spriteCount > ENCOUNTERS_SPRITES_MAX) {
             return;
         }
         GFL_ArcToolReadRange(arc, member, sHeader.species, sHeader.speciesCount, sSpeciesOverworld);
         GFL_ArcToolReadRange(arc, member, sHeader.species + sHeader.speciesCount, sHeader.speciesCount, sSpeciesStyles);
+        // (after the two halves, rounded up to 4 bytes)
+        GFL_ArcToolReadRange(arc, member, (sHeader.species + 2 * sHeader.speciesCount + 3) & ~3,
+                             sHeader.spriteCount * sizeof(EncountersSprites), sSpeciesSprites);
+        sSpriteCount = sHeader.spriteCount;
         sHeaderRead = TRUE;
     }
     if (fileId >= sHeader.areaCount) {

@@ -22,6 +22,8 @@
                 "appears": { "enum": [ "both", "steps", "overworld" ], "description": "Where it's met: as a wanderer and by a step in grass (both, by default), by a step only, or as a wanderer only. The others' odds grow to fill its share" },
                 "wanders": { "enum": [ "random", "aggressive", "passive" ], "description": "How a wanderer moves: at random (by default), toward the player when it's near, or away from the player" },
                 "grass": { "type": "boolean", "description": "Whether a wanderer stands in its grass (by default) or floats over it, for one that flies or hovers" },
+                "sprite": { "type": "string", "pattern": "^OBJ_CODE_", "description": "Its walking sprite as a wanderer, an object code; its follower sprite by default. A shiny one keeps its follower sprite where this isn't a follower code (only those have shiny colours)" },
+                "fly_sprite": { "type": "string", "pattern": "^OBJ_CODE_", "description": "Its flying sprite as a wanderer, an object code, shown while it swoops in to land and as it flies away (floating, with no grass under it); without one it flies with its walking sprite" },
                 "flee_speed": { "enum": [ "normal", "fast", "slow" ], "description": "How fast a wanderer runs off: a little faster than the player's bicycle (normal), faster still, or slow, a lumber of a tile or two before it sinks. By default slow for a species of 200 kg or more, normal otherwise" },
                 "leaves": {
                     "type": "array",

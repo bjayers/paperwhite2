@@ -92,7 +92,7 @@ export { SCRIPTS, SWARMS, SWARM_LINES };
 
 // (pokedex.shape: the server lists a nested key only of an object, so an added species with "pokedex": false has no
 // pokedex here, and every species in the Pokédex has one)
-export const SPECIES_KEYS = ["name", "types", "forms", "hidden_ability", "baby_species", "evolutions", "pokedex.shape", "retired"];
+export const SPECIES_KEYS = ["name", "types", "forms", "hidden_ability", "baby_species", "evolutions", "pokedex.shape", "retired", "weight"];
 
 export interface Files {
   tables: DataFile[];

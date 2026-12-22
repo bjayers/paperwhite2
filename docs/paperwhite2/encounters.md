@@ -470,6 +470,50 @@ to place the player; the wanderers' ways poked in memory; shots in the session's
 **Memory.** Overlay 36 +0xd80 (3,456 bytes: the search, the run, the fly heading; its state +1.4 KB of BSS, the
 search's 160 tiles of 8 bytes and the 5 paths); no ARM9 main or heap; the DS arena 0x17c00 → 0x16e80 (91.6 KB left).
 
+## Wanderers: walking and flying sprites
+
+The user's request of 2026-12-21 (code: `src/paperwhite2/ov036/paperwhite2_wanderers.c`, `Wanderers_Show`,
+`Wanderers_SetFlight`; the data in `species/<species>.json`'s `overworld`). A wanderer shows its follower sprite,
+which for a bird is its flapping one, so a Pidove walked in the grass flapping. Now a species may have two:
+
+- **`sprite`**, its walking sprite (an `OBJ_CODE_*`; its follower sprite by default), standing in its grass or
+  floating over it by its `grass` setting, as before. A shiny one keeps its follower sprite unless this is a follower
+  code (`FOLLOWING_CODE_BASE` and on): only those have shiny colours (the followers' palettes,
+  `PaperWhite2_ActorPalettes_Set`).
+- **`fly_sprite`**, its flying sprite (an `OBJ_CODE_*`; none by default, when it flies with its walking one), shown
+  while it swoops in to land and as it flies away. It's always in the air then, so it floats with no grass under it;
+  its grass setting is its walking sprite's (the take-off's grass shake and the landing's are on the ground, by
+  `grass`). So there's no separate grass setting for the flying sprite: it would never be on the ground.
+
+A lander comes in on its flying sprite and switches to its walking sprite as it lands (`Wanderers_Land`); a flier
+switches to its flying sprite as it takes off (`Wanderers_StartLeave`). While it's drawn it has both billboards, made
+together (`Wanderers_Show`; the flying one only where its sprite can load, else it flies with its walking one), the
+other one hidden, so the switch is at once; its palette slot is given the sprite it shows (each sprite's own colours,
+varied by its PID). Both sprites are kept loaded while it's drawn (`PaperWhite2_WanderersUseObjCode`) and both count as
+its own in the view's count (`Wanderers_CountView`).
+
+**Pidove** is the first: walking `OBJ_CODE_POKEMON_PIDOVE` (the game's standing Pidove, the ambients' perch sprite),
+flying `OBJ_CODE_FOLLOWER_PIDOVE` (its flapping follower), as Route 20's Pidove ambients pair them.
+
+**The data:** the packer (`encounters.py`'s `sprite_table`, version 4) writes the species that have either, 8 bytes
+each (`EncountersSprites`: the species, its walking sprite or 0, its flying sprite or 0), after the species table
+rounded up to 4 bytes, the count in the header's last u16; 64 at most (`ENCOUNTERS_SPRITES_MAX`), read once into
+main (`PaperWhite2_Encounters_GetSpeciesSprites`).
+
+**The editor:** the Encounter Editor's Overworld card has a Sprites row: Walking and Flying, each its sprite, Browse…
+(the Overworld Editor's sprite picker, every object code by bank) and × for the default; **New sheet in the Sprite
+Editor…** opens the Sprite Editor on the species (`#tool/sprite-editor?species=<folder>`), with its New walking sheet
+panel open where it has no sheet of its own; the sheet made there is then in the picker.
+
+**Proven in py-desmume** (2026-12-21, the user's save, Route 19 from the debug warp, the debug override's wild species
+set to Pidove in memory; shots in the session's scratchpad `wanderers4/`): a Pidove swooped in on its flapping sprite
+and, on landing, stood in its grass on its standing sprite (`pidove_land.png`), then wandered; at its time out it
+switched to its flapping sprite and flew north, away from the player (`pidove_takeoff.png`).
+
+**Memory.** ARM9 main +0x2e0 (the sprites' table 512 bytes and its reader; the record 88 → 96 bytes, the store +128),
+overlay 36 +0x2a0 (the second billboard, the switch); the DS arena 0x16e80 → 0x16900 (90.25 KB left); a second sprite
+in the sprite cache for each drawn wanderer that has one.
+
 ## To test
 
 - **Route 20, grass, spring day, party around Lv. 30:** `encounters.py odds route_20 grass spring day WEATHER_SUNNY 24 30`

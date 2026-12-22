@@ -233,6 +233,10 @@ export interface Overworld {
   arrives?: Arrive[];
   /** How fast it runs off; absent: slow from FLEE_SLOW_WEIGHT, else normal (fleeDefault). */
   flee_speed?: FleeSpeed;
+  /** Its walking sprite (an OBJ_CODE_*); absent: its follower sprite. */
+  sprite?: string;
+  /** Its flying sprite (an OBJ_CODE_*), shown swooping in and flying away; absent: it flies with its walking one. */
+  fly_sprite?: string;
 }
 
 export const FLEE_SPEEDS = ["normal", "fast", "slow"] as const;

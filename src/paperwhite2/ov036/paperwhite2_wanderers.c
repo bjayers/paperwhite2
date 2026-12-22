@@ -25,6 +25,7 @@
 #include "nitro/mi.h"
 #include "paperwhite2/actor_palettes.h"
 #include "paperwhite2/encounters.h"
+#include "paperwhite2/following.h"
 #include "paperwhite2/following_effects.h"
 #include "paperwhite2/following_field.h"
 #include "paperwhite2/interact.h"
@@ -584,12 +585,39 @@ static u32 Wanderers_FootmarkKind(const Wanderer *wanderer, u32 tile, u32 season
     return tracks ? FOOTMARK_KIND_SNOW_TRACKS : FOOTMARK_KIND_SNOW;
 }
 
+// Its species' flying sprite, 0 for none (it flies with its walking one)
+static u16 Wanderers_FlyCode(const Wanderer *wanderer) {
+    u16 sprite;
+    u16 flySprite;
+
+    return PaperWhite2_Encounters_GetSpeciesSprites(wanderer->param.species, &sprite, &flySprite) ? flySprite : 0;
+}
+
+// The billboard it shows now: its flying sprite's while it flies (where it has one), else its own
+static u16 Wanderers_Drawn(const Wanderer *wanderer) {
+    return wanderer->inFlight && wanderer->hasFly ? wanderer->flyBillboard[1] : wanderer->billboard[1];
+}
+
 // Its billboard shown or hidden
 static void Wanderers_SetHidden(BillboardActorSys *sys, Wanderer *wanderer, BOOL hidden) {
     if (wanderer->hidden != hidden) {
         wanderer->hidden = (u8)hidden;
-        BillboardActorSys_SetActorVisible(sys, wanderer->billboard[1], !hidden);
+        BillboardActorSys_SetActorVisible(sys, Wanderers_Drawn(wanderer), !hidden);
     }
+}
+
+// Its sprite switched as it lands or takes off, where its species has a flying sprite: the other one hidden, the one it
+// shows now given its palette and shown at its next draw, with its animation set again
+static void Wanderers_SetFlight(Field *field, Wanderer *wanderer, BOOL inFlight) {
+    if (!wanderer->hasFly || wanderer->inFlight == inFlight) {
+        return;
+    }
+    BillboardActorSys_SetActorVisible(Wanderers_GetSys(field->actorSystem), Wanderers_Drawn(wanderer), FALSE);
+    wanderer->inFlight = (u8)inFlight;
+    wanderer->hidden = TRUE;
+    wanderer->anim = 0xffff;
+    PaperWhite2_ActorPalettes_Set((u32)wanderer->actor, inFlight ? Wanderers_FlyCode(wanderer) : wanderer->objCode,
+                                  wanderer->param.species, wanderer->param.pid, wanderer->shiny);
 }
 
 // Its feet
@@ -705,6 +733,9 @@ static void Wanderers_Forget(Wanderer *wanderer) {
     wanderer->grass = NULL;
     wanderer->sparkleTimer = 0;
     wanderer->billboard[1] = BILLBOARD_ACTOR_NONE;
+    wanderer->flyBillboard[1] = BILLBOARD_ACTOR_NONE;
+    wanderer->hasFly = FALSE;
+    wanderer->inFlight = FALSE;
     wanderer->shadow = BILLBOARD_ACTOR_NONE;
     if (wanderer->state == WANDERER_WALKING) {
         wanderer->x = wanderer->toX;
@@ -741,6 +772,13 @@ static void Wanderers_Hide(MMSys *actorSystem, Wanderer *wanderer) {
     PaperWhite2_ActorPalettes_Release((u32)wanderer->actor);
     FldBillboardActor_DeleteActorPos(actorSystem, wanderer->billboard);
     FldBillboardActor_ReleaseObjCode(actorSystem, wanderer->objCode);
+    if (wanderer->hasFly) {
+        if (wanderer->flyBillboard[1] == BILLBOARD_ACTOR_NONE) {
+            FldBillboardActor_CancelPendingPos(actorSystem, wanderer->flyBillboard);
+        }
+        FldBillboardActor_DeleteActorPos(actorSystem, wanderer->flyBillboard);
+        FldBillboardActor_ReleaseObjCode(actorSystem, Wanderers_FlyCode(wanderer));
+    }
     Wanderers_Forget(wanderer);
 }
 
@@ -816,17 +854,23 @@ static void Wanderers_CountView(Field *field, BillboardActorSys *sys) {
     BillboardActorScene *scene = BillboardActorSys_GetScene(sys);
     Wanderer *list = Wanderers_List();
     VecFx32 at;
-    // The wanderers' own billboards in the scene, which are counted by their tiles, below, with those still loading
-    u32 own[WANDERER_ACTORS];
+    // The wanderers' own billboards in the scene (their flying sprites' too), which are counted by their tiles, below,
+    // with those still loading
+    u32 own[2 * WANDERER_ACTORS];
     u32 ownCount = 0;
     u32 count = 0;
     u32 i;
     u32 j;
 
-    for (i = 0; i < WANDERER_POPULATION && ownCount < WANDERER_ACTORS; i++) {
-        if (list[i].state != WANDERER_FREE && list[i].actor != WANDERER_NONE &&
-            list[i].billboard[1] != BILLBOARD_ACTOR_NONE) {
+    for (i = 0; i < WANDERER_POPULATION; i++) {
+        if (list[i].state == WANDERER_FREE || list[i].actor == WANDERER_NONE) {
+            continue;
+        }
+        if (list[i].billboard[1] != BILLBOARD_ACTOR_NONE) {
             own[ownCount++] = BillboardActorSys_GetSceneActor(sys, list[i].billboard[1]);
+        }
+        if (list[i].hasFly && list[i].flyBillboard[1] != BILLBOARD_ACTOR_NONE) {
+            own[ownCount++] = BillboardActorSys_GetSceneActor(sys, list[i].flyBillboard[1]);
         }
     }
     FieldPlayer_GetWPos(field->player, &at);
@@ -899,9 +943,13 @@ static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, BOOL *inView) {
 }
 
 // A drawn wanderer's billboard asked for in its actor slot (its sprite loads over the next frames), its own palette,
-// varied by its PID, asked for first so that the load keeps the sprite's colours; FALSE where its sprite can't load
+// varied by its PID, asked for first so that the load keeps the sprite's colours; FALSE where its sprite can't load.
+// Where its species has a flying sprite that can load, that one's billboard too, shown while it swoops in to land (as
+// it starts, where it's landing) and as it flies away
 static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
     FieldActorConfig config;
+    FieldActorConfig flyConfig;
+    u16 flyCode = Wanderers_FlyCode(wanderer);
     VecFx32 at;
 
     if (!FldBillboardActor_CanLoadObjCode(field->actorSystem, wanderer->objCode)) {
@@ -918,14 +966,29 @@ static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
     wanderer->hidden = FALSE;
     wanderer->grass = NULL;
     wanderer->billboard[1] = BILLBOARD_ACTOR_NONE;
+    wanderer->flyBillboard[1] = BILLBOARD_ACTOR_NONE;
+    wanderer->hasFly = FALSE;
+    if (flyCode != 0 && FldBillboardActor_CanLoadObjCode(field->actorSystem, flyCode)) {
+        GetNPCMdlInfoForOBJCODE(field->actorSystem, flyCode, &flyConfig);
+        if (flyConfig.uid == flyCode) {
+            wanderer->hasFly = TRUE;
+            wanderer->flyByDirection =
+                FIELD_BILLBOARD_ANIM_SETS[flyConfig.spriteControllerType].count < WANDERER_ANIM_PERSON;
+        }
+    }
+    wanderer->inFlight = wanderer->hasFly && wanderer->state == WANDERER_LANDING;
     ConvGXZToVector(wanderer->x, wanderer->z, &at);
     at.y = wanderer->state == WANDERER_RISING    ? wanderer->y - WANDERER_RISE_DEPTH
            : wanderer->state == WANDERER_LANDING ? wanderer->y + WANDERER_FLY_HEIGHT
                                                  : wanderer->y;
-    PaperWhite2_ActorPalettes_Set((u32)slot, wanderer->objCode, wanderer->param.species, wanderer->param.pid,
-                                  wanderer->shiny);
+    PaperWhite2_ActorPalettes_Set((u32)slot, wanderer->inFlight ? flyCode : wanderer->objCode, wanderer->param.species,
+                                  wanderer->param.pid, wanderer->shiny);
     FldBillboardActor_AddActorPosOrReserve(field->actorSystem, &config, wanderer->billboard, &at, NULL, NULL,
                                            func_ov012_02166fc0(field->actorSystem));
+    if (wanderer->hasFly) {
+        FldBillboardActor_AddActorPosOrReserve(field->actorSystem, &flyConfig, wanderer->flyBillboard, &at, NULL, NULL,
+                                               func_ov012_02166fc0(field->actorSystem));
+    }
     return TRUE;
 }
 
@@ -977,6 +1040,8 @@ static s8 Wanderers_FreeSlot(void) {
 // else standing there, data only until the player comes near. FALSE where none came
 static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32 y, u32 type, BOOL inView) {
     FieldActorConfig config;
+    u16 sprite;
+    u16 flySprite;
     u8 gender;
     BOOL shiny;
     s8 slot = WANDERER_NONE;
@@ -993,11 +1058,18 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
     MI_CpuFill8(wanderer, 0, sizeof(Wanderer));
     wanderer->actor = WANDERER_NONE;
     wanderer->shadow = BILLBOARD_ACTOR_NONE;
+    wanderer->flyBillboard[1] = BILLBOARD_ACTOR_NONE;
     if (!EventWildBattleCall_PickWanderer(Field_GetEncountSystem(field), type, &wanderer->param, &gender, &shiny)) {
         return FALSE;
     }
     wanderer->objCode = PaperWhite2_FollowingCodeFor(field->actorSystem, wanderer->param.species, wanderer->param.form,
                                                      gender, (u8)shiny);
+    // Its species' own walking sprite, where it has one (but a shiny one keeps its follower sprite where that one isn't
+    // a follower code, as only those have shiny colours)
+    if (PaperWhite2_Encounters_GetSpeciesSprites(wanderer->param.species, &sprite, &flySprite) && sprite != 0 &&
+        (!shiny || sprite >= FOLLOWING_CODE_BASE)) {
+        wanderer->objCode = sprite;
+    }
     if (wanderer->objCode == 0) {
         return FALSE;
     }
@@ -1577,6 +1649,12 @@ static BOOL Wanderers_PathStep(Field *field, Wanderer *wanderer) {
 // appearing its sparkle, one already out stands in its grass
 static void Wanderers_Loaded(Field *field, Wanderer *wanderer) {
     wanderer->loading = FALSE;
+    // (of its two sprites, the one it doesn't show now hidden)
+    if (wanderer->hasFly) {
+        BillboardActorSys_SetActorVisible(Wanderers_GetSys(field->actorSystem),
+                                          wanderer->inFlight ? wanderer->billboard[1] : wanderer->flyBillboard[1],
+                                          FALSE);
+    }
     if (wanderer->state == WANDERER_RISING) {
         if (wanderer->puff) {
             wanderer->timer = Wanderers_Cloud(field, wanderer, WANDERER_CLOUD_FRAMES, FX32_ONE);
@@ -1704,6 +1782,7 @@ static void Wanderers_StartLeave(Field *field, Wanderer *wanderer) {
         wanderer->facing = Wanderers_DirTo(FX_SinIdx(wanderer->heading), -FX_CosIdx(wanderer->heading));
         wanderer->state = WANDERER_FLYING;
         wanderer->timer = WANDERER_FLY_FRAMES;
+        Wanderers_SetFlight(field, wanderer, TRUE);
         wanderer->sunk = FALSE;
         Wanderers_DeleteGrass(&wanderer->grass);
         wanderer->grass = Wanderers_Grass(field, wanderer, wanderer->x, wanderer->z, wanderer->y, TRUE);
@@ -1798,6 +1877,7 @@ static void Wanderers_TickRun(Field *field, Wanderer *wanderer) {
 // A landing's end, on its tile: its shadow gone, its grass shaking (or a puff where it has none, but for one that
 // floats over the ground), a shiny one's sparkle
 static void Wanderers_Land(Field *field, Wanderer *wanderer) {
+    Wanderers_SetFlight(field, wanderer, FALSE);
     Wanderers_DeleteShadow(wanderer);
     wanderer->state = WANDERER_IDLE;
     wanderer->timer = WANDERER_PAUSE_MIN + GFL_RandomLC(WANDERER_PAUSE_SPAN);
@@ -1855,7 +1935,8 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
         return;
     }
     if (wanderer->loading) {
-        if (wanderer->billboard[1] != BILLBOARD_ACTOR_NONE) {
+        if (wanderer->billboard[1] != BILLBOARD_ACTOR_NONE &&
+            (!wanderer->hasFly || wanderer->flyBillboard[1] != BILLBOARD_ACTOR_NONE)) {
             Wanderers_Loaded(field, wanderer);
         } else if (--wanderer->loadTimer == 0) {
             // (one rising wasn't seen yet; one standing waits as data until it's drawn again)
@@ -1940,12 +2021,14 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
 // blinking as it appears or vanishes, sunk into deep sand
 static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wanderer) {
     VecFx32 pos;
+    u16 drawn;
     u16 anim;
 
-    if (wanderer->state == WANDERER_FREE || wanderer->actor == WANDERER_NONE ||
+    if (wanderer->state == WANDERER_FREE || wanderer->actor == WANDERER_NONE || wanderer->loading ||
         wanderer->billboard[1] == BILLBOARD_ACTOR_NONE) {
         return;
     }
+    drawn = Wanderers_Drawn(wanderer);
     ConvGXZToVector(wanderer->x, wanderer->z, &pos);
     pos.y = wanderer->y;
     if (wanderer->state == WANDERER_WALKING || wanderer->state == WANDERER_RUNNING) {
@@ -2002,14 +2085,16 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
         pos.y -= WANDERER_DEEP_SAND_SINK;
     }
     pos.y += Field_GetActorYOffset(field);
-    PaperWhite2_ActorPalettes_Bind((u32)wanderer->actor, field->actorSystem, wanderer->billboard[1]);
-    BillboardActorScene_SetActorPos(BillboardActorSys_GetScene(sys), wanderer->billboard[1], &pos);
-    // A walking Pokémon's animation: one a direction, always playing (as an ambient's)
-    anim = wanderer->byDirection ? wanderer->facing : wanderer->facing + 2 * 4;
+    PaperWhite2_ActorPalettes_Bind((u32)wanderer->actor, field->actorSystem, drawn);
+    BillboardActorScene_SetActorPos(BillboardActorSys_GetScene(sys), drawn, &pos);
+    // A walking Pokémon's animation: one a direction, always playing (as an ambient's), by the sprite it shows
+    anim = (drawn == wanderer->billboard[1] ? wanderer->byDirection : wanderer->flyByDirection)
+               ? wanderer->facing
+               : wanderer->facing + 2 * 4;
     if (anim != wanderer->anim) {
         wanderer->anim = anim;
-        BillboardActorSys_SetActorAnim(sys, wanderer->billboard[1], anim);
-        BillboardActorSys_SetActorAnimating(sys, wanderer->billboard[1], TRUE);
+        BillboardActorSys_SetActorAnim(sys, drawn, anim);
+        BillboardActorSys_SetActorAnimating(sys, drawn, TRUE);
     }
 }
 
@@ -2393,7 +2478,8 @@ BOOL PaperWhite2_WanderersUseObjCode(u16 objCode) {
     u32 i;
 
     for (i = 0; i < WANDERER_POPULATION; i++) {
-        if (list[i].state != WANDERER_FREE && list[i].actor != WANDERER_NONE && list[i].objCode == objCode) {
+        if (list[i].state != WANDERER_FREE && list[i].actor != WANDERER_NONE &&
+            (list[i].objCode == objCode || (list[i].hasFly && Wanderers_FlyCode(&list[i]) == objCode))) {
             return TRUE;
         }
     }

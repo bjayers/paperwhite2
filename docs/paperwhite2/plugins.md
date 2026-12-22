@@ -1721,7 +1721,10 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   `PaperWhite2_Encounters_GetSpeciesStyles`); `wanders` random (by default), aggressive (within 5 tiles of the player, steps that bring it
   nearer, at 8 frames a tile with pauses of 6 to 20, and may come beside the player to walk into it) or passive
   (within 4 tiles, steps that take it away, never into the player); `grass` false for no grass under it;
-  `flee_speed` normal, fast or slow (bits 5 and 6, `ENCOUNTERS_FLEE_*`; slow by default from 200 kg).
+  `flee_speed` normal, fast or slow (bits 5 and 6, `ENCOUNTERS_FLEE_*`; slow by default from 200 kg); `sprite` and
+  `fly_sprite`, its own walking and flying sprites (`encounters.md`, "Wanderers: walking and flying sprites"; a table
+  after the species table, version 4, `PaperWhite2_Encounters_GetSpeciesSprites`): one with a flying sprite has both
+  billboards while it's drawn and shows the flying one while it swoops in and flies away.
 - **Repel:** while one is on, a wanderer weaker than the first Pokémon that can battle wanders as a passive one does
   and never walks into the player (who can still walk into it), as a Repel keeps a step's away. None goes onto the
   tile behind the player, where the follower walks.

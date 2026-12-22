@@ -2,6 +2,23 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: wanderers' own walking and flying sprites, Pidove first (ROM session, a helper)
+
+- **Data:** `overworld.sprite` (walking, its follower sprite by default) and `overworld.fly_sprite` (shown as it
+  swoops in to land and flies away) in `species/<species>.json`; `encounters.py` version 4 packs a table of them;
+  `PaperWhite2_Encounters_GetSpeciesSprites`. Pidove: `OBJ_CODE_POKEMON_PIDOVE` walking, `OBJ_CODE_FOLLOWER_PIDOVE`
+  flying. `encounters.md`, "Wanderers: walking and flying sprites".
+- **Runtime:** both billboards while it's drawn, the other hidden; a lander switches to walking as it lands, a flier to
+  flying as it takes off. A shiny one keeps its follower sprite where the walking one isn't a follower code (no shiny
+  colours for the others).
+- **Grass:** the walking sprite's is the species' `grass`; the flying sprite is only shown in the air, so no separate
+  setting was added for it (it would never stand in grass).
+- **Editor:** the Overworld card's Sprites row (the Overworld Editor's sprite picker) and a link to the Sprite
+  Editor's New walking sheet for the species (`#tool/sprite-editor?species=`, new).
+- **Proven in py-desmume** (Route 19, forced Pidove): it swooped in flapping, landed standing in its grass, and took
+  off flapping, away from the player. Memory: ARM9 +0x2e0, overlay 36 +0x2a0, arena 91.6 → 90.25 KB.
+- **For the user:** which other species get a flying or walking sprite (the sprite bank's Pokémon and followers).
+
 ## 2026-12-21: wanderers flee on a path, faster than the bicycle; fliers always away (ROM session, a helper)
 
 - **The user's playtest:** runners lingered and a chasing player caught them; a Spearow flew off toward the player.
