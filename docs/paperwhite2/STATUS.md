@@ -2,6 +2,24 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: a fleeing wanderer may dash into a tree (ROM session, a helper)
+
+- **The trees' data** (`encounters.md`, "Wanderers: into the trees"): `tools/paperwhite2/tree_tiles.py` marks each
+  chunk model's tree tiles from the working tree's GLB and collision (blocked tiles under tree textures' faces standing
+  at their height, beside ground one walks on at a step's height; not cliff tops), into a member after the map models'
+  archive (a/0/0/8), a 128-byte bitmap per model with trees: 299 of 1,066, 40 KB of ROM, 3.4 seconds to build.
+  Keyed by model, so the winter and autumn chunks have their own. `tree_tiles.py check ZONE` draws a zone's chunks.
+- **The field:** the 4 chunks' bitmaps round the player kept (512 bytes, one read a frame as the player moves on). A
+  run's search, at each of its tiles within 5 steps of the runner, takes a tree beside it that is no nearer the
+  player than the runner was and 3 tiles or more from the player; the runner runs there, steps into the tree and is
+  gone with the rustle. With no tree near, the goal off the screen as before.
+- **Proven in py-desmume** (the scratchpad's `trees2/`): on Route 20 in winter and in Pinwheel Forest's inside, runners
+  dashed into trees 1 to 4 tiles away and vanished; one with none near ran off the screen.
+- **Not covered:** prop trees (the White Forest's, the Entralink's, potted plants) and woods fenced by plain blocked
+  tiles. Memory: overlay 36 +0x6a0, arena 88.1 → 86.4 KB.
+- **For the user:** every runner with a tree by its way takes it; whether some should still run off the screen is for
+  the playtest.
+
 ## 2026-12-21: shiny walking sprites; water wanderers cut at the waterline with the ring under them (ROM session, a helper)
 
 - **Shiny walking sprites** (`encounters.md`, "Wanderers: walking and flying sprites"): the model table's palettes

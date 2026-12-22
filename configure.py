@@ -389,7 +389,11 @@ HACK_ARCHIVE_MEMBERS = {"a/0/9/6": ("tools/paperwhite2/conditions.py", "res/pape
                         "a/0/0/7": ("tools/paperwhite2/poke_icons.py", "res/pokemon/shared"),
                         # The Pokémon interaction menu's hexagons and icons, the item graphics' last member
                         # (tools/paperwhite2/interact_menu_art.py, paperwhite2_interact_commands.c)
-                        "a/0/2/5": ("tools/paperwhite2/interact_menu_art.py", "res/paperwhite2/interact/menu.png")}
+                        "a/0/2/5": ("tools/paperwhite2/interact_menu_art.py", "res/paperwhite2/interact/menu.png"),
+                        # The map models': each chunk's tree tiles, for a fleeing wanderer to dash into
+                        # (tools/paperwhite2/tree_tiles.py, paperwhite2_wanderers.c), read from the models' GLBs and
+                        # collision
+                        "a/0/0/8": ("tools/paperwhite2/tree_tiles.py", "res/field/maps/models")}
 HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/pokemon/*/data.json"],
                              "a/0/4/7": ["res/pokemon/*/data.json", "res/moves/*/data.json",
                                          "res/field/actors/followers/*/data.json",
@@ -413,7 +417,9 @@ HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/poke
                              # The digits' member's number (DAMAGE_DIGITS_MEMBER) and the tiers' colours
                              # (buffs.json's settings.damage_numbers)
                              "a/0/1/1": ["include/paperwhite2/damage_numbers.h",
-                                         "res/paperwhite2/entralink/buffs.json"]}
+                                         "res/paperwhite2/entralink/buffs.json"],
+                             # The collision's slopes and heights (map_maker.py's _tables)
+                             "a/0/0/8": ["src/ov036/field_map_chunk_height.c"]}
 # Paper White 2: the font archive (ARCID_FONT), which the hack's build makes from the ROM's with the glyphs of
 # FONT_GLYPHS in place (tools/paperwhite2/font_glyphs.py)
 FONT_ARCHIVE = "a/0/2/3"

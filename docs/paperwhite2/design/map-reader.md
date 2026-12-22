@@ -73,6 +73,12 @@ it is derived from the decomp's own `res/`, and rebuilt in minutes whenever the 
 
 It is built only after the round trip passes on the test chunks above, as the user asked.
 
+**Used for the wanderers' trees** (2026-12-21): the atlas showed that trees are tiles under tree textures' faces
+(`ki0*`, `mori*`) with the generic blocked collision, 346 of them on cliffs. `tools/paperwhite2/tree_tiles.py`
+applies that finding to the working tree's chunks at build time without the reader (it reads only the tree textures'
+triangles and the first collision layer, 3 seconds for every chunk), for the field's fleeing wanderers
+(`encounters.md`, "Wanderers: into the trees").
+
 ## The eyedropper
 
 Two kinds, both on the Paint tab:

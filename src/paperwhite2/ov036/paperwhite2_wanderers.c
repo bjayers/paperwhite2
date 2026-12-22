@@ -1,5 +1,6 @@
 #include "types.h"
 #include "battle/btl_result.h"
+#include "constants/arc.h"
 #include "constants/directions.h"
 #include "constants/flags.h"
 #include "constants/pokemon.h"
@@ -17,6 +18,7 @@
 #include "field/field_script.h"
 #include "field/field_script_event.h"
 #include "field/player_state.h"
+#include "gfl/arc.h"
 #include "gfl/billboard_actor.h"
 #include "gfl/key.h"
 #include "gfl/random.h"
@@ -59,12 +61,13 @@
 // were. Only a zone change starts a new population; after its battle one that was beaten or caught (or fled) is gone,
 // and one the player ran from goes as soon as the field is back, in view. Each comes and goes in its species' ways
 // (encounters.h's ENCOUNTERS_LEAVES_* and ENCOUNTERS_ARRIVES_*, one picked at random each time): it rises out of its
-// grass, swoops in from above to land, or appears in a sparkle; and it runs off along a path off the screen, a little
-// faster than the bicycle (walls, water, NPCs and ledges keep it, as an actor's step; a heavy one lumbers a tile or
-// two), flies up and away from the player with its shadow under it, vanishes in a sparkle, or sinks, all quickly.
-// None spawns or steps within WANDERER_NPC_CLEAR tiles of an NPC. Rarely a passive one is friendly: it doesn't keep
-// away, a music note pops over it now and then, and a touch (or A in front of it) opens the interaction menu, global
-// script SCRID_WANDERER_FRIENDLY with its Pokémon, instead of the battle; the script says how the meeting ends
+// grass, swoops in from above to land, or appears in a sparkle; and it runs off along a path off the screen (or into
+// a tree near it, which tools/paperwhite2/tree_tiles.py finds in the map's chunks), a little faster than the bicycle
+// (walls, water, NPCs and ledges keep it, as an actor's step; a heavy one lumbers a tile or two), flies up and away
+// from the player with its shadow under it, vanishes in a sparkle, or sinks, all quickly. None spawns or steps within
+// WANDERER_NPC_CLEAR tiles of an NPC. Rarely a passive one is friendly: it doesn't keep away, a music note pops over it
+// now and then, and a touch (or A in front of it) opens the interaction menu, global script SCRID_WANDERER_FRIENDLY
+// with its Pokémon, instead of the battle; the script says how the meeting ends
 
 // The field's frames a second
 #define WANDERER_FRAMES_A_SECOND 30
@@ -165,6 +168,22 @@
 #define WANDERER_FLEE_CAUGHT 2
 #define WANDERER_FLEE_GRACE 3
 #define WANDERER_RUN_SEARCHING 0xff
+// A run may end in a tree instead (Wanderers_TryTree): a tree tile (tools/paperwhite2/tree_tiles.py's member, the last
+// of the map models' archive) beside a tile of its search at most WANDERER_TREE_STEPS from it, no nearer the player
+// than it started and at least WANDERER_TREE_CLEAR tiles from the player, with its ground a step from that tile's. It
+// dashes into it and is gone, with the rustle. The bitmaps of the 2 by 2 chunks round the player are kept
+// (WANDERER_TREE_CHUNKS of WANDERER_CHUNK_TILES rows), one loaded a frame as the player moves
+#define WANDERER_TREE_STEPS 5
+#define WANDERER_TREE_CLEAR 3
+#define WANDERER_TREE_CHUNKS 4
+#define WANDERER_CHUNK_TILES 32
+#define WANDERER_TREE_MAGIC 0x52545750
+#define WANDERER_TREE_NONE 0xffff
+enum {
+    WANDERER_TREES_UNREAD,
+    WANDERER_TREES_READ,
+    WANDERER_TREES_ABSENT,
+};
 // The ways of going play faster than the ways of coming, so that one going doesn't linger: a sink's frames (a rise's
 // are WANDERER_RISE_FRAMES), a vanish's, and how much faster a dust cloud plays as one goes
 #define WANDERER_SINK_FRAMES 6
@@ -349,9 +368,18 @@ typedef struct {
     u8 paths[WANDERER_ACTORS][WANDERER_FLEE_STEPS];
     u8 pathLen[WANDERER_ACTORS];
     // Each actor slot's run: the player's tile as it started, so that it's caught up with only by a player who came
-    // after it
+    // after it; and whether its path ends in a tree
     s16 fleeFromX[WANDERER_ACTORS];
     s16 fleeFromZ[WANDERER_ACTORS];
+    u8 pathTree[WANDERER_ACTORS];
+    // The tree tiles (Wanderers_LoadTrees): whether the member was read (WANDERER_TREES_*), its file and its models'
+    // count, where its bitmaps start, and the chunks' bitmaps kept, each by its model plus 1 (0 for none)
+    u8 treeState;
+    u16 treeFile;
+    u16 treeModels;
+    u32 treeBitmaps;
+    u16 treeChunk[WANDERER_TREE_CHUNKS];
+    u32 treeRows[WANDERER_TREE_CHUNKS][WANDERER_CHUNK_TILES];
 } WandererState;
 
 typedef struct {
@@ -463,6 +491,101 @@ static BOOL Wanderers_IsInZone(Field *field, s16 x, s16 z, u16 zone) {
     }
     tileZone = GetZoneIDAtMatrixXZWorld(matrix, pos.x, pos.z);
     return tileZone == MATRIX_ZONE_NONE || tileZone == zone;
+}
+
+// The tree member read once a field: the last file of the map models' archive, its models' count and where its
+// bitmaps start (tools/paperwhite2/tree_tiles.py); FALSE where there's none
+static BOOL Wanderers_ReadTrees(void) {
+    if (sWanderers.treeState == WANDERER_TREES_UNREAD) {
+        u32 header[2];
+
+        sWanderers.treeFile = (u16)(GFL_ArcSysGetDataMax(ARCID_MAP_TERRAIN) - 1);
+        GFL_ArcSysReadRange(header, ARCID_MAP_TERRAIN, sWanderers.treeFile, 0, sizeof(header));
+        sWanderers.treeState = header[0] == WANDERER_TREE_MAGIC ? WANDERER_TREES_READ : WANDERER_TREES_ABSENT;
+        // (the models' count, then the bitmaps' count; the models' entries padded to 4 bytes)
+        sWanderers.treeModels = (u16)header[1];
+        sWanderers.treeBitmaps = sizeof(header) + ((sWanderers.treeModels * sizeof(u16) + 3) & ~3);
+    }
+    return sWanderers.treeState == WANDERER_TREES_READ;
+}
+
+// The model of the chunk a tile is in, plus 1; 0 where the matrix has none there (or the member doesn't list it)
+static u16 Wanderers_ChunkKey(Field *field, s32 x, s32 z) {
+    MapMatrix *matrix = GetMapMatrixSystem(field->gameData);
+    u32 model;
+
+    if (matrix == NULL || x < 0 || z < 0 || x / WANDERER_CHUNK_TILES >= matrix->width ||
+        z / WANDERER_CHUNK_TILES >= matrix->height) {
+        return 0;
+    }
+    model = matrix->chunkIds[z / WANDERER_CHUNK_TILES * matrix->width + x / WANDERER_CHUNK_TILES];
+    return model < sWanderers.treeModels ? (u16)(model + 1) : 0;
+}
+
+// The kept bitmap of a chunk's model (Wanderers_ChunkKey), or -1
+static s32 Wanderers_TreeSlot(u16 key) {
+    u32 i;
+
+    for (i = 0; i < WANDERER_TREE_CHUNKS; i++) {
+        if (key != 0 && sWanderers.treeChunk[i] == key) {
+            return (s32)i;
+        }
+    }
+    return -1;
+}
+
+// The tree bitmaps of the 2 by 2 chunks round the player kept (the player's and those beside it on the sides of its
+// chunk it's nearer, which cover at least half a chunk round it each way): of those not kept yet, one is loaded a
+// frame, into a slot that holds none of them. A season's chunk swapped in is its own model, as the matrix has it
+static void Wanderers_LoadTrees(Field *field) {
+    FieldActor *player = FieldPlayer_GetActor(field->player);
+    s32 px = GetGPosX(player);
+    s32 pz = GetGPosZ(player);
+    s32 sideX = px % WANDERER_CHUNK_TILES < WANDERER_CHUNK_TILES / 2 ? -WANDERER_CHUNK_TILES : WANDERER_CHUNK_TILES;
+    s32 sideZ = pz % WANDERER_CHUNK_TILES < WANDERER_CHUNK_TILES / 2 ? -WANDERER_CHUNK_TILES : WANDERER_CHUNK_TILES;
+    u16 wanted[WANDERER_TREE_CHUNKS];
+    u16 entry;
+    u32 i;
+    u32 slot;
+
+    if (!Wanderers_ReadTrees()) {
+        return;
+    }
+    for (i = 0; i < WANDERER_TREE_CHUNKS; i++) {
+        wanted[i] = Wanderers_ChunkKey(field, px + ((i & 1) ? sideX : 0), pz + ((i & 2) ? sideZ : 0));
+    }
+    for (i = 0; i < WANDERER_TREE_CHUNKS; i++) {
+        if (wanted[i] != 0 && Wanderers_TreeSlot(wanted[i]) < 0) {
+            break;
+        }
+    }
+    if (i == WANDERER_TREE_CHUNKS) {
+        return;
+    }
+    // (a slot that none of the four wants: there's one, as this one isn't kept)
+    for (slot = 0; slot < WANDERER_TREE_CHUNKS; slot++) {
+        if (sWanderers.treeChunk[slot] != wanted[0] && sWanderers.treeChunk[slot] != wanted[1] &&
+            sWanderers.treeChunk[slot] != wanted[2] && sWanderers.treeChunk[slot] != wanted[3]) {
+            break;
+        }
+    }
+    GFL_ArcSysReadRange(&entry, ARCID_MAP_TERRAIN, sWanderers.treeFile, 2 * sizeof(u32) + (wanted[i] - 1) * sizeof(u16),
+                        sizeof(entry));
+    if (entry == WANDERER_TREE_NONE) {
+        MI_CpuClear32(sWanderers.treeRows[slot], sizeof(sWanderers.treeRows[slot]));
+    } else {
+        GFL_ArcSysReadRange(sWanderers.treeRows[slot], ARCID_MAP_TERRAIN, sWanderers.treeFile,
+                            sWanderers.treeBitmaps + entry * sizeof(sWanderers.treeRows[slot]),
+                            sizeof(sWanderers.treeRows[slot]));
+    }
+    sWanderers.treeChunk[slot] = wanted[i];
+}
+
+// Whether a tile is a tree tile, by its chunk's kept bitmap (FALSE where it isn't kept)
+static BOOL Wanderers_IsTree(Field *field, s32 x, s32 z) {
+    s32 slot = Wanderers_TreeSlot(Wanderers_ChunkKey(field, x, z));
+
+    return slot >= 0 && ((sWanderers.treeRows[slot][z % WANDERER_CHUNK_TILES] >> (x % WANDERER_CHUNK_TILES)) & 1);
 }
 
 // Whether a wanderer stands on a tile, or walks to it
@@ -1592,11 +1715,54 @@ static BOOL Wanderers_HasNode(s32 dx, s32 dz) {
     return FALSE;
 }
 
+// The path found kept in the wanderer's actor slot (sWanderers.paths, the first step last): back from a tile of the
+// search to the runner's, then into a tree the way given (WANDERER_NODE_NONE for none)
+static void Wanderers_KeepPath(const Wanderer *wanderer, u32 found, u8 treeDir) {
+    u8 *path = sWanderers.paths[wanderer->actor];
+    u32 length = 0;
+    u32 i;
+
+    if (treeDir != WANDERER_NODE_NONE) {
+        path[length++] = treeDir;
+    }
+    for (i = found; sWanderers.nodes[i].parent != WANDERER_NODE_NONE; i = sWanderers.nodes[i].parent) {
+        const WandererNode *parent = &sWanderers.nodes[sWanderers.nodes[i].parent];
+
+        path[length++] = Wanderers_DirTo(sWanderers.nodes[i].dx - parent->dx, sWanderers.nodes[i].dz - parent->dz);
+    }
+    sWanderers.pathLen[wanderer->actor] = (u8)length;
+    sWanderers.pathTree[wanderer->actor] = treeDir != WANDERER_NODE_NONE;
+}
+
+// Whether a runner on a tile of its search may dash from it into the tree tile next to it one way: the tree no nearer
+// the player (where it stood as the run started) than the runner was, at least WANDERER_TREE_CLEAR tiles from the
+// player now, its ground a step from the tile's, and nothing (a ledge's side) keeping the runner from leaving that way
+static BOOL Wanderers_CanDashInto(Field *field, const Wanderer *wanderer, s16 fromX, s16 fromZ, fx32 fromY, u32 here,
+                                  u8 dir) {
+    FieldActor *player = FieldPlayer_GetActor(field->player);
+    s32 x = fromX + DIR_DX[dir];
+    s32 z = fromZ + DIR_DZ[dir];
+    fx32 ground;
+    u32 tile;
+
+    if (Wanderers_Abs(x - sWanderers.searchX) + Wanderers_Abs(z - sWanderers.searchZ) <
+            Wanderers_Abs(wanderer->x - sWanderers.searchX) + Wanderers_Abs(wanderer->z - sWanderers.searchZ) ||
+        Wanderers_Distance(x - GetGPosX(player), z - GetGPosZ(player)) < WANDERER_TREE_CLEAR) {
+        return FALSE;
+    }
+    if (here != TILE_TYPE_NONE && TILE_EXIT_CHECKS[dir](GetTileClass(here))) {
+        return FALSE;
+    }
+    return Wanderers_Layer(field, (s16)x, (s16)z, fromY, &ground, &tile) &&
+           Wanderers_Abs(ground - fromY) <= WANDERER_STEP_HEIGHT;
+}
+
 // A run's path searched for, as many tiles a frame as WANDERER_SEARCH_QUERIES terrain queries allow: a best-first
 // search over the tiles it may run to, toward its goal (each tile's cost plus twice its distance from the goal), never
-// beside the player. It's found at the first tile past the screen's tiles round where the player was as it started, and
-// kept in the wanderer's actor slot (sWanderers.paths, the first step last); it fails where it runs out of tiles, or
-// has expanded WANDERER_SEARCH_MAX
+// beside the player. It's found at the first tile past the screen's tiles round where the player was as it started,
+// or where a tile it reaches within WANDERER_TREE_STEPS has a tree beside it that it may dash into
+// (Wanderers_CanDashInto), and kept in the wanderer's actor slot (Wanderers_KeepPath); it fails where it runs out of
+// tiles, or has expanded WANDERER_SEARCH_MAX
 static u32 Wanderers_Search(Field *field, Wanderer *wanderer) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     s32 px = GetGPosX(player);
@@ -1637,17 +1803,7 @@ static u32 Wanderers_Search(Field *field, Wanderer *wanderer) {
         z = wanderer->z + node->dz;
         if (Wanderers_Abs(x - sWanderers.searchX) > WANDERER_SCREEN_X + WANDERER_RUN_PAST ||
             Wanderers_Abs(z - sWanderers.searchZ) > WANDERER_SCREEN_Z + WANDERER_RUN_PAST) {
-            u8 *path = sWanderers.paths[wanderer->actor];
-            u32 length = 0;
-
-            // (back from the tile found to the runner's, so its first step is last)
-            for (i = best; sWanderers.nodes[i].parent != WANDERER_NODE_NONE; i = sWanderers.nodes[i].parent) {
-                const WandererNode *parent = &sWanderers.nodes[sWanderers.nodes[i].parent];
-
-                path[length++] =
-                    Wanderers_DirTo(sWanderers.nodes[i].dx - parent->dx, sWanderers.nodes[i].dz - parent->dz);
-            }
-            sWanderers.pathLen[wanderer->actor] = (u8)length;
+            Wanderers_KeepPath(wanderer, best, WANDERER_NODE_NONE);
             return WANDERER_SEARCH_FOUND;
         }
         node->closed = WANDERER_NODE_CLOSED;
@@ -1667,6 +1823,14 @@ static u32 Wanderers_Search(Field *field, Wanderer *wanderer) {
             WandererNode *next;
             fx32 ground;
 
+            // (a tree beside one of its first tiles ends the run there)
+            if (node->steps <= WANDERER_TREE_STEPS && Wanderers_IsTree(field, nx, nz)) {
+                queries++;
+                if (Wanderers_CanDashInto(field, wanderer, (s16)x, (s16)z, y, here, dir)) {
+                    Wanderers_KeepPath(wanderer, best, dir);
+                    return WANDERER_SEARCH_FOUND;
+                }
+            }
             if (Wanderers_HasNode(nx - wanderer->x, nz - wanderer->z) || Wanderers_Distance(nx - px, nz - pz) <= 1) {
                 continue;
             }
@@ -1692,13 +1856,21 @@ static u32 Wanderers_Search(Field *field, Wanderer *wanderer) {
     return WANDERER_SEARCH_ON;
 }
 
-// A run's next step along its path, where it's free now; FALSE where it isn't
+// A run's next step along its path, where it's free now; FALSE where it isn't. Its last step into a tree goes onto the
+// tree's tile, which blocks
 static BOOL Wanderers_PathStep(Field *field, Wanderer *wanderer) {
     u8 dir = sWanderers.paths[wanderer->actor][wanderer->runLeft - 1];
     fx32 ground;
 
-    if (!Wanderers_CanRunTo(field, wanderer, wanderer->x, wanderer->z, wanderer->y,
-                            Wanderers_TileType(field, wanderer->x, wanderer->z, wanderer->y), dir, &ground)) {
+    if (wanderer->runLeft == 1 && sWanderers.pathTree[wanderer->actor]) {
+        u32 tile;
+
+        if (!Wanderers_Layer(field, wanderer->x + DIR_DX[dir], wanderer->z + DIR_DZ[dir], wanderer->y, &ground,
+                             &tile)) {
+            return FALSE;
+        }
+    } else if (!Wanderers_CanRunTo(field, wanderer, wanderer->x, wanderer->z, wanderer->y,
+                                   Wanderers_TileType(field, wanderer->x, wanderer->z, wanderer->y), dir, &ground)) {
         return FALSE;
     }
     wanderer->runLeft--;
@@ -1886,9 +2058,9 @@ static BOOL Wanderers_IsCaught(Field *field, const Wanderer *wanderer, u32 lengt
 
 // A run's frame. First its path is searched for (one runner at a time; its time out counting): with none it leaves
 // where it is (sinking), and one already past the screen is gone. Then it runs along it, a part of a tile a frame; at
-// each tile it's gone once it's past the screen, and leaves where it is at its path's end still in view, at its time
-// out, where the player has caught up with it, or where its next tile was taken meanwhile. A slow one lumbers its tile
-// or two away from the player (Wanderers_RunStep), then sinks
+// each tile it's gone once it's past the screen or into its tree, and leaves where it is at its path's end still in
+// view, at its time out, where the player has caught up with it, or where its next tile was taken meanwhile. A slow one
+// lumbers its tile or two away from the player (Wanderers_RunStep), then sinks
 static void Wanderers_TickRun(Field *field, Wanderer *wanderer) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     s8 index = (s8)(wanderer - Wanderers_List());
@@ -1940,6 +2112,10 @@ static void Wanderers_TickRun(Field *field, Wanderer *wanderer) {
         if (--wanderer->runLeft == 0 || !Wanderers_RunStep(field, wanderer)) {
             Wanderers_StartSink(field, wanderer);
         }
+    } else if (wanderer->runLeft == 0 && sWanderers.pathTree[wanderer->actor]) {
+        // Into its tree: gone, with the rustle of its leaves
+        GFL_SndSEPlay(WANDERER_RUSTLE_SE);
+        Wanderers_Remove(field->actorSystem, wanderer);
     } else if (wanderer->runLeft == 0 || wanderer->life == 0 || Wanderers_IsCaught(field, wanderer, length) ||
                !Wanderers_PathStep(field, wanderer)) {
         Wanderers_StartSink(field, wanderer);
@@ -2354,6 +2530,7 @@ void PaperWhite2_WanderersUpdate(Field *field) {
         Wanderers_Clear(actorSystem, zone);
         return;
     }
+    Wanderers_LoadTrees(field);
     // Still while an event or a menu runs
     paused = GSYS_GetNowEvent(field->gameSystem) != NULL || Field_IsEventRunning(field) || field->fadeFlag;
     Wanderers_CountView(field, sys);

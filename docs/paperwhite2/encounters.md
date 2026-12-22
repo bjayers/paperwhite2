@@ -358,7 +358,7 @@ reads it, and a wanderer keeps its species' bits in its record at its spawn.
 | `rise` (comes) | out of its grass, or in a dust cloud where its tile has none, as before | `WANDERER_RISE_FRAMES` 12, 20 units deep |
 | `land` (comes) | swoops in from the distance (up to 60 degrees either side of north, never from the camera's side), steeply at first, then gliding in flat, with the actors' shadow under it on the ground; its grass shakes with the rustle as it lands (or the landing puff, but for one that floats), and a shiny one sparkles | `WANDERER_LAND_FRAMES` 30, from 8 tiles out and 6 up (`WANDERER_FLY_REACH`, `_HEIGHT`, `WANDERER_LAND_SPREAD` 60) |
 | `appear` (comes) | blinks in (2 frames shown, 2 hidden) in the Join Avenue's sparkle, then stands in its grass | `WANDERER_TELEPORT_FRAMES` 18, `_BLINK` 2 |
-| `run` (goes) | runs along a path to a goal off the screen, straight away from the player, a little faster than the bicycle; gone once it's past the screen and a tile more; where it has no path, or the player catches up, it goes where it is, as `burrow` ("Wanderers: fleeing that works", below); a slow species lumbers a tile or two, then goes the same way | `WANDERER_RUN_*`, `WANDERER_SEARCH_*`, `WANDERER_FLEE_*` |
+| `run` (goes) | runs along a path to a goal off the screen, straight away from the player, a little faster than the bicycle; gone once it's past the screen and a tile more, or into a tree beside its first tiles ("Wanderers: into the trees"); where it has no path, or the player catches up, it goes where it is, as `burrow` ("Wanderers: fleeing that works", below); a slow species lumbers a tile or two, then goes the same way | `WANDERER_RUN_*`, `WANDERER_SEARCH_*`, `WANDERER_FLEE_*` |
 | `fly` (goes) | lifts off (its grass shaking, with the rustle), then pulls away as it climbs, away from the player on the screen: one north of the player (or level with it) heads away from it, turned up to 30 degrees either way and kept to the north's half; one south of it, between it and the camera, flies off to its side and 15 to 45 degrees north of east or west, so its climb carries it up and away across the screen; its shadow on the ground under it; gone at the flight's end or past the drawn range | `WANDERER_FLY_FRAMES` 22 (36 before), 8 tiles out and 6 up, `WANDERER_FLY_SPREAD` 30, `WANDERER_FLY_SIDE` 15 |
 | `teleport` (goes) | blinks out in the sparkle, on the spot | `WANDERER_VANISH_FRAMES` 10 (18 before) |
 | `burrow` (goes) | sinks into its grass, or into sand or snow in a puff, on the spot; from other ground (a cave's floor, a path) in a dust cloud played twice as fast | `WANDERER_SINK_FRAMES` 6 (12 before), `WANDERER_CLOUD_SPEED` |
@@ -445,13 +445,8 @@ tiles to the free tile farthest from the player (`Wanderers_RunStep`, as the old
 
 **Burrow and teleport** were already on the spot (no run first), after a battle too; they're only faster now.
 
-**Trees: not built.** The map doesn't say where its trees are. They aren't props with model IDs (the props are
-buildings and doors, `FieldPropSystem`): they're faces of each chunk's terrain model, and their tiles carry the
-generic blocked collision word (0x810001, as cliffs and walls do; some trees stand on grass tiles, design/map-editor.md),
-with no tree tile class (`MapTile_Is*` has none). The map object library's `tree_small_2x2` and `tree_large_3x3` are
-the tools' cut-outs, not something the game knows. So a runner can't tell a tree from a fence or a rock at run time; a
-hand-made list of tree tiles per zone (or one a tool derives from the tree textures' faces) would be needed. The
-user's hand-placed NPCs that run into trees are scripted, not detected.
+**Trees:** the map doesn't say where its trees are, so a tool works it out at build time; a runner near one may dash
+into it ("Wanderers: into the trees", below).
 
 **Proven in py-desmume** (2026-12-21, the user's save, Route 20 from the debug warp, winter night, walk through walls
 to place the player; the wanderers' ways poked in memory; shots in the session's scratchpad `wanderers4/`):
@@ -469,6 +464,71 @@ to place the player; the wanderers' ways poked in memory; shots in the session's
 
 **Memory.** Overlay 36 +0xd80 (3,456 bytes: the search, the run, the fly heading; its state +1.4 KB of BSS, the
 search's 160 tiles of 8 bytes and the 5 paths); no ARM9 main or heap; the DS arena 0x17c00 → 0x16e80 (91.6 KB left).
+
+## Wanderers: into the trees
+
+The user's request of 2026-12-21: a fleeing wanderer dashes into a nearby tree and vanishes, as the user's hand-placed
+NPCs that run into trees do (those are scripted moves and an actor's removal, no effect of their own). Built the same
+day (code: `src/paperwhite2/ov036/paperwhite2_wanderers.c`, `Wanderers_LoadTrees`, `Wanderers_CanDashInto`; data:
+`tools/paperwhite2/tree_tiles.py`).
+
+**Where the trees are.** The game has no tree data: a tree is faces of its chunk's terrain model (not a prop:
+`FieldPropSystem`'s props are buildings, doors and a few others), on tiles with the generic blocked collision
+(0x810001, as cliffs, fences and rocks), with no tree tile class (`MapTile_Is*` has none). The map atlas
+(design/map-reader.md) showed that the trees are drawn with tree textures and stand almost only on blocked tiles. So
+`tree_tiles.py` reads each chunk model as the working tree has it (`res/field/maps/models/<model>/model.glb` and
+`terrain_0.csv`, so the hack's edited and added chunks count) and marks a tile a tree tile where:
+- its first collision layer blocks (bit 16 of its tile type);
+- faces with a tree's texture lie over it: `ki0*` with a set's prefix or none (`ki02c`, `54ki02c`, `c8k_ki02bx`,
+  `out25_ki03`, `C12_ki02`), `mori*` and Pinwheel Forest's `d2mori*`, Castelia's `c3_tree*`; not the seasons' stamps
+  (`kisetu_yuki`, `kisetu_hana`), a tree's shadow (`c3_ki_kage`), the cliffs' `kiwa`, or the caves' and sewers' wood
+  (`17wood`, `d29wood*`, `d7wood*`, which are planks);
+- the lowest of those faces is within a tile (16 units) of the tile's collision height, so it stands there, rather than
+  a tree seen below a cliff's edge or reaching over from lower ground;
+- a tile beside it in the chunk that one walks on (not blocked, not water) is within 8 units (a step) of its height, or
+  it lies on the chunk's edge (its neighbour is another chunk's): a tree on a cliff's top over the path below isn't one
+  (the atlas counted 346 tree tiles on cliffs).
+
+It's keyed by the chunk model, not the zone, so a season's chunk (`res/field/map_replacements/replacements.json`'s
+winter and autumn swaps) has its own, and a zone is whatever its matrix holds (Floccesy Ranch's real map is
+`floccesy_ranch_2`'s matrix). `tree_tiles.py check ZONE...` draws each of a zone's chunks (`T` a tree tile, `t` tree
+faces on a blocked tile that isn't one, the inside of a wood, `#` blocked, `~` water, `.` walked on): checked on Route
+20, Route 19, Route 2, Pinwheel Forest's inside, Floccesy Ranch and Aspertia City. Inside a wood only its edge is
+marked; the chunk's own edge tiles are marked whatever stands beyond them, which the field's height check settles.
+
+**Not covered:** trees that are props, not terrain: the White Forest's (`wf_tree_*`), the Entralink's (`ptree_*`) and
+the towns' potted `plant_01`; and a hedge or bush edge drawn with another texture (some of Pinwheel Forest's woods are
+fenced by plain blocked tiles: a runner beside them takes no tree, rightly, as the fence is in front).
+
+**The data.** The hack's build adds a member after the map models' archive's (a/0/0/8, `HACK_ARCHIVE_MEMBERS`): u32
+`PWTR`, u16 the models' count, u16 the bitmaps' count, a u16 a model (its bitmap's index, 0xffff for none) padded to
+4 bytes, then 128 bytes a bitmap (32 rows of u32 from the chunk's north, bit x a tree tile). 299 of the 1,066 models
+have trees: 40,412 bytes of ROM. `tree_tiles.py dump MEMBER` lists it. It takes 3.4 seconds for every chunk.
+
+**The field.** The bitmaps of the 2 by 2 chunks round the player (the player's and those beside it on the sides of its
+chunk it's nearer, so at least half a chunk round it each way, more than a search reaches) are kept in overlay 36's
+state, by their model as the matrix has it now (`MapMatrix`'s chunks, the seasons' swaps applied), one read a frame
+when the player comes to new ones (`GFL_ArcSysReadRange`, the index's entry and the bitmap: no heap). A run's search
+(`Wanderers_Search`), as it expands a tile at most 5 steps from the runner (`WANDERER_TREE_STEPS`), looks at the tiles
+beside it: a tree tile it may dash into (`Wanderers_CanDashInto`: no nearer the player, where the player stood as it
+started, than the runner was; at least 3 tiles from the player now, `WANDERER_TREE_CLEAR`; its ground a step from the
+tile's; no ledge's side in the way) ends the search there, its path that tile's and a step into the tree. As the
+search expands toward the goal off the screen first, the tree it finds is one beside its way there; with none, the goal
+off the screen is the path as before. The runner runs its path at its speed, steps onto the tree's tile (the last step
+isn't held to `Wanderers_CanRunTo`, since a tree blocks) and is gone there, with the grass's rustle
+(`SEQ_SE_FLD_70`). Every runner with a tree by its way takes it (none goes on to the screen's edge past one); a share
+that doesn't would be a random roll in `Wanderers_StartSearch`, if the playtest asks for it.
+
+**Proven in py-desmume** (2026-12-21, the user's save, winter; the scratchpad's `trees2/`):
+- Route 20 (`tree_dash_route20.png`): a Marill placed 2 tiles south-west of the trees by the pond, the player south-west
+  of it: its search found its path in a frame (up, up, right, then into the tree at (176, 661)), it ran it and vanished
+  into the winter tree's trunk. The bitmaps were read as the player moved (models 290 and 292, a read each).
+- Pinwheel Forest's inside (`tree_dash_pinwheel_zoom.png`): a Hoothoot on the path beside a big tree dashed one tile
+  into it and was gone; another, 3 tiles north of a pair of trees, ran down to them and into one; one with no tree
+  near ran off the screen to the south as before.
+
+**Memory.** Overlay 36 +0x6a0 (1,696 bytes: about 1.1 KB of code, the bitmaps' 512 bytes and their state in BSS); no
+ARM9 main, no heap; the DS arena 0x16040 → 0x159a0 (86.4 KB left). ROM +40 KB (the member).
 
 ## Wanderers: walking and flying sprites
 
