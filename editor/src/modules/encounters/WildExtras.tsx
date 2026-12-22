@@ -99,7 +99,7 @@ export function OverworldCard({ info, entry, constants, update }: {
             <button className={grass ? "active" : ""} disabled={appears === "steps"} onClick={() => set("grass", true, true)}>Stands in it</button>
             <button className={!grass ? "active" : ""} disabled={appears === "steps"} onClick={() => set("grass", false, true)}>Floats over it</button>
           </span>
-          <p className="small muted">{grass ? "Drawn standing in its grass, as an NPC is." : "Drawn over its grass without it, for one that flies or hovers."}</p>
+          <p className="small muted">{grass ? "Drawn standing in its grass, as an NPC is; on water, sitting in it, cut at the waterline, with the rippling water's ring." : "Drawn over its grass without it, for one that flies or hovers; on water, hovering over it with its shadow under it, landing and flying away as on land."}</p>
         </div>
         <span className="enc-overworld-label">Sprites</span>
         <div>

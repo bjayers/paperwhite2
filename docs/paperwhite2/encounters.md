@@ -653,6 +653,15 @@ It rises out of the water as from grass (no dust, no rustle) and dives into it, 
 over water, so one that runs dives); one that lands on water gets its ring as it touches down. The surf splash
 (`FldeffSurfPokemonSplash_StartAtPos`) was looked at but not tried: it belongs to the surfing Pokémon.
 
+**Over the water** (2026-12-22, the user's playtest: a Pelipper sat in the water). A species that floats over its grass
+(`grass: false`, as the fliers) isn't in the water either (`Wanderers_IsHovering`): it hovers 4 units over it
+(`WANDERER_WATER_HOVER`, in every state, so a landing ends there and a take-off starts there), uncut, with the actors'
+shadow on the water under it whatever `sWaterLook` is, and no ring; it comes and goes in its ways as on land (by default
+it swoops in and lands, and flies away, on its flying sprite where it has one). Only the others sit in the water, cut,
+with the ring. **Proven in py-desmume** (Route 20, every wanderer made a Pelipper by the species hook; the scratchpad's
+`wanderers6/pelipper_water_flyaway.png`): Pelippers hovering over the water with their shadows, one flying away from it,
+its shadow under it; a friendly one's note over it.
+
 **Proven in py-desmume** (2026-12-21, the user's save, Route 20, winter night; a water wanderer moved by a memory poke
 to the tile 3 east of the shore by the player, the look poked in turn; shots in the session's scratchpad
 `wanderers4/`): Azurill, Marill and Bidoof spawned on Route 20's water (surf species there); each sat half-sunk, the

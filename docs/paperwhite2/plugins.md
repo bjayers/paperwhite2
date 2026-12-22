@@ -1734,7 +1734,9 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   off its bottom, the rest lowered by as much: `paperwhite2_billboard_cuts.c`, hooked in `BillboardActorScene_Draw`),
   keeps to the water, rises out and dives in as the cut takes less or all of it, with the rippling water phenomenon's
   ring under it, one looping task moved with it every frame and drawn with the actors' shadows so the sprite covers its
-  back half (`sWaterLook`: the ring, the actors' shadow, the shallow water's ripple or none).
+  back half (`sWaterLook`: the ring, the actors' shadow, the shallow water's ripple or none). One that floats over
+  its grass (`grass: false`) hovers 4 units over the water instead, uncut, with the actors' shadow under it, and
+  comes and goes in its ways as on land (2026-12-22).
 - **Repel:** while one is on, a wanderer weaker than the first Pokémon that can battle wanders as a passive one does
   and never walks into the player (who can still walk into it), as a Repel keeps a step's away. None goes onto the
   tile behind the player, where the follower walks.

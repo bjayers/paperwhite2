@@ -75,7 +75,8 @@ habitat with a new import of the original tables (until saved). Its pages:
   (a habitat, an outbreak or a Hidden Grotto entry), not in the wild, whose family isn't, or whose family can't be had
   at all (not wild nor traded, given or a static encounter); legendaries and mythicals are hidden unless asked for. A
   species' page has its levels, battle styles, hidden ability, its Overworld card (as a wanderer: where it's met, how
-  it wanders, whether it stands in its grass, its **Sprites** (Walking, its follower sprite by default, and Flying,
+  it wanders, whether it stands in its grass (and so sits in the water, cut at the waterline, or hovers over it with
+  its shadow), its **Sprites** (Walking, its follower sprite by default, and Flying,
   shown as it swoops in and flies away, each chosen with the Overworld Editor's sprite picker; **New sheet in the
   Sprite Editor…** opens that editor on the species, `#tool/sprite-editor?species=<folder>`, with its New walking sheet
   panel where it has none), how it **Goes** (runs off, flies away, teleports, burrows),

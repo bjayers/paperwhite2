@@ -2,6 +2,18 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: wanderers that float over their grass hover over the water (ROM session, a helper)
+
+- **The request (the user's playtest):** a flier such as Pelipper sat in the water, cut, like a swimmer.
+- **Built** (`encounters.md`, "Wanderers on water", "Over the water"): a species with `grass: false` hovers 4 units
+  over the water (`WANDERER_WATER_HOVER`), uncut, with the actors' shadow under it and no ring, and comes and goes in
+  its ways as on land (lands, flies away, its flying sprite where it has one); the others sit in the water as before.
+  The Encounter Editor's Grass row says so.
+- **Proven in py-desmume** (Route 20, every wanderer forced to Pelipper): hovering with shadows, a flight away from the
+  water, a friendly one's note over it (`wanderers6/pelipper_water_flyaway.png`). A landing on water wasn't caught in a
+  shot (the same code path as a take-off's height).
+- Memory: overlay 36 +0x80, arena 85.8 → 85.7 KB.
+
 ## 2026-12-22: wanderers' bubbles 3 pixels over their heads (ROM session, a helper)
 
 - **The bug (the user's playtest):** a friendly wanderer's note sat well above a Pokémon in the water (its sprite is

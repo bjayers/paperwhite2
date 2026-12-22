@@ -222,6 +222,10 @@ enum {
 #define WANDERER_WATER_PUDDLE_SCALE FX32_CONST(2)
 #define WANDERER_PUDDLE_EVERY 20
 #define WANDERER_WATER_TILES_EACH 4
+// One on water that floats over its grass (its species' grass setting, as a flier's) isn't in the water: it hovers
+// this high over it, uncut, the actors' shadow on the water under it whatever sWaterLook is, and comes and goes in its
+// ways as on land
+#define WANDERER_WATER_HOVER FX32_CONST(4)
 enum {
     WANDERER_WATER_RIPPLES,
     WANDERER_WATER_PUDDLE,
@@ -688,9 +692,20 @@ static u32 Wanderers_TileType(Field *field, s16 x, s16 z, fx32 ground) {
     return GetTileTypeAtPos(field->g3DMapper, &pos);
 }
 
-// Whether one is on water (a surf tile), sitting in it, which it rises out of and dives into
+// Whether one is on water (a surf tile): sitting in it, which it rises out of and dives into, or hovering over it
+// (Wanderers_IsHovering)
 static BOOL Wanderers_IsInWater(const Wanderer *wanderer) {
     return wanderer->encType == ENCTYPE_SURF;
+}
+
+// Whether one on water hovers over it (it floats over its grass), rather than sitting in it
+static BOOL Wanderers_IsHovering(const Wanderer *wanderer) {
+    return Wanderers_IsInWater(wanderer) && wanderer->noGrass;
+}
+
+// The look under one on water: sWaterLook for one in it, the shadow for one hovering over it
+static u32 Wanderers_WaterLook(const Wanderer *wanderer) {
+    return Wanderers_IsHovering(wanderer) ? WANDERER_WATER_SHADOW : sWaterLook;
 }
 
 // Whether a tile is deep sand, which one that walks sinks into
@@ -1201,7 +1216,9 @@ static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
     PaperWhite2_ActorPalettes_Set((u32)slot, wanderer->inFlight ? flyCode : wanderer->objCode, wanderer->param.species,
                                   wanderer->param.pid, wanderer->shiny);
     Wanderers_ReadFaces(field, wanderer, &config);
-    if (Wanderers_IsInWater(wanderer)) {
+    // (one hovering over the water isn't cut)
+    wanderer->waterCut = 0;
+    if (Wanderers_IsInWater(wanderer) && !Wanderers_IsHovering(wanderer)) {
         wanderer->waterCut = Wanderers_WaterCut(wanderer);
     }
     FldBillboardActor_AddActorPosOrReserve(field->actorSystem, &config, wanderer->billboard, &at, NULL, NULL,
@@ -1949,7 +1966,7 @@ static void Wanderers_Loaded(Field *field, Wanderer *wanderer) {
     }
     wanderer->noteNext = 1 + GFL_RandomLC(WANDERER_NOTE_EVERY);
     wanderer->rippleNext = 0;
-    if (Wanderers_IsInWater(wanderer) && sWaterLook == WANDERER_WATER_SHADOW) {
+    if (Wanderers_IsInWater(wanderer) && Wanderers_WaterLook(wanderer) == WANDERER_WATER_SHADOW) {
         Wanderers_AddShadow(wanderer);
     }
 }
@@ -1965,6 +1982,8 @@ static void Wanderers_Bubble(Field *field, const Wanderer *wanderer, u32 kind, B
                FX32_ONE;
         if (wanderer->sunk) {
             lift -= WANDERER_DEEP_SAND_SINK;
+        } else if (Wanderers_IsHovering(wanderer)) {
+            lift += WANDERER_WATER_HOVER;
         }
     }
     Wanderers_Feet(wanderer, &feet);
@@ -2191,7 +2210,7 @@ static void Wanderers_Land(Field *field, Wanderer *wanderer) {
     } else if (Wanderers_IsInWater(wanderer)) {
         // (on water, a ripple as it lands, and its shadow kept where that's the look)
         wanderer->rippleNext = 0;
-        if (sWaterLook == WANDERER_WATER_SHADOW) {
+        if (Wanderers_WaterLook(wanderer) == WANDERER_WATER_SHADOW) {
             Wanderers_AddShadow(wanderer);
         }
     } else if (!wanderer->noGrass) {
@@ -2250,19 +2269,19 @@ static void Wanderers_Water(Field *field, Wanderer *wanderer) {
         return;
     }
     // (its shadow and ring made or taken away as the look changes)
-    if (sWaterLook == WANDERER_WATER_SHADOW) {
+    if (Wanderers_WaterLook(wanderer) == WANDERER_WATER_SHADOW) {
         Wanderers_AddShadow(wanderer);
     } else {
         Wanderers_DeleteShadow(wanderer);
     }
     Wanderers_Feet(wanderer, &feet);
-    if (sWaterLook != WANDERER_WATER_RIPPLES) {
+    if (Wanderers_WaterLook(wanderer) != WANDERER_WATER_RIPPLES) {
         Wanderers_DeleteRing(wanderer);
     } else if (wanderer->ring == NULL) {
         wanderer->ring = EncountTask_PlayLoopAt(field->fieldEffects, ENCOUNT_EFFECT_WATER_0, &feet, FX32_ONE,
                                                 WANDERER_WATER_RIPPLE_SCALE);
     }
-    if (sWaterLook != WANDERER_WATER_PUDDLE || wanderer->rippleNext-- != 0) {
+    if (Wanderers_WaterLook(wanderer) != WANDERER_WATER_PUDDLE || wanderer->rippleNext-- != 0) {
         return;
     }
     wanderer->rippleNext = WANDERER_PUDDLE_EVERY;
@@ -2389,6 +2408,10 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
         Wanderers_IsInWater(wanderer) && wanderer->state != WANDERER_LANDING && wanderer->state != WANDERER_FLYING;
     ConvGXZToVector(wanderer->x, wanderer->z, &pos);
     pos.y = wanderer->y;
+    // (one hovering over the water does so in every state, so that its landing and take-off start and end there)
+    if (Wanderers_IsHovering(wanderer)) {
+        pos.y += WANDERER_WATER_HOVER;
+    }
     if (wanderer->state == WANDERER_WALKING || wanderer->state == WANDERER_RUNNING) {
         VecFx32 to;
         fx32 t = wanderer->state == WANDERER_RUNNING
@@ -2453,7 +2476,7 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
         } else if (wanderer->state == WANDERER_SINKING) {
             cut += (FX32_ONE - cut) * (WANDERER_SINK_FRAMES - wanderer->timer) / WANDERER_SINK_FRAMES;
         }
-        if (sWaterLook == WANDERER_WATER_SHADOW) {
+        if (Wanderers_WaterLook(wanderer) == WANDERER_WATER_SHADOW) {
             Wanderers_PlaceShadow(field, wanderer, &pos);
         }
         if (wanderer->ring != NULL) {
