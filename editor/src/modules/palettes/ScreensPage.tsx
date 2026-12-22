@@ -16,6 +16,16 @@ interface ArtScreen {
   screen: string;
 }
 
+/** Where the game draws over the art (targets.json's guides), outlined on the screens to draw around. */
+interface ArtGuide {
+  label: string;
+  screens?: string[];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface ArtTarget {
   name: string;
   title: string;
@@ -24,7 +34,22 @@ interface ArtTarget {
   depth: 4 | 8;
   rows?: number[];
   max_tiles?: number;
+  guides?: ArtGuide[];
   screens: ArtScreen[];
+}
+
+/** The guides of a screen, outlined over its picture at the zoom. */
+function Guides({ guides, screen, zoom }: { guides: ArtGuide[]; screen: string; zoom: number }) {
+  return (
+    <>
+      {guides.filter((g) => !g.screens || g.screens.includes(screen)).map((g, i) => (
+        <span key={i} className="art-guide" title={`${g.label}: x ${g.x}-${g.x + g.width - 1}, y ${g.y}-${g.y + g.height - 1}`}
+              style={{ left: g.x * zoom, top: g.y * zoom, width: g.width * zoom, height: g.height * zoom }}>
+          <span className="art-guide-label">{g.label}</span>
+        </span>
+      ))}
+    </>
+  );
 }
 
 interface Chosen {
@@ -49,6 +74,7 @@ export function ScreensPage({ onOpenPalette }: { onOpenPalette(path: string): vo
   const [message, setMessage] = useState<string | null>(null);
   const [epoch, setEpoch] = useState(0);
   const [zoom, setZoom] = useState(1);
+  const [guides, setGuides] = useState(true);
 
   useEffect(() => {
     api.file(TARGETS).then((f) => {
@@ -125,6 +151,11 @@ export function ScreensPage({ onOpenPalette }: { onOpenPalette(path: string): vo
                 {[1, 2, 3].map((z) => <option key={z} value={z}>{z}×</option>)}
               </select>
             </label>
+            {target.guides && (
+              <label className="pal-inline" title="Outline where the game draws over the art (text, sprites, bars)">
+                <input type="checkbox" checked={guides} onChange={(e) => setGuides(e.target.checked)} /> Guides
+              </label>
+            )}
             <button onClick={() => onOpenPalette(target.palette)}>Edit its palette</button>
             <button className="primary" disabled={!report?.ok || busy || !Object.keys(chosen).length} onClick={() => convert(chosen, true)}>
               Apply to the game's files
@@ -162,14 +193,18 @@ export function ScreensPage({ onOpenPalette }: { onOpenPalette(path: string): vo
                   </div>
                   <div className="pal-images">
                     <figure>
-                      <img className="pal-canvas" style={{ width: 256 * zoom }} alt=""
-                           src={`${api.screenUrl(s.chars, s.screen, target.palette)}&v=${epoch}`} />
+                      <div className="art-overlay-wrap" style={{ width: 256 * zoom }}>
+                        <img className="pal-canvas" style={{ width: 256 * zoom }} alt=""
+                             src={`${api.screenUrl(s.chars, s.screen, target.palette)}&v=${epoch}`} />
+                        {guides && target.guides && <Guides guides={target.guides} screen={s.name} zoom={zoom} />}
+                      </div>
                       <figcaption className="muted">In the game now</figcaption>
                     </figure>
                     {preview && (
                       <figure className="art-preview">
                         <div className="art-overlay-wrap" style={{ width: 256 * zoom }}>
                           <img className="pal-canvas" style={{ width: 256 * zoom }} alt="" src={`data:image/png;base64,${preview}`} />
+                          {guides && target.guides && <Guides guides={target.guides} screen={s.name} zoom={zoom} />}
                           {problems.filter((p) => p.x !== undefined).map((p, i) => (
                             <span key={i} className="art-bad-tile" title={p.message}
                                   style={{ left: p.x! * zoom, top: p.y! * zoom, width: 8 * zoom, height: 8 * zoom }} />

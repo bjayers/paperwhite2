@@ -96,6 +96,73 @@ static BOOL Entree_FlushPrints(MonolithWork *wk, PrintWindow *prints, u32 count)
     return printed;
 }
 
+// ---- Changing screens -----------------------------------------------------------------------------------------------
+
+// A screen's change fades it to black and back by the engine's master brightness, a step a VBlank: a screen's art
+// takes several frames to load and its sheet, maps and palette land on different frames, mid-scan, so a screen shown
+// while it loads shows the old maps over the new sheet in the wrong colors (entree-art.md, "Changing screens")
+#define FADE_COVERED (-16)
+#define FADE_STEP 4
+
+enum {
+    FADE_TOP,
+    FADE_BOTTOM,
+    FADE_SCREENS,
+};
+
+// Each screen's brightness now and the one it fades to
+static s8 sFadeLevels[FADE_SCREENS];
+static s8 sFadeTargets[FADE_SCREENS];
+
+void Entree_CoverAll(void) {
+    u32 i;
+
+    for (i = 0; i < FADE_SCREENS; i++) {
+        sFadeLevels[i] = FADE_COVERED;
+        sFadeTargets[i] = FADE_COVERED;
+    }
+}
+
+void Entree_FadeVBlank(void) {
+    u32 i;
+
+    for (i = 0; i < FADE_SCREENS; i++) {
+        if (sFadeLevels[i] == sFadeTargets[i]) {
+            continue;
+        }
+        sFadeLevels[i] += sFadeTargets[i] < sFadeLevels[i] ? -FADE_STEP : FADE_STEP;
+        if (i == FADE_TOP) {
+            GX_SetMasterBrightness(sFadeLevels[i]);
+        } else {
+            GXS_SetMasterBrightness(sFadeLevels[i]);
+        }
+    }
+}
+
+BOOL Entree_Cover(BOOL top) {
+    u32 screen = top ? FADE_TOP : FADE_BOTTOM;
+
+    sFadeTargets[screen] = FADE_COVERED;
+    return sFadeLevels[screen] == FADE_COVERED;
+}
+
+void Entree_Uncover(BOOL top) {
+    sFadeTargets[top ? FADE_TOP : FADE_BOTTOM] = 0;
+}
+
+// Whether the Entree is closing (the monolith's own fade covers both screens then): its screens' art isn't put back
+BOOL Entree_IsClosing(MonolithScreenParam *screen) {
+    return screen->exiting == TRUE || screen->next == MONOLITH_SCREEN_EXIT;
+}
+
+// A top screen's end: at once when the Entree closes, else once its screen is covered
+BOOL Entree_EndTop(MonolithScreenParam *screen) {
+    if (Entree_IsClosing(screen)) {
+        return TRUE;
+    }
+    return screen->endTop == TRUE && Entree_Cover(TRUE);
+}
+
 // ---- The backgrounds ------------------------------------------------------------------------------------------------
 
 // Each screen's art, members of the monolith's archive that tools/paperwhite2/screen_art.py makes from the user's art
@@ -335,6 +402,7 @@ static BOOL EntreeStatus_Init(GameProc *proc, u32 *state, void *param, void *wor
             GFL_BGSysSetBGEnabled(STATUS_BG_TEXT, TRUE);
             GFL_BGSysSetBGEnabled(STATUS_BG, TRUE);
             GFL_BGSysSetBGEnabledA(GX_PLANEMASK_OBJ, TRUE);
+            Entree_Uncover(TRUE);
             return TRUE;
         }
         break;
@@ -347,7 +415,7 @@ static BOOL EntreeStatus_Main(GameProc *proc, u32 *state, void *param, void *wor
     EntreeStatusWork *sw = work;
 
     Entree_FlushPrints(screen->work, sw->prints, STATUS_WINDOW_COUNT);
-    return screen->exiting == TRUE || screen->endTop == TRUE;
+    return Entree_EndTop(screen);
 }
 
 static BOOL EntreeStatus_Exit(GameProc *proc, u32 *state, void *param, void *work) {
@@ -358,7 +426,9 @@ static BOOL EntreeStatus_Exit(GameProc *proc, u32 *state, void *param, void *wor
     if (PrintQueue_IsEmpty(screen->work->printQueue) == FALSE) {
         return FALSE;
     }
-    Entree_HideArt(screen->work, ENTREE_ART_STATUS_TOP, sw->artSize);
+    if (!Entree_IsClosing(screen)) {
+        Entree_HideArt(screen->work, ENTREE_ART_STATUS_TOP, sw->artSize);
+    }
     GFL_BGSysSetEnabledBGsA(GX_PLANEMASK_BG3);
     for (i = 0; i < STATUS_WINDOW_COUNT; i++) {
         BmpWin_Free(sw->windows[i]);
@@ -390,6 +460,8 @@ enum {
     MENU_SEQ_INPUT,
     MENU_SEQ_PICKED,
     MENU_SEQ_WAIT,
+    // The next screen is set (the top screen ends too where it changes); the menu ends once its screen is covered
+    MENU_SEQ_COVER,
 };
 
 typedef struct {
@@ -526,6 +598,7 @@ static BOOL EntreeMenu_Init(GameProc *proc, u32 *state, void *param, void *work)
     }
     MonolithTool_CreateReturnButton(screen->work, &mw->returnButton);
     GFL_BGSysSetBGEnabledB(GX_PLANEMASK_OBJ, TRUE);
+    Entree_Uncover(FALSE);
     return TRUE;
 }
 
@@ -563,9 +636,14 @@ static BOOL EntreeMenu_Main(GameProc *proc, u32 *state, void *param, void *work)
                                       : MonolithTool_IsReturnButtonBlinking(&mw->returnButton) == FALSE) {
             screen->state->menuCursor = mw->cursor;
             screen->next = EntreeMenu_GetScreen(mw->picked);
-            return TRUE;
+            if (screen->next == MONOLITH_SCREEN_EXIT) {
+                return TRUE;
+            }
+            (*state)++;
         }
         break;
+    case MENU_SEQ_COVER:
+        return Entree_Cover(FALSE);
     }
     return FALSE;
 }
@@ -578,7 +656,9 @@ static BOOL EntreeMenu_Exit(GameProc *proc, u32 *state, void *param, void *work)
     if (PrintQueue_IsEmpty(screen->work->printQueue) == FALSE) {
         return FALSE;
     }
-    Entree_HideArt(screen->work, ENTREE_ART_MENU, mw->artSize);
+    if (!Entree_IsClosing(screen)) {
+        Entree_HideArt(screen->work, ENTREE_ART_MENU, mw->artSize);
+    }
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG3);
     for (i = 0; i < ENTREE_ITEM_COUNT; i++) {
         MonolithTool_DeleteText(&mw->texts[i]);
@@ -634,6 +714,8 @@ enum {
 enum {
     PAGES_SEQ_INPUT,
     PAGES_SEQ_RETURN,
+    // Back to the menu once the screen is covered
+    PAGES_SEQ_COVER,
 };
 
 // A row: its label and value (NULL: none), and whether the label is indented
@@ -721,6 +803,21 @@ static void EntreePages_AddCountRow(MonolithWork *wk, EntreePagesWork *pw, u32 l
     EntreePages_AddRow(wk, pw, labelMsg, BtlMainTitle_Text_EntreeCount);
 }
 
+// A milestone's label, with its words: the final room's by the final room's Pokémon (rooms/'s, "Win a run" with none)
+static u32 EntreePages_GetMilestoneMsg(MonolithWork *wk, u32 milestone) {
+    u32 species;
+
+    if (milestone != ENTREE_MILESTONE_BEAT_FINAL) {
+        return sMilestoneMsgs[milestone];
+    }
+    species = Entree_GetFinalSpecies();
+    if (species == 0) {
+        return BtlMainTitle_Text_EntreeMilestoneWinRun;
+    }
+    WordSet_LoadSpeciesName(wk->wordSet, 0, species);
+    return sMilestoneMsgs[milestone];
+}
+
 // The Status's rows: the White Tree's milestones that count, done or not, then the Black Tree's Shards
 static void EntreePages_AddStatusRows(MonolithScreenParam *screen, MonolithWork *wk, EntreePagesWork *pw) {
     EntralinkProgress *progress = Entree_GetProgress(screen);
@@ -731,7 +828,7 @@ static void EntreePages_AddStatusRows(MonolithScreenParam *screen, MonolithWork 
     EntreePages_AddRow(wk, pw, BtlMainTitle_Text_EntreeWhiteHeading, ENTREE_NO_VALUE);
     for (i = 0; i < ENTREE_MILESTONE_COUNT; i++) {
         if (ENTRALINK_RECORDS_WHITE_MILESTONES & (1 << i)) {
-            EntreePages_AddRow(wk, pw, sMilestoneMsgs[i],
+            EntreePages_AddRow(wk, pw, EntreePages_GetMilestoneMsg(wk, i),
                                (reached & (1 << i)) ? BtlMainTitle_Text_EntreeDone : BtlMainTitle_Text_EntreeNotDone);
             pw->rows[pw->rowCount - 1].indent = TRUE;
         }
@@ -939,6 +1036,7 @@ static BOOL EntreePages_Init(GameProc *proc, u32 *state, void *param, void *work
             GFL_BGSysSetBGEnabled(PAGES_BG_TEXT, TRUE);
             GFL_BGSysSetBGEnabled(PAGES_BG, TRUE);
             GFL_BGSysSetBGEnabledB(GX_PLANEMASK_OBJ, TRUE);
+            Entree_Uncover(FALSE);
             return TRUE;
         }
         break;
@@ -989,9 +1087,11 @@ static BOOL EntreePages_Main(GameProc *proc, u32 *state, void *param, void *work
     case PAGES_SEQ_RETURN:
         if (MonolithTool_IsReturnButtonBlinking(&pw->returnButton) == FALSE) {
             screen->next = ENTREE_SCREEN_MENU;
-            return TRUE;
+            (*state)++;
         }
         break;
+    case PAGES_SEQ_COVER:
+        return Entree_Cover(FALSE);
     }
     return FALSE;
 }
@@ -1004,7 +1104,9 @@ static BOOL EntreePages_Exit(GameProc *proc, u32 *state, void *param, void *work
     if (PrintQueue_IsEmpty(screen->work->printQueue) == FALSE) {
         return FALSE;
     }
-    Entree_HideArt(screen->work, pw->art, pw->artSize);
+    if (!Entree_IsClosing(screen)) {
+        Entree_HideArt(screen->work, pw->art, pw->artSize);
+    }
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG3);
     MonolithTool_DeleteReturnButton(&pw->returnButton);
     for (i = 0; i < pw->rowCount; i++) {

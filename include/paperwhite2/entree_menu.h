@@ -56,6 +56,19 @@ enum {
 u32 Entree_ShowArt(MonolithWork *wk, u32 art);
 void Entree_HideArt(MonolithWork *wk, u32 art, u32 charsSize);
 
+// Changing screens cleanly: each screen fades its own screen (the top or the touch screen) to black before it ends and
+// back once its next screen has loaded, by the master brightness, which Entree_FadeVBlank steps at each VBlank
+// (monolith_main.c's). Entree_CoverAll starts both covered, for the monolith's opening: the first screens fade in.
+// Entree_Cover returns whether the screen is covered yet
+void Entree_CoverAll(void);
+void Entree_FadeVBlank(void);
+BOOL Entree_Cover(BOOL top);
+void Entree_Uncover(BOOL top);
+// Whether the Entree is closing (the monolith fades both screens out itself then, and the art isn't put back), and a
+// top screen's end: at once when closing, else once covered
+BOOL Entree_IsClosing(MonolithScreenParam *screen);
+BOOL Entree_EndTop(MonolithScreenParam *screen);
+
 // The procs of the screens (paperwhite2_entree_menu.c and paperwhite2_entree_lists.c)
 extern const GameProcFunctions ENTREE_STATUS_PROC_FUNCTIONS;
 extern const GameProcFunctions ENTREE_MENU_PROC_FUNCTIONS;
@@ -74,6 +87,8 @@ u32 Entree_GetRoomCount(void);
 void Entree_SetTierWord(WordSet *wordSet, u32 word, u32 tier);
 s32 Entree_GetHighestTierBeaten(EntralinkProgress *progress);
 u32 Entree_CountRooms(const u8 *bits);
+// The first final room of rooms/'s first Pokémon (the White Tree's beat_final milestone names it), or 0 for none
+u32 Entree_GetFinalSpecies(void);
 // The rooms of rooms/ not yet discovered, by where they can come up as overlay 12's draws give them (the Records'
 // rows): counts[rounds] those that come up in rounds (a bit each from round 1's) as a round's room or boss, counts[0]
 // the final rooms; rooms that can't come up aren't counted. counts holds ENTREE_ROUND_GROUPS

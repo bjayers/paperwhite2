@@ -167,6 +167,8 @@ CATCHES_MAX = 512
 # Rooms' record ids (ENTRALINK_RECORDS_ROOMS_MAX), and a template's or random room's none
 ROOMS_MAX = 128
 RECORD_NONE = 0xff
+# The boss and final rooms the records keep (ENTRALINK_RECORDS_BOSSES_MAX)
+BOSSES_MAX = 16
 # The rooms of a run, the pre-boss rests and the final's included (ENTRALINK_RUN_ROOMS_MAX)
 RUN_ROOMS_MAX = 32
 
@@ -248,6 +250,10 @@ def load_rooms(directory: Path) -> dict[str, dict]:
         if name == RUN_COMPLETED.split("/")[0]:
             error(where, f"a room can't be called {name!r}, which requirements use for {RUN_COMPLETED!r}")
         check_room(directory, where, room)
+    # The records keep each boss and final room's times beaten in a table of the save's
+    bosses = [name for name, room in rooms.items() if room["role"] != "room"]
+    if len(bosses) > BOSSES_MAX:
+        error("rooms/", f"{len(bosses)} boss and final rooms, more than the {BOSSES_MAX} the save's records keep")
     return rooms
 
 

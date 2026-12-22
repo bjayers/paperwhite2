@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Entralink records",
-  "description": "The Entralink roguelike's records (docs/paperwhite2/design/entralink-roguelike-prototype.md, \"Records\"; tools/paperwhite2/entralink_records.py). The Nightmare codex records every species with \"pokedex\": false (the forest's Nightmares, in every form) and the special forms listed here, which the records also show in a list of their own.",
+  "description": "The Entralink roguelike's records (docs/paperwhite2/design/entralink-roguelike-prototype.md, \"Records\"; tools/paperwhite2/entralink_records.py). The Nightmare codex isn't listed here: it is made from the rooms' enemies, every Nightmare species (\"pokedex\": false) a room has, in every form, and every form of the hack's own a room has (the Special list).",
   "type": "object",
   "additionalProperties": false,
-  "required": [ "special_forms", "black_ranks", "white_milestones", "rewards", "dust_bonus", "shard_multiplier", "skip_round", "shard_shop" ],
+  "required": [ "black_ranks", "white_milestones", "rewards", "dust_bonus", "shard_multiplier", "skip_round", "shard_shop" ],
   "properties": {
     "$schema": { "type": "string" },
     "black_ranks": {
@@ -16,19 +16,6 @@
       "type": "array", "uniqueItems": true, "maxItems": 5,
       "description": "The milestones that count for the Entree's White Tree rank, each reached raising it by one in any order: beat_final (the final room beaten, Darkrai), catch_all (every catchable enemy of the rooms caught), fill_codex (every Nightmare species and special form met), shop_cap (the hub shop's picks bought up to its cap), all_rooms (every room of rooms/ entered)",
       "items": { "enum": [ "beat_final", "catch_all", "fill_codex", "shop_cap", "all_rooms" ] }
-    },
-    "special_forms": {
-      "type": "array", "uniqueItems": true,
-      "description": "The forest-only forms counted as Special: a species and one of its forms, each met, beaten and caught counted alone",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [ "species", "form" ],
-        "properties": {
-          "species": { "type": "string", "x-constant": "SPECIES_", "description": "The species" },
-          "form": { "type": "integer", "minimum": 0, "maximum": 31, "description": "Its form, below the species' form count" }
-        }
-      }
     },
     "rewards": {
       "type": "object",

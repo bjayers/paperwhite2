@@ -4593,6 +4593,18 @@ The battle side (the buffs, the bosses' protections, enemy scaling, the damage c
   BG, 2 by 3 map entries each, palette row 11), shown only where there is a page that way and touchable; the rows are
   16 px in from both edges. Tested in py-desmume with the user's save (menu, Status, Records pages 1 and 2 by keys and
   by touch, Buffs, back to the menu) and with a test art converted in and taken out again.
+- **Clean screen changes, the lists' Pokémon, every list from the data (2026-12-21):** a changing Entree screen fades
+  to black and back by its master brightness (`Entree_Cover`, `Entree_Uncover`, `Entree_EndTop`; stepped at VBlank
+  by `Entree_FadeVBlank`), so its art loads while covered; `monolith_main.c` (`#ifdef PAPERWHITE2`) calls the step
+  in `Monolith_VBlank`, starts both screens covered (`Entree_CoverAll`) and skips its fade-in wipe, and the screens'
+  exits don't put the original art back when the Entree closes. The cause, proven frame by frame, is in
+  `entree-art.md`, "Changing screens". The list description shows the entry's Pokémon on Nightmares, Bosses, Special
+  and Catchable (`EntreeInfo_ShowSprite`, `paperwhite2_entree_lists.c`: `PokeGra_LoadClAct*` OBJs, main OBJ palette
+  rows 14-15 in turn). The codex (Nightmares, Special) is made from the rooms' enemies by `entralink_records.py`
+  (`records.json`'s `special_forms` removed); the first milestone names the final room's Pokémon
+  (`Entree_GetFinalSpecies`); `entralink_run.py` refuses more than 16 boss and final rooms (the save's table). The
+  prototype doc's "The Entree's menu" has where every list comes from. `targets.json`'s new `guides` outline in the
+  editor where the game draws over each screen's art.
 
 ### Palette variation
 

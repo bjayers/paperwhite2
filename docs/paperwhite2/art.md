@@ -59,6 +59,10 @@ that loads it.
   limit, the rows used, and each tile that can't be drawn (too many colors, or no row with room), which the editor
   marks on the preview.
 - A screen given no art is kept: its tiles go into the rebuilt sheet as they were.
+- **`guides`** (optional): where the game draws over the art (text areas, sprites, bars), each a `label` and a
+  rectangle (`x`, `y`, `width`, `height`; `screens` to limit it to some of the target's screens). The editor outlines
+  them over the screens (its Guides checkbox); nothing is converted from them. The Entree's targets have them
+  (2026-12-21).
 - **`offset_y`**: when the game scrolls the screen's BG up by some pixels while it shows it (to move tile-aligned
   things on the same BG, such as the Pokédex Info page's buttons, off the tile grid), the target's `offset_y` says by
   how many. The converter moves the art down by as many pixels before cutting it into tiles, so the art shows exactly

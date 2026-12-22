@@ -1093,7 +1093,7 @@ function RunSection({ rooms, templates, constants }: { rooms: { id: string; room
 
 /** The White Tree's milestones by records.json's names (its schema's enum gives the list and order). */
 const MILESTONE_LABELS: Record<string, [string, string]> = {
-  beat_final: ["Defeat Darkrai", "The final room beaten in a run"],
+  beat_final: ["Beat the final room", "The final room beaten in a run (the Entree names its Pokémon)"],
   catch_all: ["Catch every catchable", "Every catchable enemy of the rooms caught at least once"],
   fill_codex: ["Fill the codex", "Every Nightmare species and special form met"],
   shop_cap: ["Shop's picks bought", "The hub shop's picks bought up to Picks in all"],

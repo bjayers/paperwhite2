@@ -1456,12 +1456,18 @@ def main():
                           "generated/items.txt", "generated/abilities.txt", "generated/zones.txt",
                           "generated/obj_codes.txt", "include/constants/battle.h", "include/constants/directions.h"])
         constant_headers.append(output)
-        # Paper White 2: the Entralink roguelike's records' Nightmare codex, from records.json and the species' data
+        # Paper White 2: the Entralink roguelike's records, from records.json, and its Nightmare codex, from the rooms'
+        # enemies and the species' data
         n.rule("entralink_records", "$python tools/paperwhite2/entralink_records.py $out", "Generating $out",
                restat="1")
         output = Path(GENERATED_INCLUDE_DIR) / "paperwhite2" / "entralink_records_config.h"
         n.build([output], "entralink_records",
                 ["res/paperwhite2/entralink/records.json", "res/paperwhite2/entralink/records.schema.json",
+                 source_list(Path("build"), "entralink_records_rooms",
+                             sorted(str(path) for path in Path("res/paperwhite2/entralink").glob("*/*.json")
+                                    if path.parent.name in ("rooms", "templates"))),
+                 *sorted(str(path) for path in Path("res/paperwhite2/entralink").glob("*/*.json")
+                         if path.parent.name in ("rooms", "templates")),
                  *sorted(str(path) for path in Path("res/pokemon").glob("*/data.json"))],
                 implicit=["tools/paperwhite2/entralink_records.py",
                           *script_imports("tools/paperwhite2/entralink_records.py"),

@@ -7,6 +7,7 @@
 #include "gfl/bg_sys.h"
 #include "gfl/bmp.h"
 #include "gfl/bmpwin.h"
+#include "gfl/clact.h"
 #include "gfl/gx_layers.h"
 #include "gfl/heap.h"
 #include "gfl/key.h"
@@ -22,6 +23,7 @@
 #include "paperwhite2/entralink_progress.h"
 #include "paperwhite2/entralink_records.h"
 #include "paperwhite2/entree_menu.h"
+#include "pml/poke_graphic.h"
 #include "system/bmp_menulist.h"
 #include "system/bmp_menuwork.h"
 #include "system/gf_font.h"
@@ -49,10 +51,13 @@
 #define NOTHING 0xffff
 
 // The description of the entry under the cursor, which the list writes and the top screen shows: the list's name, the
-// text, and whether it changed since it was shown. The list's proc owns the strings
+// text, its Pokémon (species 0: none) and form, and whether it changed since it was shown. The list's proc owns the
+// strings
 typedef struct {
     StrBuf *title;
     StrBuf *text;
+    u16 species;
+    u16 form;
     BOOL changed;
 } EntreeInfo;
 
@@ -70,11 +75,31 @@ enum {
     INFO_WINDOW_COUNT,
 };
 
+// The entry's Pokémon: its battle sprite's 96 by 96 still (the boxes' and the Pokédex list's 2D sprite) as OBJs on
+// top, centred at SPRITE_X, SPRITE_Y (x 144-239, y 24-119), its colors in main OBJ palette row 14 or 15, in turn so
+// that a new Pokémon's colors never show on the old one's frame. The monolith's palette fade sends rows 0-13 to VRAM
+// every frame, so its rows can't be these. Its cells are the app archive's for 128 KB 1D mapping (the monolith's)
+#define SPRITE_X 192
+#define SPRITE_Y 72
+#define SPRITE_PALETTE_ROW 14
+#define SPRITE_PALETTE_ROWS 2
+#define SPRITE_MAPPING_128K 2
+#define SPRITE_BG_PRIORITY 1
+#define PALETTE_ROW_BYTES 0x20
+
 typedef struct {
     BmpWin *windows[INFO_WINDOW_COUNT];
     PrintWindow prints[INFO_WINDOW_COUNT];
     // The art's characters' size, for Entree_HideArt
     u32 artSize;
+    // The Pokémon sprites' archive and cells, and the one shown (NULL: none): its characters, palette and the row it
+    // took (0 or 1 after SPRITE_PALETTE_ROW)
+    ArcTool *spriteArc;
+    u32 spriteCells;
+    ClActor *sprite;
+    u32 spriteChars;
+    u32 spritePalette;
+    u32 spriteRow;
 } EntreeInfoWork;
 
 static const BGSetup sInfoBGSetups[2] = {
@@ -93,12 +118,48 @@ static BmpWin *EntreeInfo_CreateWindow(u32 bg, u8 x, u8 y, u8 width, u8 height, 
     return window;
 }
 
+static void EntreeInfo_FreeSprite(EntreeInfoWork *iw) {
+    if (iw->sprite == NULL) {
+        return;
+    }
+    ClActor_Delete(iw->sprite);
+    ClActSys_FreeChars(iw->spriteChars);
+    ClActSys_FreePltt(iw->spritePalette);
+    iw->sprite = NULL;
+}
+
+// The entry's Pokémon in place of the one shown: the new one's characters and colors are loaded beside the old one's
+// before those are freed, so the frame shows one or the other whole
+static void EntreeInfo_ShowSprite(MonolithWork *wk, EntreeInfoWork *iw) {
+    ClActorSetup setup = { SPRITE_X, SPRITE_Y, 0, 0, SPRITE_BG_PRIORITY };
+    u32 row = iw->sprite != NULL ? iw->spriteRow ^ 1 : 0;
+    u32 chars;
+    u32 palette;
+
+    if (sInfo.species == 0) {
+        EntreeInfo_FreeSprite(iw);
+        return;
+    }
+    chars = PokeGra_LoadClActChars(iw->spriteArc, sInfo.species, sInfo.form, 0, FALSE, POKEGRA_DIR_FRONT, FALSE, 0,
+                                   CLACT_VRAM_MAIN, HEAPID_MONOLITH);
+    palette =
+        PokeGra_LoadClActPalette(iw->spriteArc, sInfo.species, sInfo.form, 0, FALSE, POKEGRA_DIR_FRONT, FALSE,
+                                 CLACT_VRAM_MAIN, (SPRITE_PALETTE_ROW + row) * PALETTE_ROW_BYTES, HEAPID_MONOLITH);
+    EntreeInfo_FreeSprite(iw);
+    iw->sprite =
+        ClActor_Create(wk->clactUnit, chars, palette, iw->spriteCells, &setup, CLACT_SURFACE_MAIN, HEAPID_MONOLITH);
+    iw->spriteChars = chars;
+    iw->spritePalette = palette;
+    iw->spriteRow = row;
+}
+
 // Shows the description if it changed
 static void EntreeInfo_Update(MonolithWork *wk, EntreeInfoWork *iw) {
     int i;
 
     if (sInfo.changed && sInfo.text != NULL) {
         sInfo.changed = FALSE;
+        EntreeInfo_ShowSprite(wk, iw);
         for (i = 0; i < INFO_WINDOW_COUNT; i++) {
             GFL_BitmapFill(BmpWin_GetBitmap(iw->windows[i]), 0);
             BmpWin_FlushChar(iw->windows[i]);
@@ -127,7 +188,11 @@ static BOOL EntreeInfo_Init(GameProc *proc, u32 *state, void *param, void *work)
     GFL_BGSysLoadScr(INFO_BG_TEXT);
     GFL_BGSysSetBGEnabled(INFO_BG_TEXT, TRUE);
     GFL_BGSysSetBGEnabled(INFO_BG, TRUE);
+    iw->spriteArc = MakePokeGraArcHandle(HEAPID_MONOLITH);
+    iw->spriteCells = PokeGra_LoadClActCellAnims(0, 0, 0, FALSE, POKEGRA_DIR_FRONT, FALSE, SPRITE_MAPPING_128K,
+                                                 CLACT_VRAM_MAIN, HEAPID_MONOLITH);
     GFL_BGSysSetBGEnabledA(GX_PLANEMASK_OBJ, TRUE);
+    Entree_Uncover(TRUE);
     return TRUE;
 }
 
@@ -135,7 +200,7 @@ static BOOL EntreeInfo_Main(GameProc *proc, u32 *state, void *param, void *work)
     MonolithScreenParam *screen = param;
 
     EntreeInfo_Update(screen->work, work);
-    return screen->exiting == TRUE || screen->endTop == TRUE;
+    return Entree_EndTop(screen);
 }
 
 static BOOL EntreeInfo_Exit(GameProc *proc, u32 *state, void *param, void *work) {
@@ -146,8 +211,13 @@ static BOOL EntreeInfo_Exit(GameProc *proc, u32 *state, void *param, void *work)
     if (PrintQueue_IsEmpty(screen->work->printQueue) == FALSE) {
         return FALSE;
     }
-    Entree_HideArt(screen->work, ENTREE_ART_LIST_TOP, iw->artSize);
+    if (!Entree_IsClosing(screen)) {
+        Entree_HideArt(screen->work, ENTREE_ART_LIST_TOP, iw->artSize);
+    }
     GFL_BGSysSetEnabledBGsA(GX_PLANEMASK_BG3);
+    EntreeInfo_FreeSprite(iw);
+    ClActSys_FreeCellAnims(iw->spriteCells);
+    GFL_ArcToolFree(iw->spriteArc);
     for (i = 0; i < INFO_WINDOW_COUNT; i++) {
         BmpWin_Free(iw->windows[i]);
     }
@@ -176,6 +246,8 @@ const GameProcFunctions ENTREE_INFO_PROC_FUNCTIONS = { EntreeInfo_Init, EntreeIn
 enum {
     LIST_SEQ_INPUT,
     LIST_SEQ_RETURN,
+    // Back to the menu once the screen is covered (the top screen ends too)
+    LIST_SEQ_COVER,
 };
 
 typedef struct {
@@ -199,6 +271,8 @@ typedef struct {
     u32 count;
     // The art's characters' size, for Entree_HideArt
     u32 artSize;
+    // Whether the list is printed and its screen uncovered
+    BOOL shown;
 } EntreeListWork;
 
 static const TouchRect sListTouchRects[] = {
@@ -468,6 +542,9 @@ static void EntreeList_DescribeCodex(EntreeListWork *lw, u32 index, StrBuf *text
         EntreeList_Add(lw, BtlMainTitle_Text_EntreeNotMet, text);
         return;
     }
+    // A Nightmare in its first form, a special form as itself
+    sInfo.species = ENTRALINK_RECORDS_CODEX_SPECIES(entry);
+    sInfo.form = ENTRALINK_RECORDS_CODEX_FORM(entry & ~ENTRALINK_RECORDS_CODEX_SPECIAL);
     EntreeList_SetWordMsg(
         lw, 0, (record->flags & ENTRALINK_RECORD_TAKEN) ? BtlMainTitle_Text_EntreeYes : BtlMainTitle_Text_EntreeNo);
     EntreeList_SetNumber(lw, 1, record->count);
@@ -496,7 +573,7 @@ static BOOL EntreeList_IsSpeciesNamed(const EntralinkRoom *room, const Entralink
     return FALSE;
 }
 
-// A room's enemies by name, each species once
+// A room's enemies by name, each species once, a line each
 static void EntreeList_AddEnemyNames(EntreeListWork *lw, const EntralinkRoom *room, StrBuf *text) {
     const EntralinkBattle *battle;
     const EntralinkEnemy *enemy;
@@ -511,8 +588,9 @@ static void EntreeList_AddEnemyNames(EntreeListWork *lw, const EntralinkRoom *ro
             if (EntreeList_IsSpeciesNamed(room, enemy)) {
                 continue;
             }
+            // One a line, beside the sprite
             if (!first) {
-                EntreeList_Add(lw, BtlMainTitle_Text_EntreeSeparator, text);
+                EntreeList_AddNewline(lw, text);
             }
             first = FALSE;
             WordSet_LoadSpeciesName(lw->wordSet, 0, enemy->species);
@@ -534,6 +612,9 @@ static void EntreeList_DescribeBoss(EntreeListWork *lw, u32 index, StrBuf *text)
         EntreeList_Add(lw, BtlMainTitle_Text_EntreeNotFound, text);
         return;
     }
+    // The room's first enemy, which names it in the list
+    sInfo.species = Entree_GetEnemy(Entree_GetBattle(room, 0), 0)->species;
+    sInfo.form = Entree_GetEnemy(Entree_GetBattle(room, 0), 0)->form;
     EntreeList_AddEnemyNames(lw, room, text);
     EntreeList_AddNewline(lw, text);
     record = Entree_FindRecord(records->bosses, ENTRALINK_RECORDS_BOSSES_MAX, room->recordId + 1);
@@ -561,6 +642,8 @@ static void EntreeList_DescribeCatch(EntreeListWork *lw, u32 index, StrBuf *text
     u32 requirement;
     u32 i;
 
+    sInfo.species = enemy->species;
+    sInfo.form = enemy->form;
     if (EntralinkProgress_IsCaught(lw->progress, enemy->catchId)) {
         EntreeList_Add(lw, BtlMainTitle_Text_EntreeCaught, text);
         return;
@@ -645,6 +728,8 @@ static void EntreeList_Describe(EntreeListWork *lw, u32 value) {
     u32 id = lw->ids[value];
 
     GFL_StrBufClear(sInfo.text);
+    sInfo.species = 0;
+    sInfo.form = 0;
     if (id != NOTHING) {
         switch (lw->kind) {
         case ENTREE_ITEM_NIGHTMARES:
@@ -813,6 +898,11 @@ static BOOL EntreeList_Main(GameProc *proc, u32 *state, void *param, void *work)
     }
     PrintWindow_Flush(&lw->print, screen->work->printQueue);
     MonolithTool_UpdateReturnButton(&lw->returnButton);
+    // Shown once the list is printed, so that its window's characters aren't seen before
+    if (!lw->shown && PrintQueue_IsEmpty(screen->work->printQueue) && PrintWindow_IsPrinted(&lw->print)) {
+        Entree_Uncover(FALSE);
+        lw->shown = TRUE;
+    }
     switch (*state) {
     case LIST_SEQ_INPUT:
         if (GFL_HIDGetTouchPressedRect(sListTouchRects) != TOUCH_RECT_NONE) {
@@ -832,9 +922,11 @@ static BOOL EntreeList_Main(GameProc *proc, u32 *state, void *param, void *work)
     case LIST_SEQ_RETURN:
         if (MonolithTool_IsReturnButtonBlinking(&lw->returnButton) == FALSE) {
             screen->next = ENTREE_SCREEN_MENU;
-            return TRUE;
+            (*state)++;
         }
         break;
+    case LIST_SEQ_COVER:
+        return Entree_Cover(FALSE);
     }
     return FALSE;
 }
@@ -846,7 +938,9 @@ static BOOL EntreeList_Exit(GameProc *proc, u32 *state, void *param, void *work)
     if (PrintQueue_IsEmpty(screen->work->printQueue) == FALSE) {
         return FALSE;
     }
-    Entree_HideArt(screen->work, ENTREE_ART_LIST, lw->artSize);
+    if (!Entree_IsClosing(screen)) {
+        Entree_HideArt(screen->work, ENTREE_ART_LIST, lw->artSize);
+    }
     GFL_BGSysSetEnabledBGsB(GX_PLANEMASK_BG3);
     MonolithTool_DeleteReturnButton(&lw->returnButton);
     EntreeList_Free(lw);

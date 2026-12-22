@@ -146,6 +146,17 @@ u32 Entree_GetRoomCount(void) {
     return count;
 }
 
+u32 Entree_GetFinalSpecies(void) {
+    u32 i;
+
+    for (i = 0; i < NELEMS(sRooms); i++) {
+        if (Entree_IsRoomOfRooms(&sRooms[i]) && sRooms[i].role == ENTRALINK_ROLE_FINAL && sRooms[i].battleCount != 0) {
+            return Entree_GetEnemy(Entree_GetBattle(&sRooms[i], 0), 0)->species;
+        }
+    }
+    return 0;
+}
+
 u32 Entree_CountRooms(const u8 *bits) {
     u32 count = 0;
     u32 id;
