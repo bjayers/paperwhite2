@@ -83,7 +83,7 @@
 .en-run-section h5 .spacer { flex: 1; }
 /* Step 6 made it long: it scrolls on its own, under its sticky head, so the rooms keep their room below it */
 .en-list { overflow: hidden; }
-.en-run-section { flex: none; max-height: 48%; overflow-y: auto; }
+.en-run-section { flex: none; max-height: 40%; overflow-y: auto; }
 .en-items { min-height: 140px; }
 .en-overall { flex: none; max-height: 22%; overflow-y: auto; }
 .en-run-section h5 { position: sticky; top: -8px; z-index: 1; background: var(--panel); padding: 8px 0 4px; margin-top: -8px; }
@@ -207,6 +207,7 @@
 .en-damage-tier { display: inline-flex; gap: 3px; align-items: center; }
 .en-damage-swatch { width: 14px; height: 22px; border: 1px solid var(--border); border-radius: 3px; }
 /* The save's limits, under the rooms: a label column and each count against its limit */
+/* (all of it always shows: the Run section above gives up the room, 40% at most, and the rooms' list scrolls) */
 .en-limits { flex: none; max-height: none; }
 .en-limit-rows { display: grid; gap: 3px; margin-top: 6px; }
 .en-limit { display: grid; grid-template-columns: 1fr auto; gap: 12px; font-size: 12px; }
