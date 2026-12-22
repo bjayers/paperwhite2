@@ -231,6 +231,18 @@ export interface Overworld {
   leaves?: Leave[];
   /** How it comes in view (one picked at random); absent: land for a Flying type or one that floats, else rise. */
   arrives?: Arrive[];
+  /** How fast it runs off; absent: slow from FLEE_SLOW_WEIGHT, else normal (fleeDefault). */
+  flee_speed?: FleeSpeed;
+}
+
+export const FLEE_SPEEDS = ["normal", "fast", "slow"] as const;
+export type FleeSpeed = (typeof FLEE_SPEEDS)[number];
+/** The weight, in tenths of a kilogram, from which a species runs off slowly by default (encounters.py's FLEE_SLOW_WEIGHT). */
+export const FLEE_SLOW_WEIGHT = 2000;
+
+/** A species' flee speed where its file gives none (tools/paperwhite2/encounters.py's flee_default). */
+export function fleeDefault(weight: number | undefined): FleeSpeed {
+  return (weight ?? 0) >= FLEE_SLOW_WEIGHT ? "slow" : "normal";
 }
 
 export const LEAVES = ["run", "fly", "teleport", "burrow"] as const;
@@ -270,6 +282,8 @@ export interface SpeciesInfo {
   levelEvolutions: { species: string; level: number }[];
   forms: number;
   hiddenAbility: string;
+  /** Its weight in tenths of a kilogram (data.json's weight), for its default flee speed; absent as 0. */
+  weight?: number;
   dex: number;
 }
 

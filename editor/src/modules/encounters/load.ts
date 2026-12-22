@@ -131,6 +131,7 @@ export function fromFiles(files: Files, constants: Constants): Loaded {
         .map((e) => ({ species: e.species, level: e.param as number })),
       forms: Number((data.forms as { count?: number } | undefined)?.count ?? 1),
       hiddenAbility: String(data.hidden_ability ?? "ABILITY_NONE"),
+      weight: Number(data.weight ?? 0),
       dex,
     });
   }

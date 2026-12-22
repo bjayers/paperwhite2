@@ -41,6 +41,14 @@
 #define ENCOUNTERS_WANDERS_AGGRESSIVE 1
 #define ENCOUNTERS_WANDERS_PASSIVE 2
 #define ENCOUNTERS_NO_GRASS 0x10
+// How fast it runs off (from ENCOUNTERS_FLEE_SHIFT, species/<species>.json's overworld flee_speed, by default slow from
+// ENCOUNTERS_FLEE_SLOW_WEIGHT and normal under it): a little faster than the player's bicycle, faster still, or a
+// lumber of a tile or two before it sinks
+#define ENCOUNTERS_FLEE_SHIFT 5
+#define ENCOUNTERS_FLEE_MASK 0x3
+#define ENCOUNTERS_FLEE_NORMAL 0
+#define ENCOUNTERS_FLEE_FAST 1
+#define ENCOUNTERS_FLEE_SLOW 2
 // A species' ways of going and coming as a wanderer, its byte in the species table's second half (version 3;
 // species/<species>.json's overworld leaves and arrives, each its default where it has none): a bit for each way it
 // may go (ENCOUNTERS_LEAVES_*), and from ENCOUNTERS_ARRIVES_SHIFT a bit for each way it may come

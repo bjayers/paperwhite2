@@ -1668,10 +1668,14 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
 - **Coming and going** (`overworld.arrives` and `.leaves`, a way picked at random each time; `encounters.md`, "Wanderers:
   how they come and go", has the looks and the constants): `land` swoops in from the distance with the actors' shadow
   under it (`FldeffShadow_GetMaterial`, a billboard of the effects' system as the ambients' shadows), `appear` blinks
-  in in the Join Avenue's sparkle; `run` runs off over free tiles, away from the player, as an actor's step may
-  (`Wanderers_CanRunTo`: no blocking or water tile, ledge or actor), gone past the screen or sinking where it's
-  cornered or its 10 tiles end in view; `fly` lifts off and climbs away with its shadow under it, `teleport` blinks out.
-  By default a Flying type or one that floats flies and lands, any other runs and rises.
+  in in the Join Avenue's sparkle; `run` runs along a path searched for once (`Wanderers_Search`, over the tiles an
+  actor's step may take, `Wanderers_CanRunTo`: no blocking or water tile, ledge or actor) to a goal off the screen
+  straight away from the player, a little faster than the bicycle, gone past the screen, or going where it is (as
+  `burrow`) with no path, at 3 seconds or when the player catches up (`encounters.md`, "Wanderers: fleeing that
+  works"); a slow species lumbers a tile or two, then sinks; `fly` lifts off and climbs away from the player on the
+  screen with its shadow under it (`Wanderers_FlyHeading`: never toward the camera), `teleport` blinks out. The ways of
+  going play faster than those of coming. One going is no wall for the player. By default a Flying type or one that
+  floats flies and lands, any other runs and rises.
 - **Wandering:** a step every 20 to 80 frames onto a neighbouring tile of the same encounter type, at most 8 units
   higher or lower, that no actor or other wanderer is on or walking to, not beside the player (where the
   follower walks) and not within 2 tiles of an NPC (one already that near steps only away), over 12 frames, facing its
@@ -1716,7 +1720,8 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   filling its share; `leaves` and `arrives` (Coming and going, above; a second byte a species, version 3,
   `PaperWhite2_Encounters_GetSpeciesStyles`); `wanders` random (by default), aggressive (within 5 tiles of the player, steps that bring it
   nearer, at 8 frames a tile with pauses of 6 to 20, and may come beside the player to walk into it) or passive
-  (within 4 tiles, steps that take it away, never into the player); `grass` false for no grass under it.
+  (within 4 tiles, steps that take it away, never into the player); `grass` false for no grass under it;
+  `flee_speed` normal, fast or slow (bits 5 and 6, `ENCOUNTERS_FLEE_*`; slow by default from 200 kg).
 - **Repel:** while one is on, a wanderer weaker than the first Pokémon that can battle wanders as a passive one does
   and never walks into the player (who can still walk into it), as a Repel keeps a step's away. None goes onto the
   tile behind the player, where the follower walks.

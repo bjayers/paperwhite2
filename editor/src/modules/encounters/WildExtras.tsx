@@ -4,8 +4,8 @@
 
 import { useState } from "react";
 import type { EditorState } from "./EncounterEditor.tsx";
-import { ALL_TIMES, ARRIVES, LEAVES, METHODS, SEASONS, newKey, styleDefaults, type Arrive, type Leave, type Method, type Outbreak,
-  type Overworld, type Season, type SpeciesEncounters, type SpeciesInfo } from "./model.ts";
+import { ALL_TIMES, ARRIVES, FLEE_SPEEDS, LEAVES, METHODS, SEASONS, fleeDefault, newKey, styleDefaults, type Arrive, type FleeSpeed,
+  type Leave, type Method, type Outbreak, type Overworld, type Season, type SpeciesEncounters, type SpeciesInfo } from "./model.ts";
 import { Chips, PlacesPicker, TimePicker, label } from "./ui.tsx";
 
 const APPEARS: { value: NonNullable<Overworld["appears"]>; label: string; note: string }[] = [
@@ -20,10 +20,15 @@ const WANDERS: { value: NonNullable<Overworld["wanders"]>; label: string; note: 
 ];
 
 const LEAVE_LABELS: Record<Leave, { label: string; note: string }> = {
-  run: { label: "Runs off", note: "runs off over free tiles, away from the player (walls, water, ledges and NPCs stop it), gone past the screen" },
+  run: { label: "Runs off", note: "runs off along a path to the screen's edge, away from the player (walls, water, ledges and NPCs stop it), gone past the screen, or goes where it is when it has no way out or the player catches up" },
   fly: { label: "Flies away", note: "flies up and away from the player, its shadow under it" },
   teleport: { label: "Teleports", note: "vanishes in a sparkle" },
-  burrow: { label: "Burrows", note: "sinks into its grass (or a puff of dust)" },
+  burrow: { label: "Burrows", note: "sinks into its grass at once (or a dust cloud)" },
+};
+const FLEE_LABELS: Record<FleeSpeed, { label: string; note: string }> = {
+  normal: { label: "Normal", note: "Runs off a little faster than the player's bicycle, along a path to the screen's edge, and is gone past it." },
+  fast: { label: "Fast", note: "Runs off faster still, along a path to the screen's edge, and is gone past it." },
+  slow: { label: "Slow", note: "Lumbers a tile or two away from the player, then sinks (or goes in a dust cloud)." },
 };
 const ARRIVE_LABELS: Record<Arrive, { label: string; note: string }> = {
   rise: { label: "Rises", note: "rises out of its grass (or a dust cloud)" },
@@ -41,6 +46,8 @@ export function OverworldCard({ info, entry, update }: { info: SpeciesInfo; entr
   const defaults = styleDefaults(info.types, grass);
   const leaves = o.leaves ?? defaults.leaves;
   const arrives = o.arrives ?? defaults.arrives;
+  const fleeFallback = fleeDefault(info.weight);
+  const flee = o.flee_speed ?? fleeFallback;
   /** A list of ways changed: never empty; the default's is left out of the file. */
   const setList = (key: "leaves" | "arrives", value: string[], fallback: string[]) => {
     if (!value.length) return;
@@ -94,6 +101,17 @@ export function OverworldCard({ info, entry, update }: { info: SpeciesInfo; entr
           <p className="small muted">
             {appears === "steps" ? "It's never seen walking." : `At its time out, and as soon as the player runs from its battle, it ${ways(leaves, LEAVE_LABELS)}.`}
             {o.leaves ? "" : " The default for its type and grass."}
+          </p>
+        </div>
+        <span className="enc-overworld-label">Runs</span>
+        <div>
+          <span className="view-switch">
+            {FLEE_SPEEDS.map((f) => <button key={f} className={flee === f ? "active" : ""} disabled={appears === "steps" || !leaves.includes("run")}
+                                            onClick={() => set("flee_speed", f, fleeFallback)}>{FLEE_LABELS[f].label}</button>)}
+          </span>
+          <p className="small muted">
+            {appears === "steps" || !leaves.includes("run") ? "It doesn't run off." : FLEE_LABELS[flee].note}
+            {o.flee_speed ? "" : ` The default for its weight (${((info.weight ?? 0) / 10).toFixed(1)} kg; 200 kg or more is slow).`}
           </p>
         </div>
         <span className="enc-overworld-label">Comes</span>

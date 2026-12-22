@@ -2,6 +2,25 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: wanderers flee on a path, faster than the bicycle; fliers always away (ROM session, a helper)
+
+- **The user's playtest:** runners lingered and a chasing player caught them; a Spearow flew off toward the player.
+  Built as `encounters.md`, "Wanderers: fleeing that works" (the speeds, the path search, the proof, the memory).
+- **Runs:** a path searched for once (best-first, 20 steps at most, spread over frames by a budget of terrain queries,
+  the sweep waiting) to a goal off the screen straight away from the player; a tile in 1.67 field frames (the
+  bicycle's is 2); gone silently past the screen; goes where it is with no path, after 3 seconds, or once a chasing
+  player is within 2 tiles. One going is no wall for the player.
+- **Flee speed** per species (`overworld.flee_speed`, normal, fast or slow; the Encounter Editor's Overworld card,
+  Runs): slow by default from 200 kg (a lumber of a tile or two, then it sinks). Bits 5 and 6 of the overworld byte.
+- **Fliers** heading away from the player on the screen: one south of the player flies off to its side and up, never
+  toward the camera (the old rule mirrored a way south to the north, which was toward the player). Sinks, vanishes,
+  flights and a burrow's dust cloud play faster.
+- **Trees: not built.** The map has no tree data at run time (trees are faces of the terrain model on generic blocked
+  tiles); a hand-made or derived list of tree tiles would be needed (encounters.md has the finding).
+- **Proven in py-desmume** (Route 20, the user's save; shots in the scratchpad's `wanderers4/`). Memory: overlay 36
+  +0xd80, the arena 95 KB → 91.6 KB.
+- **For the user:** the feel of the run speed and the 3-second limit (the constants in `paperwhite2_wanderers.c`).
+
 ## 2026-12-21: each shiny variant previewed on the battle sprite; Reshiram's black shiny checked in game (ROM session, a helper)
 
 - **Editor:** the Pokémon Editor's Battle sprite card replaces its Shiny checkbox with a **Normal / Shiny / Shiny 2…**

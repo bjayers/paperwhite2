@@ -27,7 +27,8 @@ current area's block when the field loads its table. Its layout (include/paperwh
 - each area's block: its rates (AREA: four seasons of seven methods), its kind of spots, its candidate count and the
   offset of its ConditionTable, then the candidates (CANDIDATE), then the table of their extra conditions;
 - the species table: a byte for each species by its number, its wanderer settings (species/<species>.json's
-  overworld block): where it's met (APPEARS), how it wanders (WANDERS, from bit 2) and NO_GRASS; then (version 3) a
+  overworld block): where it's met (APPEARS), how it wanders (WANDERS, from bit 2), NO_GRASS and how fast it runs off
+  (FLEE, from bit 5; by default slow from FLEE_SLOW_WEIGHT, flee_default); then (version 3) a
   byte for each species, its ways of going (LEAVES, a bit each) and of coming (ARRIVES, a bit each from bit 4), each
   list its default where the block has none (style_defaults).
 
@@ -68,6 +69,12 @@ APPEARS = {"both": 0, "steps": 1, "overworld": 2}
 WANDERS = {"random": 0, "aggressive": 1, "passive": 2}
 WANDERS_SHIFT = 2
 NO_GRASS = 0x10
+# How fast a wanderer runs off (ENCOUNTERS_FLEE_*): normal (a little faster than the bicycle), fast, or slow, a lumber
+# of a tile or two; by default slow from this weight (in tenths of a kilogram, res/pokemon/<species>/data.json's weight:
+# 200 kg, Mamoswine's 291 and Onix's 210 but not Arcanine's 155)
+FLEE = {"normal": 0, "fast": 1, "slow": 2}
+FLEE_SHIFT = 5
+FLEE_SLOW_WEIGHT = 2000
 # A species' ways of going and coming as a wanderer (the styles' byte, include/paperwhite2/encounters.h's
 # ENCOUNTERS_LEAVES_* and ENCOUNTERS_ARRIVES_*): a bit each, one picked at random where several are set
 LEAVES = ["run", "fly", "teleport", "burrow"]
@@ -361,7 +368,8 @@ def species_table(data: Data) -> bytes:
         grass = overworld.get("grass", True)
         table[number] = (APPEARS[overworld.get("appears", "both")]
                          | WANDERS[overworld.get("wanders", "random")] << WANDERS_SHIFT
-                         | (0 if grass else NO_GRASS))
+                         | (0 if grass else NO_GRASS)
+                         | FLEE[overworld.get("flee_speed", flee_default(folder))] << FLEE_SHIFT)
         leaves, arrives = style_defaults(number in flying, grass)
         leaves = overworld.get("leaves", leaves)
         arrives = overworld.get("arrives", arrives)
@@ -371,6 +379,13 @@ def species_table(data: Data) -> bytes:
         styles[number] = (bits(leaves, LEAVES, f"{where}: overworld leaves")
                           | bits(arrives, ARRIVES, f"{where}: overworld arrives") << ARRIVES_SHIFT)
     return bytes(table) + bytes(styles)
+
+
+def flee_default(folder: str) -> str:
+    """A species' flee speed where its overworld block gives none: slow from FLEE_SLOW_WEIGHT, else normal."""
+    path = SPECIES / folder / "data.json"
+    weight = json.loads(path.read_text()).get("weight", 0) if path.exists() else 0
+    return "slow" if weight >= FLEE_SLOW_WEIGHT else "normal"
 
 
 def style_defaults(flies: bool, grass: bool) -> tuple[list[str], list[str]]:

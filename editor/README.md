@@ -75,9 +75,10 @@ habitat with a new import of the original tables (until saved). Its pages:
   (a habitat, an outbreak or a Hidden Grotto entry), not in the wild, whose family isn't, or whose family can't be had
   at all (not wild nor traded, given or a static encounter); legendaries and mythicals are hidden unless asked for. A
   species' page has its levels, battle styles, hidden ability, its Overworld card (as a wanderer: where it's met, how
-  it wanders, whether it stands in its grass, and how it **Goes** (runs off, flies away, teleports, burrows) and
-  **Comes** (rises, lands, appears), chips where several are one picked at random, the default for its type and grass
-  shown until changed), habitats (a list or a map), outbreaks and Hidden Grotto entries. A habitat names areas or groups, and has a slot per season (methods, rarity, periods, weather): one for
+  it wanders, whether it stands in its grass, and how it **Goes** (runs off, flies away, teleports, burrows),
+  **Runs** (its flee speed: normal, a little faster than the bicycle; fast; or slow, a lumber of a tile or two; slow by
+  default from 200 kg, its weight shown) and **Comes** (rises, lands, appears), chips where several are one picked at
+  random, the default for its type, grass and weight shown until changed), habitats (a list or a map), outbreaks and Hidden Grotto entries. A habitat names areas or groups, and has a slot per season (methods, rarity, periods, weather): one for
   every season or each its own, the season buttons then coloured as the rows. **Whole family** shows every member on
   one page: their levels, and their own habitats or habitats they share (linked copies; each member keeps its own
   rarity and levels; each member's file still has its own).

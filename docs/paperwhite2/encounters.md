@@ -358,12 +358,12 @@ reads it, and a wanderer keeps its species' bits in its record at its spawn.
 | `rise` (comes) | out of its grass, or in a dust cloud where its tile has none, as before | `WANDERER_RISE_FRAMES` 12, 20 units deep |
 | `land` (comes) | swoops in from the distance (up to 60 degrees either side of north, never from the camera's side), steeply at first, then gliding in flat, with the actors' shadow under it on the ground; its grass shakes with the rustle as it lands (or the landing puff, but for one that floats), and a shiny one sparkles | `WANDERER_LAND_FRAMES` 30, from 8 tiles out and 6 up (`WANDERER_FLY_REACH`, `_HEIGHT`, `WANDERER_LAND_SPREAD` 60) |
 | `appear` (comes) | blinks in (2 frames shown, 2 hidden) in the Join Avenue's sparkle, then stands in its grass | `WANDERER_TELEPORT_FRAMES` 18, `_BLINK` 2 |
-| `run` (goes) | runs off a tile at a time (5 frames a tile) to the free tile that leaves it farthest from the player, never nearer it, never back the way it came, for up to 10 tiles; gone once it's past the screen and a tile more; where its run ends in view, or it's cornered, it sinks as `burrow` | `WANDERER_RUN_FRAMES`, `_TILES`, `_PAST` |
-| `fly` (goes) | lifts off (its grass shaking, with the rustle), then pulls away as it climbs, heading away from the player (turned up to 30 degrees either way, and a way toward the camera turned as far into the distance), its shadow on the ground under it; gone at the flight's end or past the drawn range | `WANDERER_FLY_FRAMES` 36, 8 tiles out and 6 up, `WANDERER_FLY_SPREAD` 30 |
-| `teleport` (goes) | blinks out in the sparkle | `WANDERER_TELEPORT_FRAMES` 18 |
-| `burrow` (goes) | sinks into its grass, or into sand or snow in a puff, or in a dust cloud from other ground, as before | |
+| `run` (goes) | runs along a path to a goal off the screen, straight away from the player, a little faster than the bicycle; gone once it's past the screen and a tile more; where it has no path, or the player catches up, it goes where it is, as `burrow` ("Wanderers: fleeing that works", below); a slow species lumbers a tile or two, then goes the same way | `WANDERER_RUN_*`, `WANDERER_SEARCH_*`, `WANDERER_FLEE_*` |
+| `fly` (goes) | lifts off (its grass shaking, with the rustle), then pulls away as it climbs, away from the player on the screen: one north of the player (or level with it) heads away from it, turned up to 30 degrees either way and kept to the north's half; one south of it, between it and the camera, flies off to its side and 15 to 45 degrees north of east or west, so its climb carries it up and away across the screen; its shadow on the ground under it; gone at the flight's end or past the drawn range | `WANDERER_FLY_FRAMES` 22 (36 before), 8 tiles out and 6 up, `WANDERER_FLY_SPREAD` 30, `WANDERER_FLY_SIDE` 15 |
+| `teleport` (goes) | blinks out in the sparkle, on the spot | `WANDERER_VANISH_FRAMES` 10 (18 before) |
+| `burrow` (goes) | sinks into its grass, or into sand or snow in a puff, on the spot; from other ground (a cave's floor, a path) in a dust cloud played twice as fast | `WANDERER_SINK_FRAMES` 6 (12 before), `WANDERER_CLOUD_SPEED` |
 
-A run respects collision as an actor's step does (`Wanderers_CanRunTo`): ground at most 8 units higher or lower, no
+A run respects collision as an actor's step does (`Wanderers_CanRunTo`, from any tile of its path): ground at most 8 units higher or lower, no
 tile that blocks (`MapTile_BlocksCollision`) or is water (`TILE_FLAG_WATER`), nothing that keeps an actor from leaving
 its tile that way or entering the next (`TileExitBlockCheck_*`, the ledges'), and no actor, other wanderer or the
 player on it; it may leave its grass. A flight ignores the ground and blocks no one (a flier's tile is free once it
@@ -404,6 +404,71 @@ and the dust. Possible: a teleport's own flash or ring (the sparkle is the shiny
 reads the same), a burrow's dirt mound for ground types, and a flier's take-off sprite (the follower sprites have no
 flying frames, so a flier flaps with its walking animation). Sounds are silent but for the rustle: a teleport's and a
 wing-flap's sound are for later.
+
+## Wanderers: fleeing that works
+
+The user's playtest of 2026-12-21: runners lingered and a chasing player caught them up, and a Spearow flew off toward
+the player. Built the same day (code: `src/paperwhite2/ov036/paperwhite2_wanderers.c`, `Wanderers_TickRun`,
+`Wanderers_Search`, `Wanderers_FlyHeading`).
+
+**Speed.** The player's bicycle takes 2 field frames a tile (`ACMD_WALK_2F` in `field_player_grid.c`, half a tile a
+frame; walking takes 8, running 4). A run's speed is in sixtieths of a tile a frame (`WANDERER_RUN_UNIT` 60), so it
+isn't held to whole frames: normal 36 (a tile in 1.67 frames, a fifth faster than the bicycle), fast 45 (1.33), slow 10
+(6 frames, a lumber). The ways of going are faster than before: a sink 6 frames (12), a vanish 10 (18), a flight 22
+(36), the dust cloud of a burrow from bare ground played at twice its speed (`EncountTask_PlayOnceAt`'s new speed).
+
+**The path.** As a run starts, the wanderer faces away from the player and its path is searched for once: a best-first
+search (`Wanderers_Search`) over the tiles it may run to (`Wanderers_CanRunTo`, the same collision as before), toward a
+goal a tile past the screen's tiles straight away from the player through the wanderer (twice the way from the player,
+plus the player's facing, which breaks a tie), each tile scored by its steps plus twice its distance from the goal; a
+step nearer the player costs 6 steps more (`WANDERER_SEARCH_NEARER`), so it's taken only where walls leave no other way,
+and none goes beside the player. It's found at the first tile past the screen's tiles round where the player stood,
+at most 20 steps (`WANDERER_FLEE_STEPS`). One search at a time, spread over frames: each frame expands as many tiles
+as 40 terrain queries allow (`WANDERER_SEARCH_QUERIES`, about one of the sweep's rows, and the sweep waits meanwhile),
+112 tiles at most (`WANDERER_SEARCH_MAX`), 160 kept (`WANDERER_SEARCH_NODES`, those it can't enter among them, so that
+they aren't queried again from another side). A tile's check is one terrain query (`Wanderers_Layer`, its ground and
+tile type at once). The path is kept in the wanderer's actor slot (`sWanderers.paths`).
+
+**The run.** It runs along its path, a part of a tile a frame. At each tile: past the screen and a tile more, it's
+gone, silently; it goes where it is (as `burrow`: sinking into its grass, or its dust cloud) at its path's end still in
+view, when its next tile was taken meanwhile, after 3 seconds (`WANDERER_FLEE_FRAMES`, the search's time included), or
+once the player, having moved since the run started, comes within 2 tiles of it after its third tile
+(`WANDERER_FLEE_CAUGHT`, `_GRACE`). With no path within the search's limits, it goes where it is at once. One going is
+no wall for the player (`PaperWhite2_WanderersCheckGridCollision`), so the player is never held up, and it can't be
+touched, as before.
+
+**Flee speed** (`overworld.flee_speed`: `normal`, `fast` or `slow`; the Encounter Editor's Overworld card, Runs; bits 5
+and 6 of the species' overworld byte, `ENCOUNTERS_FLEE_*`, no new memory). By default `slow` for a species of 200 kg
+or more (`res/pokemon/<species>/data.json`'s `weight` 2000 or more, `encounters.py`'s `flee_default`: Mamoswine,
+Onix, Golurk, Beartic, Crustle and the like) and `normal` otherwise. A slow one doesn't search: it lumbers 1 or 2
+tiles to the free tile farthest from the player (`Wanderers_RunStep`, as the old run), then sinks.
+
+**Burrow and teleport** were already on the spot (no run first), after a battle too; they're only faster now.
+
+**Trees: not built.** The map doesn't say where its trees are. They aren't props with model IDs (the props are
+buildings and doors, `FieldPropSystem`): they're faces of each chunk's terrain model, and their tiles carry the
+generic blocked collision word (0x810001, as cliffs and walls do; some trees stand on grass tiles, design/map-editor.md),
+with no tree tile class (`MapTile_Is*` has none). The map object library's `tree_small_2x2` and `tree_large_3x3` are
+the tools' cut-outs, not something the game knows. So a runner can't tell a tree from a fence or a rock at run time; a
+hand-made list of tree tiles per zone (or one a tool derives from the tree textures' faces) would be needed. The
+user's hand-placed NPCs that run into trees are scripted, not detected.
+
+**Proven in py-desmume** (2026-12-21, the user's save, Route 20 from the debug warp, winter night, walk through walls
+to place the player; the wanderers' ways poked in memory; shots in the session's scratchpad `wanderers4/`):
+
+- A Hoothoot poked to run, 4 tiles west of the player: its search took 4 field frames, then it ran 12 tiles west and
+  north at about 3 emulator frames a tile (1.5 field frames; the bicycle's is 2) and vanished once past the screen,
+  without sinking (`run_offscreen.png`).
+- A Swinub cornered by the dark grass's south fence: its search found no way out in 112 tiles and it sank where it was;
+  another Swinub 2 tiles from the screen's edge ran 2 tiles and was gone.
+- Mamoswine (291 kg, slow by default) after the player ran from its battle: drawn again, it lumbered 2 tiles and sank.
+- Fliers: with every record poked to fly, a Mamoswine and a Swinub south of the player flew off west and up, away from
+  it (`fly_south.png`); a Hoothoot north of it flew north.
+- The field's pace: 60 updates in 120 frames standing there; during a search before the query budget, an update every
+  3 to 4 frames (its 12 tiles a frame cost a frame), after it 2 frames each but one.
+
+**Memory.** Overlay 36 +0xd80 (3,456 bytes: the search, the run, the fly heading; its state +1.4 KB of BSS, the
+search's 160 tiles of 8 bytes and the 5 paths); no ARM9 main or heap; the DS arena 0x17c00 → 0x16e80 (91.6 KB left).
 
 ## To test
 
