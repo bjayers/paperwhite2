@@ -47,6 +47,7 @@ a search of `editor/` for each path. `git diff w2-original -- res/` shows every 
 | `pokemon_center/` | The Pokémon Center's services (`services.json`) | `pokemon_center.py` into a header | "Pokémon Center" |
 | `roamers/` | The roaming legendaries: `roamers.json`, `routes.json` | `roamers.py` into a header (a/2/8/7 for the C-Gear's visited places); each roamer's `hints` into the text bank `roamer_hints` (`res/text/system/roamer_hints.txt`, `\from{roamers.hints}`) | "Roamers" (also each roamer's C-Gear Map icon: cell and colour, and its gate board hints) |
 | `scripts/` | The Script Editor's script language: `commands.json`, `globals.json`, `movements.json`, `notes.json`, `templates.json` | nothing (read by the Script Editor and the script translator) | "Script Editor", "Flag and Var Reference" |
+| `wanderer_ripple/` | `ripple.png`, the wanderers' own ring on the water (a copy of the rippling water phenomenon's two textures, the original's by default) | `wanderer_ripple.py`, through `encounters.py` into a/1/2/7 | "Graphics & Palettes" (Sprite sheets) |
 | `trainer_scaling/` | Trainer party scaling (`trainer_scaling.json`) | `trainer_scaling.py` | "Trainer Editor" |
 
 ## Other `res/` data the hack added or changed

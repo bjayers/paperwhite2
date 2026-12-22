@@ -15,6 +15,9 @@
 #include "gfl/std.h"
 #include "nitro/fx.h"
 #include "system/game_data.h"
+#ifdef PAPERWHITE2
+#include "gfl/arc.h"
+#endif
 
 // The effects of the phenomena, the slots of ENCOUNT_EFFECT_SPECS, in the order of field_effect.h's FLDEFF_ENCOUNT_*
 enum {
@@ -366,11 +369,13 @@ static void EncountTask_Draw(FieldEffectTask *task, void *work) {
 #ifdef PAPERWHITE2
 // Paper White 2: a phenomenon's animation played once at a place, whole or cut off after some frames, at a speed, for
 // what appears or goes without an actor (the wanderers, paperwhite2_wanderers.c), or played over and over until its
-// owner deletes it, moved and drawn by its owner (EncountTask_DrawLoop). It draws the phenomenon's model at its own
-// frames, putting back the model's after, so a phenomenon of the same kind on the field plays on as it was
+// owner deletes it, moved and drawn by its owner (EncountTask_DrawLoop). It draws the phenomenon's model, or a copy of
+// it (EncountTask_LoadModelCopy), at its own frames, putting back the model's after, so a phenomenon of the same kind
+// on the field plays on as it was
 typedef struct {
-    FieldEffectEncount *effect;
-    u8 variant;
+    // The actor it draws and its animations' count
+    G3DActor *actor;
+    u8 anmCount;
     // Whether it plays over and over, drawn by its owner rather than with the field's effects
     u8 loops;
     // The frame it ends at, its frames a field frame, and its scale
@@ -385,15 +390,31 @@ typedef struct {
     fx32 counts[4];
 } EncountOnceTask;
 
+// A copy of a phenomenon's model from another archive, with the phenomenon's own animations from the field effects'
+// archive (EncountTask_LoadModelCopy): what it's read from, and what it holds. Its files are models ("BMD0")
+#define ENCOUNT_MODEL_MAGIC 0x30444d42
+
+typedef struct {
+    FieldEffects *effects;
+    u32 kind;
+    u32 arcId;
+    u32 fileId;
+} EncountCopyParams;
+
+typedef struct {
+    EncountEffectSpec spec;
+    G3DResource *mdlRes;
+    G3DResource *anmRes[4];
+    EncountEffectObj obj;
+} EncountCopyTask;
+
 static void EncountOnceTask_Init(FieldEffectTask *task, void *work) {
     EncountOnceTask *once = work;
-    G3DActor *actor;
     int i;
 
     once->params = *(EncountOnceParams *)FieldEffects_GetObjectParam(task);
-    actor = once->params.effect->objs[once->params.variant].actor;
-    for (i = 0; i < once->params.effect->spec.anmCount; i++) {
-        GFL_G3DActorGetAnmFrameCount(actor, i, &once->counts[i]);
+    for (i = 0; i < once->params.anmCount; i++) {
+        GFL_G3DActorGetAnmFrameCount(once->params.actor, i, &once->counts[i]);
     }
 }
 
@@ -416,12 +437,12 @@ static void EncountOnceTask_Update(FieldEffectTask *task, void *work) {
 // Its model drawn at its frame
 static void EncountOnceTask_DrawModel(FieldEffectTask *task, EncountOnceTask *once) {
     SRTMatrix srt = { { 0, 0, 0 }, { once->params.scale, once->params.scale, once->params.scale } };
-    G3DActor *actor = once->params.effect->objs[once->params.variant].actor;
+    G3DActor *actor = once->params.actor;
     fx32 saved[4];
     fx32 frame;
     int i;
 
-    for (i = 0; i < once->params.effect->spec.anmCount; i++) {
+    for (i = 0; i < once->params.anmCount; i++) {
         GFL_G3DActorGetAnmFrame(actor, i, &saved[i]);
         frame = once->counts[i] > 0 ? once->frame % once->counts[i] : 0;
         GFL_G3DActorSetAnmFrame(actor, i, &frame);
@@ -429,7 +450,7 @@ static void EncountOnceTask_DrawModel(FieldEffectTask *task, EncountOnceTask *on
     MTX_Identity33_(&srt.rotation);
     FieldEffects_GetObjectPos(task, &srt.translation);
     GFL_G3DSysDrawObjBBoxCull(actor, &srt);
-    for (i = 0; i < once->params.effect->spec.anmCount; i++) {
+    for (i = 0; i < once->params.anmCount; i++) {
         GFL_G3DActorSetAnmFrame(actor, i, &saved[i]);
     }
 }
@@ -457,27 +478,131 @@ static const FieldEffectTaskVTable ENCOUNT_ONCE_TASK_VTABLE = {
 
 // clang-format on
 
-// The phenomenon's model of a kind and its animation's frames, where the field has it
-static BOOL EncountTask_GetOnceEffect(FieldEffects *effects, u32 kind, EncountOnceParams *params, fx32 *count) {
+// A copy read: its model (the variant's file, as the phenomenon's own are indoors and outdoors) and its
+// textures sent to VRAM, the phenomenon's animations, and the actor made of them as the phenomenon's are
+static void EncountCopyTask_Init(FieldEffectTask *task, void *work) {
+    EncountCopyTask *copy = work;
+    EncountCopyParams *params = FieldEffects_GetObjectParam(task);
+    ArcTool *arc = FieldEffects_GetArc(params->effects);
+    u32 offset = 0;
+    int i;
+
+    copy->spec = ENCOUNT_EFFECT_SPECS[ENCOUNT_EFFECT_INDICES[params->kind]];
+    if (copy->spec.byExterior) {
+        offset = FieldEffects_GetAreaIsExterior(params->effects);
+    }
+    copy->mdlRes = GFL_G3DSysReadArcSysResource(params->arcId, params->fileId + offset);
+    GFL_G3DResUploadTexData(copy->mdlRes);
+    for (i = 0; i < copy->spec.anmCount; i++) {
+        copy->anmRes[i] = GFL_G3DSysReadArcToolResource(arc, offset + copy->spec.anmIds[i]);
+    }
+    copy->obj.mdl = GFL_G3DMdlCreate(copy->mdlRes, 0, copy->mdlRes);
+    for (i = 0; i < copy->spec.anmCount; i++) {
+        copy->obj.anms[i] = GFL_G3DAnmCreate(copy->obj.mdl, copy->anmRes[i], 0);
+    }
+    copy->obj.actor = GFL_G3DActorCreate(copy->obj.mdl, copy->obj.anms, copy->spec.anmCount);
+    for (i = 0; i < copy->spec.anmCount; i++) {
+        GFL_G3DActorBindAnm(copy->obj.actor, i);
+    }
+}
+
+// A copy freed as its task goes: by its owner, or with the field's effects
+static void EncountCopyTask_Exit(FieldEffectTask *task, void *work) {
+    EncountCopyTask *copy = work;
+    int i;
+
+    for (i = 0; i < copy->spec.anmCount; i++) {
+        GFL_G3DAnmFree(copy->obj.anms[i]);
+    }
+    GFL_G3DActorFree(copy->obj.actor);
+    GFL_G3DMdlFree(copy->obj.mdl);
+    for (i = 0; i < copy->spec.anmCount; i++) {
+        GFL_G3DResFree(copy->anmRes[i]);
+    }
+    GFL_G3DResFreeTexData(copy->mdlRes);
+    GFL_G3DResFree(copy->mdlRes);
+}
+
+static void EncountCopyTask_Update(FieldEffectTask *task, void *work) {
+}
+
+static void EncountCopyTask_Draw(FieldEffectTask *task, void *work) {
+}
+
+// clang-format off
+static const FieldEffectTaskVTable ENCOUNT_COPY_TASK_VTABLE = {
+    sizeof(EncountCopyTask),
+    EncountCopyTask_Init,
+    EncountCopyTask_Exit,
+    EncountCopyTask_Update,
+    EncountCopyTask_Draw,
+};
+
+// clang-format on
+
+FieldEffectTask *EncountTask_LoadModelCopy(FieldEffects *effects, u32 kind, u32 arcId, u32 fileId) {
+    EncountCopyParams params;
+    const EncountEffectSpec *spec;
+    u32 last;
+    u32 magic;
+    u32 i;
+
+    if (kind >= ENCOUNT_EFFECT_NONE || ENCOUNT_EFFECT_SPECS[ENCOUNT_EFFECT_INDICES[kind]].bySeason) {
+        return NULL;
+    }
+    // (both variants' files must be models)
+    spec = &ENCOUNT_EFFECT_SPECS[ENCOUNT_EFFECT_INDICES[kind]];
+    last = fileId + (spec->byExterior ? 1 : 0);
+    if (GFL_ArcSysGetDataMax(arcId) <= last) {
+        return NULL;
+    }
+    for (i = fileId; i <= last; i++) {
+        if (GFL_ArcSysGetDataLength(arcId, i) < sizeof(magic)) {
+            return NULL;
+        }
+        GFL_ArcSysReadRange(&magic, arcId, i, 0, sizeof(magic));
+        if (magic != ENCOUNT_MODEL_MAGIC) {
+            return NULL;
+        }
+    }
+    params.effects = effects;
+    params.kind = kind;
+    params.arcId = arcId;
+    params.fileId = fileId;
+    return FieldEffects_TCBCreate(effects, &ENCOUNT_COPY_TASK_VTABLE, NULL, 0, &params, 0);
+}
+
+// The phenomenon's model of a kind (or its copy's) and its animation's frames, where the field has it
+static BOOL EncountTask_GetOnceEffect(FieldEffects *effects, u32 kind, FieldEffectTask *copy, EncountOnceParams *params,
+                                      fx32 *count) {
     u32 effectIndex;
+    FieldEffectEncount *effect;
 
     if (kind >= ENCOUNT_EFFECT_NONE) {
         return FALSE;
     }
     effectIndex = ENCOUNT_EFFECT_INDICES[kind];
-    params->effect = FieldEffects_GetHandleData(effects, FLDEFF_ENCOUNT_GRASS + effectIndex);
-    if (params->effect == NULL) {
-        return FALSE;
+    if (copy != NULL) {
+        EncountCopyTask *work = FieldEffects_GetObjectWork(copy);
+
+        params->actor = work->obj.actor;
+        params->anmCount = work->spec.anmCount;
+    } else {
+        effect = FieldEffects_GetHandleData(effects, FLDEFF_ENCOUNT_GRASS + effectIndex);
+        if (effect == NULL) {
+            return FALSE;
+        }
+        params->actor = effect->objs[effectIndex == ENCOUNT_SPEC_GRASS ? kind : 0].actor;
+        params->anmCount = effect->spec.anmCount;
     }
-    params->variant = effectIndex == ENCOUNT_SPEC_GRASS ? kind : 0;
-    return GFL_G3DActorGetAnmFrameCount(params->effect->objs[params->variant].actor, 0, count) && *count > 0;
+    return GFL_G3DActorGetAnmFrameCount(params->actor, 0, count) && *count > 0;
 }
 
 u32 EncountTask_PlayOnceAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, u32 maxFrames, fx32 speed, fx32 scale) {
     EncountOnceParams params;
     fx32 count;
 
-    if (!EncountTask_GetOnceEffect(effects, kind, &params, &count)) {
+    if (!EncountTask_GetOnceEffect(effects, kind, NULL, &params, &count)) {
         return 0;
     }
     params.loops = FALSE;
@@ -489,11 +614,12 @@ u32 EncountTask_PlayOnceAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, 
     return (u32)((params.end + speed - 1) / speed);
 }
 
-FieldEffectTask *EncountTask_PlayLoopAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, fx32 speed, fx32 scale) {
+FieldEffectTask *EncountTask_PlayLoopAt(FieldEffects *effects, u32 kind, FieldEffectTask *copy, const VecFx32 *pos,
+                                        fx32 speed, fx32 scale) {
     EncountOnceParams params;
     fx32 count;
 
-    if (!EncountTask_GetOnceEffect(effects, kind, &params, &count)) {
+    if (!EncountTask_GetOnceEffect(effects, kind, copy, &params, &count)) {
         return NULL;
     }
     params.loops = TRUE;

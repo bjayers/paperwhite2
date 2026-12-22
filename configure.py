@@ -394,7 +394,10 @@ HACK_ARCHIVE_MEMBERS = {"a/0/9/6": ("tools/paperwhite2/conditions.py", "res/pape
                         # (tools/paperwhite2/tree_tiles.py, paperwhite2_wanderers.c), read from the models' GLBs and
                         # collision
                         "a/0/0/8": ("tools/paperwhite2/tree_tiles.py", "res/field/maps/models")}
-HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/pokemon/*/data.json"],
+HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/pokemon/*/data.json",
+                                         # The wanderers' ring's own copy of the rippling water's model
+                                         # (tools/paperwhite2/wanderer_ripple.py)
+                                         "res/paperwhite2/wanderer_ripple", "extract/w2_us/files/a/0/7/4"],
                              "a/0/4/7": ["res/pokemon/*/data.json", "res/moves/*/data.json",
                                          "res/field/actors/followers/*/data.json",
                                          "tools/paperwhite2/entralink_run.py", "tools/data/species_list.py"],

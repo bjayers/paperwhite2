@@ -139,6 +139,11 @@ transparency (more, a color index past 15 or another size is refused; a picture 
 the palette's 16 colors are edited on the page (the picture is checked again with each change), and **Apply** writes
 the PNG. A ground marker's top is toward the north, as the player sees it.
 
+**Wanderers' ring on the water** is listed by `tools/paperwhite2/wanderer_ripple.py list`:
+`res/paperwhite2/wanderer_ripple/ripple.png`, 32×16, the wanderers' own copy of the rippling water phenomenon's two
+textures (the shadow with its rim on the left, up to 15 colors; the ring's blob on the right, up to 3), so that the
+ring round a wanderer in the water can look apart from the real rippling spots. Import, check and Apply as any sheet.
+
 ### C-Gear
 
 The C-Gear's art as the user draws it (`src/modules/palettes/CGearArtPage.tsx`, `tools/paperwhite2/cgear_import.py`,

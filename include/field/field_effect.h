@@ -71,8 +71,16 @@ void EncountTask_SetDrawHidden(FieldEffectTask *task, BOOL hidden);
 u32 EncountTask_PlayOnceAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, u32 maxFrames, fx32 speed, fx32 scale);
 // Paper White 2: the same played over and over until its owner deletes it (FieldEffects_DeleteObject), which moves it
 // with FieldEffects_SetObjectPos and draws it with EncountTask_DrawLoop where it should be in the frame (a wanderer's
-// ring on the water, drawn with the shadows so that its sprite covers it); NULL where the field has none
-FieldEffectTask *EncountTask_PlayLoopAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, fx32 speed, fx32 scale);
+// ring on the water, drawn with the shadows so that its sprite covers it), with the phenomenon's model or a copy of it
+// (EncountTask_LoadModelCopy's, NULL for the field's own); NULL where there's none
+FieldEffectTask *EncountTask_PlayLoopAt(FieldEffects *effects, u32 kind, FieldEffectTask *copy, const VecFx32 *pos,
+                                        fx32 speed, fx32 scale);
+// Paper White 2: a copy of a phenomenon's model (an ENCOUNT_EFFECT_* not by season: not the grass) read from another
+// archive's files, fileId and, for one that has them, the outdoors' after it (indoors, then outdoors), with the
+// phenomenon's own animations, so that its art can differ (the wanderers' ring, tools/paperwhite2/wanderer_ripple.py).
+// A task holds it and frees it as it goes, with the field's effects or by FieldEffects_DeleteObject; NULL where its
+// files aren't models
+FieldEffectTask *EncountTask_LoadModelCopy(FieldEffects *effects, u32 kind, u32 arcId, u32 fileId);
 void EncountTask_DrawLoop(FieldEffectTask *task);
 #endif
 // The effects that actors make on the terrain

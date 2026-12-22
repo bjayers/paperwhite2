@@ -1737,7 +1737,9 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   ring under it, one looping task moved with it every frame and drawn with the actors' shadows so the sprite covers its
   back half (`sWaterLook`: the ring, the actors' shadow, the shallow water's ripple or none). One that floats over
   its grass (`grass: false`) hovers 4 units over the water instead, uncut, with the actors' shadow under it, and
-  comes and goes in its ways as on land (2026-12-22).
+  comes and goes in its ways as on land (2026-12-22). The ring is the wanderers' own copy of the phenomenon's model
+  (`tools/paperwhite2/wanderer_ripple.py`, `res/paperwhite2/wanderer_ripple/ripple.png`, two members of a/1/2/7 before
+  the encounter data's; `EncountTask_LoadModelCopy`), so its art can differ from the real rippling spots'.
 - **Repel:** while one is on, a wanderer weaker than the first Pokémon that can battle wanders as a passive one does
   and never walks into the player (who can still walk into it), as a Repel keeps a step's away. None goes onto the
   tile behind the player, where the follower walks.

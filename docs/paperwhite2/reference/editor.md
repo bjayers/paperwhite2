@@ -221,6 +221,9 @@ Edit these by hand (the JSON, against its `.schema.json`, or the art in an image
   pixels).
 - **The Habitat List's template** (`res/pokedex/habitats/`): its species come from the encounter data.
 - **New items:** no "Add item" yet; an item takes an unused ID by hand ([ids.md](ids.md#items)).
+- **The wanderers' ring on the water** (`res/paperwhite2/wanderer_ripple/ripple.png`, the shadow and ring textures
+  side by side) is on Graphics & Palettes → **Sprite sheets** ("Wanderers' ring on the water"): only the wanderers'
+  ring shows it; the real rippling spots keep the original.
 - **Rail cameras** are edited by number only; rails' points and lines in the Overworld Editor's **Rails** tab.
 - **The Entree's screens' art** is imported on Graphics & Palettes → Screens (`Entree: …`), drawn in an image editor
   from the spec in `docs/paperwhite2/design/entree-art.md`; their first art is the original's.

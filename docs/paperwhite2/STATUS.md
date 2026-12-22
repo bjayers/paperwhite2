@@ -2,6 +2,22 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: the wanderers' ring has its own art, importable (ROM session, a helper)
+
+- **Export (the user's request):** the rippling water phenomenon's art (a/0/7/4 models 72 and 73, `uo_kage01` 16×16
+  of 16 colours and `uo_kage02` 16×16 of 4) as the scratchpad's `wanderers6/ripple_sheet.png` (32×16, the two side by
+  side; `ripple_sheet_x8.png` enlarged), with its palettes (`ripple_palette.txt`, `ripple_palette.png`, JASC
+  `ripple_palette_0.pal` to `_3.pal`; indoors and outdoors share the textures and colours).
+- **Built** (`encounters.md`, "Wanderers on water", "The ring's own art"): the wanderers draw their own copy of the
+  model, packed from `res/paperwhite2/wanderer_ripple/ripple.png` (the original by default, packing byte for byte) by
+  `tools/paperwhite2/wanderer_ripple.py` into two members of a/1/2/7 before the encounter data's, loaded by
+  `EncountTask_LoadModelCopy` with the phenomenon's own animation; the real rippling spots keep the original. The editor
+  imports it on Graphics & Palettes → Sprite sheets ("Wanderers' ring on the water",
+  `wanderers6/editor_ripple_sheet.png`). Tests: `test_wanderer_ripple.py`.
+- **Proven in py-desmume** (Route 20): a red test art drawn as an Azumarill's ring (`wanderers6/redring_z.png`), the
+  default restored. A real rippling spot beside it wasn't caught (it draws the field's own model, untouched).
+- Memory: overlay 36 +0x220, arena 84.9 → 84.4 KB; about 2 KB of the G3D heap once a field makes a ring.
+
 ## 2026-12-22: each species' water cut, one for all facings or one a facing (ROM session, a helper)
 
 - **The request (the user's playtest):** Azumarill sank to its face; the cut should be set per species and facing.

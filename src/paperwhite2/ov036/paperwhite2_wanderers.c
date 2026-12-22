@@ -223,6 +223,15 @@ enum {
 #define WANDERER_WATER_PUDDLE_SCALE FX32_CONST(2)
 #define WANDERER_PUDDLE_EVERY 20
 #define WANDERER_WATER_TILES_EACH 4
+// The ring's own art (tools/paperwhite2/wanderer_ripple.py): a copy of the rippling water's model, indoors and
+// outdoors, the encounter archive's members before its last (the encounter data's), loaded once a field the first
+// time a ring is made (the field's own model where it can't be)
+#define WANDERER_RING_MEMBERS_FROM_END 3
+enum {
+    WANDERER_RING_UNREAD,
+    WANDERER_RING_READ,
+    WANDERER_RING_ABSENT,
+};
 // One on water that floats over its grass (its species' grass setting, as a flier's) isn't in the water: it hovers
 // this high over it, uncut, the actors' shadow on the water under it whatever sWaterLook is, and comes and goes in its
 // ways as on land
@@ -390,6 +399,9 @@ typedef struct {
     u32 treeBitmaps;
     u16 treeChunk[WANDERER_TREE_CHUNKS];
     u32 treeRows[WANDERER_TREE_CHUNKS][WANDERER_CHUNK_TILES];
+    // The rings' own model (WANDERER_RING_*), held by a field effect task that goes with the field's effects
+    u8 ringState;
+    FieldEffectTask *ringModel;
 } WandererState;
 
 typedef struct {
@@ -2298,8 +2310,14 @@ static void Wanderers_Water(Field *field, Wanderer *wanderer) {
     if (Wanderers_WaterLook(wanderer) != WANDERER_WATER_RIPPLES) {
         Wanderers_DeleteRing(wanderer);
     } else if (wanderer->ring == NULL) {
-        wanderer->ring = EncountTask_PlayLoopAt(field->fieldEffects, ENCOUNT_EFFECT_WATER_0, &feet, FX32_ONE,
-                                                WANDERER_WATER_RIPPLE_SCALE);
+        if (sWanderers.ringState == WANDERER_RING_UNREAD) {
+            sWanderers.ringModel =
+                EncountTask_LoadModelCopy(field->fieldEffects, ENCOUNT_EFFECT_WATER_0, ARCID_ENCOUNTDATA,
+                                          GFL_ArcSysGetDataMax(ARCID_ENCOUNTDATA) - WANDERER_RING_MEMBERS_FROM_END);
+            sWanderers.ringState = sWanderers.ringModel != NULL ? WANDERER_RING_READ : WANDERER_RING_ABSENT;
+        }
+        wanderer->ring = EncountTask_PlayLoopAt(field->fieldEffects, ENCOUNT_EFFECT_WATER_0, sWanderers.ringModel,
+                                                &feet, FX32_ONE, WANDERER_WATER_RIPPLE_SCALE);
     }
     if (Wanderers_WaterLook(wanderer) != WANDERER_WATER_PUDDLE || wanderer->rippleNext-- != 0) {
         return;

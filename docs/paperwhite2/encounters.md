@@ -655,6 +655,25 @@ It rises out of the water as from grass (no dust, no rustle) and dives into it, 
 over water, so one that runs dives); one that lands on water gets its ring as it touches down. The surf splash
 (`FldeffSurfPokemonSplash_StartAtPos`) was looked at but not tried: it belongs to the surfing Pokémon.
 
+**The ring's own art** (2026-12-22, the user's request: to recolour the ring for wanderers only, so that they can be
+told from the real rippling spots). The ring is the rippling water phenomenon's model (`ENCOUNT_EFFECT_WATER_0`: the
+field effects' archive a/0/7/4, model 72 indoors and 73 outdoors, the same two textures in each, `uo_kage01` 16 by 16
+of 16 colours, the shadow with its rim, and `uo_kage02` 16 by 16 of 4 colours, the ring's blob, index 0 clear in both;
+its joint animation, 119 and 120, scales and fades them). The wanderers draw their own copy of it:
+`tools/paperwhite2/wanderer_ripple.py` packs `res/paperwhite2/wanderer_ripple/ripple.png` (32 by 16, `uo_kage01` on
+the left, `uo_kage02` on the right; the original's art, exported from the ROM, by default) into copies of models 72
+and 73, their textures' pixels and colours patched in place (a colour the original has keeps its index, so the
+default packs byte for byte), added before the encounter data's member of a/1/2/7 (that member stays the last).
+`EncountTask_LoadModelCopy` (`fldeff_encount.c`, `#ifdef PAPERWHITE2`) loads the copy for the field's indoors or
+outdoors with the phenomenon's own animation, held by a field effect task that frees it with the field's effects;
+`EncountTask_PlayLoopAt` takes the copy (the field's own model where it can't load). It's loaded the first time a
+field makes a ring, so a field without the phenomenon now has the ring too. The real rippling spots keep the original.
+**The editor:** Graphics & Palettes → Sprite sheets → "Wanderers' ring on the water": Download PNG, Import PNG (an
+indexed or RGB(A) PNG of 32 by 16, the left half at most 15 colours besides clear, the right at most 3), Apply.
+**Proven in py-desmume** (Route 20): a test art tinted red packed, built and drawn as the ring round an Azumarill, the
+default art restored after. Tests: `test_wanderer_ripple.py`. Memory: overlay 36 +0x220, and when a ring is first
+made about 2 KB of the G3D heap (the model, 1,176 bytes, and its animation, 796) and 0.2 KB of texture VRAM.
+
 **Each species' water cut** (2026-12-22, the user's playtest: Azumarill sank to its face). By default each facing is
 cut by 40% of its own face's drawn rows (each facing's animation's first face, read as it's shown: before, the sheet's
 first face, facing up, set every facing's). A species' overworld block may set `water_cut`: the pixels of its drawn

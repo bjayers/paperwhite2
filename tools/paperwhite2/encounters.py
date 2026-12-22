@@ -53,7 +53,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.data.datajson import DataError, constants, label, load_schema, validate  # noqa: E402
 from tools.data.narc import read_narc, write_narc  # noqa: E402
-from tools.paperwhite2 import conditions  # noqa: E402
+from tools.paperwhite2 import conditions, wanderer_ripple  # noqa: E402
 from tools.data import species_list  # noqa: E402
 
 SOURCE = ROOT / "res" / "paperwhite2" / "encounters"
@@ -455,6 +455,8 @@ def archive(source: Path, output: Path):
     count = max(area_numbers().values()) + 1
     if len(files) != count:
         raise DataError(f"{source}: {len(files)} files, not the {count} encounter tables")
+    # (the wanderers' ring's own models, indoors and outdoors, then the member, which stays the last)
+    files.extend(wanderer_ripple.members())
     files.append(member())
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(write_narc(files))
