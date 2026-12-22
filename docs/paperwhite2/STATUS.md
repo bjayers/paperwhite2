@@ -2,6 +2,27 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: water wanderers only on water the player can reach (ROM session, a helper)
+
+- **Cause of the Wingull at sea off Virbank City:** the matrix's chunk east of the city (`overworld_2_map08_20`, and
+  `08_21` under it) is pure surf tiles with no zone, and `Wanderers_IsInZone` takes a tile of no zone as the player's,
+  so the sweep counted and spawned on 2048 tiles of open sea. Virbank's own sea is blocked; its canals are surf tiles
+  inside blocked edges, a tile from the walkways.
+- **Rule (build time; `encounters.md`, "Wanderers on water", "Only water the player can reach"):** a surf tile is
+  reachable when joined through surf tiles to one within 2 tiles of walked ground at most 16 units from the water's
+  height. `tree_tiles.py` works it out on every matrix whole, with each of its chunk replacements' values, and keys it
+  by chunk model beside the trees (member `PWT2`); the field keeps it with the trees' slots and the sweep skips the
+  rest. Chosen over a run-time "near land" check, which would drop a lake's middle and can't see across chunks.
+  Overworld: the Virbank padding (2048 tiles) and half Driftveil's sea out; every route's and town's water in but 8
+  tiles of Route 20 and a few in Lostlorn Forest and the Nature Preserve (`water_stats.py` in the scratchpad's `reg/`).
+  The few sea tiles the user opened in Virbank for flying Wingull (`overworld_2_map07_20`, x 7-9, z 16-19) count, being
+  a tile from a walkway, until the user closes them.
+- **Proven in melonDS (DSi, the user's save):** on Virbank's east dock for 4000 frames the old build had wanderers on
+  61 sea tiles (x 256 and on), the new none; the canals kept theirs (x 215-218, z 655-668; the pool at 204,647). Route
+  20: 6000 frames walking, water wanderers on the pond, no freeze. `test_tree_tiles.py`: fixtures of a canal behind a
+  blocked edge, the sea under a quay, water too far from land, a lake across chunks, the replacements.
+- Memory: overlay 36 +0x280 with the slot fix (0x200 the water bitmaps of the 4 kept chunks), arena 84.0 → 83.3 KB.
+
 ## 2026-12-22: the Route 20 freeze and the Virbank Complex exception: one overflow of the tree slots (ROM session, a helper)
 
 - **Cause (proven in melonDS DS's DSi mode, the user's core and options):** `Wanderers_LoadTrees` picks a slot for a
@@ -28,8 +49,9 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
 - **Tool:** a headless melonDS DS (the user's `melondsds_libretro.dll` 1.3.1, DSi mode, the user's `.opt`) driven
   from Windows Python through libretro, with the BIOS/NAND copied into the worktree's `build/t/sys` (the scratchpad's
   `reg/mel.py`, `reg/mrun.sh`): reads main RAM (not DTCM), presses keys; no savestates in DSi mode, so each run boots
-  (~13 s for 3300 frames). The debug warp needs its `A` presses 60 frames apart in melonDS, and RAM pokes don't reach the cached
-  variables.
+  (~13 s for 3300 frames). The debug warp needs its `A` presses 60 frames apart in melonDS, and RAM pokes don't reach
+  the cached variables. Its first run used the RetroArch system folder in place, and melonDS DS wrote back
+  `firmware.bin` and opened `nand.bin` read-write there (as a RetroArch session does); every later run used copies.
 
 ## 2026-12-22: fleeing wanderers take a tree by chance, small copses too, and dash into the wood (ROM session, a helper)
 
