@@ -227,6 +227,20 @@ export interface Overworld {
   appears?: "both" | "steps" | "overworld";
   wanders?: "random" | "aggressive" | "passive";
   grass?: boolean;
+  /** How it goes (one picked at random); absent: fly for a Flying type or one that floats over its grass, else run. */
+  leaves?: Leave[];
+  /** How it comes in view (one picked at random); absent: land for a Flying type or one that floats, else rise. */
+  arrives?: Arrive[];
+}
+
+export const LEAVES = ["run", "fly", "teleport", "burrow"] as const;
+export type Leave = (typeof LEAVES)[number];
+export const ARRIVES = ["rise", "land", "appear"] as const;
+export type Arrive = (typeof ARRIVES)[number];
+
+/** A species' ways of going and coming where its file gives none (tools/paperwhite2/encounters.py's style_defaults). */
+export function styleDefaults(types: string[], grass: boolean): { leaves: Leave[]; arrives: Arrive[] } {
+  return types.includes("TYPE_FLYING") || !grass ? { leaves: ["fly"], arrives: ["land"] } : { leaves: ["run"], arrives: ["rise"] };
 }
 
 export interface Area {

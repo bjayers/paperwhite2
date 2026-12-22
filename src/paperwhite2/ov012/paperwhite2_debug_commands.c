@@ -1277,8 +1277,10 @@ static BOOL DebugCommands_FollowerWords(FieldScriptEnv *env, Field *field) {
 
 // The rules that would be chosen now: a rule's name, or "none"
 // The wanderers' states' names, by WANDERER_* (idle says nothing)
-static const char *const sDebugWandererStates[] = { "",          ", loading", ", rising", "",
-                                                    ", walking", ", sinking", ", touched" };
+static const char *const sDebugWandererStates[] = { "",          ", loading", ", rising",
+                                                    "",          ", walking", ", sinking",
+                                                    ", touched", ", landing", ", appearing",
+                                                    ", running", ", flying",  ", vanishing" };
 
 // A number's digits after text, in ASCII; where it ends
 static char *DebugCommands_AppendNumber(char *text, u32 number) {

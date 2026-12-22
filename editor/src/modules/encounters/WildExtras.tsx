@@ -4,8 +4,8 @@
 
 import { useState } from "react";
 import type { EditorState } from "./EncounterEditor.tsx";
-import { ALL_TIMES, METHODS, SEASONS, newKey, type Method, type Outbreak, type Overworld, type Season, type SpeciesEncounters,
-  type SpeciesInfo } from "./model.ts";
+import { ALL_TIMES, ARRIVES, LEAVES, METHODS, SEASONS, newKey, styleDefaults, type Arrive, type Leave, type Method, type Outbreak,
+  type Overworld, type Season, type SpeciesEncounters, type SpeciesInfo } from "./model.ts";
 import { Chips, PlacesPicker, TimePicker, label } from "./ui.tsx";
 
 const APPEARS: { value: NonNullable<Overworld["appears"]>; label: string; note: string }[] = [
@@ -19,12 +19,37 @@ const WANDERS: { value: NonNullable<Overworld["wanders"]>; label: string; note: 
   { value: "passive", label: "Passive", note: "Within 4 tiles of the player, keeps away from it, and never walks into it." },
 ];
 
-/** A species as a wanderer: where it's met, how it wanders and whether it stands in grass (its file's "overworld"). */
-export function OverworldCard({ entry, update }: { entry: SpeciesEncounters; update(change: Partial<SpeciesEncounters>): void }) {
+const LEAVE_LABELS: Record<Leave, { label: string; note: string }> = {
+  run: { label: "Runs off", note: "runs off over free tiles, away from the player (walls, water, ledges and NPCs stop it), gone past the screen" },
+  fly: { label: "Flies away", note: "flies up and away from the player, its shadow under it" },
+  teleport: { label: "Teleports", note: "vanishes in a sparkle" },
+  burrow: { label: "Burrows", note: "sinks into its grass (or a puff of dust)" },
+};
+const ARRIVE_LABELS: Record<Arrive, { label: string; note: string }> = {
+  rise: { label: "Rises", note: "rises out of its grass (or a dust cloud)" },
+  land: { label: "Lands", note: "swoops in from above and lands, its shadow under it" },
+  appear: { label: "Appears", note: "appears in a sparkle" },
+};
+
+/** A species as a wanderer: where it's met, how it wanders, whether it stands in grass, and how it goes and comes (its
+ * file's "overworld"). */
+export function OverworldCard({ info, entry, update }: { info: SpeciesInfo; entry: SpeciesEncounters; update(change: Partial<SpeciesEncounters>): void }) {
   const o = entry.overworld ?? {};
   const appears = o.appears ?? "both";
   const wanders = o.wanders ?? "random";
   const grass = o.grass ?? true;
+  const defaults = styleDefaults(info.types, grass);
+  const leaves = o.leaves ?? defaults.leaves;
+  const arrives = o.arrives ?? defaults.arrives;
+  /** A list of ways changed: never empty; the default's is left out of the file. */
+  const setList = (key: "leaves" | "arrives", value: string[], fallback: string[]) => {
+    if (!value.length) return;
+    const next: Overworld = { ...o };
+    if (value.join() === fallback.join()) delete next[key];
+    else (next as Record<string, unknown>)[key] = value;
+    update({ overworld: Object.keys(next).length ? next : null });
+  };
+  const ways = (list: string[], labels: Record<string, { note: string }>) => list.map((v) => labels[v].note).join("; or it ");
   /** One setting changed; its default is left out of the file. */
   const set = (key: keyof Overworld, value: unknown, fallback: unknown) => {
     const next: Overworld = { ...o };
@@ -61,6 +86,24 @@ export function OverworldCard({ entry, update }: { entry: SpeciesEncounters; upd
             <button className={!grass ? "active" : ""} disabled={appears === "steps"} onClick={() => set("grass", false, true)}>Floats over it</button>
           </span>
           <p className="small muted">{grass ? "Drawn standing in its grass, as an NPC is." : "Drawn over its grass without it, for one that flies or hovers."}</p>
+        </div>
+        <span className="enc-overworld-label">Goes</span>
+        <div>
+          <Chips<Leave> all={LEAVES} on={leaves} labelOf={(v) => LEAVE_LABELS[v].label}
+                        onChange={(v) => setList("leaves", v, defaults.leaves)} />
+          <p className="small muted">
+            {appears === "steps" ? "It's never seen walking." : `At its time out, and as soon as the player runs from its battle, it ${ways(leaves, LEAVE_LABELS)}.`}
+            {o.leaves ? "" : " The default for its type and grass."}
+          </p>
+        </div>
+        <span className="enc-overworld-label">Comes</span>
+        <div>
+          <Chips<Arrive> all={ARRIVES} on={arrives} labelOf={(v) => ARRIVE_LABELS[v].label}
+                         onChange={(v) => setList("arrives", v, defaults.arrives)} />
+          <p className="small muted">
+            {appears === "steps" ? "It's never seen walking." : `Spawning in view, it ${ways(arrives, ARRIVE_LABELS)}.`}
+            {o.arrives ? "" : " The default for its type and grass."}
+          </p>
         </div>
       </div>
     </div>

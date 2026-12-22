@@ -2,6 +2,24 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: wanderers run, fly, teleport or burrow away; fliers land; they keep clear of NPCs (ROM session, a helper)
+
+- **The user's requests:** one the player ran from leaves at once (it was walked into again and again); per-species
+  ways of going (`run`, `fly`, `teleport`, `burrow`) and of coming (`rise`, `land`, `appear`), lists with one picked at
+  random; fliers swoop in to land; none spawns or steps within 2 tiles of an NPC. Built as `encounters.md`, "Wanderers:
+  how they come and go" (the looks, constants, data and proof), and plugins.md, Wanderers, "Coming and going".
+- **Data:** `overworld.leaves` and `overworld.arrives` in `res/paperwhite2/encounters/species/<species>.json` (schema,
+  packer `encounters.py` version 3 with a styles byte a species, `PaperWhite2_Encounters_GetSpeciesStyles`), edited on
+  the Encounter Editor's Overworld card (Goes, Comes). Defaults: Flying type or floating over grass fly and land, the
+  rest run and rise; Abra and Kadabra teleport and appear as the example. Which species does what is the next data pass.
+- **Proven in py-desmume** (Route 20, the user's save; shots in the scratchpad's `wanderers3/`): running from a
+  Swinub's battle, it ran 8 tiles along the fence and sank when cornered; flights, a landing with its shadow, an
+  appearing and a teleport (styles poked); 17 wanderers on Route 20 all at least 3 tiles from NPCs.
+- **Memory:** ARM9 main +0x4a0, overlay 12 +0x60, overlay 36 +0xa60; the DS arena 95 KB left.
+- **For the user:** no art needed; possible extras are a teleport flash, a burrow mound and a flier's take-off sprite,
+  and sounds for teleport and wings. A flier's shadow showed on the open path but couldn't be made out over the dark grass at night; worth a look
+  in daylight.
+
 ## 2026-12-21: wanderers: a rare friendly one, with the interaction menu (ROM session, a helper)
 
 - **The user's design:** 1 passive wanderer in 100 is friendly: a music note pops over it now and then, and touching

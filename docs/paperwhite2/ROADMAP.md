@@ -196,7 +196,10 @@ researched; ambient wildlife on perch points (up to 32 a zone, 8 shown) with pat
 wanderers, kept through menus and battles and placed over the whole area round the player, 5 tiles apart, never more
 than 3 near the view and none drawn into a view of 8 sprites (2026-12-21, `encounters.md`, "Wanderers: kept, and the
 route's population"); rare friendly wanderers met with the interaction menu, an upset one attacking enraged
-(2026-12-21, `encounters.md`, "Wanderers: a rare friendly one"); the user's hand placements up to Castelia ported.
+(2026-12-21, `encounters.md`, "Wanderers: a rare friendly one"); wanderers coming and going in their species' ways
+(rising, landing, appearing; running off, flying away, teleporting, burrowing), going at once after the player runs
+from their battle, and kept 3 tiles from NPCs (2026-12-21, `encounters.md`, "Wanderers: how they come and go"; which
+species does what is the next data pass); the user's hand placements up to Castelia ported.
 
 Left:
 - a script's `SpawnRefresh`, and NPCs walking off when their time is over (plugins.md, NPC spawns, "Not yet");

@@ -233,7 +233,7 @@ function SpeciesDetail({ state, info, ways, family, select }: {
         </div>
       </div>
 
-      <OverworldCard entry={entry} update={update} />
+      <OverworldCard info={info} entry={entry} update={update} />
       <Habitats state={state} info={info} entry={entry} update={update} />
       <OutbreaksCard state={state} info={info} entry={entry} update={update} />
       <GrottoesCard state={state} info={info} />
