@@ -1,0 +1,4 @@
+{
+    "$schema": "../shiny_variants.schema.json",
+    "weights": [ 1, 1 ]
+}
