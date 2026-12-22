@@ -204,10 +204,10 @@ u32 PaperWhite2_BillboardActorScene_AddMaterialOwnPltt(BillboardActorScene *scen
     return idx;
 }
 
-void PaperWhite2_BillboardActorScene_FreeMaterialOwnPltt(BillboardActorScene *scene, u32 material) {
-    NNS_GfdFreePlttVram(scene->materials[material].plttKey);
+NNSGfdPlttKey PaperWhite2_BillboardActorScene_FreeMaterialOwnPltt(BillboardActorScene *scene, u32 material) {
     scene->materials[material].texResource = NULL;
     scene->materials[material].texFormat = BILLBOARD_ACTOR_TEXFMT_FREE;
+    return scene->materials[material].plttKey;
 }
 #endif
 

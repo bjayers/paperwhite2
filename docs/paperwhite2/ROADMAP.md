@@ -209,7 +209,8 @@ waterline with the rippling water's ring under them, moving with them (2026-12-2
 species' cut set by facing in the Encounter Editor, fliers hovering over the water with their shadow, and the ring's
 own art importable (2026-12-22); bubbles over a wanderer's drawn head (2026-12-22); drawn and forgotten by where
 the field camera shows them, lower ground farther up the screen included (2026-12-22, "Wanderers: kept, and the
-route's population", In view); the user's
+route's population", In view); those on the screen at a zone seam leaving in their own ways, and no wrong-colour
+frame as one goes (2026-12-22, "Wanderers: leaving at a seam"); the user's
 hand placements up to Castelia ported.
 
 Left:

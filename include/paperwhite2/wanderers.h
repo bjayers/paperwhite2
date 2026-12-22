@@ -22,6 +22,9 @@
 #define WANDERER_ACTORS 5
 // The most kept in a zone, drawn or not
 #define WANDERER_POPULATION 16
+// The store's records: the zone's population, and those of the zone before still leaving after the player crossed a
+// seam into this one (each drawn, so one an actor slot, WANDERER_ACTORS at most), which the population never waits for
+#define WANDERER_RECORDS (WANDERER_POPULATION + WANDERER_ACTORS)
 
 // None, for a wanderer's actor slot or the store's battle
 #define WANDERER_NONE (-1)
@@ -87,6 +90,9 @@ typedef struct {
     u8 arrives;
     u8 leaveNow;
     u8 runLeft;
+    // Whether it's of the zone before, going (or to go as soon as it stands) since the player crossed a seam out of
+    // it: no part of the new zone's population, its spacing or its view's count, and gone with the field
+    u8 leaving;
     // A friendly one (a passive one, rarely): its music note's frames to the next, whether it was met (its memory of
     // the interaction menu started), and its sex as rolled at its spawn (for joining)
     u16 noteNext;
@@ -115,12 +121,13 @@ typedef struct {
 } Wanderer;
 
 // The zone's wanderers, in main so that they outlive the field's overlay (a battle unloads it): whether there is a
-// population and of which zone, and the one whose battle is on, until the field is back
+// population and of which zone, the one whose battle is on, until the field is back, and the records (the population's
+// and those leaving at a seam)
 typedef struct {
     u16 zone;
     u8 valid;
     s8 battle;
-    Wanderer list[WANDERER_POPULATION];
+    Wanderer list[WANDERER_RECORDS];
 } WandererStore;
 
 WandererStore *PaperWhite2_WandererStore(void);

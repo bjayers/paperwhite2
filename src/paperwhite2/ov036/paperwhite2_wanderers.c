@@ -58,16 +58,17 @@
 // blocked (PaperWhite2_WanderersCheckGridCollision), and the player's touches it, as one stepping into the player does.
 // A touch, once the player is free, faces the two to each other, plays its cry and starts the single battle with it.
 // The field's going (a menu, the Bag, a battle) forgets their billboards; the next field draws them again where they
-// were. Only a zone change starts a new population; after its battle one that was beaten or caught (or fled) is gone,
-// and one the player ran from goes as soon as the field is back, in view. Each comes and goes in its species' ways
-// (encounters.h's ENCOUNTERS_LEAVES_* and ENCOUNTERS_ARRIVES_*, one picked at random each time): it rises out of its
-// grass, swoops in from above to land, or appears in a sparkle; and it runs off along a path off the screen (or into
-// a tree near it, which tools/paperwhite2/tree_tiles.py finds in the map's chunks), a little faster than the bicycle
-// (walls, water, NPCs and ledges keep it, as an actor's step; a heavy one lumbers a tile or two), flies up and away
-// from the player with its shadow under it, vanishes in a sparkle, or sinks, all quickly. None spawns or steps within
-// WANDERER_NPC_CLEAR tiles of an NPC. Rarely a passive one is friendly: it doesn't keep away, a music note pops over it
-// now and then, and a touch (or A in front of it) opens the interaction menu, global script SCRID_WANDERER_FRIENDLY
-// with its Pokémon, instead of the battle; the script says how the meeting ends
+// were. Only a zone change starts a new population (through a seam, in the same field, those on the screen leave in
+// their ways, Wanderers_Depart; the others go unseen); after its battle one that was beaten or caught (or fled) is
+// gone, and one the player ran from goes as soon as the field is back, in view. Each comes and goes in its species'
+// ways (encounters.h's ENCOUNTERS_LEAVES_* and ENCOUNTERS_ARRIVES_*, one picked at random each time): it rises out of
+// its grass, swoops in from above to land, or appears in a sparkle; and it runs off along a path off the screen (or
+// into a tree near it, which tools/paperwhite2/tree_tiles.py finds in the map's chunks), a little faster than the
+// bicycle (walls, water, NPCs and ledges keep it, as an actor's step; a heavy one lumbers a tile or two), flies up and
+// away from the player with its shadow under it, vanishes in a sparkle, or sinks, all quickly. None spawns or steps
+// within WANDERER_NPC_CLEAR tiles of an NPC. Rarely a passive one is friendly: it doesn't keep away, a music note pops
+// over it now and then, and a touch (or A in front of it) opens the interaction menu, global script
+// SCRID_WANDERER_FRIENDLY with its Pokémon, instead of the battle; the script says how the meeting ends
 
 // The field's frames a second
 #define WANDERER_FRAMES_A_SECOND 30
@@ -807,7 +808,7 @@ static BOOL Wanderers_IsTaken(Field *field, const Wanderer *self, s16 x, s16 z) 
             return TRUE;
         }
     }
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         if (&list[i] != self && Wanderers_Covers(&list[i], x, z)) {
             return TRUE;
         }
@@ -1156,7 +1157,7 @@ static void Wanderers_Clear(MMSys *actorSystem, u16 zone) {
     WandererStore *store = PaperWhite2_WandererStore();
     u32 i;
 
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         Wanderers_Remove(actorSystem, &store->list[i]);
     }
     MI_CpuFill8(store, 0, sizeof(WandererStore));
@@ -1172,18 +1173,19 @@ static void Wanderers_Clear(MMSys *actorSystem, u16 zone) {
 }
 
 // How far a tile is from the nearest other wanderer (on its tile, or the one it walks to), in tiles by the larger
-// axis, far past any when there's none; and how many others are within a screen's tiles of it
+// axis, far past any when there's none; and how many others are within a screen's tiles of it. Those leaving at a seam
+// count for neither
 static s32 Wanderers_NearestOther(const Wanderer *self, s16 x, s16 z, u32 *onScreen) {
     Wanderer *list = Wanderers_List();
     s32 nearest = 0x7fff;
     u32 i;
 
     *onScreen = 0;
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         const Wanderer *other = &list[i];
         s32 d;
 
-        if (other == self || other->state == WANDERER_FREE) {
+        if (other == self || other->state == WANDERER_FREE || other->leaving) {
             continue;
         }
         if (Wanderers_Abs(other->x - x) <= WANDERER_SCREEN_X && Wanderers_Abs(other->z - z) <= WANDERER_SCREEN_Z) {
@@ -1205,7 +1207,8 @@ static s32 Wanderers_NearestOther(const Wanderer *self, s16 x, s16 z, u32 *onScr
 
 // The view counted: how many sprites are on the screen (Wanderers_ViewAt: the field's billboards shown there, the
 // player's, the follower's, the NPCs' and the ambients', and the wanderers drawn there or loading), and how many
-// wanderers are drawn or loading near it, where they're drawn
+// wanderers are drawn or loading near it, where they're drawn. Those leaving at a seam count for neither, as they're
+// gone in a moment
 static void Wanderers_CountView(BillboardActorSys *sys) {
     BillboardActorScene *scene = BillboardActorSys_GetScene(sys);
     Wanderer *list = Wanderers_List();
@@ -1217,7 +1220,7 @@ static void Wanderers_CountView(BillboardActorSys *sys) {
     u32 i;
     u32 j;
 
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         if (list[i].state == WANDERER_FREE || list[i].actor == WANDERER_NONE) {
             continue;
         }
@@ -1244,10 +1247,10 @@ static void Wanderers_CountView(BillboardActorSys *sys) {
         }
     }
     sWanderers.near = 0;
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         u32 view;
 
-        if (list[i].state == WANDERER_FREE || list[i].actor == WANDERER_NONE) {
+        if (list[i].state == WANDERER_FREE || list[i].actor == WANDERER_NONE || list[i].leaving) {
             continue;
         }
         view = Wanderers_View(list[i].x, list[i].z, list[i].y);
@@ -1264,6 +1267,19 @@ static void Wanderers_CountView(BillboardActorSys *sys) {
 // Whether no more wanderers may be drawn near the view: WANDERERS_MAX are, or its sprites are WANDERER_CROWD
 static BOOL Wanderers_IsViewFull(void) {
     return sWanderers.near >= WANDERERS_MAX || sWanderers.crowd >= WANDERER_CROWD;
+}
+
+// Whether one leaving at a seam is on a tile or on its way to it
+static BOOL Wanderers_IsLeavingAt(s16 x, s16 z) {
+    Wanderer *list = Wanderers_List();
+    u32 i;
+
+    for (i = 0; i < WANDERER_RECORDS; i++) {
+        if (list[i].leaving && Wanderers_Covers(&list[i], x, z)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
 }
 
 // How likely a grass tile is to be picked for one more, 0 where none may go: not near the player, spread from the
@@ -1287,6 +1303,10 @@ static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, fx32 y, BOOL *inVie
     }
     spread = Wanderers_NearestOther(NULL, x, z, &onScreen);
     if (spread < WANDERER_SPREAD_MIN || onScreen >= WANDERERS_MAX) {
+        return 0;
+    }
+    // (nor on a tile of one leaving at a seam, which the spread leaves out)
+    if (Wanderers_IsLeavingAt(x, z)) {
         return 0;
     }
     // (clear of the NPCs, so free of them, as the spread keeps it off the other wanderers' tiles)
@@ -1452,7 +1472,7 @@ static s8 Wanderers_FreeSlot(void) {
     s8 slot;
     u32 i;
 
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         if (list[i].state != WANDERER_FREE && list[i].actor != WANDERER_NONE) {
             used |= 1 << list[i].actor;
         }
@@ -1564,26 +1584,39 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
     return TRUE;
 }
 
-// A free record, or else the one farthest from the player outside the area (which is let go of); NULL where every
-// record is in the area
+// A free record while the population is short of WANDERER_POPULATION (those leaving at a seam aside, whose records
+// are spare), or else the one of the population farthest from the player outside the area (which is let go of); NULL
+// where every one is in the area
 static Wanderer *Wanderers_FreeRecord(Field *field) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     Wanderer *list = Wanderers_List();
+    Wanderer *unused = NULL;
     Wanderer *farthest = NULL;
     s32 farthestDistance = WANDERER_AREA;
+    u32 count = 0;
     u32 i;
 
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         s32 d;
 
         if (list[i].state == WANDERER_FREE) {
-            return &list[i];
+            if (unused == NULL) {
+                unused = &list[i];
+            }
+            continue;
         }
+        if (list[i].leaving) {
+            continue;
+        }
+        count++;
         d = Wanderers_Distance(list[i].x - GetGPosX(player), list[i].z - GetGPosZ(player));
         if (d > farthestDistance && list[i].actor == WANDERER_NONE) {
             farthestDistance = d;
             farthest = &list[i];
         }
+    }
+    if (unused != NULL && count < WANDERER_POPULATION) {
+        return unused;
     }
     if (farthest != NULL) {
         Wanderers_Remove(field->actorSystem, farthest);
@@ -1605,8 +1638,8 @@ static void Wanderers_SweepEnd(Field *field) {
     if (sWanderers.target > WANDERER_POPULATION) {
         sWanderers.target = WANDERER_POPULATION;
     }
-    for (i = 0; i < WANDERER_POPULATION; i++) {
-        if (list[i].state != WANDERER_FREE &&
+    for (i = 0; i < WANDERER_RECORDS; i++) {
+        if (list[i].state != WANDERER_FREE && !list[i].leaving &&
             Wanderers_Distance(list[i].x - GetGPosX(player), list[i].z - GetGPosZ(player)) <= WANDERER_AREA) {
             count++;
         }
@@ -2591,8 +2624,9 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
         Wanderers_Sparkle(field, wanderer);
     }
     Wanderers_Water(field, wanderer);
-    // (one the player ran from goes once it's drawn)
-    if (wanderer->leaveNow) {
+    // (one the player ran from, or one of the zone before the seam the player crossed, goes once it's drawn and
+    // standing: one coming in or mid-step ends that first)
+    if (wanderer->leaveNow && wanderer->state == WANDERER_IDLE) {
         Wanderers_StartLeave(field, wanderer);
         return;
     }
@@ -2772,7 +2806,7 @@ void PaperWhite2_WanderersDrawRings(void) {
     Wanderer *list = Wanderers_List();
     u32 i;
 
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         if (list[i].ring != NULL && list[i].actor != WANDERER_NONE && !list[i].hidden) {
             EncountTask_DrawLoop(list[i].ring);
         }
@@ -2783,7 +2817,7 @@ void PaperWhite2_WanderersReset(void) {
     WandererStore *store = PaperWhite2_WandererStore();
     u32 i;
 
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         Wanderer *wanderer = &store->list[i];
 
         // (the one whose battle is on stays touched until the field is back and its battle's result known)
@@ -2792,11 +2826,56 @@ void PaperWhite2_WanderersReset(void) {
             wanderer->timer = WANDERER_PAUSE_MIN;
         }
         Wanderers_Forget(wanderer);
+        // (one leaving at a seam is gone with the field, as one going is, not seen to leave again after a battle)
+        if (wanderer->leaving) {
+            wanderer->state = WANDERER_FREE;
+        }
     }
     MI_CpuFill8(&sWanderers, 0, sizeof(sWanderers));
     sWanderers.touch = WANDERER_NONE;
     sWanderers.meeting = WANDERER_NONE;
     sWanderers.search = WANDERER_NONE;
+}
+
+// The player crossed a seam into another zone, the field kept (Field_SwapZoneByMatrix, which deletes the zone's NPCs
+// at once): the population is the new zone's from now, empty. Those drawn on the screen leave in their own ways
+// (Wanderers_StartLeave), marked leaving, so that the new zone's population, its spacing and its view's count leave
+// them out; one coming in or mid-step ends that first, and a touch waiting for the player is let go. The others go,
+// unseen, as at any zone change. Those already leaving go on
+static void Wanderers_Depart(Field *field, u16 zone) {
+    WandererStore *store = PaperWhite2_WandererStore();
+    u32 i;
+
+    for (i = 0; i < WANDERER_RECORDS; i++) {
+        Wanderer *wanderer = &store->list[i];
+
+        if (wanderer->state == WANDERER_FREE || wanderer->leaving) {
+            continue;
+        }
+        if (wanderer->actor == WANDERER_NONE || wanderer->loading ||
+            Wanderers_View(wanderer->x, wanderer->z, wanderer->y) != WANDERER_VIEW_SCREEN) {
+            Wanderers_Remove(field->actorSystem, wanderer);
+            continue;
+        }
+        wanderer->leaving = TRUE;
+        if (wanderer->state == WANDERER_TOUCHED) {
+            wanderer->state = WANDERER_IDLE;
+            wanderer->timer = WANDERER_PAUSE_MIN;
+        }
+        if (wanderer->state == WANDERER_IDLE) {
+            Wanderers_StartLeave(field, wanderer);
+        } else if (!Wanderers_IsGoing(wanderer)) {
+            wanderer->leaveNow = TRUE;
+        }
+    }
+    store->zone = zone;
+    store->valid = TRUE;
+    store->battle = WANDERER_NONE;
+    sWanderers.touch = WANDERER_NONE;
+    sWanderers.meeting = WANDERER_NONE;
+    sWanderers.spawnTimer = WANDERER_SPAWN_FIRST;
+    sWanderers.sweeping = FALSE;
+    sWanderers.sweeps = 0;
 }
 
 // The field back after the battle with a wanderer: one the player ran from goes, in view, as soon as it's drawn again
@@ -2831,16 +2910,21 @@ void PaperWhite2_WanderersUpdate(Field *field) {
     PlayerState *playerState;
     BillboardActorSys *sys;
     BOOL paused;
+    BOOL sameField;
     u16 zone;
     u32 i;
 
     if (actorSystem == NULL || field->player == NULL) {
         return;
     }
+    // (the follower's and the wanderers' freed palettes, held while the screen may still show them)
+    PaperWhite2_ActorPalettes_Tick();
     sys = Wanderers_GetSys(actorSystem);
     playerState = GameData_GetPlayerState(field->gameData);
     zone = PlayerState_GetZoneID(playerState);
-    if (sWanderers.sys != sys) {
+    // (a field made or gone resets sWanderers, PaperWhite2_WanderersReset: the same system means the same field)
+    sameField = sWanderers.sys == sys;
+    if (!sameField) {
         // The field was made again (after a battle or a menu): its billboards went with the old one, and those near the
         // screen are drawn again where they were
         MI_CpuFill8(&sWanderers, 0, sizeof(sWanderers));
@@ -2864,8 +2948,13 @@ void PaperWhite2_WanderersUpdate(Field *field) {
             sWanderers.follower = NULL;
         }
     }
-    // A new population after another zone's; none on rails, with a partner or with the debug menu's No wanderers
-    if (!store->valid || store->zone != zone) {
+    // A new population after another zone's: through a seam in the same field, those on the screen leave in their
+    // ways; through a warp, a gate or a fade (a new field), all are gone. None on rails, with a partner or with the
+    // debug menu's No wanderers
+    if (store->valid && store->zone != zone && sameField) {
+        Wanderers_ReadView(field);
+        Wanderers_Depart(field, zone);
+    } else if (!store->valid || store->zone != zone) {
         Wanderers_Clear(actorSystem, zone);
     }
     if (PlayerState_IsRail(playerState) || GameData_CheckPairFlag(field->gameData)
@@ -2881,7 +2970,7 @@ void PaperWhite2_WanderersUpdate(Field *field) {
     // Still while an event or a menu runs
     paused = GSYS_GetNowEvent(field->gameSystem) != NULL || Field_IsEventRunning(field) || field->fadeFlag;
     Wanderers_CountView(sys);
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         Wanderer *wanderer = &store->list[i];
 
         Wanderers_Place(field, wanderer);
@@ -2916,7 +3005,7 @@ BOOL PaperWhite2_WanderersCheckGridCollision(const FieldActor *actor, s16 x, s16
     if (blocked || field == NULL || field->player == NULL) {
         return blocked;
     }
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         Wanderer *wanderer = &list[i];
 
         // (one not drawn, held back from a full view or far off, is no wall: it goes if its tile is taken)
@@ -3069,7 +3158,7 @@ static void Wanderers_CheckTalk(Field *field) {
     }
     x = (s16)(GetGPosX(player) + DIR_DX[dir]);
     z = (s16)(GetGPosZ(player) + DIR_DZ[dir]);
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         Wanderer *wanderer = &list[i];
 
         if (wanderer->friendly && wanderer->actor != WANDERER_NONE && !wanderer->loading && !wanderer->leaveNow &&
@@ -3120,7 +3209,7 @@ BOOL PaperWhite2_WanderersEmote(u32 actorId, u32 emote) {
     Field *field = sWanderers.field;
     Wanderer *wanderer;
 
-    if (field == NULL || actorId < WANDERER_ACTOR_FIRST || actorId >= WANDERER_ACTOR_FIRST + WANDERER_POPULATION) {
+    if (field == NULL || actorId < WANDERER_ACTOR_FIRST || actorId >= WANDERER_ACTOR_FIRST + WANDERER_RECORDS) {
         return FALSE;
     }
     wanderer = &Wanderers_List()[actorId - WANDERER_ACTOR_FIRST];
@@ -3138,7 +3227,7 @@ BOOL PaperWhite2_WanderersRecall(u32 actorId, u32 ball) {
     VecFx32 feet;
     u16 objCode;
 
-    if (field == NULL || actorId < WANDERER_ACTOR_FIRST || actorId >= WANDERER_ACTOR_FIRST + WANDERER_POPULATION) {
+    if (field == NULL || actorId < WANDERER_ACTOR_FIRST || actorId >= WANDERER_ACTOR_FIRST + WANDERER_RECORDS) {
         return FALSE;
     }
     wanderer = &Wanderers_List()[actorId - WANDERER_ACTOR_FIRST];
@@ -3181,7 +3270,7 @@ BOOL PaperWhite2_WanderersUseObjCode(u16 objCode) {
     Wanderer *list = Wanderers_List();
     u32 i;
 
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         if (list[i].state != WANDERER_FREE && list[i].actor != WANDERER_NONE &&
             (list[i].objCode == objCode || (list[i].hasFly && Wanderers_FlyCode(&list[i]) == objCode))) {
             return TRUE;
@@ -3196,7 +3285,7 @@ BOOL PaperWhite2_WanderersGetInfo(u32 index, WandererInfo *out) {
     u32 i;
 
     MI_CpuFill8(out, 0, sizeof(WandererInfo));
-    for (i = 0; i < WANDERER_POPULATION; i++) {
+    for (i = 0; i < WANDERER_RECORDS; i++) {
         const Wanderer *wanderer = &list[i];
 
         if (wanderer->state == WANDERER_FREE || wanderer->actor == WANDERER_NONE) {

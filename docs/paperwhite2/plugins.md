@@ -1702,7 +1702,11 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   gone); the next field draws those near the screen where they were, the same Pokémon in the same state. So menus,
   the Bag, the party, the C-Gear's apps, saves and battles keep them; a soft reset doesn't.
 - **None** on rails, with a partner, or with the debug menu's No wanderers; all go at a zone change, which starts a new
-  population.
+  population. At a seam (`Field_SwapZoneByMatrix`, the same field) those on the screen leave in their own ways instead,
+  marked `leaving`, no part of the new zone's population, spacing or view count, in 5 spare records
+  (`WANDERER_RECORDS`); a warp, a gate or a fade still drops them all (`encounters.md`, "Wanderers: leaving at a
+  seam"). A freed palette copy's VRAM is held for 3 field frames (`PaperWhite2_ActorPalettes_Tick`), so a wanderer
+  that goes never shows another sprite's colours on the frames the screen still draws it.
 - **Effects:** it stands in its grass as an actor does: the actors' grass (`FLDEFF_GRASS`) at its tile
   (`GrassTask_StartAt`, an `#ifdef PAPERWHITE2` grass without an actor in `fldeff_grass.c` that stays until its owner
   deletes it), its kind by the tile and the season (`ActorTerrainEffect_GetGrassKind`: dark, the C grasses, snowy).
