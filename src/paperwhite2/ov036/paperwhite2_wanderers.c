@@ -168,13 +168,22 @@
 #define WANDERER_FLEE_CAUGHT 2
 #define WANDERER_FLEE_GRACE 3
 #define WANDERER_RUN_SEARCHING 0xff
-// A run may end in a tree instead (Wanderers_TryTree): a tree tile (tools/paperwhite2/tree_tiles.py's member, the last
-// of the map models' archive) beside a tile of its search at most WANDERER_TREE_STEPS from it, no nearer the player
-// than it started and at least WANDERER_TREE_CLEAR tiles from the player, with its ground a step from that tile's. It
-// dashes into it and is gone, with the rustle. The bitmaps of the 2 by 2 chunks round the player are kept
-// (WANDERER_TREE_CHUNKS of WANDERER_CHUNK_TILES rows), one loaded a frame as the player moves
+// A run may end in a tree instead (Wanderers_PickTree): a tree tile (tools/paperwhite2/tree_tiles.py's member, the last
+// of the map models' archive) at most WANDERER_TREE_STEPS from it to the tile beside it, no nearer the player than it
+// started and at least WANDERER_TREE_CLEAR tiles from the player. It's taken by chance, the nearest such tree's
+// WANDERER_TREE_CHANCE percent a step to it less WANDERER_TREE_CHANCE_FALL for each step more, so that one with a tree
+// at hand mostly takes it and one farther off mostly runs on; its search then heads for that tree (giving it up for
+// the screen's edge after WANDERER_TREE_GIVE_UP tiles expanded), and it dashes from the tile beside it onto the tree's
+// tile and up to WANDERER_TREE_DEPTH tiles in (the blocked tiles of the wood behind, at the tree's height, that the
+// tree member doesn't mark: it marks a wood's edge), as the user's NPCs that run into the trees do, and is gone, with
+// the rustle. The bitmaps of the 2 by 2 chunks round the player are kept (WANDERER_TREE_CHUNKS of WANDERER_CHUNK_TILES
+// rows), one loaded a frame as the player moves
 #define WANDERER_TREE_STEPS 5
 #define WANDERER_TREE_CLEAR 3
+#define WANDERER_TREE_CHANCE 85
+#define WANDERER_TREE_CHANCE_FALL 15
+#define WANDERER_TREE_GIVE_UP 40
+#define WANDERER_TREE_DEPTH 2
 #define WANDERER_TREE_CHUNKS 4
 #define WANDERER_CHUNK_TILES 32
 #define WANDERER_TREE_MAGIC 0x52545750
@@ -383,11 +392,17 @@ typedef struct {
     s16 searchZ;
     s16 goalX;
     s16 goalZ;
+    // The tree it heads for, where it took one (Wanderers_PickTree), and its goal off the screen, for where it gives up
+    u8 toTree;
+    s16 treeX;
+    s16 treeZ;
+    s16 edgeX;
+    s16 edgeZ;
     WandererNode nodes[WANDERER_SEARCH_NODES];
     u8 paths[WANDERER_ACTORS][WANDERER_FLEE_STEPS];
     u8 pathLen[WANDERER_ACTORS];
     // Each actor slot's run: the player's tile as it started, so that it's caught up with only by a player who came
-    // after it; and whether its path ends in a tree
+    // after it; and how many of its path's last steps go into a tree (0 for none)
     s16 fleeFromX[WANDERER_ACTORS];
     s16 fleeFromZ[WANDERER_ACTORS];
     u8 pathTree[WANDERER_ACTORS];
@@ -1761,8 +1776,49 @@ static BOOL Wanderers_RunStep(Field *field, Wanderer *wanderer) {
     return TRUE;
 }
 
+// Whether a tree tile may be run into by one fleeing from a tile, by where the player stood as the run started and
+// where it is now: no nearer the first than the runner, at least WANDERER_TREE_CLEAR tiles from the second
+static BOOL Wanderers_IsTreeAway(Field *field, const Wanderer *wanderer, s32 x, s32 z) {
+    FieldActor *player = FieldPlayer_GetActor(field->player);
+
+    return Wanderers_Abs(x - sWanderers.searchX) + Wanderers_Abs(z - sWanderers.searchZ) >=
+               Wanderers_Abs(wanderer->x - sWanderers.searchX) + Wanderers_Abs(wanderer->z - sWanderers.searchZ) &&
+           Wanderers_Distance(x - GetGPosX(player), z - GetGPosZ(player)) >= WANDERER_TREE_CLEAR;
+}
+
+// The tree a run heads for, by chance (sWanderers.treeX and treeZ): of the tree tiles at most WANDERER_TREE_STEPS steps
+// from the runner to the tile beside them that it may run into (Wanderers_IsTreeAway), the nearest (from a random
+// start, for ties), taken at its distance's chance (WANDERER_TREE_CHANCE); FALSE where there's none or it isn't taken.
+// The search's start (sWanderers.searchX and searchZ) must be set
+static BOOL Wanderers_PickTree(Field *field, const Wanderer *wanderer) {
+    s32 reach = WANDERER_TREE_STEPS + 1;
+    s32 best = reach + 1;
+    s32 flip = GFL_RandomLC(2) ? 1 : -1;
+    s32 dx;
+    s32 dz;
+
+    for (dz = -reach; dz <= reach; dz++) {
+        for (dx = -reach; dx <= reach; dx++) {
+            s32 steps = Wanderers_Abs(dx) + Wanderers_Abs(dz);
+            s32 x = wanderer->x + flip * dx;
+            s32 z = wanderer->z + flip * dz;
+
+            if (steps == 0 || steps >= best || !Wanderers_IsTree(field, x, z) ||
+                !Wanderers_IsTreeAway(field, wanderer, x, z)) {
+                continue;
+            }
+            best = steps;
+            sWanderers.treeX = (s16)x;
+            sWanderers.treeZ = (s16)z;
+        }
+    }
+    // (the steps to the tile beside it)
+    return best <= reach && (s32)GFL_RandomLC(100) < WANDERER_TREE_CHANCE - WANDERER_TREE_CHANCE_FALL * (best - 2);
+}
+
 // A run's path search started, for one at a time: its goal a little past the screen's tiles round the player, straight
-// away from the player through the wanderer (the player's facing breaking a tie)
+// away from the player through the wanderer (the player's facing breaking a tie), or a tree near it, by chance
+// (Wanderers_PickTree)
 static void Wanderers_StartSearch(Field *field, Wanderer *wanderer) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     u8 facing = (u8)GetActorFaceDir(player);
@@ -1783,6 +1839,13 @@ static void Wanderers_StartSearch(Field *field, Wanderer *wanderer) {
     // (scaled to where it leaves the screen's tiles and one more, by whichever way it leaves first)
     sWanderers.goalX = (s16)(px + vx * reachX * reachZ / across);
     sWanderers.goalZ = (s16)(pz + vz * reachX * reachZ / across);
+    sWanderers.edgeX = sWanderers.goalX;
+    sWanderers.edgeZ = sWanderers.goalZ;
+    sWanderers.toTree = Wanderers_PickTree(field, wanderer);
+    if (sWanderers.toTree) {
+        sWanderers.goalX = sWanderers.treeX;
+        sWanderers.goalZ = sWanderers.treeZ;
+    }
     sWanderers.nodeCount = 1;
     sWanderers.expanded = 0;
     first->dx = 0;
@@ -1807,13 +1870,13 @@ static BOOL Wanderers_HasNode(s32 dx, s32 dz) {
 }
 
 // The path found kept in the wanderer's actor slot (sWanderers.paths, the first step last): back from a tile of the
-// search to the runner's, then into a tree the way given (WANDERER_NODE_NONE for none)
-static void Wanderers_KeepPath(const Wanderer *wanderer, u32 found, u8 treeDir) {
+// search to the runner's, then depth steps into a tree the way given (0 for none)
+static void Wanderers_KeepPath(const Wanderer *wanderer, u32 found, u8 treeDir, u32 depth) {
     u8 *path = sWanderers.paths[wanderer->actor];
     u32 length = 0;
     u32 i;
 
-    if (treeDir != WANDERER_NODE_NONE) {
+    for (i = 0; i < depth; i++) {
         path[length++] = treeDir;
     }
     for (i = found; sWanderers.nodes[i].parent != WANDERER_NODE_NONE; i = sWanderers.nodes[i].parent) {
@@ -1822,38 +1885,48 @@ static void Wanderers_KeepPath(const Wanderer *wanderer, u32 found, u8 treeDir) 
         path[length++] = Wanderers_DirTo(sWanderers.nodes[i].dx - parent->dx, sWanderers.nodes[i].dz - parent->dz);
     }
     sWanderers.pathLen[wanderer->actor] = (u8)length;
-    sWanderers.pathTree[wanderer->actor] = treeDir != WANDERER_NODE_NONE;
+    sWanderers.pathTree[wanderer->actor] = (u8)depth;
 }
 
-// Whether a runner on a tile of its search may dash from it into the tree tile next to it one way: the tree no nearer
-// the player (where it stood as the run started) than the runner was, at least WANDERER_TREE_CLEAR tiles from the
-// player now, its ground a step from the tile's, and nothing (a ledge's side) keeping the runner from leaving that way
-static BOOL Wanderers_CanDashInto(Field *field, const Wanderer *wanderer, s16 fromX, s16 fromZ, fx32 fromY, u32 here,
-                                  u8 dir) {
-    FieldActor *player = FieldPlayer_GetActor(field->player);
+// How many tiles a runner on a tile of its search may dash from it into the tree tile next to it one way, 0 for none:
+// the tree away from the player (Wanderers_IsTreeAway), its ground a step from the tile's, and nothing (a ledge's side)
+// keeping the runner from leaving that way; then further in, up to WANDERER_TREE_DEPTH tiles, over blocked tiles (the
+// wood behind the tree member's edge) at the tree's height
+static u32 Wanderers_CanDashInto(Field *field, const Wanderer *wanderer, s16 fromX, s16 fromZ, fx32 fromY, u32 here,
+                                 u8 dir) {
     s32 x = fromX + DIR_DX[dir];
     s32 z = fromZ + DIR_DZ[dir];
     fx32 ground;
+    fx32 inner;
     u32 tile;
+    u32 depth;
 
-    if (Wanderers_Abs(x - sWanderers.searchX) + Wanderers_Abs(z - sWanderers.searchZ) <
-            Wanderers_Abs(wanderer->x - sWanderers.searchX) + Wanderers_Abs(wanderer->z - sWanderers.searchZ) ||
-        Wanderers_Distance(x - GetGPosX(player), z - GetGPosZ(player)) < WANDERER_TREE_CLEAR) {
-        return FALSE;
+    if (!Wanderers_IsTreeAway(field, wanderer, x, z) ||
+        (here != TILE_TYPE_NONE && TILE_EXIT_CHECKS[dir](GetTileClass(here))) ||
+        !Wanderers_Layer(field, (s16)x, (s16)z, fromY, &ground, &tile) ||
+        Wanderers_Abs(ground - fromY) > WANDERER_STEP_HEIGHT) {
+        return 0;
     }
-    if (here != TILE_TYPE_NONE && TILE_EXIT_CHECKS[dir](GetTileClass(here))) {
-        return FALSE;
+    for (depth = 1; depth < WANDERER_TREE_DEPTH; depth++) {
+        x += DIR_DX[dir];
+        z += DIR_DZ[dir];
+        if (!Wanderers_Layer(field, (s16)x, (s16)z, ground, &inner, &tile) ||
+            Wanderers_Abs(inner - ground) > WANDERER_STEP_HEIGHT || tile == TILE_TYPE_NONE ||
+            !MapTile_BlocksCollision(tile) || (GetTileFlags(tile) & TILE_FLAG_WATER)) {
+            break;
+        }
+        ground = inner;
     }
-    return Wanderers_Layer(field, (s16)x, (s16)z, fromY, &ground, &tile) &&
-           Wanderers_Abs(ground - fromY) <= WANDERER_STEP_HEIGHT;
+    return depth;
 }
 
 // A run's path searched for, as many tiles a frame as WANDERER_SEARCH_QUERIES terrain queries allow: a best-first
 // search over the tiles it may run to, toward its goal (each tile's cost plus twice its distance from the goal), never
 // beside the player. It's found at the first tile past the screen's tiles round where the player was as it started,
-// or where a tile it reaches within WANDERER_TREE_STEPS has a tree beside it that it may dash into
-// (Wanderers_CanDashInto), and kept in the wanderer's actor slot (Wanderers_KeepPath); it fails where it runs out of
-// tiles, or has expanded WANDERER_SEARCH_MAX
+// or, where it heads for a tree (Wanderers_PickTree), at a tile beside that tree from which it may dash into it
+// (Wanderers_CanDashInto), and kept in the wanderer's actor slot (Wanderers_KeepPath); it gives the tree up for the
+// screen's edge after WANDERER_TREE_GIVE_UP tiles, and fails where it runs out of tiles, or has expanded
+// WANDERER_SEARCH_MAX
 static u32 Wanderers_Search(Field *field, Wanderer *wanderer) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     s32 px = GetGPosX(player);
@@ -1894,12 +1967,17 @@ static u32 Wanderers_Search(Field *field, Wanderer *wanderer) {
         z = wanderer->z + node->dz;
         if (Wanderers_Abs(x - sWanderers.searchX) > WANDERER_SCREEN_X + WANDERER_RUN_PAST ||
             Wanderers_Abs(z - sWanderers.searchZ) > WANDERER_SCREEN_Z + WANDERER_RUN_PAST) {
-            Wanderers_KeepPath(wanderer, best, WANDERER_NODE_NONE);
+            Wanderers_KeepPath(wanderer, best, WANDERER_NODE_NONE, 0);
             return WANDERER_SEARCH_FOUND;
         }
         node->closed = WANDERER_NODE_CLOSED;
         if (++sWanderers.expanded >= WANDERER_SEARCH_MAX) {
             return WANDERER_SEARCH_FAILED;
+        }
+        if (sWanderers.toTree && sWanderers.expanded >= WANDERER_TREE_GIVE_UP) {
+            sWanderers.toTree = FALSE;
+            sWanderers.goalX = sWanderers.edgeX;
+            sWanderers.goalZ = sWanderers.edgeZ;
         }
         if (node->steps >= WANDERER_FLEE_STEPS) {
             continue;
@@ -1914,11 +1992,14 @@ static u32 Wanderers_Search(Field *field, Wanderer *wanderer) {
             WandererNode *next;
             fx32 ground;
 
-            // (a tree beside one of its first tiles ends the run there)
-            if (node->steps <= WANDERER_TREE_STEPS && Wanderers_IsTree(field, nx, nz)) {
-                queries++;
-                if (Wanderers_CanDashInto(field, wanderer, (s16)x, (s16)z, y, here, dir)) {
-                    Wanderers_KeepPath(wanderer, best, dir);
+            // (the tree it heads for, beside this tile, ends the run there, where there's room in its path)
+            if (sWanderers.toTree && nx == sWanderers.treeX && nz == sWanderers.treeZ &&
+                node->steps + WANDERER_TREE_DEPTH <= WANDERER_FLEE_STEPS) {
+                u32 depth = Wanderers_CanDashInto(field, wanderer, (s16)x, (s16)z, y, here, dir);
+
+                queries += WANDERER_TREE_DEPTH;
+                if (depth != 0) {
+                    Wanderers_KeepPath(wanderer, best, dir, depth);
                     return WANDERER_SEARCH_FOUND;
                 }
             }
@@ -1947,13 +2028,13 @@ static u32 Wanderers_Search(Field *field, Wanderer *wanderer) {
     return WANDERER_SEARCH_ON;
 }
 
-// A run's next step along its path, where it's free now; FALSE where it isn't. Its last step into a tree goes onto the
-// tree's tile, which blocks
+// A run's next step along its path, where it's free now; FALSE where it isn't. Its last steps into a tree go onto the
+// tree's tile and the wood's behind it, which block
 static BOOL Wanderers_PathStep(Field *field, Wanderer *wanderer) {
     u8 dir = sWanderers.paths[wanderer->actor][wanderer->runLeft - 1];
     fx32 ground;
 
-    if (wanderer->runLeft == 1 && sWanderers.pathTree[wanderer->actor]) {
+    if (wanderer->runLeft <= sWanderers.pathTree[wanderer->actor]) {
         u32 tile;
 
         if (!Wanderers_Layer(field, wanderer->x + DIR_DX[dir], wanderer->z + DIR_DZ[dir], wanderer->y, &ground,

@@ -527,8 +527,35 @@ tile's; no ledge's side in the way) ends the search there, its path that tile's 
 search expands toward the goal off the screen first, the tree it finds is one beside its way there; with none, the goal
 off the screen is the path as before. The runner runs its path at its speed, steps onto the tree's tile (the last step
 isn't held to `Wanderers_CanRunTo`, since a tree blocks) and is gone there, with the grass's rustle
-(`SEQ_SE_FLD_70`). Every runner with a tree by its way takes it (none goes on to the screen's edge past one); a share
-that doesn't would be a random roll in `Wanderers_StartSearch`, if the playtest asks for it.
+(`SEQ_SE_FLD_70`). (That was the first version; the rework below replaced the search's part.)
+
+**Reworked 2026-12-22, after the user's playtest** (they rarely saw it, never into a small copse, and their own NPCs
+run a tile or two into the trees before they vanish). **Why small copses were missed, proven in py-desmume** (Route
+20, the pond's two-tile copse at (176-177, 661-664), the player at (174, 668), a Marill placed on each tile of the box
+x 166-175, z 656-666 in turn and made to run; the scratchpad's `wanderers6/grid1.out`, `gridmap.py`, `why.py`): of the
+45 runners with the copse within 5 steps, 19 took it, 15 ran off with a tree they were allowed (the search had only
+looked beside the tiles it expanded, a thin line straight toward its goal off the screen, so a copse 2 or 3 tiles to the
+side of that line was never seen) and 11 were refused by the rule against running toward the player (a tree nearer the
+player than the runner). The tree data itself was right: `tree_tiles.py check route_20` and `route_19` mark the small
+copses' edges (`T`) where they face ground one walks on; Route 19's `#` round its copses are cliffs (`map_reader.py read`
+showed cliff textures, `gake*`), not unmarked trees. So "every runner with a tree by its way takes it" held only for
+trees right beside the straight way, as along a wood's long edge.
+
+**Now** (`Wanderers_PickTree`, `Wanderers_StartSearch`): as its search starts, a runner looks for the nearest tree tile
+at most 5 steps from it to the tile beside it (scanning the kept bitmaps, no terrain queries) that it may run into by
+the same rules (`Wanderers_IsTreeAway`), and takes it by chance: 85% a step from it (`WANDERER_TREE_CHANCE`, 100% where
+it's already beside it), 15 points less for each step more (`WANDERER_TREE_CHANCE_FALL`: 70% at 2, 40% at 4, 25% at 5);
+else it runs off the screen with no tree. Taken, its search heads for that tree and ends at a tile beside it from which
+it may dash in; where it can't reach it (a ledge, a cliff) it gives it up for the screen's edge after 40 tiles
+(`WANDERER_TREE_GIVE_UP`). Its dash goes onto the tree's tile and on into the wood, up to 2 tiles
+(`WANDERER_TREE_DEPTH`): a tile behind the edge that blocks, isn't water and is at the tree's height (the inside of a
+wood, which the member doesn't mark), then it's gone with the rustle. **Proven in py-desmume** (the same box, the chance
+forced to always: `grid2.out`): 28 runners took the copse, the 6 left with an allowed tree were on the terrace above
+the cliff north of it (no way down: they gave it up), 11 refused by the rule; with the chance (`grid3.out`, and 12 runs
+at each distance with the random rolls moved: `chance.out`): beside it 12 of 12, 1 step 10 of 12, 2 steps 10 of 12,
+3 steps 6 of 12. A Marill beside the copse ran onto its edge tile and the one behind it and was gone behind the tree
+(`wanderers6/tree_dash_inward.png`). **For the user:** the chance and its fall, the depth and the reach are the
+constants above, to tune by the playtest.
 
 **Proven in py-desmume** (2026-12-21, the user's save, winter; the scratchpad's `trees2/`):
 - Route 20 (`tree_dash_route20.png`): a Marill placed 2 tiles south-west of the trees by the pond, the player south-west

@@ -1672,7 +1672,9 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   actor's step may take, `Wanderers_CanRunTo`: no blocking or water tile, ledge or actor) to a goal off the screen
   straight away from the player, a little faster than the bicycle, gone past the screen, or going where it is (as
   `burrow`) with no path, at 3 seconds or when the player catches up (`encounters.md`, "Wanderers: fleeing that
-  works"), or into a tree beside its first 5 tiles, away from the player, where it vanishes with the rustle (the
+  works"), or, by a chance that falls with the distance (85% a step away, 25% at 5), into the nearest tree within 5
+  steps, away from the player: it heads for it, dashes onto it and up to a tile further into the wood, and vanishes
+  with the rustle (since 2026-12-22, `Wanderers_PickTree`; the
   chunks' tree tiles, a member of the map models' archive that `tools/paperwhite2/tree_tiles.py` derives from their
   tree textures and collision; `encounters.md`, "Wanderers: into the trees"); a slow species lumbers a tile or two, then sinks; `fly` lifts off and climbs away from the player on the
   screen with its shadow under it (`Wanderers_FlyHeading`: never toward the camera), `teleport` blinks out. The ways of

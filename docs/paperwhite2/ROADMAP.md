@@ -201,10 +201,13 @@ route's population"); rare friendly wanderers met with the interaction menu, an 
 from their battle, and kept 3 tiles from NPCs (2026-12-21, `encounters.md`, "Wanderers: how they come and go"; which
 species does what is the next data pass); runners on a path off the screen, faster than the bicycle, slow heavy ones,
 fliers always away from the player and quicker ways of going (2026-12-21, "Wanderers: fleeing that works"); runners
-dashing into a tree by their way, the chunks' trees derived from their tree textures and collision at build time
-(2026-12-21, "Wanderers: into the trees"; prop trees such as the White Forest's not covered); a species' own walking and flying sprites, Pidove first (2026-12-21,
+dashing into a tree, the chunks' trees derived from their tree textures and collision at build time
+(2026-12-21, "Wanderers: into the trees"; prop trees such as the White Forest's not covered), since 2026-12-22 the
+nearest tree within 5 steps by a chance that falls with its distance, small copses too, a tile or two into the wood; a species' own walking and flying sprites, Pidove first (2026-12-21,
 "Wanderers: walking and flying sprites"), shiny on walking sprites too (2026-12-21); wanderers on water, cut at the
-waterline with the rippling water's ring under them, moving with them (2026-12-21, "Wanderers on water"); the user's
+waterline with the rippling water's ring under them, moving with them (2026-12-21, "Wanderers on water"), each
+species' cut set by facing in the Encounter Editor, fliers hovering over the water with their shadow, and the ring's
+own art importable (2026-12-22); bubbles over a wanderer's drawn head (2026-12-22); the user's
 hand placements up to Castelia ported.
 
 Left:

@@ -2,6 +2,25 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: fleeing wanderers take a tree by chance, small copses too, and dash into the wood (ROM session, a helper)
+
+- **Why small copses were never taken (proven in py-desmume,** Route 20's pond copse, a Marill placed on each of 110
+  tiles round it and made to run; `encounters.md`, "Wanderers: into the trees", "Reworked"): the search only looked
+  for trees beside the tiles it expanded, a thin line straight toward its goal off the screen. Of 45 runners with the
+  copse within 5 steps, 19 took it, 15 had an allowed tree 2-3 tiles off that line and never saw it, 11 were refused by
+  the rule against running toward the player. The tree data was right (`tree_tiles.py check route_20`, `route_19`:
+  the copses' edges are marked; Route 19's `#` round them are cliffs). "Every runner with a tree nearby takes it" was
+  wrong: only trees right beside its straight way.
+- **Built:** a runner looks for the nearest allowed tree within 5 steps as its search starts and takes it by chance
+  (85% a step away, 15 points less each step: `WANDERER_TREE_CHANCE`, `_FALL`), its search heading there (given up for
+  the screen's edge after 40 tiles where it can't reach it); it dashes onto the tree's tile and up to 1 more into the
+  wood (`WANDERER_TREE_DEPTH` 2: blocked tiles at the tree's height behind the marked edge), then vanishes.
+- **Proven:** with the chance forced, 28 of the 45 took the copse (the rest were cut off by the cliff, or behind it
+  for the player); with the chance, by distance 12/12, 10/12, 10/12, 6/12 (beside it, 1, 2, 3 steps); a dash two
+  tiles into the copse (the scratchpad's `wanderers6/tree_dash_inward.png`, `grid1.out` to `grid3.out`, `chance.out`).
+- **For the user:** the chance, its fall and the depth are tuning for the playtest.
+- Memory: overlay 36 +0x1a0, arena 84.4 → 84.0 KB.
+
 ## 2026-12-22: the wanderers' ring has its own art, importable (ROM session, a helper)
 
 - **Export (the user's request):** the rippling water phenomenon's art (a/0/7/4 models 72 and 73, `uo_kage01` 16×16
