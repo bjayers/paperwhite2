@@ -45,8 +45,8 @@
         "water_cut": {
             "down": 1,
             "up": 9,
-            "left": 3,
-            "right": 3
+            "left": 5,
+            "right": 5
         }
     }
 }
