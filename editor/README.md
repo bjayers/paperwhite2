@@ -674,7 +674,9 @@ Forms (`FormPage.tsx`, docs/paperwhite2/design/forms-and-species.md section 11.6
   as a species but evolutions (a form's record has none: the game reads its species').
 - **Battle sprite** (`BattleSpriteArt.tsx`, on every species' page and every form with art of its own;
   docs/paperwhite2/design/battle-sprites.md section 14): the sprite as the battle draws it, its "stay" animation played
-  from the sheets on its rig, front and back, female, normal or shiny. **Edit rig…** opens the Rig Editor on it (below).
+  from the sheets on its rig, front and back, female. The switch under it picks the colours: **Normal**, **Shiny**
+  (`shiny.pal`) and, for a group with alternate shinies, **Shiny 2** to **Shiny 4** (`shiny_<k>.pal`), only those it
+  has. An import's preview shows its shiny in the one chosen there. **Edit rig…** opens the Rig Editor on it (below).
   **Export art (.zip)** gives the sheets, stills,
   palettes, a shiny-coloured copy of each picture, a guide per sheet (each piece's rectangle numbered, with the parts it
   belongs to) and a README of the rules, and also the party/box icon (`icon.png` as it is, a 2x preview and

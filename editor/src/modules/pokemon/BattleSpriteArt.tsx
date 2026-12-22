@@ -1,9 +1,10 @@
 // A species' or form's battle sprite art in the Pokémon Editor (docs/paperwhite2/design/battle-sprites.md section 14):
-// the animated sprite as MCSS assembles it from its sheets and rig, Export (a zip of the sheets, stills, palettes,
-// shiny copies and guides to edit), and Import (edited files checked, previewed on the sprite's own rig, normal and
-// shiny, front and back, then applied). The rig itself (cells, parts, poses, animations) is kept here; Edit rig… opens the
-// Rig Editor (src/modules/rig/) on it. tools/paperwhite2/battle_sprite.py does the work through the server (/api/battle-sprite/*), and
-// writes res/ itself, so this refuses while the group's files have unsaved edits and reads them again after.
+// the animated sprite as MCSS assembles it from its sheets and rig, in its normal, shiny or alternate shiny colours
+// (shiny_2.pal on), Export (a zip of the sheets, stills, palettes, shiny copies and guides to edit), and Import (edited
+// files checked, previewed on the sprite's own rig, normal and shiny, front and back, then applied). The rig itself
+// (cells, parts, poses, animations) is kept here; Edit rig… opens the Rig Editor (src/modules/rig/) on it.
+// tools/paperwhite2/battle_sprite.py does the work through the server (/api/battle-sprite/*), and writes res/ itself,
+// so this refuses while the group's files have unsaved edits and reads them again after.
 
 import { useEffect, useRef, useState } from "react";
 import { api, type BattleSpriteCheck, type BattleSpriteSide } from "../../api.ts";
@@ -55,15 +56,26 @@ function Still({ src, label }: { src: string; label: string }) {
   );
 }
 
-/** The sides' animations in one row: each sheet (male, female) normal or shiny, with the current art's first frame. */
-function Animations({ check, shiny, playing, compare }: { check: BattleSpriteCheck; shiny: boolean; playing: boolean; compare: boolean }) {
+/** A preview's colours: 0 normal, 1 shiny (shiny.pal), k an alternate shiny (shiny_<k>.pal). */
+const variantLabel = (variant: number) => variant === 0 ? "Normal" : variant === 1 ? "Shiny" : `Shiny ${variant}`;
+
+/** The variants a preview can show: normal, shiny and the group's alternates (the most any sheet has). */
+function variantCount(check: BattleSpriteCheck | null): number {
+  const sheets = Object.values(check?.preview?.sides ?? {}).flatMap((side) => Object.values(side.sheets));
+  return 2 + Math.max(0, ...sheets.map((s) => s.alternates?.length ?? 0));
+}
+
+/** The sides' animations in one row: each sheet (male, female) in one variant's colours, with the current art's first
+ * frame. */
+function Animations({ check, variant, playing, compare }: { check: BattleSpriteCheck; variant: number; playing: boolean; compare: boolean }) {
   const sides = check.preview?.sides ?? {};
   return (
     <div className="bsp-animations">
       {SIDES.map((side) => sides[side] && Object.entries(sides[side].sheets).map(([sheet, s]) => (
         <div key={sheet} className="bsp-side">
-          <SpriteStrip side={sides[side]} strip={shiny ? s.shiny : s.normal} playing={playing}
-            label={`${sheet.replace("_", " ")}${shiny ? ", shiny" : ""}`} />
+          <SpriteStrip side={sides[side]} playing={playing}
+            strip={variant === 0 ? s.normal : variant === 1 ? s.shiny : s.alternates?.[variant - 2] ?? s.shiny}
+            label={`${sheet.replace("_", " ")}${variant ? `, ${variantLabel(variant).toLowerCase()}` : ""}`} />
           {compare && (
             <figure className="bsp-frame">
               <img className="pkm-pixel" src={`data:image/png;base64,${s.current}`} alt="Now"
@@ -88,7 +100,8 @@ export function BattleSpriteArt({ species, form, folder, speciesName, onWritten 
   const [current, setCurrent] = useState<BattleSpriteCheck | null>(null);
   const [currentError, setCurrentError] = useState<string | null>(null);
   const [epoch, setEpoch] = useState(0);
-  const [shiny, setShiny] = useState(false);
+  // The colours the sprite is previewed in: 0 normal, 1 shiny, k shiny_<k>.pal
+  const [variant, setVariant] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [files, setFiles] = useState<{ name: string; data: string }[] | null>(null);
   const [stills, setStills] = useState(false);
@@ -149,6 +162,8 @@ export function BattleSpriteArt({ species, form, folder, speciesName, onWritten 
   };
 
   const changed = check?.changed ?? [];
+  const variants = variantCount(current);
+  const shown = Math.min(variant, variants - 1);
   return (
     <section className="pkm-card bsp">
       <div className="pkm-card-head">
@@ -166,10 +181,16 @@ export function BattleSpriteArt({ species, form, folder, speciesName, onWritten 
       <div className="pkm-rows">
         <span className="pkm-row-label">Now</span>
         <div className="pkm-row-control">
-          {current ? <Animations check={current} shiny={shiny} playing={playing} compare={false} />
+          {current ? <Animations check={current} variant={shown} playing={playing} compare={false} />
             : <p className="muted pkm-note">{currentError ?? "Assembling the sprite…"}</p>}
           <div className="bsp-controls">
-            <label className="pkm-check"><input type="checkbox" checked={shiny} onChange={(e) => setShiny(e.target.checked)} /> Shiny</label>
+            <div className="view-switch" role="group" aria-label="Colours">
+              {Array.from({ length: variants }, (_, k) => (
+                <button key={k} className={k === shown ? "active" : ""} aria-pressed={k === shown} onClick={() => setVariant(k)}
+                  title={k === 0 ? "normal.pal" : `${k === 1 ? "shiny.pal" : `shiny_${k}.pal`}: a shiny's colours${variants > 2 ? " when its PID picks this variant" : ""}`}>
+                  {variantLabel(k)}</button>
+              ))}
+            </div>
             <label className="pkm-check"><input type="checkbox" checked={playing} onChange={(e) => setPlaying(e.target.checked)} /> Play</label>
           </div>
           <div className="muted pkm-hint">As the battle draws it: the parts cut from each 256×128 sheet and moved by the rig (its "stay" animation).</div>
@@ -209,10 +230,10 @@ export function BattleSpriteArt({ species, form, folder, speciesName, onWritten 
                   <span className="pkm-row-label">Animated</span>
                   <div className="pkm-row-control">
                     <div className="bsp-pair">
-                      <Animations check={check} shiny={false} playing={playing} compare />
-                      <Animations check={check} shiny playing={playing} compare={false} />
+                      <Animations check={check} variant={0} playing={playing} compare />
+                      <Animations check={check} variant={Math.max(shown, 1)} playing={playing} compare={false} />
                     </div>
-                    <div className="muted pkm-hint">The new art on {speciesName}'s rig, normal and shiny, beside the first frame now.</div>
+                    <div className="muted pkm-hint">The new art on {speciesName}'s rig, normal and shiny (the shiny chosen above), beside the first frame now.</div>
                   </div>
                   <span className="pkm-row-label">Stills</span>
                   <div className="pkm-row-control bsp-row">

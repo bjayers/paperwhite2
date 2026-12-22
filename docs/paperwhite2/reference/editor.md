@@ -148,7 +148,8 @@ from the encounter data, so the Encounter Editor changes them. The Pokédex's sc
 
 - **Battle sprites:** the Pokémon Editor's **Battle sprite** card. **Export art (.zip)** gives every sheet, still,
   palette, the icon and the follower's walking sheets with guides; draw in Aseprite; **Import art…** checks and
-  previews them, **Apply** writes them. **Edit rig…** opens the Rig Editor.
+  previews them, **Apply** writes them. The animated preview's **Normal / Shiny / Shiny 2…** switch shows each of the
+  group's shiny variants. **Edit rig…** opens the Rig Editor.
 - **Walking sprites:** the Pokémon Editor's **Follower** card, **Import a walking sprite…** (replace a sheet, or a new
   walking sprite for a species that borrows another's).
 - **Icons:** the Sprite Editor for pixel work on the battle palette, and **Make battle-palette icon** for a new species

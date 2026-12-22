@@ -51,10 +51,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.data.datajson import dumps  # noqa: E402
+from tools.data.datajson import DataError, dumps  # noqa: E402
 from tools.data.nitro_2d import (color5, palette_indices, read_indexed_png, read_palette, unfilter_png,  # noqa: E402
                                  write_indexed_png, write_palette, write_rgba_png)
-from tools.paperwhite2 import mcss, mcss_rig, overworld_palettes, palette_remap, pokemon_form  # noqa: E402
+from tools.paperwhite2 import mcss, mcss_rig, overworld_palettes, palette_remap, pokemon_form, shiny_variants  # noqa: E402
 
 POKEMON = ROOT / "res" / "pokemon"
 SHEETS = ("front", "back", "front_female", "back_female")
@@ -658,10 +658,21 @@ def resolve_icons(folder: Path, uploads: list[tuple[str, bytes]]):
     return writes, errors, notes, previews
 
 
+def shiny_alternates(folder: Path) -> list[list]:
+    """The group's alternate shiny palettes (shiny_2.pal on) as 5-bit colours, for the preview; none while its files
+    don't agree (the build says why)."""
+    try:
+        found = shiny_variants.alternates(folder)
+    except DataError:
+        return []
+    return [[color5(c) for c in palette] for palette in found[1]] if found else []
+
+
 def animation_preview(rig: dict, sheets: dict[str, bytes], normal: list, shiny: list, current: dict[str, bytes],
-                      current_normal: list) -> dict:
+                      current_normal: list, alternates: list[list] = ()) -> dict:
     """A side's animation (the "stay" sequence, a frame every 4 game frames) in each of its sheets, as strips of
-    frames on one canvas, normal and shiny, with the current art's first frame for comparison."""
+    frames on one canvas, normal and shiny (and in each alternate shiny palette, shiny_2.pal on), with the current
+    art's first frame for comparison."""
     times = mcss.frame_times(rig, 0, 4, 90)
     # Each frame drawn once on its own canvas; the strip's canvas is the union of their visible pixels (not of the
     # quads, which a part hidden far away or a sheet's empty corners would stretch)
@@ -703,6 +714,8 @@ def animation_preview(rig: dict, sheets: dict[str, bytes], normal: list, shiny: 
         blit(before, width, 0, frames[None][number])
         out["sheets"][name] = {"normal": b64(colourise(width * len(times), height, strip, normal)),
                                "shiny": b64(colourise(width * len(times), height, strip, shiny)),
+                               "alternates": [b64(colourise(width * len(times), height, strip, alternate))
+                                              for alternate in alternates],
                                "current": b64(colourise(width, height, before, current_normal))}
     return out
 
@@ -1170,11 +1183,12 @@ def check(folder: Path, paths: list[Path], stills_from_sheets: bool, write: bool
     if preview and not errors:
         palette_normal, palette_shiny = normal, shiny
         sides = {}
+        alternates = shiny_alternates(folder)
         for side in mcss.SIDES:
             sheets = {name: resolved[name] for name in group.sides() if side_of(name) == side}
             sides[side] = animation_preview(group.rigs[side], sheets, palette_normal, palette_shiny,
                                             {name: group.images[name] for name in sheets},
-                                            [color5(c) for c in group.normal])
+                                            [color5(c) for c in group.normal], alternates)
         result["preview"] = {
             "sides": sides,
             "stills": {name: {"normal": b64(colourise(96, 96, resolved[name], palette_normal)),
