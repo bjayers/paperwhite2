@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Paper White 2's tree tiles: which tiles of each map chunk are a tree a fleeing wanderer can dash into
-(docs/paperwhite2/encounters.md, "Wanderers: into the trees"; src/paperwhite2/ov036/paperwhite2_wanderers.c).
+"""Paper White 2's tree tiles and reachable water: which tiles of each map chunk are a tree a fleeing wanderer can
+dash into, and which water tiles a wanderer may appear on (docs/paperwhite2/encounters.md, "Wanderers: into the trees"
+and "Wanderers on water"; src/paperwhite2/ov036/paperwhite2_wanderers.c).
 
-    tree_tiles.py archive PACKED OUTPUT     # the map models' archive (a/0/0/8) with the tree member after its models
+    tree_tiles.py archive PACKED OUTPUT     # the map models' archive (a/0/0/8) with the member after its models
     tree_tiles.py check ZONE [ZONE...]      # each of a zone's chunks as a map of letters, for review
     tree_tiles.py dump MEMBER               # what a packed member holds
 
@@ -17,12 +18,22 @@ The game has no tree data: a tree is faces of its chunk's model, on tiles that c
   lies on the chunk's edge (its neighbour is another chunk's): a tree on a cliff's top, over the path below, isn't one.
 The field checks again that the runner's ground and the tree's are a step apart.
 
+A water tile is reachable when it's a surf tile (water and encounters, not blocked) joined through surf tiles (side
+by side) to a bank: a surf tile within BANK_REACH tiles of a tile one walks on (not blocked, not water) whose ground is
+within BANK_HEIGHT units of the water's. A pond or a lake with a shore counts whole, and a city's canal behind its
+blocked edge (Virbank's: the walkway 8 units over the water, a tile past the edge); the open sea doesn't, behind a
+coast of blocked tiles or a quay well over the water (Virbank's east, the matrix's padding of sea, 24 units under the
+dock). Water joins across chunks, so it's worked out on each matrix whole (res/field/matrices), once as it is and
+once for each value of its chunk replacements' conditions (map_replacements: the seasons', the versions'), and a
+chunk's model gets the tiles reachable in any of them.
+
 Keyed by the chunk model, not the zone: a matrix's chunk, a season's chunk swapped in (map_replacements) and a chunk
 the hack adds each have their own.
 
-The member (little-endian): u32 magic "PWTR", u16 the models' count, u16 the bitmaps' count, then a u16 for each model
-by its number in the archive, its bitmap's index or 0xffff for none, padded to 4 bytes; then the bitmaps, 128 bytes
-each: 32 rows of u32 from the chunk's north (z 0), bit x set for a tree tile.
+The member (little-endian): u32 magic "PWT2", u16 the models' count, u16 the bitmaps' count, then for each model by
+its number in the archive a u16 for its trees' bitmap and a u16 for its reachable water's, each the bitmap's index or
+0xffff for none (equal bitmaps shared); then the bitmaps, 128 bytes each: 32 rows of u32 from the chunk's north
+(z 0), bit x set for a tree tile or a reachable water tile.
 """
 import argparse
 import csv
@@ -41,7 +52,7 @@ from map_model_data import accessor_values, read_glb  # noqa: E402
 from map_maker import TILE, _tables  # noqa: E402
 from narc import read_narc, write_narc  # noqa: E402
 
-MAGIC = b"PWTR"
+MAGIC = b"PWT2"
 HEADER = struct.Struct("<4sHH")
 NONE = 0xffff
 SIZE = 32
@@ -56,6 +67,13 @@ TREE_BASE = 16
 STEP = 8
 BLOCKED = 1 << 16
 WATER = 2 << 16
+ENCOUNT = 4 << 16
+# The tile class of no tile (TILE_CLASS_NONE)
+CLASS_NONE = 0xff
+# A bank: a surf tile at most this many tiles (either way, and diagonally) from a tile one walks on whose ground is at
+# most BANK_HEIGHT units from the water's: a shore, or a canal's walkway past its blocked edge
+BANK_REACH = 2
+BANK_HEIGHT = 16
 
 
 def layer_heights(folder):
@@ -166,6 +184,89 @@ def tree_tiles(folder):
     return tiles, layer, bases
 
 
+def is_surf(tile):
+    return bool(tile & WATER and tile & ENCOUNT and not tile & BLOCKED)
+
+
+def is_walked(tile):
+    return not tile & (BLOCKED | WATER) and tile & 0xffff != CLASS_NONE
+
+
+def model_folder(model):
+    return ROOT / "res/field/maps/models" / model.removeprefix("MAP_MODEL_").lower()
+
+
+def matrix_layouts(name, data, replacements):
+    """A matrix's chunk models as it is, then with each value of each of its chunk replacements' conditions."""
+    layout = data["maps"]
+    yield layout
+    groups = {}
+    for entry in replacements:
+        if entry["matrix"] == name and entry["kind"] == "chunk":
+            groups.setdefault(str(entry["condition"]), []).append(entry["values"])
+    for entries in groups.values():
+        for k in range(1, max(len(values) for values in entries)):
+            swap = {values[0]: values[k] for values in entries if k < len(values)}
+            yield [[swap.get(model, model) for model in row] for row in layout]
+
+
+def reachable_water(layout, layers):
+    """The reachable water tiles of a matrix's layout, given each model's layer_heights(): (row, column) to a set of
+    (x, z) in that chunk."""
+    tiles = {}
+    for r, row in enumerate(layout):
+        for c, model in enumerate(row):
+            if model:
+                for (x, z), value in layers(model).items():
+                    tiles[(c * SIZE + x, r * SIZE + z)] = value
+    surf = {at for at, (tile, height) in tiles.items() if is_surf(tile) and height is not None}
+    banks = []
+    for x, z in surf:
+        height = tiles[(x, z)][1]
+        for dx in range(-BANK_REACH, BANK_REACH + 1):
+            for dz in range(-BANK_REACH, BANK_REACH + 1):
+                tile, ground = tiles.get((x + dx, z + dz), (BLOCKED, None))
+                if is_walked(tile) and ground is not None and abs(ground - height) <= BANK_HEIGHT:
+                    banks.append((x, z))
+                    break
+            else:
+                continue
+            break
+    reached = set(banks)
+    while banks:
+        x, z = banks.pop()
+        for at in ((x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1)):
+            if at in surf and at not in reached:
+                reached.add(at)
+                banks.append(at)
+    out = {}
+    for x, z in reached:
+        out.setdefault((z // SIZE, x // SIZE), set()).add((x % SIZE, z % SIZE))
+    return out
+
+
+def water_tiles():
+    """Each model's reachable water tiles (its folder's name to a set of (x, z)), from every matrix and replacement."""
+    replacements = json.loads((ROOT / "res/field/map_replacements/replacements.json").read_text())["replacements"]
+    cache = {}
+
+    def layers(model):
+        if model not in cache:
+            cache[model] = layer_heights(model_folder(model))
+        return cache[model]
+
+    out = {}
+    for path in sorted((ROOT / "res/field/matrices").glob("*.json")):
+        if path.name.endswith(".schema.json"):
+            continue
+        data = json.loads(path.read_text())
+        name = "MAP_MATRIX_" + path.stem.upper()
+        for layout in matrix_layouts(name, data, replacements):
+            for (r, c), found in reachable_water(layout, layers).items():
+                out.setdefault(model_folder(layout[r][c]).name, set()).update(found)
+    return out
+
+
 def bitmap(tiles):
     rows = [0] * SIZE
     for x, z in tiles:
@@ -173,21 +274,28 @@ def bitmap(tiles):
     return struct.pack(f"<{SIZE}I", *rows)
 
 
-def member(folders):
+def member(folders, water=None):
+    """The member: each model's trees and reachable water (water_tiles(), worked out here unless given)."""
+    if water is None:
+        water = water_tiles()
     index = []
     bitmaps = []
+    shared = {}
+
+    def add(tiles):
+        if not tiles:
+            return NONE
+        data = bitmap(tiles)
+        if data not in shared:
+            shared[data] = len(bitmaps)
+            bitmaps.append(data)
+        return shared[data]
+
     for folder in folders:
-        tiles = tree_tiles(folder)[0]
-        if tiles:
-            index.append(len(bitmaps))
-            bitmaps.append(bitmap(tiles))
-        else:
-            index.append(NONE)
+        index += [add(tree_tiles(folder)[0]), add(water.get(folder.name))]
     if len(bitmaps) >= NONE:
-        raise ValueError("too many chunks with trees")
-    table = struct.pack(f"<{len(index)}H", *index)
-    table += bytes(-len(table) % 4)
-    return HEADER.pack(MAGIC, len(index), len(bitmaps)) + table + b"".join(bitmaps)
+        raise ValueError("too many bitmaps")
+    return HEADER.pack(MAGIC, len(folders), len(bitmaps)) + struct.pack(f"<{len(index)}H", *index) + b"".join(bitmaps)
 
 
 def archive(packed: Path, output: Path):
@@ -216,19 +324,21 @@ def zone_chunks(zone):
 
 def check(zones):
     """T a tree tile, t tree faces on a blocked tile that isn't one (a cliff's, too high or low), # blocked,
-    ~ water, . walked on."""
+    S reachable water, ~ other water, . walked on."""
+    water = water_tiles()
     for zone in zones:
         chunks = zone_chunks(zone)
         print(f"== {zone}: {len(chunks)} chunks")
         for r, c, model in chunks:
             tiles, layer, bases = tree_tiles(ROOT / "res/field/maps/models" / model)
-            print(f"-- {model} (row {r}, column {c}): {len(tiles)} tree tiles")
+            reachable = water.get(model, set())
+            print(f"-- {model} (row {r}, column {c}): {len(tiles)} tree tiles, {len(reachable)} reachable water tiles")
             for z in range(SIZE):
                 line = ""
                 for x in range(SIZE):
                     tile = layer.get((x, z), (0, None))[0]
                     line += ("T" if (x, z) in tiles else "t" if (x, z) in bases and tile & BLOCKED else
-                             "#" if tile & BLOCKED else "~" if tile & WATER else ".")
+                             "S" if (x, z) in reachable else "#" if tile & BLOCKED else "~" if tile & WATER else ".")
                 print(line)
 
 
@@ -237,15 +347,21 @@ def dump(path: Path):
     magic, models, count = HEADER.unpack_from(data)
     if magic != MAGIC:
         sys.exit(f"{path}: not a tree member")
-    index = struct.unpack_from(f"<{models}H", data, HEADER.size)
-    start = HEADER.size + 2 * models + (-2 * models % 4)
+    index = struct.unpack_from(f"<{2 * models}H", data, HEADER.size)
+    start = HEADER.size + 4 * models
     folders = directories("a/0/0/8")
-    for number, entry in enumerate(index):
-        if entry != NONE:
-            rows = struct.unpack_from(f"<{SIZE}I", data, start + BITMAP * entry)
+
+    def tiles(entry):
+        if entry == NONE:
+            return 0
+        return sum(bin(row).count("1") for row in struct.unpack_from(f"<{SIZE}I", data, start + BITMAP * entry))
+
+    for number in range(models):
+        trees, water = tiles(index[2 * number]), tiles(index[2 * number + 1])
+        if trees or water:
             name = folders[number].name if number < len(folders) else "?"
-            print(f"{number} {name}: {sum(bin(row).count('1') for row in rows)} tree tiles")
-    print(f"{models} models, {count} with trees, {len(data)} bytes")
+            print(f"{number} {name}: {trees} tree tiles, {water} reachable water tiles")
+    print(f"{models} models, {count} bitmaps, {len(data)} bytes")
 
 
 def main():

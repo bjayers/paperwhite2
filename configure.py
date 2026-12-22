@@ -390,9 +390,9 @@ HACK_ARCHIVE_MEMBERS = {"a/0/9/6": ("tools/paperwhite2/conditions.py", "res/pape
                         # The Pokémon interaction menu's hexagons and icons, the item graphics' last member
                         # (tools/paperwhite2/interact_menu_art.py, paperwhite2_interact_commands.c)
                         "a/0/2/5": ("tools/paperwhite2/interact_menu_art.py", "res/paperwhite2/interact/menu.png"),
-                        # The map models': each chunk's tree tiles, for a fleeing wanderer to dash into
-                        # (tools/paperwhite2/tree_tiles.py, paperwhite2_wanderers.c), read from the models' GLBs and
-                        # collision
+                        # The map models': each chunk's tree tiles, for a fleeing wanderer to dash into, and its water
+                        # the player can reach, for one to appear on (tools/paperwhite2/tree_tiles.py,
+                        # paperwhite2_wanderers.c), read from the models' GLBs and collision
                         "a/0/0/8": ("tools/paperwhite2/tree_tiles.py", "res/field/maps/models")}
 HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/pokemon/*/data.json",
                                          # The wanderers' ring's own copy of the rippling water's model
@@ -406,6 +406,9 @@ HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/poke
                                          "res/paperwhite2/level_scaling.json", "res/town_map", "res/field/zones/*.json",
                                          "include/system/zone_weather.h", "include/paperwhite2/weather_groups.h"],
                              "a/1/2/6": ["res/paperwhite2/conditions", "res/field/events"],
+                             # The reachable water of tree_tiles.py's member, worked out on the matrices with their
+                             # replacements
+                             "a/0/0/8": ["res/field/matrices", "res/field/map_replacements"],
                              # The C-Gear pages' art, a member before the pictures (tools/paperwhite2/cgear_pages.py),
                              # with Home's rings merged from the C-Gear's own graphics (cgear_pages_rings.py) and the
                              # Map page's places from the town map's (res/town_map) and its routes' cells

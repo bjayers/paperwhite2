@@ -177,7 +177,8 @@
 // tile and up to WANDERER_TREE_DEPTH tiles in (the blocked tiles of the wood behind, at the tree's height, that the
 // tree member doesn't mark: it marks a wood's edge), as the user's NPCs that run into the trees do, and is gone, with
 // the rustle. The bitmaps of the 2 by 2 chunks round the player are kept (WANDERER_TREE_CHUNKS of WANDERER_CHUNK_TILES
-// rows), one loaded a frame as the player moves
+// rows), one loaded a frame as the player moves, each with its chunk's reachable water (the same member's): the water
+// one appears on (Wanderers_IsReachableWater)
 #define WANDERER_TREE_STEPS 5
 #define WANDERER_TREE_CLEAR 3
 #define WANDERER_TREE_CHANCE 85
@@ -186,7 +187,7 @@
 #define WANDERER_TREE_DEPTH 2
 #define WANDERER_TREE_CHUNKS 4
 #define WANDERER_CHUNK_TILES 32
-#define WANDERER_TREE_MAGIC 0x52545750
+#define WANDERER_TREE_MAGIC 0x32545750
 #define WANDERER_TREE_NONE 0xffff
 enum {
     WANDERER_TREES_UNREAD,
@@ -414,6 +415,7 @@ typedef struct {
     u32 treeBitmaps;
     u16 treeChunk[WANDERER_TREE_CHUNKS];
     u32 treeRows[WANDERER_TREE_CHUNKS][WANDERER_CHUNK_TILES];
+    u32 waterRows[WANDERER_TREE_CHUNKS][WANDERER_CHUNK_TILES];
     // The rings' own model (WANDERER_RING_*), held by a field effect task that goes with the field's effects
     u8 ringState;
     FieldEffectTask *ringModel;
@@ -531,7 +533,8 @@ static BOOL Wanderers_IsInZone(Field *field, s16 x, s16 z, u16 zone) {
 }
 
 // The tree member read once a field: the last file of the map models' archive, its models' count and where its
-// bitmaps start (tools/paperwhite2/tree_tiles.py); FALSE where there's none
+// bitmaps start, after a pair of entries a model, its trees' and its reachable water's
+// (tools/paperwhite2/tree_tiles.py); FALSE where there's none
 static BOOL Wanderers_ReadTrees(void) {
     if (sWanderers.treeState == WANDERER_TREES_UNREAD) {
         u32 header[2];
@@ -539,9 +542,9 @@ static BOOL Wanderers_ReadTrees(void) {
         sWanderers.treeFile = (u16)(GFL_ArcSysGetDataMax(ARCID_MAP_TERRAIN) - 1);
         GFL_ArcSysReadRange(header, ARCID_MAP_TERRAIN, sWanderers.treeFile, 0, sizeof(header));
         sWanderers.treeState = header[0] == WANDERER_TREE_MAGIC ? WANDERER_TREES_READ : WANDERER_TREES_ABSENT;
-        // (the models' count, then the bitmaps' count; the models' entries padded to 4 bytes)
+        // (the models' count, then the bitmaps' count)
         sWanderers.treeModels = (u16)header[1];
-        sWanderers.treeBitmaps = sizeof(header) + ((sWanderers.treeModels * sizeof(u16) + 3) & ~3);
+        sWanderers.treeBitmaps = sizeof(header) + sWanderers.treeModels * 2 * sizeof(u16);
     }
     return sWanderers.treeState == WANDERER_TREES_READ;
 }
@@ -571,9 +574,21 @@ static s32 Wanderers_TreeSlot(u16 key) {
     return -1;
 }
 
-// The tree bitmaps of the 2 by 2 chunks round the player kept (the player's and those beside it on the sides of its
-// chunk it's nearer, which cover at least half a chunk round it each way): of those not kept yet, one is loaded a
-// frame, into a slot that holds none of them. A season's chunk swapped in is its own model, as the matrix has it
+// A chunk's bitmap from the member into a slot's rows, or none (its entry WANDERER_TREE_NONE)
+static void Wanderers_ReadBitmap(u32 *rows, u16 entry) {
+    if (entry == WANDERER_TREE_NONE) {
+        MI_CpuClear32(rows, WANDERER_CHUNK_TILES * sizeof(u32));
+    } else {
+        GFL_ArcSysReadRange(rows, ARCID_MAP_TERRAIN, sWanderers.treeFile,
+                            sWanderers.treeBitmaps + entry * WANDERER_CHUNK_TILES * sizeof(u32),
+                            WANDERER_CHUNK_TILES * sizeof(u32));
+    }
+}
+
+// The tree and reachable water bitmaps of the 2 by 2 chunks round the player kept (the player's and those beside it on
+// the sides of its chunk it's nearer, which cover at least half a chunk round it each way): of those not kept yet, one
+// is loaded a frame, into a slot that holds none of them. A season's chunk swapped in is its own model, as the matrix
+// has it
 static void Wanderers_LoadTrees(Field *field) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     s32 px = GetGPosX(player);
@@ -581,7 +596,7 @@ static void Wanderers_LoadTrees(Field *field) {
     s32 sideX = px % WANDERER_CHUNK_TILES < WANDERER_CHUNK_TILES / 2 ? -WANDERER_CHUNK_TILES : WANDERER_CHUNK_TILES;
     s32 sideZ = pz % WANDERER_CHUNK_TILES < WANDERER_CHUNK_TILES / 2 ? -WANDERER_CHUNK_TILES : WANDERER_CHUNK_TILES;
     u16 wanted[WANDERER_TREE_CHUNKS];
-    u16 entry;
+    u16 entries[2];
     u32 i;
     u32 slot;
 
@@ -599,23 +614,39 @@ static void Wanderers_LoadTrees(Field *field) {
     if (i == WANDERER_TREE_CHUNKS) {
         return;
     }
-    // (a slot that none of the four wants: there's one, as this one isn't kept)
+    // (an empty slot, or one whose chunk none of the four wants: there's one, as this one isn't kept, so the others
+    // hold at most three slots. An empty slot's 0 is no match for a wanted 0, a tile with no chunk: taken as one, it
+    // left no slot at the edge of a matrix, and the read went past the slots, over the rings' model and the weather
+    // fog's state, which made the next ring on water read through a tree row as a pointer)
     for (slot = 0; slot < WANDERER_TREE_CHUNKS; slot++) {
-        if (sWanderers.treeChunk[slot] != wanted[0] && sWanderers.treeChunk[slot] != wanted[1] &&
-            sWanderers.treeChunk[slot] != wanted[2] && sWanderers.treeChunk[slot] != wanted[3]) {
+        u16 kept = sWanderers.treeChunk[slot];
+
+        if (kept == 0 || (kept != wanted[0] && kept != wanted[1] && kept != wanted[2] && kept != wanted[3])) {
             break;
         }
     }
-    GFL_ArcSysReadRange(&entry, ARCID_MAP_TERRAIN, sWanderers.treeFile, 2 * sizeof(u32) + (wanted[i] - 1) * sizeof(u16),
-                        sizeof(entry));
-    if (entry == WANDERER_TREE_NONE) {
-        MI_CpuClear32(sWanderers.treeRows[slot], sizeof(sWanderers.treeRows[slot]));
-    } else {
-        GFL_ArcSysReadRange(sWanderers.treeRows[slot], ARCID_MAP_TERRAIN, sWanderers.treeFile,
-                            sWanderers.treeBitmaps + entry * sizeof(sWanderers.treeRows[slot]),
-                            sizeof(sWanderers.treeRows[slot]));
+    if (slot == WANDERER_TREE_CHUNKS) {
+        return;
     }
+    // (its trees' entry, then its water's)
+    GFL_ArcSysReadRange(entries, ARCID_MAP_TERRAIN, sWanderers.treeFile,
+                        2 * sizeof(u32) + (wanted[i] - 1) * sizeof(entries), sizeof(entries));
+    Wanderers_ReadBitmap(sWanderers.treeRows[slot], entries[0]);
+    Wanderers_ReadBitmap(sWanderers.waterRows[slot], entries[1]);
     sWanderers.treeChunk[slot] = wanted[i];
+}
+
+// Whether a water tile is one a wanderer may appear on: water the player can reach, by its chunk's kept bitmap (a pond
+// with a shore, a canal beside a walkway; not the open sea past a coast it can't leave from). FALSE where its chunk
+// isn't kept; TRUE where the ROM has no member, as before it
+static BOOL Wanderers_IsReachableWater(Field *field, s32 x, s32 z) {
+    s32 slot;
+
+    if (sWanderers.treeState != WANDERER_TREES_READ) {
+        return TRUE;
+    }
+    slot = Wanderers_TreeSlot(Wanderers_ChunkKey(field, x, z));
+    return slot >= 0 && ((sWanderers.waterRows[slot][z % WANDERER_CHUNK_TILES] >> (x % WANDERER_CHUNK_TILES)) & 1);
 }
 
 // Whether a tile is a tree tile, by its chunk's kept bitmap (FALSE where it isn't kept)
@@ -1505,6 +1536,10 @@ static void Wanderers_SweepRow(Field *field, fx32 near) {
         if (!Wanderers_TileAt(field, x, z, near, &ground, &encType) ||
             (encType != ENCTYPE_GRASS && encType != ENCTYPE_GRASS_RARE && encType != ENCTYPE_SURF) ||
             !Wanderers_IsInZone(field, x, z, zone)) {
+            continue;
+        }
+        // (water only where the player can reach it: neither appearing nor counting on the open sea)
+        if (encType == ENCTYPE_SURF && !Wanderers_IsReachableWater(field, x, z)) {
             continue;
         }
         // (water, a surf tile, counts for less: lakes are wide)

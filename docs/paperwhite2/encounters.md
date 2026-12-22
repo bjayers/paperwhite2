@@ -647,6 +647,24 @@ water). A wanderer placed there is the Pokémon a surf encounter there would bri
 with `ENCTYPE_SURF`), so the species whose habitats have `surf` there. It wanders over the water's tiles only (a step
 keeps its encounter type), as a grass one keeps to its grass.
 
+**Only water the player can reach** (2026-12-22, after Wingull out at sea off Virbank City: the matrix's padding east of
+the city is a chunk of open sea with no zone, which `Wanderers_IsInZone` counts as the city's). A surf tile counts for
+the sweep, and a wanderer appears on it, only where `tools/paperwhite2/tree_tiles.py` marks it reachable: joined through
+surf tiles to a bank, a surf tile within 2 tiles of a tile one walks on whose ground is within 16 units (a tile) of the
+water's. A pond or a lake with a shore counts whole, and a canal behind its blocked edge (Virbank's walkways are 8 units
+over the water, a tile past the edge); the sea past a coast of blocked tiles or under a quay doesn't (Virbank's dock is
+24 units over the padding's sea). The water joins across chunks, so the tool works it out on each matrix whole, once
+more for each value of its chunk replacements (the seasons', the versions'), and keys it by the chunk's model: a bitmap
+a model in the tree member (format `PWT2`: each model's trees and water), kept with the trees' for the 2 by 2 chunks
+round the player (`Wanderers_IsReachableWater`; water in a chunk not kept yet doesn't count until it is). A wanderer
+stays on reachable water, since it steps only onto surf tiles beside it. The rule chosen over a check at run time of
+water near land: that would drop the middle of a lake the player surfs on, and a build-time check sees across chunks.
+`tree_tiles.py check ZONE` draws it (`S`). Of the overworld's surf tiles, the padding east of Virbank (2048) and half of
+Driftveil's sea are out; every route's and town's water is in but 8 of Route 20's and a few in Lostlorn Forest and the
+Nature Preserve. **Proven in melonDS** (DSi mode, the user's save, 2026-12-22): standing on Virbank's east dock for 4000
+frames, the old build had wanderers on 61 tiles at sea (x 256 and on), the new none; its canals still had them (x
+215-218, z 655-668, and the pool at 204,647).
+
 **How it sits** (reworked the same day, after the user's screenshot of Route 20). Its billboard is drawn cut at the
 waterline: the bottom of its frame is cut off and the rest lowered by as much, so the cut edge sits where its feet
 were, at its tile on the water, and it looks half out of the water. The cut is 40% of the rows its sprite draws
