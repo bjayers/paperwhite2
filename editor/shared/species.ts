@@ -18,6 +18,19 @@ export function isRealSpecies(id: number, constants: Constants): boolean {
   return (id >= 1 && id <= lastNationalSpecies(constants)) || isAddedSpecies(id);
 }
 
+/** Whether a species ID is one of the PokéStar Studios' (the movies' monsters and props, 652 to 684): after the bad
+ * egg, before the reserved IDs. No Pokédex has them; a room can have one as an enemy, a Nightmare of the Entree. */
+export function isPokestarSpecies(id: number, constants: Constants): boolean {
+  return id > lastNationalSpecies(constants) + 2 && id < FIRST_ADDED_SPECIES - 2;
+}
+
+/** A species' folder in res/pokemon/ (species_list.py's directory()): its name, and a PokéStar Studios species'
+ * pokestar/<name>. */
+export function speciesFolder(species: string): string {
+  const name = species.replace(/^SPECIES_/, "").toLowerCase();
+  return name.startsWith("pokestar_") ? `pokestar/${name.slice("pokestar_".length)}` : name;
+}
+
 /** Whether a species ID is one the hack adds. */
 export function isAddedSpecies(id: number): boolean {
   return id >= FIRST_ADDED_SPECIES;

@@ -4602,7 +4602,11 @@ The battle side (the buffs, the bosses' protections, enemy scaling, the damage c
   and Catchable (`EntreeInfo_ShowSprite`, `paperwhite2_entree_lists.c`: `PokeGra_LoadClAct*` OBJs, main OBJ palette
   rows 14-15 in turn). The codex (Nightmares, Special) is made from the rooms' enemies by `entralink_records.py`
   (`records.json`'s `special_forms` removed); the first milestone names the final room's Pokémon
-  (`Entree_GetFinalSpecies`); `entralink_run.py` refuses more than 16 boss and final rooms (the save's table). The
+  (`Entree_GetFinalSpecies`); `entralink_run.py` refuses more than 16 boss and final rooms (the save's table). Since
+  2026-12-21 the PokéStar Studios' species a room uses (`SPECIES_POKESTAR_*`, 652-684) are Nightmares too, and the
+  save's limits live in `include/constants/entralink.h` (rooms 128, bosses 16, codex 64, cards 128, `ENTREE_LIST_MAX`
+  160), which `entralink_progress.h` and the lists include and the packers and the editor read; every one is refused
+  by a packer (`entralink_run.py` `check_limits`, `entralink_records.py`, `entralink_buffs.py`). The
   prototype doc's "The Entree's menu" has where every list comes from. `targets.json`'s new `guides` outline in the
   editor where the game draws over each screen's art.
 

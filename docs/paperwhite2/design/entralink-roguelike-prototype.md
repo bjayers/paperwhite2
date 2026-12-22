@@ -1158,19 +1158,27 @@ refuses a room without one, two rooms with one, one at or past `next_room`, and 
 is gone): `tools/paperwhite2/entralink_records.py` reads every enemy of `rooms/` (and `templates/`) and the species'
 data, and the build regenerates `ENTRALINK_RECORDS_CODEX` whenever a room or a species' `data.json` changes.
 
-- **Nightmares** are the hack's own **species** (not forms) with "Show in Pokédex" off (`"pokedex": false` in
-  `data.json`) and not retired: the forest's monsters that never enter the Pokédex. Each one a room has is listed,
-  counted in every form under form 0's key. None exist yet, so the list says "Nothing here yet."; a Nightmare species
-  that no room uses isn't listed (it couldn't be met, and "Meet every Nightmare" would never be reached).
+- **Nightmares** are the **species** (not forms) that never enter the Pokédex: the hack's own with "Show in Pokédex"
+  off (`"pokedex": false` in `data.json`) and not retired, and (since 2026-12-21) the **PokéStar Studios'** monsters
+  and props, species 652-684 of the original game (`SPECIES_POKESTAR_*`, `res/pokemon/pokestar/`;
+  `species_list.pokestar_species()`). Each one a room has is listed, counted in every form under form 0's key: today
+  the Giantess's `SPECIES_POKESTAR_GIANT_F` ("Giant ♀", `the_giantess.json`). A Nightmare species that no room uses
+  isn't listed (it couldn't be met, and "Meet every Nightmare" would never be reached), so the other 32 PokéStar
+  species stay out. A PokéStar species needs nothing of its own: its key is its number (10 bits, as every species'),
+  so the battle's `EntralinkRecords_AddEnemy` finds it in the codex and marks it met like any Nightmare; its name is
+  the species name bank's line, and its front sprite is the original's (`GetPokemonDataIDBase` reads files
+  `(species - 2) * 20` of the sprite archive for 652-684, as PokéStar Studios' battles do), so the lists' top screen
+  shows it.
 - **Special** is the **alternate forms**: every form of the hack's own (a form number at or past the species' form
   count in the original game, read from the extracted personal archive; every form past the first of an added species)
   of a Pokédex species that a room's enemy uses, each counted alone. Today Primal Dialga (Dialga form 1) and Shadow
   Lugia (Lugia form 1). Giratina's Origin form is the original game's, so it isn't one (Time and Space's Giratina is
-  in Catchable); the Pokéstar Giantess is a species of its own (in the Pokédex), not a form.
+  in Catchable); the PokéStar Giantess is a species of its own, a Nightmare, not a form.
 
 So a form the user adds in the Pokémon Editor and puts on an enemy of a forest room in the Entree page joins Special,
 the codex and "Meet every Nightmare" at the next build; a Nightmare species put in a room joins Nightmares. The same
-table gives the form NPC's forms (`form_change`). The save keeps 64 codex entries; the packer refuses more. An enemy
+table gives the form NPC's forms (`form_change`). The save keeps 64 codex entries; the packer refuses more (and more
+than a list's 160 of either kind, which the 64 already keeps out). An enemy
 that is neither isn't recorded in the codex (it is still in Bosses or Catchable if its room makes it one).
 
 ### When they are written
@@ -1253,7 +1261,7 @@ The lists:
 
 - **Nightmares** (the codex's Nightmare species) and **Special** (the codex's special forms; both from the rooms'
   enemies, "The codex and the special forms" above): "?????" until met, then the name; met, caught, times beaten.
-  "Nothing here yet." while there are none (no Nightmare species exists yet).
+  "Nothing here yet." while there are none.
 - **Bosses**: each boss and final room of `rooms/`, by its first enemy, "?????" until its room is discovered; its
   enemies (each species once), times beaten and fewest turns, or never beaten.
 - **Catchable**: every catchable enemy of the rooms of `rooms/` (a catch once): caught; locked, with the battles to win
@@ -1284,8 +1292,21 @@ editor edits, at build time (the generated headers) or when the screen opens.
 | Black Tree ranks, rewards, shard shop | `records.json` | build |
 | Hub shop picks | the blue and purple cards of `buffs.json`, prices and cap from `run.json`'s `hub_shop` | build |
 
-Fixed in code: the save's table sizes (64 codex entries and 16 boss and final rooms, both refused by the packers above
-them; 128 rooms by record id; 128 cards), and a list shows at most 160 entries (`LIST_MAX`). Before 2026-12-21
+**The save's limits** are in one place, `include/constants/entralink.h` (since 2026-12-21; the save's struct in
+`entralink_progress.h` and overlay 143's lists include it), which the packers read through `datajson.constants()` and
+the editor through its constants, so the three agree:
+
+| Limit | Constant | Refused by the build | Shown in the editor |
+| --- | --- | --- | --- |
+| 128 rooms (a record id each) | `ENTRALINK_RECORDS_ROOMS_MAX` | `entralink_run.py` `check_limits` (and each record id under 128) | Entree page, "The save's limits" under the rooms; New and Duplicate stop at it |
+| 16 boss and final rooms | `ENTRALINK_RECORDS_BOSSES_MAX` | `check_limits` | the same |
+| 64 Nightmares and special forms | `ENTRALINK_RECORDS_CODEX_MAX` | `entralink_records.py` `codex` | the same, counted from the rooms' and templates' enemies as the packer counts them |
+| 128 cards | `ENTRALINK_RECORDS_CARDS_MAX` | `entralink_buffs.py` `problems` | Buffs tab, "Cards the save keeps" above the cards; Add and Duplicate stop at it |
+| 160 entries a list | `ENTREE_LIST_MAX` | Catchable: `check_limits`; Buffs: `problems`; Nightmares and Special: `codex` (Bosses is held to 16) | Entree page, "Catchable list"; the others are held by the smaller limits above |
+| 1024 battles, 512 catches | `ENTRALINK_PROGRESS_BATTLES_MAX`, `_CATCHES_MAX` | `check_progress` | on Save (`assignProgressIds`) |
+
+The editor shows each count against its limit ("Boss and final rooms: 15 of 16"), amber at the limit and red past it,
+with the build's refusal spelled out. Before 2026-12-21
 `records.json`'s `special_forms` was a hand-kept list of the special forms, and the first milestone's label was the
 fixed text "Defeat Darkrai".
 

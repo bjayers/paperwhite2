@@ -1,6 +1,7 @@
 #include "types.h"
 #include "app/monolith/monolith_tool.h"
 #include "constants/arc.h"
+#include "constants/entralink.h"
 #include "constants/script_text_banks.h"
 #include "constants/sound.h"
 #include "gfl/arc_util.h"
@@ -35,11 +36,10 @@
 // and Hall of Fame, a list on the bottom screen and the entry under its cursor described on the top screen. A plain
 // list for now; a Pokédex-like screen with art may take its place
 
-// The strings' length, a number's most digits, and the most entries a list holds (the buffs' catalogue is the longest)
+// The strings' length and a number's most digits (a list's most entries is ENTREE_LIST_MAX, constants/entralink.h)
 #define TEXT_LENGTH 512
 #define LINE_LENGTH 128
 #define NUMBER_DIGITS 5
-#define LIST_MAX 160
 
 // The words the list's text uses: the buffs' bank's go up to ENTRALINK_BUFF_WORD_VALUE + 4
 #define WORD_COUNT 28
@@ -267,7 +267,7 @@ typedef struct {
     StrBuf *line;
     StrBuf *word;
     StrBuf *label;
-    u16 ids[LIST_MAX];
+    u16 ids[ENTREE_LIST_MAX];
     u32 count;
     // The art's characters' size, for Entree_HideArt
     u32 artSize;
@@ -368,7 +368,7 @@ static u32 EntreeList_FindBuff(u32 key) {
 
 // Adds an entry: its label (a message of the monolith's bank, or the line already made when msgId is NOTHING) and id
 static void EntreeList_AddEntry(EntreeListWork *lw, u32 msgId, u32 id) {
-    if (lw->count >= LIST_MAX) {
+    if (lw->count >= ENTREE_LIST_MAX) {
         return;
     }
     if (msgId != NOTHING) {
@@ -810,7 +810,7 @@ static void EntreeList_Create(MonolithScreenParam *screen, EntreeListWork *lw) {
     sInfo.title = GFL_StrBufCreate(LINE_LENGTH, HEAPID_MONOLITH);
     sInfo.text = GFL_StrBufCreate(TEXT_LENGTH, HEAPID_MONOLITH);
     EntreeList_Format(lw, wk->msgMonolith, EntreeList_GetTitle(lw->kind), sInfo.title);
-    lw->options = ListMenuCore_CreateOptionList(LIST_MAX + 2, HEAPID_MONOLITH);
+    lw->options = ListMenuCore_CreateOptionList(ENTREE_LIST_MAX + 2, HEAPID_MONOLITH);
     switch (lw->kind) {
     case ENTREE_ITEM_NIGHTMARES:
         EntreeList_AddCodex(lw, FALSE);

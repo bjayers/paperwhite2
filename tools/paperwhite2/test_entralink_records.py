@@ -102,7 +102,8 @@ def test_a_form_past_the_species_forms_is_refused(tmp_path):
 
 
 def test_nightmares_are_the_hidden_species_not_retired(tmp_path):
-    """A species with "pokedex": false counts in every form (its number alone); a retired one doesn't."""
+    """The PokéStar Studios' species, then an added species with "pokedex": false (in every form, its number alone);
+    a retired one isn't."""
     real = species_list.species_data
     first = species_list.FIRST_ADDED
     fake = {first: {"pokedex": False}, first + 1: {"pokedex": False, "retired": True}, first + 2: {}}
@@ -110,7 +111,7 @@ def test_nightmares_are_the_hidden_species_not_retired(tmp_path):
     species_list.species_data = lambda number, root=None: fake.get(number, {})
     species_list.last_species = lambda: first + 2
     try:
-        assert entralink_records.nightmares() == [first]
+        assert entralink_records.nightmares() == [*range(652, 685), first]
     finally:
         species_list.species_data = real
         species_list.last_species = last
@@ -126,6 +127,24 @@ def test_nightmares_are_those_the_rooms_have(tmp_path, monkeypatch):
     rooms = rooms_dir(tmp_path, [[("SPECIES_DIALGA", 1)], [("SPECIES_IVYSAUR", 0), ("SPECIES_IVYSAUR", 2)]])
     entries = [entry for _, entry in entralink_records.codex(rooms)]
     assert entries == [hidden[1], constants["SPECIES_DIALGA"] | 1 << 10 | 0x8000]
+
+
+def test_pokestar_species_the_rooms_have_are_nightmares(tmp_path):
+    """A PokéStar Studios species a room has (the giant woman) is a Nightmare, by its number, before the special
+    forms; one no room has isn't listed."""
+    constants = datajson.constants()
+    giant = constants["SPECIES_POKESTAR_GIANT_F"]
+    rooms = rooms_dir(tmp_path, [[("SPECIES_DIALGA", 1)], [("SPECIES_POKESTAR_GIANT_F", 0)]])
+    entries = [entry for _, entry in entralink_records.codex(rooms)]
+    assert entries == [giant, constants["SPECIES_DIALGA"] | 1 << 10 | 0x8000]
+    assert constants["SPECIES_POKESTAR_UFO"] not in entries
+
+
+def test_the_saves_limits_come_from_the_games_header():
+    """The packers read the save's sizes where the game and the editor do (include/constants/entralink.h)."""
+    constants = datajson.constants()
+    assert entralink_records.CODEX_MAX == constants["ENTRALINK_RECORDS_CODEX_MAX"] == 64
+    assert entralink_records.LIST_MAX == constants["ENTREE_LIST_MAX"] == 160
 
 
 def test_the_codex_is_at_most_the_saves(tmp_path, monkeypatch):

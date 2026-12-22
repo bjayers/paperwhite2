@@ -10,13 +10,17 @@
 // buffs.json: BuffsPage.tsx). Every room file is held in the
 // document store, so undo, the build's check on Save and changes on disk work as for any file. Save first gives the
 // new rooms (their record ids), battles and catchable enemies their progress ids (model.ts, assignProgressIds; progress_ids.json); renaming a
-// battle or a room renames what every room's catches and spawn conditions name of it.
+// battle or a room renames what every room's catches and spawn conditions name of it. Under the list, the save's limits
+// (model.ts, saveLimits): the rooms, the boss and final rooms, the Nightmares and special forms, and the catches, each
+// against its size in include/constants/entralink.h, flagged at the limit and past it (which the build refuses); New and
+// Duplicate stop at the rooms' limit.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api.ts";
 import { documents, useDocuments } from "../../documents.ts";
 import { fromPlain, getIn, setIn, type JsonMap, type JsonPath, type JsonValue } from "../../../shared/json.ts";
 import { validate, type Constants, type Schema } from "../../../shared/schema.ts";
+import { speciesFolder } from "../../../shared/species.ts";
 import { SearchSelect, type Option } from "../../shell/SearchSelect.tsx";
 import { constantLabel, constantOptions } from "../schema-form/form.tsx";
 import { SpeciesIcon } from "../pokemon/SpeciesIcon.tsx";
@@ -37,7 +41,7 @@ import {
   ARRIVAL, CLEARINGS_PREFIX, exitAt, ROUNDS, ROUND_NOTES, clearingName, inRound, DEFAULT_CHANCE, DEFAULT_COUNT, EXIT_SCRIPTS, FACINGS, FORMAT_ENEMIES, FORMATS, ID_PATTERN,
   ITEM_BALL_SPRITE, ROLES, ROOMS_DIR, ROOM_SCHEMA, checkRoom, checkRooms, freeId, idFromName, newNpc,
   newRoomData, npcSprite, readRoom, roomId, roomPath, pokemonSprite, shownEnemy,
-  DEFAULT_ONCE, PROGRESS_IDS, PROGRESS_IDS_SCHEMA, RUN_COMPLETED, assignProgressIds, battleKey, battleKeys, renameKeys, withoutProgressIds,
+  DEFAULT_ONCE, PROGRESS_IDS, PROGRESS_IDS_SCHEMA, RUN_COMPLETED, assignProgressIds, limitProblems, saveLimits, saveSizes, speciesFacts, battleKey, battleKeys, renameKeys, withoutProgressIds,
   MESSAGE_STYLES, MESSAGE_STYLE_NOTES, readRun, roundSummary, runProblems, type MessageStyle,
   DOORS, MARKER_NOTES, MARKER_TYPES, NPC_MARKERS_DIR, markerArt, npcMarkerArt, type Door,
   BALL_TYPES, DEFAULT_ROOM_TYPE, DEFAULT_TYPE_WEIGHTS, DUST_KINDS, DUST_NOTES, MAX_SHOP_ITEMS, MAX_SWAP_DUST, MAX_RESERVE_SLOTS, MAX_SHOP_PRICES, MAX_SHOP_TOTAL_CAP, shopPrice, DEFAULT_ENEMY_SCALE, SCALED_STATS, SCALED_STAT_NAMES, CURVE_KEYS, CURVE_KEY_NAMES, CURVE_KEY_TITLES, type StatScaling, FLOWER_TILES, FLOWER_TILES_SCHEMA, ITEMS, LADY_SPRITE, NPC_DEFAULT_MARKERS, NPC_TYPE_NOTES,
@@ -264,7 +268,7 @@ export function EntreeEditor({ constants }: ToolProps) {
         next_room: Number(held.data.get("next_room") ?? 0) };
     }
     const result = assignProgressIds(everything.flatMap((r) => (r.data ? [{ path: r.path, data: r.data }] : [])), counters,
-      { battle: orderOf("battle"), enemy: orderOf("enemy"), room: orderOf("") });
+      { battle: orderOf("battle"), enemy: orderOf("enemy"), room: orderOf("") }, saveSizes(constants));
     if (result.error) { setNote(result.error); return false; }
     if (!result.changed.size && counters && counters.next_battle === result.counters.next_battle && counters.next_catch === result.counters.next_catch
       && counters.next_room === result.counters.next_room) return true;
@@ -277,7 +281,7 @@ export function EntreeEditor({ constants }: ToolProps) {
     }
     for (const [p, next] of result.changed) documents.replace(p, next);
     return true;
-  }, [everything, schema]);
+  }, [everything, schema, constants]);
   const save = useCallback(async () => {
     if (!(await giveProgressIds())) return;
     for (const p of documents.dirtyPaths().filter(isPageFile)) await documents.save(p);
@@ -361,6 +365,38 @@ export function EntreeEditor({ constants }: ToolProps) {
   const problems = useMemo(() => (room ? checkRoom(room, constants, infos, known, markerInfo) : []), [room, constants, infos, known, markerInfo]);
   const templateIds = useMemo(() => new Set(templates.map((t) => t.id)), [templates]);
   const overall = useMemo(() => [...checkRooms(everything), ...(templatePaths ? checkTemplates(templateIds) : [])], [everything, templateIds, templatePaths]);
+
+  // The save's limits: the enemies' species' data.json (a Nightmare or not, their forms) and the original game's form
+  // counts, for the Nightmare codex's count
+  const [originalForms, setOriginalForms] = useState<Record<string, number> | null>(null);
+  useEffect(() => { api.pokemonForms().then((i) => setOriginalForms(i.original), () => setOriginalForms({})); }, []);
+  const [speciesData, setSpeciesData] = useState<Map<string, Record<string, unknown> | null>>(new Map());
+  const enemySpecies = useMemo(() => [...new Set(everything.flatMap((r) => r.room.battles.flatMap((b) => b.enemies.map((e) => e.species))))]
+    .filter((sp) => /^SPECIES_[A-Z0-9_]+$/.test(sp) && constants.has(sp)).sort().join(" "), [everything, constants]);
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    for (const sp of enemySpecies ? enemySpecies.split(" ") : []) {
+      if (speciesData.has(sp) || asked.current.has(sp)) continue;
+      asked.current.add(sp);
+      api.file(`res/pokemon/${speciesFolder(sp)}/data.json`).then((f) => JSON.parse(f.text) as Record<string, unknown>, () => null)
+        .then((data) => { asked.current.delete(sp); setSpeciesData((old) => new Map(old).set(sp, data)); });
+    }
+  }, [enemySpecies, speciesData]);
+  useEffect(() => documents.onFiles((paths) => {
+    if (paths.some((p) => p.startsWith("res/pokemon/") && p.endsWith("/data.json"))) setSpeciesData(new Map());
+  }), []);
+  const sizes = useMemo(() => saveSizes(constants), [constants]);
+  const limits = useMemo(() => {
+    const facts = (sp: string) => {
+      const data = speciesData.get(sp);
+      const id = constants.get(sp);
+      if (!data || id === undefined || !originalForms) return undefined;
+      return speciesFacts(id, data, originalForms[speciesFolder(sp)] ?? 1, constants);
+    };
+    return saveLimits(rooms.map((r) => r.room), templates.map((t) => t.room), facts, sizes);
+  }, [rooms, templates, speciesData, originalForms, constants, sizes]);
+  const limitChecks = useMemo(() => limitProblems(limits), [limits]);
+  const roomsFull = rooms.length >= sizes.rooms;
   const roomProblems = useMemo(() => new Map(everything.map((r): [string, number] =>
     [r.path, checkRoom(r.room, constants, infos, known, markerInfo).filter((p) => p.severity === "error").length])), [everything, constants, infos, known, markerInfo]);
   /** Every room's battles, for the catches' and spawn conditions' pickers. */
@@ -456,8 +492,10 @@ export function EntreeEditor({ constants }: ToolProps) {
           <div className="en-list-section">
             <h5>Rooms <span className="muted">{listed.length === rooms.length ? rooms.length : `${listed.length} of ${rooms.length}`}</span></h5>
             <div className="en-list-actions">
-              <button onClick={() => setCreating(creating === null ? "" : null)} className={creating !== null ? "active" : ""} title="A new room with one battle">New</button>
-              <button onClick={duplicate} disabled={!current || current.template} title={current?.template ? "A template can't be copied" : "A copy of the chosen room"}>Duplicate</button>
+              <button onClick={() => setCreating(creating === null ? "" : null)} className={creating !== null ? "active" : ""} disabled={roomsFull && creating === null}
+                      title={roomsFull ? `The save keeps ${sizes.rooms} rooms' records: delete a room first` : "A new room with one battle"}>New</button>
+              <button onClick={duplicate} disabled={!current || current.template || roomsFull}
+                      title={roomsFull ? `The save keeps ${sizes.rooms} rooms' records: delete a room first` : current?.template ? "A template can't be copied" : "A copy of the chosen room"}>Duplicate</button>
               {!confirmDelete
                 ? <button onClick={() => setConfirmDelete(true)} disabled={!current || current.template} title={current?.template ? "A template can't be deleted" : "Delete the chosen room's file"}>Delete</button>
                 : <span className="en-confirm">Delete {current?.id}? <button className="danger" onClick={() => void remove()}>Yes</button><button onClick={() => setConfirmDelete(false)}>No</button></span>}
@@ -465,7 +503,7 @@ export function EntreeEditor({ constants }: ToolProps) {
             {creating !== null && (
               <form className="en-create" onSubmit={(e) => { e.preventDefault(); if (creating.trim()) { create(creating.trim(), newRoomData(creating.trim())); setCreating(null); } }}>
                 <input autoFocus placeholder="The new room's name" value={creating} onChange={(e) => setCreating(e.target.value)} />
-                <button type="submit" disabled={!creating.trim()}>Add</button>
+                <button type="submit" disabled={!creating.trim() || roomsFull}>Add</button>
                 <span className="muted small">file {freeId(idFromName(creating || "room"), taken)}.json</span>
               </form>
             )}
@@ -517,6 +555,18 @@ export function EntreeEditor({ constants }: ToolProps) {
                 </button>
               );
             })}
+          </div>
+          <div className="en-overall en-limits">
+            <h5 title="What the save and the Entree's lists hold (include/constants/entralink.h): the build refuses more">The save's limits</h5>
+            <div className="en-limit-rows">
+              {limits.map((l) => (
+                <div key={l.label} className="en-limit" title={l.hint}>
+                  <span>{l.label}</span>
+                  <span className={l.count > l.max ? "en-bad" : l.count === l.max ? "en-warn" : "muted"}>{l.count} of {l.max}</span>
+                </div>
+              ))}
+            </div>
+            {limitChecks.map((c) => <p key={c.message} className={`small ${c.severity === "error" ? "en-bad" : "en-warn"}`}>{c.message}</p>)}
           </div>
           {overall.length > 0 && (
             <div className="en-overall">

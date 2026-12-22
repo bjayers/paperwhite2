@@ -37,6 +37,15 @@ def refused(directory: Path, match: str):
         entralink_buffs.problems(entralink_buffs.load(directory), directory)
 
 
+def test_the_cards_are_at_most_the_saves(tmp_path, monkeypatch):
+    """Every card has an entry in the save's compendium (ENTRALINK_RECORDS_CARDS_MAX, 128) and the Entree's list."""
+    assert entralink_buffs.CARDS_MAX == 128 and entralink_buffs.LIST_MAX == 160
+    directory = copy_data(tmp_path)
+    count = len(entralink_buffs.load(directory)["buffs"])
+    monkeypatch.setattr(entralink_buffs, "CARDS_MAX", count - 1)
+    refused(directory, rf"{count} cards, more than the {count - 1} the save's buff compendium keeps")
+
+
 def test_real_data_packs():
     data = entralink_buffs.load()
     assert entralink_buffs.problems(data) == []

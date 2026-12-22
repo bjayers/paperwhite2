@@ -24,8 +24,9 @@ entralink_buffs (text_lines(), res/text/script/entralink_buffs.txt's \\from{entr
 colored by its tier (a gold's one per rank, with its numeral; a type card's with its type's word) and its descriptions,
 wrapped for the description window's two lines.
 
-The checks beyond the schema's: unique IDs; each card's category, each gold's theme and each purple's related themes
-exist, one core gold a theme; a bucket where the effect kind needs one (and none where it doesn't), on the right side;
+The checks beyond the schema's: at most CARDS_MAX cards (the save's compendium) and LIST_MAX (the Entree's list);
+unique IDs; each card's category, each gold's theme and each purple's related themes exist, one core gold a theme; a
+bucket where the effect kind needs one (and none where it doesn't), on the right side;
 a gold's ranks and rank lines agree and fit max_rank; a step within its cap; each description fits the description
 window's two lines; each category's icon and each tier's palette is a 16 by 16 PNG of 16 colors; every source's tier
 odds add up to 100. The balance meter (ceiling(), example_hit(); the editor's buffs.ts is the same arithmetic, the
@@ -91,6 +92,10 @@ CARD_TYPES = 18
 MAX_STACKS = 255
 ICON_SIZE = 16
 ICON_COLORS = 16
+# The cards the save's buff compendium keeps and the most entries the Entree's Buffs list shows, from the game's header
+# (include/constants/entralink.h), as the editor's Buffs page reads them
+CARDS_MAX = datajson.constants()["ENTRALINK_RECORDS_CARDS_MAX"]
+LIST_MAX = datajson.constants()["ENTREE_LIST_MAX"]
 # The effect kinds that add to a bucket, and must name one; every other kind is "not damage" and names none.
 # stat_ratio adds to one only for the attacking and defending stats (Speed is outside the buckets)
 BUCKET_KINDS = {"damage_ratio", "stab_bonus", "crit_damage"}
@@ -680,6 +685,10 @@ def problems(data: dict, directory: Path = SOURCE) -> list[str]:
         odds = settings["tier_odds"][source]
         if sum(odds[t] for t in TIERS) != 100:
             error(f"settings.tier_odds.{source}", "the tiers' percents don't add up to 100")
+    # Every card has an entry of the save's compendium and of the Entree's Buffs list
+    for limit, what in ((CARDS_MAX, "the save's buff compendium keeps"), (LIST_MAX, "the Entree's Buffs list shows")):
+        if len(data["buffs"]) > limit:
+            error("buffs", f"{len(data['buffs'])} cards, more than the {limit} {what}")
     keys = {}
     for entry in data["buffs"]:
         key = card_key(entry["id"])

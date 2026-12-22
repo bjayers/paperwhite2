@@ -161,14 +161,16 @@ DEFAULT_SPRITES = {"item": "OBJ_CODE_110", "rest": "OBJ_CODE_LADY", "buff": "OBJ
                    "revive": "OBJ_CODE_LADY", "gift": "OBJ_CODE_LADY", "shop": "OBJ_CODE_LADY",
                    "item_choice": "OBJ_CODE_110", "buff_choice": "OBJ_CODE_110", "swap": "OBJ_CODE_LADY",
                    "ambient": "OBJ_CODE_LADY"}
-# The save's bits (include/paperwhite2/entralink_progress.h)
-BATTLES_MAX = 1024
-CATCHES_MAX = 512
-# Rooms' record ids (ENTRALINK_RECORDS_ROOMS_MAX), and a template's or random room's none
-ROOMS_MAX = 128
+# The save's sizes, read from the game's own header (include/constants/entralink.h), as the editor reads them: the
+# progress bits, the rooms' record ids (a template's or random room's none is RECORD_NONE), the boss and final rooms the
+# records keep, and the most entries an Entree list holds (the Catchable list's, check_limits)
+_SIZES = datajson.constants()
+BATTLES_MAX = _SIZES["ENTRALINK_PROGRESS_BATTLES_MAX"]
+CATCHES_MAX = _SIZES["ENTRALINK_PROGRESS_CATCHES_MAX"]
+ROOMS_MAX = _SIZES["ENTRALINK_RECORDS_ROOMS_MAX"]
 RECORD_NONE = 0xff
-# The boss and final rooms the records keep (ENTRALINK_RECORDS_BOSSES_MAX)
-BOSSES_MAX = 16
+BOSSES_MAX = _SIZES["ENTRALINK_RECORDS_BOSSES_MAX"]
+LIST_MAX = _SIZES["ENTREE_LIST_MAX"]
 # The rooms of a run, the pre-boss rests and the final's included (ENTRALINK_RUN_ROOMS_MAX)
 RUN_ROOMS_MAX = 32
 
@@ -250,11 +252,24 @@ def load_rooms(directory: Path) -> dict[str, dict]:
         if name == RUN_COMPLETED.split("/")[0]:
             error(where, f"a room can't be called {name!r}, which requirements use for {RUN_COMPLETED!r}")
         check_room(directory, where, room)
-    # The records keep each boss and final room's times beaten in a table of the save's
+    check_limits(rooms)
+    return rooms
+
+
+def check_limits(rooms: dict[str, dict]):
+    """The save's and the Entree's limits over all the rooms of rooms/, which the editor's Entree page shows as counts
+    (model.ts, saveLimits): the rooms (each has a record id of the save's), the boss and final rooms (the records keep
+    each one's times beaten) and the Catchable list's entries (a catch each)."""
+    if len(rooms) > ROOMS_MAX:
+        error("rooms/", f"{len(rooms)} rooms, more than the {ROOMS_MAX} the save's records keep")
     bosses = [name for name, room in rooms.items() if room["role"] != "room"]
     if len(bosses) > BOSSES_MAX:
         error("rooms/", f"{len(bosses)} boss and final rooms, more than the {BOSSES_MAX} the save's records keep")
-    return rooms
+    catches = {(name, battle["id"], k) if enemy.get("progress_id") is None else enemy["progress_id"]
+               for name, room in rooms.items() for battle in room["battles"]
+               for k, enemy in enumerate(battle["enemies"]) if "catch" in enemy}
+    if len(catches) > LIST_MAX:
+        error("rooms/", f"{len(catches)} catchable enemies, more than the {LIST_MAX} the Entree's Catchable list shows")
 
 
 def load_templates(directory: Path) -> dict[str, dict]:

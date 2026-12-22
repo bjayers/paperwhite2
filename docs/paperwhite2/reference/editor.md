@@ -56,7 +56,11 @@ kind, as a form). A page can be linked to as `http://localhost:7420/#tool/<id>`.
   room's checks and its **Room**, **Battles** and **NPCs** sections. The run's own settings (`run.json`: field weather,
   rounds and their type weights, difficulty tiers, random enemy rooms, the hub shop) are above the list. Items: the
   item pools a run hands out (`items.json`). Buffs: the buff cards, their effects and limits (`buffs.json`). Save gives
-  new rooms, battles and catchable enemies their progress IDs (`progress_ids.json`, their bits in the save); renaming a
+  new rooms, battles and catchable enemies their progress IDs (`progress_ids.json`, their bits in the save). Under the
+  rooms, **The save's limits** counts what the save and the Entree's lists hold: rooms (of 128), boss and final rooms
+  (of 16), Nightmares and special forms (of 64; PokéStar Studios' species count as Nightmares) and the Catchable list
+  (of 160), amber at a limit and red past it (the build refuses it); New and Duplicate stop at 128 rooms, and the Buffs
+  tab's Add at 128 cards ("Cards the save keeps"). Renaming a
   battle or room renames what other rooms name of it. The run's NPC dialogue lands in the text bank
   `SCRIPT_TEXT_ENTRALINK_DIALOGUE` when built. Design: `../design/entralink-roguelike-prototype.md`,
   `../design/entralink-buffs.md`.
@@ -191,7 +195,8 @@ on their tint and is refused where code names a slot.
 
 **Entree → Rooms**: **New** makes a room with one battle; place its NPCs on the grid (drag, or add), set its battles
 (format, enemies, tier), and give each NPC its dialogue. A room's **role** and **round** decide when the run can draw
-it. **Templates** are the rooms every generated room of a type is made from.
+it. **Templates** are the rooms every generated room of a type is made from. Keep an eye on **The save's limits**
+under the list: a 17th boss room, a 65th Nightmare or special form, or a 161st catch won't build.
 
 ### Conditions
 

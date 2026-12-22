@@ -79,6 +79,23 @@ def room(directory: Path, name: str) -> Path:
     return directory / "rooms" / f"{name}.json"
 
 
+def test_the_saves_limits_over_the_rooms(tmp_path, monkeypatch):
+    """The rooms (ENTRALINK_RECORDS_ROOMS_MAX), the boss and final rooms (ENTRALINK_RECORDS_BOSSES_MAX) and the
+    catches (the Catchable list's ENTREE_LIST_MAX), from include/constants/entralink.h, each refused past its limit."""
+    assert (entralink_run.ROOMS_MAX, entralink_run.BOSSES_MAX, entralink_run.LIST_MAX) == (128, 16, 160)
+    directory = copy_data(tmp_path)
+    rooms = entralink_run.load_rooms(directory)
+    bosses = sum(1 for r in rooms.values() if r["role"] != "room")
+    catches = sum(1 for r in rooms.values() for b in r["battles"] for e in b["enemies"] if "catch" in e)
+    for name, count, match in (("ROOMS_MAX", len(rooms), "rooms, more than"),
+                               ("BOSSES_MAX", bosses, "boss and final rooms, more than"),
+                               ("LIST_MAX", catches, "catchable enemies, more than")):
+        with monkeypatch.context() as patch:
+            patch.setattr(entralink_run, name, count - 1)
+            with pytest.raises(datajson.DataError, match=f"{count} {match} the {count - 1}"):
+                entralink_run.load_rooms(directory)
+
+
 def test_real_data_packs():
     data = entralink_run.tables(entralink_run.SOURCE)
     assert any(r["role"] == entralink_run.ROLES["final"] for r in data["rooms"])

@@ -1279,6 +1279,20 @@ the enum, the table's zones and limit), then writes the files with the build's v
 goes on Save, as do the tints and the files a tint's move renumbered. Ctrl+Z and Ctrl+Y undo and redo a stroke or fill
 (every zone it painted) and a tint's edit or move.
 
+## The Entree Editor
+
+`src/modules/entree/`: the Entralink roguelike's rooms and templates (`EntreeEditor.tsx`, `model.ts`), the item table
+(`ItemsPage.tsx`) and the buff catalogue (`BuffsPage.tsx`, `buffs.ts`).
+
+- **The save's limits** (`model.ts`, `saveSizes`, `saveLimits`): under the rooms, each count against its limit, from
+  `include/constants/entralink.h` through the constants, the same header the game and the packers read: rooms (128),
+  boss and final rooms (16), Nightmares and special forms (the codex, 64: counted from the rooms' and templates'
+  enemies as `tools/paperwhite2/entralink_records.py` counts them, from each enemy's species' `data.json` and the
+  original game's form counts, PokéStar Studios' species among the Nightmares) and the Catchable list (160). Amber at
+  a limit, red past it with the build's refusal; New and Duplicate stop at the rooms' limit. The Buffs tab counts the
+  cards against the compendium's 128 (and a list's 160) the same way, and Add and Duplicate stop there.
+  `tests/entree-limits.test.ts` checks them.
+
 ## Dragging values
 
 Number fields that measure something have a ⇔ grip (in the forms) or a label (in the Overworld Editor's panels) that

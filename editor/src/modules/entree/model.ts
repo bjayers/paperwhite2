@@ -5,9 +5,13 @@
 // has no map of its own: the game picks the clearing by the door taken, and every clearing has the same grid), and, over
 // all the rooms, a run with no final room or a round with no rooms or no boss. Between rooms: the keys of battles
 // ("<room>/<battle>") that catches and spawn conditions name, renamed with a battle or a room; and the progress ids,
-// the save's won-ever and caught-ever bits, given on save above every number ever given and never changed.
+// the save's won-ever and caught-ever bits, given on save above every number ever given and never changed. The save's
+// limits (saveLimits): the rooms, boss and final rooms, Nightmares and special forms and catches counted against the
+// sizes of include/constants/entralink.h, which the build refuses past.
 
 import { fromPlain, JsonFloat, numberOf, type JsonMap, type JsonValue } from "../../../shared/json.ts";
+import type { Constants } from "../../../shared/schema.ts";
+import { isAddedSpecies, isPokestarSpecies } from "../../../shared/species.ts";
 
 export const ROOMS_DIR = "res/paperwhite2/entralink/rooms";
 /** A room file, which only the Entree page saves: its Save gives new battles and catches their progress ids first. */
@@ -164,11 +168,33 @@ export const DEFAULT_ONCE = true;
 export const RUN_COMPLETED = "run/completed";
 /** A battle's key over all rooms, as catch.after and requires name it. */
 export const battleKey = (room: string, battle: string) => `${room}/${battle}`;
-/** The progress ids' limits: the save's won-ever and caught-ever bits. */
-export const MAX_BATTLE_IDS = 1024;
-export const MAX_CATCH_IDS = 512;
-/** The save's room records (ENTRALINK_RECORDS_ROOMS_MAX). */
-export const MAX_ROOM_IDS = 128;
+/** The save's sizes and the Entree's lists' (include/constants/entralink.h, the game's own header, which the build's
+ * packers read too): saveSizes reads them from the constants, these are the values when a constant is missing. */
+export interface SaveSizes {
+  /** The won-ever and caught-ever bits, which battles' and catches' progress ids index. */
+  battles: number;
+  catches: number;
+  /** The rooms' records, by record id. */
+  rooms: number;
+  /** The boss and final rooms the records keep. */
+  bosses: number;
+  /** The Nightmare codex: the Nightmares and the special forms together. */
+  codex: number;
+  /** The buff compendium's cards. */
+  cards: number;
+  /** The most entries an Entree list (Nightmares, Bosses, Special, Catchable, Buffs) shows. */
+  list: number;
+}
+export const DEFAULT_SAVE_SIZES: SaveSizes = { battles: 1024, catches: 512, rooms: 128, bosses: 16, codex: 64, cards: 128, list: 160 };
+const SIZE_CONSTANTS: Record<keyof SaveSizes, string> = {
+  battles: "ENTRALINK_PROGRESS_BATTLES_MAX", catches: "ENTRALINK_PROGRESS_CATCHES_MAX", rooms: "ENTRALINK_RECORDS_ROOMS_MAX",
+  bosses: "ENTRALINK_RECORDS_BOSSES_MAX", codex: "ENTRALINK_RECORDS_CODEX_MAX", cards: "ENTRALINK_RECORDS_CARDS_MAX", list: "ENTREE_LIST_MAX",
+};
+export function saveSizes(constants: Constants): SaveSizes {
+  const out = { ...DEFAULT_SAVE_SIZES };
+  for (const key of Object.keys(SIZE_CONSTANTS) as (keyof SaveSizes)[]) out[key] = constants.get(SIZE_CONSTANTS[key]) ?? out[key];
+  return out;
+}
 export const PROGRESS_IDS = "res/paperwhite2/entralink/progress_ids.json";
 export const PROGRESS_IDS_SCHEMA = "res/paperwhite2/entralink/progress_ids.schema.json";
 /** The item ball's sprite, as the field's item balls have it (route_4.json's items). */
@@ -892,6 +918,66 @@ export function runProblems(run: Pick<RunLayout, "rounds"> & Partial<Pick<RunLay
   return out;
 }
 
+// ---- The save's limits (include/constants/entralink.h) ---------------------------------------------------------------
+
+/** What the Nightmare codex needs to know of a species (its data.json): whether it is a Nightmare (a PokéStar Studios
+ * species, or an added one with "pokedex": false, not retired), its forms, and the original game's (pokemon_form.py
+ * info; 1 for an added species), from which on its forms are the hack's special forms. */
+export interface SpeciesFacts { nightmare: boolean; forms: number; originalForms: number }
+
+/** A species' facts from its number, its data.json and the original game's form count (formsInfo.original, by folder). */
+export function speciesFacts(id: number, data: { pokedex?: unknown; retired?: unknown; forms?: { count?: unknown } }, original: number, constants: Constants): SpeciesFacts {
+  const added = isAddedSpecies(id);
+  return {
+    nightmare: isPokestarSpecies(id, constants) || (added && data.pokedex === false && data.retired !== true),
+    forms: Number(data.forms?.count ?? 1),
+    originalForms: added ? 1 : original,
+  };
+}
+
+/** The Nightmare codex's entries, as tools/paperwhite2/entralink_records.py's codex() makes them from the rooms' and
+ * the templates' enemies: each Nightmare species once (whatever its forms), and each special form (a form of another
+ * species past the original game's, within its forms) once. A species whose facts aren't known yet counts as neither. */
+export function codexEntries(rooms: Room[], facts: (species: string) => SpeciesFacts | undefined): { nightmares: string[]; special: string[] } {
+  const nightmares = new Set<string>();
+  const special = new Set<string>();
+  for (const room of rooms) for (const b of room.battles) for (const e of b.enemies) {
+    const f = facts(e.species);
+    const form = e.form ?? 0;
+    if (!f) continue;
+    if (f.nightmare) nightmares.add(e.species);
+    else if (form >= f.originalForms && form < f.forms) special.add(`${e.species} form ${form}`);
+  }
+  return { nightmares: [...nightmares], special: [...special] };
+}
+
+/** A limit of the save or of the Entree's lists, with what counts against it. */
+export interface SaveLimit { label: string; count: number; max: number; hint: string }
+
+/** The counts the build refuses past (entralink_run.py's check_limits, entralink_records.py's codex), over the rooms of
+ * rooms/ and, for the codex, the templates too: the rooms (a record each), the boss and final rooms, the Nightmares and
+ * special forms (the codex), and the Catchable list (a catch each). The Nightmares, Special and Bosses lists are held
+ * to the list's limit too, but the tables above are smaller. */
+export function saveLimits(rooms: Room[], templates: Room[], facts: (species: string) => SpeciesFacts | undefined, sizes: SaveSizes): SaveLimit[] {
+  const codex = codexEntries([...rooms, ...templates], facts);
+  const catches = new Set<string | number>();
+  rooms.forEach((r, i) => r.battles.forEach((b, j) => b.enemies.forEach((e, k) => { if (e.catch) catches.add(e.progressId ?? `${i}/${j}/${k}`); })));
+  return [
+    { label: "Rooms", count: rooms.length, max: sizes.rooms, hint: "The rooms of rooms/: each has a record (discovered, beaten) of the save's" },
+    { label: "Boss and final rooms", count: rooms.filter((r) => r.role !== "room").length, max: sizes.bosses,
+      hint: "The save's records keep each one's times beaten and best turns; the Bosses list shows them" },
+    { label: "Nightmares and special forms", count: codex.nightmares.length + codex.special.length, max: sizes.codex,
+      hint: `The save's Nightmare codex: ${plural(codex.nightmares.length, "Nightmare")} (a species out of the Pokédex, PokéStar Studios' included, each once) and ${plural(codex.special.length, "special form")} (the hack's forms of other species) that the rooms' and templates' enemies have` },
+    { label: "Catchable list", count: catches.size, max: sizes.list, hint: "The Entree's Catchable list: a line each catch of the rooms" },
+  ];
+}
+
+/** The build's refusals and the warnings at a limit, for the panel's checks over all rooms. */
+export function limitProblems(limits: SaveLimit[]): { severity: Severity; message: string }[] {
+  return limits.flatMap((l) => l.count > l.max ? [{ severity: "error" as Severity, message: `${l.label}: ${l.count} of ${l.max}, more than the save holds: the build refuses it.` }]
+    : l.count === l.max ? [{ severity: "warning" as Severity, message: `${l.label}: ${l.count} of ${l.max}, the most the save holds: no more can be added.` }] : []);
+}
+
 /** The checks over all the rooms beyond the run's (runProblems): a room called "run", and progress ids shared (rooms'
  * record ids, battles', catches'). */
 export function checkRooms(rooms: { id: string; room: Room }[]): string[] {
@@ -1069,7 +1155,8 @@ const withKey = (record: JsonMap, key: string, value: JsonValue, order: string[]
  * all the rooms in their order (by path), never changing a number already given. The counters only go up: they start above the file's and
  * every number in use, so a deleted battle's number isn't given again. Returns the rooms it changed and the new
  * counters, or an error when the save's bits run out. */
-export function assignProgressIds(rooms: { path: string; data: JsonValue }[], counters: ProgressCounters | null, orders: RecordOrders):
+export function assignProgressIds(rooms: { path: string; data: JsonValue }[], counters: ProgressCounters | null, orders: RecordOrders,
+  sizes: SaveSizes = DEFAULT_SAVE_SIZES):
   { changed: Map<string, JsonValue>; counters: ProgressCounters; error?: string } {
   let nextBattle = counters?.next_battle ?? 0;
   let nextCatch = counters?.next_catch ?? 0;
@@ -1108,9 +1195,9 @@ export function assignProgressIds(rooms: { path: string; data: JsonValue }[], co
     });
     if (touched) changed.set(path, new Map(room).set("battles", battles));
   }
-  const error = nextBattle > MAX_BATTLE_IDS ? `The save has ${MAX_BATTLE_IDS} battles' bits, and these need ${nextBattle}.`
-    : nextCatch > MAX_CATCH_IDS ? `The save has ${MAX_CATCH_IDS} catches' bits, and these need ${nextCatch}.`
-    : nextRoom > MAX_ROOM_IDS ? `The save has ${MAX_ROOM_IDS} rooms' records, and these need ${nextRoom}.` : undefined;
+  const error = nextBattle > sizes.battles ? `The save has ${sizes.battles} battles' bits, and these need ${nextBattle}.`
+    : nextCatch > sizes.catches ? `The save has ${sizes.catches} catches' bits, and these need ${nextCatch}.`
+    : nextRoom > sizes.rooms ? `The save has ${sizes.rooms} rooms' records, and these need ${nextRoom}.` : undefined;
   return { changed, counters: { next_battle: nextBattle, next_catch: nextCatch, next_room: nextRoom }, error };
 }
 

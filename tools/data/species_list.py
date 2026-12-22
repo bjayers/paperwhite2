@@ -98,6 +98,12 @@ def last_species() -> int:
     return len(constants()) - 1
 
 
+def pokestar_species() -> list[int]:
+    """The Pokéstar Studios' species, the movies' monsters and props, in ID order: from after the bad egg to the reserved
+    IDs (652-684), which no Pokédex has."""
+    return list(range(national_count() + 2, FIRST_ADDED - len(RESERVED)))
+
+
 def added_species() -> list[str]:
     """The added species' constants, from FIRST_ADDED, in ID order."""
     return list(constants()[FIRST_ADDED:])

@@ -2,6 +2,7 @@
 #define PAPERWHITE2_ENTRALINK_PROGRESS_H
 
 #include "types.h"
+#include "constants/entralink.h"
 #include "struct_decls.h"
 
 // Paper White 2: the Entralink roguelike's progress in the save, which every run adds to: the battles won and the
@@ -14,9 +15,8 @@
 // (src/paperwhite2/main/paperwhite2_entralink_progress.c), since the save's table and the battle's catches reach it;
 // docs/paperwhite2/design/entralink-roguelike-prototype.md, Step 3, has the layout, and "Records" the records' part
 
-// The bits of each kind, which the room format's progress ids index
-#define ENTRALINK_PROGRESS_BATTLES_MAX 1024
-#define ENTRALINK_PROGRESS_CATCHES_MAX 512
+// The bits of each kind, which the room format's progress ids index, are ENTRALINK_PROGRESS_BATTLES_MAX and
+// ENTRALINK_PROGRESS_CATCHES_MAX (include/constants/entralink.h)
 
 // The Reserve Box's slots in the block (phase 7); run.json's reserve_slots is how many the hub offers
 #define ENTRALINK_RESERVE_MAX 30
@@ -34,11 +34,8 @@ typedef struct {
 } EntralinkShopPick;
 
 // The records' entries the block holds: rooms by their record ids, bosses and final rooms, the Nightmare codex's
-// species and forms, the buff compendium's cards, and the hall of fame's team and golds
-#define ENTRALINK_RECORDS_ROOMS_MAX 128
-#define ENTRALINK_RECORDS_BOSSES_MAX 16
-#define ENTRALINK_RECORDS_CODEX_MAX 64
-#define ENTRALINK_RECORDS_CARDS_MAX 128
+// species and forms, the buff compendium's cards (ENTRALINK_RECORDS_*_MAX, include/constants/entralink.h), and the
+// hall of fame's team and golds
 #define ENTRALINK_RECORDS_HALL_MONS 6
 #define ENTRALINK_RECORDS_HALL_GOLDS 5
 // A hall of fame Pokémon's nickname, with its end

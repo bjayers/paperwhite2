@@ -206,3 +206,7 @@
 .en-damage-tiers { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
 .en-damage-tier { display: inline-flex; gap: 3px; align-items: center; }
 .en-damage-swatch { width: 14px; height: 22px; border: 1px solid var(--border); border-radius: 3px; }
+/* The save's limits, under the rooms: a label column and each count against its limit */
+.en-limits { flex: none; max-height: none; }
+.en-limit-rows { display: grid; gap: 3px; margin-top: 6px; }
+.en-limit { display: grid; grid-template-columns: 1fr auto; gap: 12px; font-size: 12px; }

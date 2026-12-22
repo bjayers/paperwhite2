@@ -1,6 +1,7 @@
 // The Entree page's Buffs tab: the buff catalogue (res/paperwhite2/entralink/buffs.json, buffs.schema.json beside it;
 // the design in docs/paperwhite2/design/entralink-buffs.md). On the left the cards, filtered by tier, theme, pool and
-// text, with Add, Duplicate and Delete at the top (ids stay as made: renaming a card keeps its id); in the middle the
+// text, with Add, Duplicate and Delete at the top (ids stay as made: renaming a card keeps its id) and the cards counted
+// against the save's compendium (include/constants/entralink.h; Add stops there); in the middle the
 // chosen card's sections: Basics (name, tier, its menu line or a line per rank, the icon as the game will show it),
 // Offer (weight, rounds, pools, price), Effect (the kind from the schema's list and its parameters from the kind's
 // definition, the bucket, and a blue's or purple's step, soft limit and cap or a gold's ranks) and Relations (a gold's
@@ -16,7 +17,7 @@ import { resolve, validate, type Constants, type Schema } from "../../../shared/
 import { SearchSelect } from "../../shell/SearchSelect.tsx";
 import { BaseField, constantLabel, constantOptions, defaultFor, humanize, type FormContext } from "../schema-form/form.tsx";
 import { NumberBox, Row, Section, Switch, cap } from "./parts.tsx";
-import { ROUNDS, ROUND_NOTES } from "./model.ts";
+import { ROUNDS, ROUND_NOTES, saveSizes } from "./model.ts";
 import { readIndexedPng } from "../palettes/png.ts";
 import {
   BUFFS, BUFFS_SCHEMA, BUFF_POOLS, BUFF_POOL_NAMES, BUFF_POOL_NOTES, SOURCES, SOURCE_NOTES, TIERS, TIER_NOTES, categoryIconPath, ceilingHit,
@@ -82,7 +83,11 @@ export function BuffsPage({ constants }: { constants: Constants }) {
   const doc = docs.get(BUFFS);
   const data = doc?.data instanceof Map ? doc.data : null;
   const cat = useMemo(() => readCatalogue(data), [data]);
-  const problems = useMemo(() => checkBuffs(cat), [cat]);
+  // The cards the save's compendium keeps and the Entree's list shows (include/constants/entralink.h)
+  const sizes = useMemo(() => saveSizes(constants), [constants]);
+  const maxCards = Math.min(sizes.cards, sizes.list);
+  const problems = useMemo(() => checkBuffs(cat, maxCards), [cat, maxCards]);
+  const cardsFull = cat.buffs.length >= maxCards;
   const schemaErrors = useMemo(() => (data && schema ? validate(data, schema, constants) : []), [data, schema, constants]);
   const kinds = useMemo(() => effectKinds(schema), [schema]);
   const listed = useMemo(() => filterBuffs(cat.buffs, { tier, theme, pool, text }), [cat, tier, theme, pool, text]);
@@ -138,9 +143,13 @@ export function BuffsPage({ constants }: { constants: Constants }) {
       <aside className="en-list">
         <div className="en-list-section">
           <h5>Buffs <span className="muted">{listed.length === cat.buffs.length ? cat.buffs.length : `${listed.length} of ${cat.buffs.length}`}{doc?.dirty ? " •" : ""}</span></h5>
+          <div className="en-limit" title="Every card has an entry of the save's buff compendium and a line of the Entree's Buffs list">
+            <span>Cards the save keeps</span>
+            <span className={cat.buffs.length > maxCards ? "en-bad" : cardsFull ? "en-warn" : "muted"}>{cat.buffs.length} of {maxCards}</span>
+          </div>
           <div className="en-list-actions">
-            <button onClick={add} title={`A new ${tier === "all" ? "blue" : tier} card, at the end`}>+ Add</button>
-            <button onClick={duplicate} disabled={!current} title="A copy of the chosen card, after it, with a new id">Duplicate</button>
+            <button onClick={add} disabled={cardsFull} title={cardsFull ? `The save's compendium keeps ${maxCards} cards: delete one first` : `A new ${tier === "all" ? "blue" : tier} card, at the end`}>+ Add</button>
+            <button onClick={duplicate} disabled={!current || cardsFull} title={cardsFull ? `The save's compendium keeps ${maxCards} cards: delete one first` : "A copy of the chosen card, after it, with a new id"}>Duplicate</button>
             {confirmDelete
               ? <span className="en-confirm">Delete {current?.name}? <button onClick={() => { remove(); setConfirmDelete(false); }}>Yes</button><button onClick={() => setConfirmDelete(false)}>No</button></span>
               : <button onClick={() => setConfirmDelete(true)} disabled={!current || list.length <= 1}>Delete</button>}

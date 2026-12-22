@@ -2,6 +2,32 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: PokéStar Studios' Pokémon among the Nightmares; the editor shows the save's limits (ROM session, a helper)
+
+- **PokéStar Studios' species** (652-684, `SPECIES_POKESTAR_*`, `res/pokemon/pokestar/`; `species_list.pokestar_species()`)
+  are Nightmares when a room or template uses one (`entralink_records.py`'s `nightmares()`); the others stay out.
+  Today that adds the Giantess's `SPECIES_POKESTAR_GIANT_F` ("Giant ♀"): the codex is Giant ♀, Primal Dialga, Shadow
+  Lugia. Nothing else needed: the key is the species number, so `EntralinkRecords_AddEnemy` records it met like any
+  Nightmare, and "Meet every Nightmare" counts it; its name is the species bank's and its front sprite the original's.
+  **Checked in py-desmume** (fresh boot, the user's save, the codex entry poked met with 3 wins): the Nightmares list
+  shows "Giant ♀" with "Met: Yes Caught: No Beaten: 3 times" and the giant woman's sprite on the top screen
+  (the scratchpad's `entree3/shots/nightmares.png`).
+- **The save's limits in one place:** `include/constants/entralink.h` (new) holds the progress bits, rooms 128, bosses
+  16, codex 64, cards 128 and `ENTREE_LIST_MAX` 160; `entralink_progress.h` and overlay 143's lists include it, the
+  packers read it through `datajson.constants()` and the editor through its constants. **Build checks added:** more
+  than 128 rooms and more than 160 catches (the Catchable list) in `entralink_run.py`'s `check_limits` (with the 16
+  bosses, moved there), more than 128 cards (and 160) in `entralink_buffs.py`, more than 160 of either codex kind in
+  `entralink_records.py` (with the 64). Tests in each.
+- **Editor:** the Entree page has **The save's limits** under the rooms (rooms, boss and final rooms, Nightmares and
+  special forms, the Catchable list, each "n of max", amber at it, red past it with the build's refusal); New and
+  Duplicate stop at 128 rooms. The codex count reads each enemy's species `data.json` and the original form counts
+  (`pokemon_form.py info`), as the packer does. The Buffs tab shows "Cards the save keeps: 94 of 128" and stops Add and
+  Duplicate there. `editor/tests/entree-limits.test.ts`. Screenshots: the scratchpad's `entree3/editor_limits.png`,
+  `editor_cards.png` (with the Run section open the list leaves little room, so the limits' last row sits at the
+  bottom edge on a 1000-pixel-high window).
+- Docs: the prototype doc (the codex, and a table of every limit), plugins.md, editor/README.md, reference/editor.md,
+  ROADMAP.md.
+
 ## 2026-12-21: each shiny variant previewed on the battle sprite; Reshiram's black shiny checked in game (ROM session, a helper)
 
 - **Editor:** the Pokémon Editor's Battle sprite card replaces its Shiny checkbox with a **Normal / Shiny / Shiny 2…**

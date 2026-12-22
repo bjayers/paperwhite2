@@ -5,14 +5,15 @@
     entralink_records.py --check           # only checks the data
 
 The Nightmare codex (docs/paperwhite2/design/entralink-roguelike-prototype.md, "Records") is made from the rooms'
-enemies (rooms/ and templates/), so it follows the rooms the editor saves: the Nightmares, added species that never
-enter the Pokédex ("pokedex": false in their data.json, not retired) that a room has, each counted in every form; and
+enemies (rooms/ and templates/), so it follows the rooms the editor saves: the Nightmares, the species that never
+enter the Pokédex that a room has, each counted in every form: the added ones with "pokedex": false in their data.json
+(not retired) and the PokéStar Studios' (the movies' monsters and props, 652-684, species_list.pokestar_species()); and
 the special forms, the hack's own forms of the other species (a form past the original game's count, from the
 extracted personal archive) that a room has, each alone. The header's ENTRALINK_RECORDS_CODEX lists them for
 src/paperwhite2/ov012/paperwhite2_entralink_records.c and the Entree's lists: a species as its number, a special
 form as ENTRALINK_RECORDS_CODEX_KEY(species, form) with ENTRALINK_RECORDS_CODEX_SPECIAL. The save holds at most
-CODEX_MAX entries (ENTRALINK_RECORDS_CODEX_MAX, include/paperwhite2/entralink_progress.h). Only the hack's build runs
-this.
+CODEX_MAX entries (ENTRALINK_RECORDS_CODEX_MAX) and an Entree list LIST_MAX (ENTREE_LIST_MAX), both read from
+include/constants/entralink.h, as the editor's Entree page reads them. Only the hack's build runs this.
 """
 import argparse
 import json
@@ -28,8 +29,10 @@ SOURCE = ROOT / "res" / "paperwhite2" / "entralink"
 ENTRALINK = SOURCE
 POKEMON = ROOT / "res" / "pokemon"
 GUARD = "POKEBW2_PAPERWHITE2_ENTRALINK_RECORDS_CONFIG_H"
-# The save's codex entries, and a key's parts (include/paperwhite2/entralink_records.h)
-CODEX_MAX = 64
+# The save's codex entries and an Entree list's most (include/constants/entralink.h), and a key's parts
+# (include/paperwhite2/entralink_records.h)
+CODEX_MAX = datajson.constants()["ENTRALINK_RECORDS_CODEX_MAX"]
+LIST_MAX = datajson.constants()["ENTREE_LIST_MAX"]
 SPECIES_BITS = 10
 SPECIAL = 0x8000
 # The White Tree's milestones, in the order of their bits (ENTREE_MILESTONE_*, include/paperwhite2/entralink_ranks.h)
@@ -42,10 +45,12 @@ TREES = ["black", "white"]
 
 
 def nightmares(pokemon: Path = POKEMON) -> list[int]:
-    """The added species with "pokedex": false that aren't retired, in ID order."""
-    return [number for number in range(species_list.FIRST_ADDED, species_list.last_species() + 1)
-            if (data := species_list.species_data(number, pokemon)).get("pokedex") is False
-            and data.get("retired") is not True]
+    """The species that can be Nightmares, in ID order: the PokéStar Studios' (never in the Pokédex), then the added
+    species with "pokedex": false that aren't retired."""
+    return [*species_list.pokestar_species(),
+            *(number for number in range(species_list.FIRST_ADDED, species_list.last_species() + 1)
+              if (data := species_list.species_data(number, pokemon)).get("pokedex") is False
+              and data.get("retired") is not True)]
 
 
 def form_count(number: int, pokemon: Path = POKEMON) -> int:
@@ -121,7 +126,8 @@ def shard_shop(records: dict) -> list[tuple[str, int, int]]:
 def codex(entralink: Path = ENTRALINK, pokemon: Path = POKEMON) -> list[tuple[str, int]]:
     """The codex's entries: (a name for the header's comment, the entry), or a datajson.DataError. Both kinds come
     from the rooms' enemies, so that every entry can be met and the lists follow the rooms as they change: the
-    Nightmares (species with "pokedex": false, not retired) that a room has, in ID order, in every form under their
+    Nightmares (nightmares(): the PokéStar Studios' species and the added ones with "pokedex": false, not retired)
+    that a room has, in ID order, in every form under their
     number; then the special forms, the hack's own forms of the other species (a form past the original game's count)
     that a room has, in the rooms' order."""
     hidden = set(nightmares(pokemon))
@@ -139,6 +145,11 @@ def codex(entralink: Path = ENTRALINK, pokemon: Path = POKEMON) -> list[tuple[st
     if len(entries) > CODEX_MAX:
         raise datajson.DataError(f"the rooms have {len(entries)} Nightmare species and special forms, more than "
                                  f"the save's codex holds ({CODEX_MAX})")
+    # Each kind is a list of the Entree's (with the codex's 64, never reached today)
+    special = sum(1 for _, entry in entries if entry & SPECIAL)
+    for kind, count in (("Nightmares", len(entries) - special), ("Special", special)):
+        if count > LIST_MAX:
+            raise datajson.DataError(f"the rooms have {count} {kind}, more than the Entree's list shows ({LIST_MAX})")
     return entries
 
 

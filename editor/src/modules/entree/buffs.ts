@@ -352,9 +352,13 @@ export function descriptionLines(text: string, typeCard = false): string[] {
   return lines;
 }
 
-export function checkBuffs(cat: Catalogue): BuffProblem[] {
+/** The catalogue's checks, as tools/paperwhite2/entralink_buffs.py's problems() makes them. maxCards: the cards the save's
+ * buff compendium keeps and the Entree's Buffs list shows, the smaller (saveSizes' cards and list, model.ts). */
+export function checkBuffs(cat: Catalogue, maxCards = 128): BuffProblem[] {
   const out: BuffProblem[] = [];
   const err = (message: string, index?: number) => out.push({ severity: "error", index, message });
+  if (cat.buffs.length > maxCards) err(`${cat.buffs.length} cards, more than the ${maxCards} the save's buff compendium keeps: the build refuses it.`);
+  else if (cat.buffs.length === maxCards) out.push({ severity: "warning", message: `${maxCards} cards, the most the save's buff compendium keeps: no more can be added.` });
   for (const src of SOURCES) {
     const sum = TIERS.reduce((n, t) => n + cat.settings.tierOdds[src][t], 0);
     if (sum !== 100) err(`The ${src} odds add up to ${sum}%, not 100%.`);
