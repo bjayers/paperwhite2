@@ -21,7 +21,21 @@
             "properties": {
                 "appears": { "enum": [ "both", "steps", "overworld" ], "description": "Where it's met: as a wanderer and by a step in grass (both, by default), by a step only, or as a wanderer only. The others' odds grow to fill its share" },
                 "wanders": { "enum": [ "random", "aggressive", "passive" ], "description": "How a wanderer moves: at random (by default), toward the player when it's near, or away from the player" },
-                "grass": { "type": "boolean", "description": "Whether a wanderer stands in its grass (by default) or floats over it, for one that flies or hovers" }
+                "grass": { "type": "boolean", "description": "Whether a wanderer stands in its grass (by default) or floats over it, for one that flies or hovers" },
+                "leaves": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4,
+                    "items": { "enum": [ "run", "fly", "teleport", "burrow" ] },
+                    "description": "How a wanderer goes, at its time out and after the player runs from its battle, one picked at random where several are listed: runs off over free tiles, flies up and away, vanishes in a sparkle, or sinks into its grass. By default it flies where it's of the Flying type or floats over its grass, and runs otherwise"
+                },
+                "arrives": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "items": { "enum": [ "rise", "land", "appear" ] },
+                    "description": "How a wanderer comes in view, one picked at random where several are listed: rises out of its grass, swoops in from above to land, or appears in a sparkle. By default it lands where it's of the Flying type or floats over its grass, and rises otherwise"
+                }
             }
         },
         "outbreaks": {

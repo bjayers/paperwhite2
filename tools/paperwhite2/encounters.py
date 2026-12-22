@@ -27,7 +27,9 @@ current area's block when the field loads its table. Its layout (include/paperwh
 - each area's block: its rates (AREA: four seasons of seven methods), its kind of spots, its candidate count and the
   offset of its ConditionTable, then the candidates (CANDIDATE), then the table of their extra conditions;
 - the species table: a byte for each species by its number, its wanderer settings (species/<species>.json's
-  overworld block): where it's met (APPEARS), how it wanders (WANDERS, from bit 2) and NO_GRASS.
+  overworld block): where it's met (APPEARS), how it wanders (WANDERS, from bit 2) and NO_GRASS; then (version 3) a
+  byte for each species, its ways of going (LEAVES, a bit each) and of coming (ARRIVES, a bit each from bit 4), each
+  list its default where the block has none (style_defaults).
 
 A candidate is one habitat in one area for one season or for all of its seasons: the species and its family's base
 species, the weathers (a bit each, 0 for any), its rule in the area's table (0xffff for none), the form, the tier, the
@@ -56,7 +58,7 @@ SPECIES = ROOT / "res" / "pokemon"
 ZONES = ROOT / "res" / "field" / "zones"
 
 MAGIC = b"PENC"
-VERSION = 2
+VERSION = 3
 HEADER = struct.Struct("<4sHHHBB8HBBBBHBB3BBII")
 # The header's tail since version 2: the species table's offset and count
 HEADER_SPECIES = struct.Struct("<IHxx")
@@ -66,6 +68,11 @@ APPEARS = {"both": 0, "steps": 1, "overworld": 2}
 WANDERS = {"random": 0, "aggressive": 1, "passive": 2}
 WANDERS_SHIFT = 2
 NO_GRASS = 0x10
+# A species' ways of going and coming as a wanderer (the styles' byte, include/paperwhite2/encounters.h's
+# ENCOUNTERS_LEAVES_* and ENCOUNTERS_ARRIVES_*): a bit each, one picked at random where several are set
+LEAVES = ["run", "fly", "teleport", "burrow"]
+ARRIVES = ["rise", "land", "appear"]
+ARRIVES_SHIFT = 4
 # The runtime's species table's most entries
 SPECIES_MAX = 1024
 OUTBREAK = struct.Struct("<HHHBBBBBBBx")
@@ -331,22 +338,57 @@ def member(source: Path = SOURCE) -> bytes:
                          bits(rustling["from"], METHODS, "rustling from"), outbreak_offset, index_offset)
     species = species_table(data)
     species_offset = body_offset + len(conditions.align(bytes(body)))
-    header += HEADER_SPECIES.pack(species_offset, len(species))
+    header += HEADER_SPECIES.pack(species_offset, len(species) // 2)
     return (header + conditions.align(b"".join(outbreak_entries)) + b"".join(index) + conditions.align(bytes(body))
             + species)
 
 
 def species_table(data: Data) -> bytes:
-    """Each species' wanderer settings, a byte by its number: its overworld block's appears, wanders and grass."""
+    """Each species' wanderer settings, a byte by its number: its overworld block's appears, wanders and grass; then
+    each species' styles, a byte by its number: its ways of going and coming, as set or by default."""
     table = bytearray(max(species_numbers().values()) + 1)
     if len(table) > SPECIES_MAX:
         raise DataError(f"{len(table)} species, past the runtime's {SPECIES_MAX}")
+    styles = bytearray(len(table))
+    flying = flying_species()
+    for number in range(len(table)):
+        leaves, arrives = style_defaults(number in flying, True)
+        styles[number] = bits(leaves, LEAVES, "") | bits(arrives, ARRIVES, "") << ARRIVES_SHIFT
     for folder, species in data.species.items():
         overworld = species.get("overworld", {})
-        table[data.species_number(folder)] = (APPEARS[overworld.get("appears", "both")]
-                                              | WANDERS[overworld.get("wanders", "random")] << WANDERS_SHIFT
-                                              | (0 if overworld.get("grass", True) else NO_GRASS))
-    return bytes(table)
+        number = data.species_number(folder)
+        where = label(SOURCE / "species" / f"{folder}.json")
+        grass = overworld.get("grass", True)
+        table[number] = (APPEARS[overworld.get("appears", "both")]
+                         | WANDERS[overworld.get("wanders", "random")] << WANDERS_SHIFT
+                         | (0 if grass else NO_GRASS))
+        leaves, arrives = style_defaults(number in flying, grass)
+        leaves = overworld.get("leaves", leaves)
+        arrives = overworld.get("arrives", arrives)
+        for name, chosen in (("leaves", leaves), ("arrives", arrives)):
+            if len(set(chosen)) != len(chosen):
+                raise DataError(f"{where}: overworld {name} lists a style twice")
+        styles[number] = (bits(leaves, LEAVES, f"{where}: overworld leaves")
+                          | bits(arrives, ARRIVES, f"{where}: overworld arrives") << ARRIVES_SHIFT)
+    return bytes(table) + bytes(styles)
+
+
+def style_defaults(flies: bool, grass: bool) -> tuple[list[str], list[str]]:
+    """A species' ways of going and coming where its overworld block gives none: one of the Flying type, or one that
+    floats over its grass, flies off and swoops in to land; any other runs off and rises out of its grass."""
+    return (["fly"], ["land"]) if flies or not grass else (["run"], ["rise"])
+
+
+@cache
+def flying_species() -> frozenset[int]:
+    """The species numbers of those of the Flying type (res/pokemon/<species>/data.json's types)."""
+    numbers = species_numbers()
+    found = set()
+    for path in SPECIES.glob("*/data.json"):
+        number = numbers.get(f"SPECIES_{path.parent.name.upper()}")
+        if number is not None and "TYPE_FLYING" in json.loads(path.read_text()).get("types", []):
+            found.add(number)
+    return frozenset(found)
 
 
 def archive(source: Path, output: Path):
@@ -948,7 +990,7 @@ def habitat_dex_check(dex: bytes, uncut: dict[str, dict[str, set[int]]]):
 # 4 bytes, then the areas' entries, each a species by one method
 HABITAT_DEX_FILE = "paperwhite2_habitat_dex.bin"
 HABITAT_DEX_MAGIC = 0x58444850  # "PHDX"
-HABITAT_DEX_VERSION = 2
+HABITAT_DEX_VERSION = 3
 HABITAT_DEX_ENTRY = struct.Struct("<HBBBBBBI")
 HABITAT_DEX_OUTBREAK, HABITAT_DEX_RULE, HABITAT_DEX_SPOTS = 1, 2, 4
 # An outbreak's entries sort after the tiers'

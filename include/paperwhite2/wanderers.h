@@ -10,8 +10,10 @@
 // docs/paperwhite2/encounters.md, "Wanderers: kept, and the route's population"). A zone's population is placed over
 // the area round the player, sparse, as data that outlives the field (ARM9 main's store,
 // src/paperwhite2/main/paperwhite2_wanderer_store.c): menus, battles and the Bag keep them. Only those near the screen
-// are drawn, as the ambients are, without an actor. Touching one starts a single battle with it; a rare friendly one
-// (a passive one) shows a music note now and then, and touching or talking to it opens the interaction menu instead
+// are drawn, as the ambients are, without an actor. Each comes and goes in its species' ways (rising out of its grass,
+// swooping in to land or appearing; running off, flying away, vanishing or sinking), and keeps clear of the map's
+// NPCs. Touching one starts a single battle with it, and one the player ran from goes at once; a rare friendly one (a
+// passive one) shows a music note now and then, and touching or talking to it opens the interaction menu instead
 
 // The most on one screen at once: a spawn keeps to fewer within a screen's tiles round it, and no more are drawn near
 // the screen while this many are
@@ -73,9 +75,18 @@ typedef struct {
     FieldEffectTask *grass;
     u16 sparkleTimer;
     u16 sparkleNext;
-    // Frames left of its sprite's load, and of its keeping away from the player after the player ran from its battle
+    // Frames left of its sprite's load
     u16 loadTimer;
-    u16 calm;
+    // A flight's or a landing's heading, clockwise from north (the way from its tile to where it flies to, or comes
+    // from), and the shadow under it meanwhile, a billboard of the effects' shadows (BILLBOARD_ACTOR_NONE for none)
+    u16 heading;
+    u16 shadow;
+    // Its ways of going and coming (ENCOUNTERS_LEAVES_* and ENCOUNTERS_ARRIVES_*, a bit each, from its species),
+    // whether it goes as soon as it's drawn (the player ran from its battle), and a run's tiles left
+    u8 leaves;
+    u8 arrives;
+    u8 leaveNow;
+    u8 runLeft;
     // A friendly one (a passive one, rarely): its music note's frames to the next, whether it was met (its memory of
     // the interaction menu started), and its sex as rolled at its spawn (for joining)
     u16 noteNext;
@@ -135,6 +146,14 @@ enum {
     WANDERER_WALKING,
     WANDERER_SINKING,
     WANDERER_TOUCHED,
+    // Coming: swooping in to land, or appearing in a sparkle (WANDERER_RISING: out of its grass)
+    WANDERER_LANDING,
+    WANDERER_APPEARING,
+    // Going: running off over free tiles, flying up and away, or vanishing in a sparkle (WANDERER_SINKING: into its
+    // grass)
+    WANDERER_RUNNING,
+    WANDERER_FLYING,
+    WANDERER_VANISHING,
 };
 
 #ifdef PAPERWHITE2_DEBUG_MENU

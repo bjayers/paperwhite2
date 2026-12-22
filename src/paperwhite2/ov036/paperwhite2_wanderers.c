@@ -55,9 +55,13 @@
 // A touch, once the player is free, faces the two to each other, plays its cry and starts the single battle with it.
 // The field's going (a menu, the Bag, a battle) forgets their billboards; the next field draws them again where they
 // were. Only a zone change starts a new population; after its battle one that was beaten or caught (or fled) is gone,
-// and one the player ran from stays, keeping away for a while. Rarely a passive one is friendly: it doesn't keep away,
-// a music note pops over it now and then, and a touch (or A in front of it) opens the interaction menu, global script
-// SCRID_WANDERER_FRIENDLY with its Pokémon, instead of the battle; the script says how the meeting ends
+// and one the player ran from goes as soon as the field is back, in view. Each comes and goes in its species' ways
+// (encounters.h's ENCOUNTERS_LEAVES_* and ENCOUNTERS_ARRIVES_*, one picked at random each time): it rises out of its
+// grass, swoops in from above to land, or appears in a sparkle; and it runs off over free tiles (walls, water, NPCs and
+// ledges keep it, as an actor's step), flies up and away with its shadow under it, vanishes in a sparkle, or sinks.
+// None spawns or steps within WANDERER_NPC_CLEAR tiles of an NPC. Rarely a passive one is friendly: it doesn't keep
+// away, a music note pops over it now and then, and a touch (or A in front of it) opens the interaction menu, global
+// script SCRID_WANDERER_FRIENDLY with its Pokémon, instead of the battle; the script says how the meeting ends
 
 // The field's frames a second
 #define WANDERER_FRAMES_A_SECOND 30
@@ -127,8 +131,33 @@
 #define WANDERER_TOUCH_KEEP 60
 // How long a sprite may take to load before it's given up
 #define WANDERER_LOAD_FRAMES (5 * WANDERER_FRAMES_A_SECOND)
-// How long one the player ran from keeps away from the player
-#define WANDERER_CALM_FRAMES (5 * WANDERER_FRAMES_A_SECOND)
+// How near an NPC one may be (any actor but the player and the follower): none spawns, or steps, within this many
+// tiles of one (by the larger axis), so that they don't crowd the shopkeepers and the trainers
+#define WANDERER_NPC_CLEAR 2
+// A run away (ENCOUNTERS_LEAVES_RUN): a tile's frames, and the most tiles it takes before it goes; it's gone once it's
+// past the screen's tiles and this many more
+#define WANDERER_RUN_FRAMES 5
+#define WANDERER_RUN_TILES 10
+#define WANDERER_RUN_PAST 1
+// A flight away (ENCOUNTERS_LEAVES_FLY) and a landing (ENCOUNTERS_ARRIVES_LAND): their frames, and how far from its
+// tile and how high it is at the flight's end and the landing's start, in units; a flight heads away from the player,
+// turned by up to WANDERER_FLY_SPREAD degrees either way, and a landing comes from up to WANDERER_LAND_SPREAD degrees
+// either side of north; both into the distance, never toward the camera, so that they read as flying up and down
+#define WANDERER_FLY_FRAMES 36
+#define WANDERER_LAND_FRAMES 30
+#define WANDERER_FLY_REACH FX32_CONST(16 * 8)
+#define WANDERER_FLY_HEIGHT FX32_CONST(16 * 6)
+#define WANDERER_FLY_SPREAD 30
+#define WANDERER_LAND_SPREAD 60
+// The shadow under one flying or landing, as an actor's (FldeffShadow_Init and _Draw): its lift over the ground, its
+// alpha and its polygon ID
+#define WANDERER_SHADOW_LIFT FX32_ONE
+#define WANDERER_SHADOW_ALPHA 19
+#define WANDERER_SHADOW_POLYGON_ID 2
+// A teleport (ENCOUNTERS_LEAVES_TELEPORT, ENCOUNTERS_ARRIVES_APPEAR): its frames, in a sparkle, blinking this many
+// frames shown and as many hidden
+#define WANDERER_TELEPORT_FRAMES 18
+#define WANDERER_TELEPORT_BLINK 2
 // A friendly one: the chance in 100 that a passive one is (the user's design, 2026-12-21), the mood its first meeting
 // starts at (the interaction's friendly, so that Pet is welcome; res/paperwhite2/interact/interact.json's scale), its
 // longer time out, and its music note every few seconds while it stands, held still while the note shows
@@ -207,6 +236,11 @@ typedef struct {
     u8 outcome;
     // The shiny ones' sparkles, one an actor slot, made when the first is needed
     FieldEffectTask *sparkles;
+    // The shadows' billboard system and material (the effects'), NULL where the field has no shadows; and the
+    // follower's actor this frame, NULL for none, which the NPCs' distance leaves out
+    BillboardActorSys *shadowSys;
+    u32 shadowMaterial;
+    FieldActor *follower;
     // The sweep: whether one is on, its middle (the player's tile as it started), its next row, the grass tiles it has
     // counted and the tile picked in each band; how many wanderers the last sweep's area wants, and how many sweeps
     // have ended since the population's start (WANDERER_FILL_SWEEPS at most)
@@ -236,6 +270,15 @@ static WandererState sWanderers;
 
 static const s8 DIR_DX[4] = { 0, 0, -1, 1 };
 static const s8 DIR_DZ[4] = { -1, 1, 0, 0 };
+
+// Whether a tile's class keeps an actor from leaving it each way (and so from entering it the other way), as an actor's
+// step checks (field_actor_tool.c's CheckBlockedCollPathToPosition): ledges and the like
+static BOOL (*const TILE_EXIT_CHECKS[4])(u16 tileClass) = {
+    TileExitBlockCheck_Up,
+    TileExitBlockCheck_Down,
+    TileExitBlockCheck_Left,
+    TileExitBlockCheck_Right,
+};
 
 static BillboardActorSys *Wanderers_GetSys(MMSys *actorSystem) {
     return FieldBillboardActor_GetBillboardActorSys(FldActSys_GetFieldBillboardActor(actorSystem));
@@ -311,13 +354,21 @@ static BOOL Wanderers_IsInZone(Field *field, s16 x, s16 z, u16 zone) {
 
 // Whether a wanderer stands on a tile, or walks to it
 static BOOL Wanderers_Covers(const Wanderer *wanderer, s16 x, s16 z) {
-    if (wanderer->state == WANDERER_FREE) {
+    // (one flying away is over the others' heads)
+    if (wanderer->state == WANDERER_FREE || wanderer->state == WANDERER_FLYING) {
         return FALSE;
     }
     if (wanderer->x == x && wanderer->z == z) {
         return TRUE;
     }
-    return wanderer->state == WANDERER_WALKING && wanderer->toX == x && wanderer->toZ == z;
+    return (wanderer->state == WANDERER_WALKING || wanderer->state == WANDERER_RUNNING) && wanderer->toX == x &&
+           wanderer->toZ == z;
+}
+
+// Whether a wanderer is going (sinking, running off, flying away or vanishing), which nothing stops
+static BOOL Wanderers_IsGoing(const Wanderer *wanderer) {
+    return wanderer->state == WANDERER_SINKING || wanderer->state == WANDERER_RUNNING ||
+           wanderer->state == WANDERER_FLYING || wanderer->state == WANDERER_VANISHING;
 }
 
 // Whether an actor (the player aside) or another wanderer is on a tile or on its way to it
@@ -343,6 +394,32 @@ static BOOL Wanderers_IsTaken(Field *field, const Wanderer *self, s16 x, s16 z) 
         }
     }
     return FALSE;
+}
+
+// How far a tile is from the nearest NPC (any actor but the player and the follower, on its tile or the one it walks
+// from), in tiles by the larger axis, far past any when there's none
+static s32 Wanderers_NearestNPC(Field *field, s16 x, s16 z) {
+    FieldActor *player = FieldPlayer_GetActor(field->player);
+    FieldActor *actor;
+    s32 nearest = 0x7fff;
+    u32 index = 0;
+
+    while (NextActor(field->actorSystem, &actor, &index) == TRUE) {
+        s32 d;
+
+        if (actor == player || actor == sWanderers.follower) {
+            continue;
+        }
+        d = Wanderers_Distance(GetGPosX(actor) - x, GetGPosZ(actor) - z);
+        if (d < nearest) {
+            nearest = d;
+        }
+        d = Wanderers_Distance(FldAct_GetInitGPosX(actor) - x, FldAct_GetInitGPosZ(actor) - z);
+        if (d < nearest) {
+            nearest = d;
+        }
+    }
+    return nearest;
 }
 
 // Whether the player is on a tile or on its way to it
@@ -456,16 +533,81 @@ static void Wanderers_DeleteGrass(FieldEffectTask **grass) {
     }
 }
 
-// A shiny one's sparkle shown for its frames (where the field has the sparkles' effect)
-static void Wanderers_Sparkle(Field *field, Wanderer *wanderer) {
-    if (!wanderer->shiny) {
-        return;
-    }
+// Its sparkle shown for some frames (where the field has the sparkles' effect): a shiny one's, or a teleport's
+static void Wanderers_Flash(Field *field, Wanderer *wanderer, u16 frames) {
     if (sWanderers.sparkles == NULL && FieldEffects_IsLoaded(field->fieldEffects, FLDEFF_FES_SPARKLE)) {
         sWanderers.sparkles = FldeffFesSparkle_Start(field->fieldEffects);
     }
-    wanderer->sparkleTimer = WANDERER_SPARKLE_FRAMES;
+    wanderer->sparkleTimer = frames;
     wanderer->sparkleNext = WANDERER_SPARKLE_EVERY;
+}
+
+// A shiny one's sparkle shown for its frames
+static void Wanderers_Sparkle(Field *field, Wanderer *wanderer) {
+    if (wanderer->shiny) {
+        Wanderers_Flash(field, wanderer, WANDERER_SPARKLE_FRAMES);
+    }
+}
+
+// Its shadow made, as an actor's is (FldeffShadow_Init), for a flight or a landing; none where the field has no
+// shadows or their system no handle left
+static void Wanderers_AddShadow(Wanderer *wanderer) {
+    BillboardActorRequest request;
+    u8 polygonId = WANDERER_SHADOW_POLYGON_ID;
+
+    if (sWanderers.shadowSys == NULL || wanderer->shadow != BILLBOARD_ACTOR_NONE) {
+        return;
+    }
+    request.texMat = 0;
+    request.scaleX = FX32_ONE;
+    request.scaleY = FX32_ONE;
+    request.alpha = WANDERER_SHADOW_ALPHA;
+    // (shown once it's placed)
+    request.visible = FALSE;
+    request.lights = 1;
+    Wanderers_Feet(wanderer, &request.pos);
+    request.callback = NULL;
+    request.callbackData = NULL;
+    wanderer->shadow =
+        BillboardActorSys_ExecActorRequests(sWanderers.shadowSys, sWanderers.shadowMaterial, &request, 1, 3);
+    if (wanderer->shadow != BILLBOARD_ACTOR_NONE) {
+        BillboardActorScene_SetActorPolygonId(BillboardActorSys_GetScene(sWanderers.shadowSys), wanderer->shadow,
+                                              &polygonId);
+    }
+}
+
+static void Wanderers_DeleteShadow(Wanderer *wanderer) {
+    if (wanderer->shadow != BILLBOARD_ACTOR_NONE) {
+        BillboardActorSys_DeleteActors(sWanderers.shadowSys, wanderer->shadow, 1);
+        wanderer->shadow = BILLBOARD_ACTOR_NONE;
+    }
+}
+
+// Its shadow placed on the highest ground below a place (hidden where there's none)
+static void Wanderers_PlaceShadow(Field *field, const Wanderer *wanderer, const VecFx32 *pos) {
+    BillboardActorScene *scene;
+    FieldG3DMapperTerrain terrain;
+    VecFx32 at = *pos;
+    BOOL shown = FALSE;
+    u32 i;
+
+    if (wanderer->shadow == BILLBOARD_ACTOR_NONE) {
+        return;
+    }
+    scene = BillboardActorSys_GetScene(sWanderers.shadowSys);
+    if (FieldG3DMapper_GetTerrainAll(field->g3DMapper, pos, &terrain)) {
+        for (i = 0; i < terrain.layerCount; i++) {
+            fx32 height = terrain.layers[i].height;
+
+            if (height <= pos->y + WANDERER_SHADOW_LIFT && (!shown || height + WANDERER_SHADOW_LIFT > at.y)) {
+                at.y = height + WANDERER_SHADOW_LIFT;
+                shown = TRUE;
+            }
+        }
+    }
+    // (SetActorHidden takes whether it shows, as FldeffShadow_Draw passes it)
+    BillboardActorScene_SetActorHidden(scene, wanderer->shadow, &shown);
+    BillboardActorScene_SetActorPos(scene, wanderer->shadow, &at);
 }
 
 // A wanderer's handles of the field let go of, as the field goes (which takes its billboards and effects with it): a
@@ -476,16 +618,18 @@ static void Wanderers_Forget(Wanderer *wanderer) {
     wanderer->grass = NULL;
     wanderer->sparkleTimer = 0;
     wanderer->billboard[1] = BILLBOARD_ACTOR_NONE;
+    wanderer->shadow = BILLBOARD_ACTOR_NONE;
     if (wanderer->state == WANDERER_WALKING) {
         wanderer->x = wanderer->toX;
         wanderer->z = wanderer->toZ;
         wanderer->y = wanderer->toY;
         wanderer->state = WANDERER_IDLE;
         wanderer->timer = WANDERER_PAUSE_MIN;
-    } else if (wanderer->state == WANDERER_RISING) {
+    } else if (wanderer->state == WANDERER_RISING || wanderer->state == WANDERER_LANDING ||
+               wanderer->state == WANDERER_APPEARING) {
         wanderer->state = WANDERER_IDLE;
         wanderer->timer = WANDERER_PAUSE_MIN;
-    } else if (wanderer->state == WANDERER_SINKING) {
+    } else if (Wanderers_IsGoing(wanderer)) {
         wanderer->state = WANDERER_FREE;
     }
 }
@@ -497,6 +641,7 @@ static void Wanderers_Hide(MMSys *actorSystem, Wanderer *wanderer) {
         return;
     }
     Wanderers_DeleteGrass(&wanderer->grass);
+    Wanderers_DeleteShadow(wanderer);
     if (sWanderers.sparkles != NULL) {
         FldeffFesSparkle_Hide(sWanderers.sparkles, (u8)wanderer->actor);
     }
@@ -630,8 +775,9 @@ static BOOL Wanderers_IsViewFull(void) {
     return sWanderers.near >= WANDERERS_MAX || sWanderers.crowd >= WANDERER_CROWD;
 }
 
-// How likely a grass tile is to be picked for one more, 0 where none may go: free, not near the player, spread from the
-// others, not in view while one may not rise there yet or the view is full; and whether it's in view (where one rises)
+// How likely a grass tile is to be picked for one more, 0 where none may go: not near the player, spread from the
+// others, clear of the NPCs, not in view while one may not rise there yet or the view is full; and whether it's in view
+// (where one rises)
 static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, BOOL *inView) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     u8 facing = (u8)GetActorFaceDir(player);
@@ -648,11 +794,12 @@ static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, BOOL *inView) {
     if (*inView && (sWanderers.spawnTimer != 0 || Wanderers_IsViewFull())) {
         return 0;
     }
-    if (Wanderers_IsTaken(field, NULL, x, z)) {
-        return 0;
-    }
     spread = Wanderers_NearestOther(NULL, x, z, &onScreen);
     if (spread < WANDERER_SPREAD_MIN || onScreen >= WANDERERS_MAX) {
+        return 0;
+    }
+    // (clear of the NPCs, so free of them, as the spread keeps it off the other wanderers' tiles)
+    if (Wanderers_NearestNPC(field, x, z) <= WANDERER_NPC_CLEAR) {
         return 0;
     }
     weight = DIR_DX[facing] * dx + DIR_DZ[facing] * dz > 0 ? WANDERER_SPAWN_AHEAD : 1;
@@ -681,12 +828,37 @@ static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
     wanderer->grass = NULL;
     wanderer->billboard[1] = BILLBOARD_ACTOR_NONE;
     ConvGXZToVector(wanderer->x, wanderer->z, &at);
-    at.y = wanderer->state == WANDERER_RISING ? wanderer->y - WANDERER_RISE_DEPTH : wanderer->y;
+    at.y = wanderer->state == WANDERER_RISING    ? wanderer->y - WANDERER_RISE_DEPTH
+           : wanderer->state == WANDERER_LANDING ? wanderer->y + WANDERER_FLY_HEIGHT
+                                                 : wanderer->y;
     PaperWhite2_ActorPalettes_Set((u32)slot, wanderer->objCode, wanderer->param.species, wanderer->param.pid,
                                   wanderer->shiny);
     FldBillboardActor_AddActorPosOrReserve(field->actorSystem, &config, wanderer->billboard, &at, NULL, NULL,
                                            func_ov012_02166fc0(field->actorSystem));
     return TRUE;
+}
+
+// One of the ways set in a mask of count bits, at random; fallback where none is
+static u32 Wanderers_PickStyle(u32 mask, u32 count, u32 fallback) {
+    u32 set = 0;
+    u32 pick;
+    u32 i;
+
+    for (i = 0; i < count; i++) {
+        if (mask & (1 << i)) {
+            set++;
+        }
+    }
+    if (set == 0) {
+        return fallback;
+    }
+    pick = GFL_RandomLC(set);
+    for (i = 0; i < count; i++) {
+        if ((mask & (1 << i)) && pick-- == 0) {
+            break;
+        }
+    }
+    return i;
 }
 
 // A free actor slot, or WANDERER_NONE
@@ -709,8 +881,9 @@ static s8 Wanderers_FreeSlot(void) {
     return WANDERER_NONE;
 }
 
-// One more at a tile: the Pokémon a step there would bring, rising out of its grass where it's in view (if its sprite
-// can load now), else standing there, data only until the player comes near. FALSE where none came
+// One more at a tile: the Pokémon a step there would bring, coming in one of its species' ways where it's in view (if
+// its sprite can load now: rising out of its grass, swooping in to land from the distance, or appearing in a sparkle),
+// else standing there, data only until the player comes near. FALSE where none came
 static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32 y, u32 type, BOOL inView) {
     FieldActorConfig config;
     u8 gender;
@@ -718,6 +891,7 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
     s8 slot = WANDERER_NONE;
     u32 tile;
     u32 overworld;
+    u32 styles;
 
     if (inView) {
         slot = Wanderers_FreeSlot();
@@ -727,6 +901,7 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
     }
     MI_CpuFill8(wanderer, 0, sizeof(Wanderer));
     wanderer->actor = WANDERER_NONE;
+    wanderer->shadow = BILLBOARD_ACTOR_NONE;
     if (!EventWildBattleCall_PickWanderer(Field_GetEncountSystem(field), type, &wanderer->param, &gender, &shiny)) {
         return FALSE;
     }
@@ -747,6 +922,9 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
     wanderer->shiny = (u8)shiny;
     wanderer->wanders = (overworld >> ENCOUNTERS_WANDERS_SHIFT) & ENCOUNTERS_WANDERS_MASK;
     wanderer->noGrass = (overworld & ENCOUNTERS_NO_GRASS) != 0;
+    styles = PaperWhite2_Encounters_GetSpeciesStyles(wanderer->param.species);
+    wanderer->leaves = (u8)(styles & ENCOUNTERS_LEAVES_MASK);
+    wanderer->arrives = (u8)((styles >> ENCOUNTERS_ARRIVES_SHIFT) & ENCOUNTERS_ARRIVES_MASK);
     tile = Wanderers_TileType(field, x, z, y);
     wanderer->puff = tile == TILE_TYPE_NONE || !(GetTileFlags(tile) & WANDERER_TILE_FLAG_GRASS);
     wanderer->sunk = (u8)Wanderers_IsDeepSand(wanderer, tile);
@@ -765,8 +943,25 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
         wanderer->timer = WANDERER_PAUSE_MIN + GFL_RandomLC(WANDERER_PAUSE_SPAN);
         return TRUE;
     }
-    wanderer->state = WANDERER_RISING;
-    wanderer->timer = WANDERER_RISE_FRAMES;
+    switch (Wanderers_PickStyle(wanderer->arrives, ENCOUNTERS_ARRIVES_COUNT,
+                                wanderer->noGrass ? ENCOUNTERS_ARRIVES_LAND : ENCOUNTERS_ARRIVES_RISE)) {
+    case ENCOUNTERS_ARRIVES_LAND:
+        wanderer->state = WANDERER_LANDING;
+        wanderer->timer = WANDERER_LAND_FRAMES;
+        wanderer->heading =
+            (u16)(DEG_TO_IDX(GFL_RandomLC(2 * WANDERER_LAND_SPREAD + 1)) - DEG_TO_IDX(WANDERER_LAND_SPREAD));
+        // (facing the way it flies in, from its heading back to its tile)
+        wanderer->facing = Wanderers_DirTo(-FX_SinIdx(wanderer->heading), FX_CosIdx(wanderer->heading));
+        break;
+    case ENCOUNTERS_ARRIVES_APPEAR:
+        wanderer->state = WANDERER_APPEARING;
+        wanderer->timer = WANDERER_TELEPORT_FRAMES;
+        break;
+    default:
+        wanderer->state = WANDERER_RISING;
+        wanderer->timer = WANDERER_RISE_FRAMES;
+        break;
+    }
     if (!Wanderers_Show(field, wanderer, slot)) {
         wanderer->state = WANDERER_FREE;
         return FALSE;
@@ -904,8 +1099,11 @@ static void Wanderers_Sweep(Field *field) {
     }
 }
 
-// A tile's walk and a pause between steps, faster for one going for the player
+// A tile's walk and a pause between steps, faster for one going for the player (and a run away's tile faster still)
 static u16 Wanderers_WalkFrames(const Wanderer *wanderer) {
+    if (wanderer->state == WANDERER_RUNNING) {
+        return WANDERER_RUN_FRAMES;
+    }
     return wanderer->fast ? WANDERER_FAST_WALK_FRAMES : WANDERER_WALK_FRAMES;
 }
 
@@ -926,23 +1124,58 @@ static BOOL Wanderers_IsRepelled(Field *field, const Wanderer *wanderer) {
            PokeParty_GetParam(PokeParty_GetPkm(party, PokeParty_GetFirstBattleReady(party)), PKM_PARAM_LEVEL, NULL);
 }
 
+// A step started onto the next tile a way (walking, or running off): the mark it leaves on the tile it starts from, and
+// how it stands on the one it goes to, as an actor's are from its step's start
+static void Wanderers_StartStep(Field *field, Wanderer *wanderer, u8 dir, s16 x, s16 z, fx32 ground, u8 state) {
+    Footmark_StartAt(field->fieldEffects, wanderer->x, wanderer->z, wanderer->y,
+                     Wanderers_FootmarkKind(wanderer, Wanderers_TileType(field, wanderer->x, wanderer->z, wanderer->y),
+                                            GameData_GetSeason(field->gameData)),
+                     dir, wanderer->facing);
+    wanderer->sunk = (u8)Wanderers_IsDeepSand(wanderer, Wanderers_TileType(field, x, z, ground));
+    wanderer->facing = dir;
+    wanderer->toX = x;
+    wanderer->toZ = z;
+    wanderer->toY = ground;
+    wanderer->state = state;
+    wanderer->timer = Wanderers_WalkFrames(wanderer);
+    // Its grass as an actor's is, on one tile only: going down or sideways it leaves the tile it starts from at once
+    // for the one it walks to; going up it keeps it until it arrives (Wanderers_Arrive)
+    if (dir != DIR_UP) {
+        Wanderers_DeleteGrass(&wanderer->grass);
+        wanderer->grass = Wanderers_Grass(field, wanderer, x, z, ground, TRUE);
+    }
+}
+
+// A step's end, on the tile it walked to (going up, its grass moves there now)
+static void Wanderers_Arrive(Field *field, Wanderer *wanderer) {
+    wanderer->x = wanderer->toX;
+    wanderer->z = wanderer->toZ;
+    wanderer->y = wanderer->toY;
+    if (wanderer->facing == DIR_UP) {
+        Wanderers_DeleteGrass(&wanderer->grass);
+        wanderer->grass = Wanderers_Grass(field, wanderer, wanderer->x, wanderer->z, wanderer->y, TRUE);
+    }
+}
+
 // A step tried, in an order by how it wanders: at random; toward the player when it's an aggressive one near enough
-// (faster); away from it when it's a passive one near, one a Repel keeps away, or one the player just ran from; a
-// friendly one at random, never into the player (it waits to be met). Onto a free tile of its grass, or into the
-// player, which touches it (not one that keeps away)
+// (faster); away from it when it's a passive one near or one a Repel keeps away; a friendly one at random, never into
+// the player (it waits to be met). Onto a free tile of its grass clear of the NPCs (or, near one, away from it), or
+// into the player, which touches it (not one that keeps away)
 static void Wanderers_Step(Field *field, Wanderer *wanderer, s32 index) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     s32 px = GetGPosX(player);
     s32 pz = GetGPosZ(player);
     s32 distance = Wanderers_Abs(wanderer->x - px) + Wanderers_Abs(wanderer->z - pz);
     u8 behind = (u8)(GetActorFaceDir(player) ^ 1);
-    BOOL repelled = wanderer->calm != 0 || Wanderers_IsRepelled(field, wanderer);
+    BOOL repelled = Wanderers_IsRepelled(field, wanderer);
+    s32 npcHere = Wanderers_NearestNPC(field, wanderer->x, wanderer->z);
     u32 wanders = wanderer->friendly ? ENCOUNTERS_WANDERS_RANDOM
                   : repelled         ? ENCOUNTERS_WANDERS_PASSIVE
                                      : wanderer->wanders;
     u32 first = GFL_RandomLC(4);
     u8 order[4];
     s32 after[4];
+    s32 npc;
     u32 i;
     u32 j;
 
@@ -1005,33 +1238,80 @@ static void Wanderers_Step(Field *field, Wanderer *wanderer, s32 index) {
             Wanderers_Abs(ground - wanderer->y) > WANDERER_STEP_HEIGHT || Wanderers_IsTaken(field, wanderer, x, z)) {
             continue;
         }
-        // The mark it leaves on the tile it starts from, and how it stands on the one it goes to, as an actor's are
-        // from its step's start
-        Footmark_StartAt(field->fieldEffects, wanderer->x, wanderer->z, wanderer->y,
-                         Wanderers_FootmarkKind(wanderer,
-                                                Wanderers_TileType(field, wanderer->x, wanderer->z, wanderer->y),
-                                                GameData_GetSeason(field->gameData)),
-                         dir, wanderer->facing);
-        wanderer->sunk = (u8)Wanderers_IsDeepSand(wanderer, Wanderers_TileType(field, x, z, ground));
-        wanderer->facing = dir;
-        wanderer->toX = x;
-        wanderer->toZ = z;
-        wanderer->toY = ground;
-        wanderer->state = WANDERER_WALKING;
-        wanderer->timer = Wanderers_WalkFrames(wanderer);
-        // Its grass as an actor's is, on one tile only: going down or sideways it leaves the tile it starts from at
-        // once for the one it walks to; going up it keeps it until it arrives (Wanderers_Tick)
-        if (dir != DIR_UP) {
-            Wanderers_DeleteGrass(&wanderer->grass);
-            wanderer->grass = Wanderers_Grass(field, wanderer, x, z, ground, TRUE);
+        // Never within WANDERER_NPC_CLEAR of an NPC, but away from one it's already near
+        npc = Wanderers_NearestNPC(field, x, z);
+        if (npc <= WANDERER_NPC_CLEAR && npc <= npcHere) {
+            continue;
         }
+        Wanderers_StartStep(field, wanderer, dir, x, z, ground, WANDERER_WALKING);
         return;
     }
     wanderer->timer = Wanderers_Pause(wanderer);
 }
 
-// Its sprite loaded: one rising starts to (shaking its grass, or in its dust cloud), one already out stands in its
-// grass
+// Whether one running off may step from its tile onto the next a way, as an actor's step may: ground there, not too
+// high or low, no wall or water, nothing that keeps an actor from leaving its tile that way or from entering that one
+// (ledges and the like), and free of the player, the actors and the other wanderers; its ground there
+static BOOL Wanderers_CanRunTo(Field *field, const Wanderer *wanderer, u8 dir, s16 x, s16 z, fx32 *ground) {
+    u32 encType;
+    u32 here;
+    u32 tile;
+
+    if (!Wanderers_TileAt(field, x, z, wanderer->y, ground, &encType) ||
+        Wanderers_Abs(*ground - wanderer->y) > WANDERER_STEP_HEIGHT) {
+        return FALSE;
+    }
+    tile = Wanderers_TileType(field, x, z, *ground);
+    if (tile == TILE_TYPE_NONE || MapTile_BlocksCollision(tile) || (GetTileFlags(tile) & TILE_FLAG_WATER)) {
+        return FALSE;
+    }
+    here = Wanderers_TileType(field, wanderer->x, wanderer->z, wanderer->y);
+    // (DIR_UP and DIR_DOWN, DIR_LEFT and DIR_RIGHT are each other's: entering a tile one way is leaving it the other)
+    if ((here != TILE_TYPE_NONE && TILE_EXIT_CHECKS[dir](GetTileClass(here))) ||
+        TILE_EXIT_CHECKS[dir ^ 1](GetTileClass(tile))) {
+        return FALSE;
+    }
+    return !Wanderers_IsPlayer(field, x, z) && !Wanderers_IsTaken(field, wanderer, x, z);
+}
+
+// A run away's next tile started: of the tiles it may run to, the one farthest from the player (from a random way, for
+// ties), never nearer it and, after its first, never back the way it came. FALSE where there's none
+static BOOL Wanderers_RunStep(Field *field, Wanderer *wanderer) {
+    FieldActor *player = FieldPlayer_GetActor(field->player);
+    s32 px = GetGPosX(player);
+    s32 pz = GetGPosZ(player);
+    s32 best = Wanderers_Abs(wanderer->x - px) + Wanderers_Abs(wanderer->z - pz);
+    BOOL first = wanderer->runLeft == WANDERER_RUN_TILES;
+    u32 start = GFL_RandomLC(4);
+    s32 bestDir = -1;
+    fx32 bestGround = 0;
+    u32 i;
+
+    for (i = 0; i < 4; i++) {
+        u8 dir = (u8)((start + i) & 3);
+        s16 x = wanderer->x + DIR_DX[dir];
+        s16 z = wanderer->z + DIR_DZ[dir];
+        s32 after = Wanderers_Abs(x - px) + Wanderers_Abs(z - pz);
+        fx32 ground;
+
+        if (after < best || (after == best && bestDir >= 0) || (!first && dir == (wanderer->facing ^ 1)) ||
+            !Wanderers_CanRunTo(field, wanderer, dir, x, z, &ground)) {
+            continue;
+        }
+        best = after;
+        bestDir = dir;
+        bestGround = ground;
+    }
+    if (bestDir < 0) {
+        return FALSE;
+    }
+    Wanderers_StartStep(field, wanderer, (u8)bestDir, wanderer->x + DIR_DX[bestDir], wanderer->z + DIR_DZ[bestDir],
+                        bestGround, WANDERER_RUNNING);
+    return TRUE;
+}
+
+// Its sprite loaded: one rising starts to (shaking its grass, or in its dust cloud), one landing has its shadow, one
+// appearing its sparkle, one already out stands in its grass
 static void Wanderers_Loaded(Field *field, Wanderer *wanderer) {
     wanderer->loading = FALSE;
     if (wanderer->state == WANDERER_RISING) {
@@ -1042,6 +1322,10 @@ static void Wanderers_Loaded(Field *field, Wanderer *wanderer) {
             GFL_SndSEPlay(WANDERER_RUSTLE_SE);
         }
         Wanderers_Sparkle(field, wanderer);
+    } else if (wanderer->state == WANDERER_LANDING) {
+        Wanderers_AddShadow(wanderer);
+    } else if (wanderer->state == WANDERER_APPEARING) {
+        Wanderers_Flash(field, wanderer, WANDERER_TELEPORT_FRAMES);
     } else {
         wanderer->grass = Wanderers_Grass(field, wanderer, wanderer->x, wanderer->z, wanderer->y, FALSE);
         wanderer->sparkleNext = 1 + GFL_RandomLC(WANDERER_SPARKLE_EVERY);
@@ -1088,6 +1372,76 @@ static void Wanderers_StartSink(Field *field, Wanderer *wanderer) {
     }
 }
 
+// One drawn goes in one of its species' ways: it runs off over free tiles (sinking where it has none), flies up and
+// away from the player with its shadow under it (its grass shaking as it takes off), vanishes in a sparkle, or sinks;
+// one not drawn is gone at once, unseen
+static void Wanderers_StartLeave(Field *field, Wanderer *wanderer) {
+    wanderer->leaveNow = FALSE;
+    if (wanderer->actor == WANDERER_NONE || wanderer->billboard[1] == BILLBOARD_ACTOR_NONE) {
+        Wanderers_Remove(field->actorSystem, wanderer);
+        return;
+    }
+    switch (Wanderers_PickStyle(wanderer->leaves, ENCOUNTERS_LEAVES_COUNT,
+                                wanderer->noGrass ? ENCOUNTERS_LEAVES_FLY : ENCOUNTERS_LEAVES_RUN)) {
+    case ENCOUNTERS_LEAVES_RUN:
+        wanderer->runLeft = WANDERER_RUN_TILES;
+        if (Wanderers_RunStep(field, wanderer)) {
+            return;
+        }
+        break;
+    case ENCOUNTERS_LEAVES_FLY: {
+        VecFx32 feet;
+        VecFx32 at;
+
+        Wanderers_Feet(wanderer, &feet);
+        FieldPlayer_GetWPos(field->player, &at);
+        // (clockwise from north, the world's -z: away from the player is the way from it to the wanderer)
+        wanderer->heading =
+            (u16)(FX_Atan2Idx(feet.x - at.x, at.z - feet.z) + DEG_TO_IDX(GFL_RandomLC(2 * WANDERER_FLY_SPREAD + 1)) -
+                  DEG_TO_IDX(WANDERER_FLY_SPREAD));
+        // Into the distance, never toward the camera: a way south turned as far north (away from the player across)
+        if (FX_CosIdx(wanderer->heading) < 0) {
+            wanderer->heading = (u16)(DEG_TO_IDX(180) - wanderer->heading);
+        }
+        wanderer->facing = Wanderers_DirTo(FX_SinIdx(wanderer->heading), -FX_CosIdx(wanderer->heading));
+        wanderer->state = WANDERER_FLYING;
+        wanderer->timer = WANDERER_FLY_FRAMES;
+        wanderer->sunk = FALSE;
+        Wanderers_DeleteGrass(&wanderer->grass);
+        wanderer->grass = Wanderers_Grass(field, wanderer, wanderer->x, wanderer->z, wanderer->y, TRUE);
+        if (wanderer->grass != NULL) {
+            GFL_SndSEPlay(WANDERER_RUSTLE_SE);
+        }
+        Wanderers_AddShadow(wanderer);
+        return;
+    }
+    case ENCOUNTERS_LEAVES_TELEPORT:
+        wanderer->state = WANDERER_VANISHING;
+        wanderer->timer = WANDERER_TELEPORT_FRAMES;
+        Wanderers_Flash(field, wanderer, WANDERER_TELEPORT_FRAMES);
+        return;
+    }
+    Wanderers_StartSink(field, wanderer);
+}
+
+// A landing's end, on its tile: its shadow gone, its grass shaking (or a puff where it has none, but for one that
+// floats over the ground), a shiny one's sparkle
+static void Wanderers_Land(Field *field, Wanderer *wanderer) {
+    Wanderers_DeleteShadow(wanderer);
+    wanderer->state = WANDERER_IDLE;
+    wanderer->timer = WANDERER_PAUSE_MIN + GFL_RandomLC(WANDERER_PAUSE_SPAN);
+    wanderer->grass = Wanderers_Grass(field, wanderer, wanderer->x, wanderer->z, wanderer->y, TRUE);
+    if (wanderer->grass != NULL) {
+        GFL_SndSEPlay(WANDERER_RUSTLE_SE);
+    } else if (!wanderer->noGrass) {
+        VecFx32 feet;
+
+        Wanderers_Feet(wanderer, &feet);
+        FldeffDust_StartAt(field->fieldEffects, &feet);
+    }
+    Wanderers_Sparkle(field, wanderer);
+}
+
 // Whether a wanderer is drawn: those coming near the screen are (where an actor slot is free and its sprite can load),
 // those far past it aren't (their data kept). One coming near while the view is full waits as data until there's
 // room; one whose tile the player or an actor came onto meanwhile goes, unseen, as does one that comes onto the screen
@@ -1123,8 +1477,8 @@ static void Wanderers_Place(Field *field, Wanderer *wanderer) {
     }
 }
 
-// A wanderer a frame on: its time, and, while it's drawn, its rise, steps and sink; one not drawn stands still, and
-// goes unseen when its time is up
+// A wanderer a frame on: its time, and, while it's drawn, its coming, steps and going; one not drawn stands still, and
+// goes unseen when its time is up (or when it would go at once, as one the player ran from)
 static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
     if (wanderer->state == WANDERER_FREE || wanderer->state == WANDERER_TOUCHED) {
         return;
@@ -1145,11 +1499,8 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
     if (wanderer->life != 0) {
         wanderer->life--;
     }
-    if (wanderer->calm != 0) {
-        wanderer->calm--;
-    }
     if (wanderer->actor == WANDERER_NONE) {
-        if (wanderer->life == 0) {
+        if (wanderer->life == 0 || wanderer->leaveNow) {
             Wanderers_Remove(field->actorSystem, wanderer);
         }
         return;
@@ -1157,8 +1508,13 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
     if (wanderer->sparkleTimer != 0 && --wanderer->sparkleTimer == 0 && sWanderers.sparkles != NULL) {
         FldeffFesSparkle_Hide(sWanderers.sparkles, (u8)wanderer->actor);
     }
-    if (wanderer->shiny && wanderer->state != WANDERER_SINKING && --wanderer->sparkleNext == 0) {
+    if (wanderer->shiny && !Wanderers_IsGoing(wanderer) && --wanderer->sparkleNext == 0) {
         Wanderers_Sparkle(field, wanderer);
+    }
+    // (one the player ran from goes once it's drawn)
+    if (wanderer->leaveNow) {
+        Wanderers_StartLeave(field, wanderer);
+        return;
     }
     switch (wanderer->state) {
     case WANDERER_RISING:
@@ -1167,9 +1523,21 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
             wanderer->timer = WANDERER_PAUSE_MIN + GFL_RandomLC(WANDERER_PAUSE_SPAN);
         }
         break;
+    case WANDERER_LANDING:
+        if (--wanderer->timer == 0) {
+            Wanderers_Land(field, wanderer);
+        }
+        break;
+    case WANDERER_APPEARING:
+        if (--wanderer->timer == 0) {
+            wanderer->state = WANDERER_IDLE;
+            wanderer->timer = WANDERER_PAUSE_MIN + GFL_RandomLC(WANDERER_PAUSE_SPAN);
+            wanderer->grass = Wanderers_Grass(field, wanderer, wanderer->x, wanderer->z, wanderer->y, TRUE);
+        }
+        break;
     case WANDERER_IDLE:
         if (wanderer->life == 0) {
-            Wanderers_StartSink(field, wanderer);
+            Wanderers_StartLeave(field, wanderer);
         } else if (wanderer->friendly && --wanderer->noteNext == 0) {
             Wanderers_Note(field, wanderer);
         } else if (--wanderer->timer == 0) {
@@ -1178,18 +1546,28 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
         break;
     case WANDERER_WALKING:
         if (--wanderer->timer == 0) {
-            wanderer->x = wanderer->toX;
-            wanderer->z = wanderer->toZ;
-            wanderer->y = wanderer->toY;
-            // (going up, its grass moves to the tile it came to once it's there)
-            if (wanderer->facing == DIR_UP) {
-                Wanderers_DeleteGrass(&wanderer->grass);
-                wanderer->grass = Wanderers_Grass(field, wanderer, wanderer->x, wanderer->z, wanderer->y, TRUE);
-            }
+            Wanderers_Arrive(field, wanderer);
             wanderer->state = WANDERER_IDLE;
             wanderer->timer = Wanderers_Pause(wanderer);
         }
         break;
+    case WANDERER_RUNNING:
+        // A run's tile done: gone once it's past the screen, else on to the next, or sinking at its run's end or where
+        // it has nowhere to go
+        if (--wanderer->timer == 0) {
+            FieldActor *player = FieldPlayer_GetActor(field->player);
+
+            Wanderers_Arrive(field, wanderer);
+            if (!Wanderers_IsWithin(player, wanderer->x, wanderer->z, WANDERER_SCREEN_X + WANDERER_RUN_PAST,
+                                    WANDERER_SCREEN_Z + WANDERER_RUN_PAST)) {
+                Wanderers_Remove(field->actorSystem, wanderer);
+            } else if (--wanderer->runLeft == 0 || !Wanderers_RunStep(field, wanderer)) {
+                Wanderers_StartSink(field, wanderer);
+            }
+        }
+        break;
+    case WANDERER_FLYING:
+    case WANDERER_VANISHING:
     case WANDERER_SINKING:
         if (--wanderer->timer == 0) {
             Wanderers_Remove(field->actorSystem, wanderer);
@@ -1199,7 +1577,8 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
 }
 
 // Its billboard placed and animated: risen as far as its rise or sink has come (or, in a dust cloud, shown and gone
-// once the dust covers it), part way along its step, sunk into deep sand
+// once the dust covers it), part way along its step or run, along its flight or landing (with its shadow under it),
+// blinking as it appears or vanishes, sunk into deep sand
 static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wanderer) {
     VecFx32 pos;
     u16 anim;
@@ -1210,7 +1589,7 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
     }
     ConvGXZToVector(wanderer->x, wanderer->z, &pos);
     pos.y = wanderer->y;
-    if (wanderer->state == WANDERER_WALKING) {
+    if (wanderer->state == WANDERER_WALKING || wanderer->state == WANDERER_RUNNING) {
         VecFx32 to;
         fx32 t = FX32_ONE * (Wanderers_WalkFrames(wanderer) - wanderer->timer) / Wanderers_WalkFrames(wanderer);
 
@@ -1218,6 +1597,26 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
         pos.x += FX_Mul(to.x - pos.x, t);
         pos.z += FX_Mul(to.z - pos.z, t);
         pos.y += FX_Mul(wanderer->toY - wanderer->y, t);
+    } else if (wanderer->state == WANDERER_FLYING || wanderer->state == WANDERER_LANDING) {
+        fx32 reach;
+        fx32 height;
+
+        // A flight lifts off, then pulls away as it climbs; a landing swoops down steeply, then glides in flat
+        if (wanderer->state == WANDERER_FLYING) {
+            fx32 t = FX32_ONE * (WANDERER_FLY_FRAMES - wanderer->timer) / WANDERER_FLY_FRAMES;
+
+            reach = FX_Mul(WANDERER_FLY_REACH, FX_Mul(t, t));
+            height = FX_Mul(WANDERER_FLY_HEIGHT, t);
+        } else {
+            fx32 t = FX32_ONE * wanderer->timer / WANDERER_LAND_FRAMES;
+
+            reach = FX_Mul(WANDERER_FLY_REACH, t);
+            height = FX_Mul(WANDERER_FLY_HEIGHT, FX_Mul(t, t));
+        }
+        pos.x += FX_Mul(reach, FX_SinIdx(wanderer->heading));
+        pos.z -= FX_Mul(reach, FX_CosIdx(wanderer->heading));
+        pos.y += height;
+        Wanderers_PlaceShadow(field, wanderer, &pos);
     } else if (wanderer->puff && (wanderer->state == WANDERER_RISING || wanderer->state == WANDERER_SINKING)) {
         // (hidden until its rise's time is up, and shown until its sink's is, when it goes)
         Wanderers_SetHidden(sys, wanderer, wanderer->state == WANDERER_RISING);
@@ -1226,7 +1625,9 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
     } else if (wanderer->state == WANDERER_SINKING) {
         pos.y -= WANDERER_RISE_DEPTH * (WANDERER_RISE_FRAMES - wanderer->timer) / WANDERER_RISE_FRAMES;
     }
-    if (wanderer->state != WANDERER_RISING && wanderer->state != WANDERER_SINKING) {
+    if (wanderer->state == WANDERER_APPEARING || wanderer->state == WANDERER_VANISHING) {
+        Wanderers_SetHidden(sys, wanderer, (wanderer->timer / WANDERER_TELEPORT_BLINK) & 1);
+    } else if (wanderer->state != WANDERER_RISING && wanderer->state != WANDERER_SINKING) {
         Wanderers_SetHidden(sys, wanderer, FALSE);
     }
     if (wanderer->sparkleTimer != 0 && sWanderers.sparkles != NULL) {
@@ -1236,7 +1637,7 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
         FldeffFesSparkle_Show(sWanderers.sparkles, (u8)wanderer->actor, 0, &at);
     }
     // (sunk below its sparkle, which stays over the sand)
-    if (wanderer->sunk) {
+    if (wanderer->sunk && wanderer->state != WANDERER_LANDING) {
         pos.y -= WANDERER_DEEP_SAND_SINK;
     }
     pos.y += Field_GetActorYOffset(field);
@@ -1270,8 +1671,9 @@ void PaperWhite2_WanderersReset(void) {
     sWanderers.meeting = WANDERER_NONE;
 }
 
-// The field back after the battle with a wanderer: one the player ran from stays, keeping away for a while; one
-// beaten, caught or fled (or a draw) is gone. A loss whites out, which changes the zone
+// The field back after the battle with a wanderer: one the player ran from goes, in view, as soon as it's drawn again
+// (so that the player doesn't walk into it again and again); one beaten, caught or fled (or a draw) is gone. A loss
+// whites out, which changes the zone
 static void Wanderers_EndBattle(Field *field) {
     WandererStore *store = PaperWhite2_WandererStore();
     Wanderer *wanderer;
@@ -1289,7 +1691,7 @@ static void Wanderers_EndBattle(Field *field) {
     if (result == BTL_RESULT_FLEE) {
         wanderer->state = WANDERER_IDLE;
         wanderer->timer = WANDERER_PAUSE_MIN;
-        wanderer->calm = WANDERER_CALM_FRAMES;
+        wanderer->leaveNow = TRUE;
     } else {
         wanderer->state = WANDERER_FREE;
     }
@@ -1315,6 +1717,9 @@ void PaperWhite2_WanderersUpdate(Field *field) {
         // screen are drawn again where they were
         MI_CpuFill8(&sWanderers, 0, sizeof(sWanderers));
         sWanderers.sys = sys;
+        if (!FldeffShadow_GetMaterial(field->fieldEffects, &sWanderers.shadowSys, &sWanderers.shadowMaterial)) {
+            sWanderers.shadowSys = NULL;
+        }
         sWanderers.spawnTimer = WANDERER_SPAWN_FIRST;
         sWanderers.touch = WANDERER_NONE;
         sWanderers.meeting = WANDERER_NONE;
@@ -1323,6 +1728,13 @@ void PaperWhite2_WanderersUpdate(Field *field) {
         Wanderers_EndBattle(field);
     }
     sWanderers.field = field;
+    {
+        FollowingPokemon follower;
+
+        if (!PaperWhite2_FollowingGetSelection(&follower, &sWanderers.follower)) {
+            sWanderers.follower = NULL;
+        }
+    }
     // A new population after another zone's; none on rails, with a partner or with the debug menu's No wanderers
     if (!store->valid || store->zone != zone) {
         Wanderers_Clear(actorSystem, zone);
@@ -1343,7 +1755,7 @@ void PaperWhite2_WanderersUpdate(Field *field) {
 
         Wanderers_Place(field, wanderer);
         // (one going goes on, as a friendly one running off during its meeting's script does)
-        if (!paused || wanderer->state == WANDERER_SINKING) {
+        if (!paused || Wanderers_IsGoing(wanderer)) {
             Wanderers_Tick(field, wanderer, (s32)i);
         }
         Wanderers_Draw(field, sys, wanderer);
@@ -1377,9 +1789,9 @@ BOOL PaperWhite2_WanderersCheckGridCollision(const FieldActor *actor, s16 x, s16
         if (wanderer->actor == WANDERER_NONE || !Wanderers_Covers(wanderer, x, z)) {
             continue;
         }
-        // The player's step into one touches it, unless it's going or its sprite is loading
-        if (actor == FieldPlayer_GetActor(field->player) && wanderer->state != WANDERER_SINKING && !wanderer->loading &&
-            sWanderers.touch == WANDERER_NONE) {
+        // The player's step into one touches it, unless it's going (or about to), landing or its sprite is loading
+        if (actor == FieldPlayer_GetActor(field->player) && !Wanderers_IsGoing(wanderer) && !wanderer->leaveNow &&
+            wanderer->state != WANDERER_LANDING && !wanderer->loading && sWanderers.touch == WANDERER_NONE) {
             wanderer->state = WANDERER_TOUCHED;
             sWanderers.touch = (s8)i;
             sWanderers.touchWait = 0;
@@ -1527,7 +1939,7 @@ static void Wanderers_CheckTalk(Field *field) {
     for (i = 0; i < WANDERER_POPULATION; i++) {
         Wanderer *wanderer = &list[i];
 
-        if (wanderer->friendly && wanderer->actor != WANDERER_NONE && !wanderer->loading &&
+        if (wanderer->friendly && wanderer->actor != WANDERER_NONE && !wanderer->loading && !wanderer->leaveNow &&
             (wanderer->state == WANDERER_IDLE || wanderer->state == WANDERER_WALKING) &&
             Wanderers_Covers(wanderer, x, z)) {
             wanderer->state = WANDERER_TOUCHED;
@@ -1599,12 +2011,8 @@ void PaperWhite2_WanderersEndMeeting(u32 outcome) {
         return;
     }
     if (outcome == INTERACT_WANDERER_RUNS_OFF) {
-        // (unseen, it's gone at once)
-        if (wanderer->actor == WANDERER_NONE || wanderer->billboard[1] == BILLBOARD_ACTOR_NONE) {
-            Wanderers_Remove(field->actorSystem, wanderer);
-        } else {
-            Wanderers_StartSink(field, wanderer);
-        }
+        // (in one of its ways; unseen, it's gone at once)
+        Wanderers_StartLeave(field, wanderer);
     } else if (outcome == INTERACT_WANDERER_JOINED) {
         Wanderers_Remove(field->actorSystem, wanderer);
     }

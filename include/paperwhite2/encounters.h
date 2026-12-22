@@ -18,7 +18,7 @@
 
 // The member's magic, "PENC", and its version
 #define ENCOUNTERS_MAGIC 0x434e4550
-#define ENCOUNTERS_VERSION 2
+#define ENCOUNTERS_VERSION 3
 // The runtime's limits, which the packer checks: the tiers, an area's block, the slots of one encounter (the
 // candidates, the rustling spots' species and the outbreaks) and the outbreak entries
 #define ENCOUNTERS_TIER_MAX 8
@@ -41,6 +41,22 @@
 #define ENCOUNTERS_WANDERS_AGGRESSIVE 1
 #define ENCOUNTERS_WANDERS_PASSIVE 2
 #define ENCOUNTERS_NO_GRASS 0x10
+// A species' ways of going and coming as a wanderer, its byte in the species table's second half (version 3;
+// species/<species>.json's overworld leaves and arrives, each its default where it has none): a bit for each way it
+// may go (ENCOUNTERS_LEAVES_*), and from ENCOUNTERS_ARRIVES_SHIFT a bit for each way it may come
+// (ENCOUNTERS_ARRIVES_*); one of those set is picked at random each time
+#define ENCOUNTERS_LEAVES_MASK 0xf
+#define ENCOUNTERS_LEAVES_RUN 0
+#define ENCOUNTERS_LEAVES_FLY 1
+#define ENCOUNTERS_LEAVES_TELEPORT 2
+#define ENCOUNTERS_LEAVES_BURROW 3
+#define ENCOUNTERS_LEAVES_COUNT 4
+#define ENCOUNTERS_ARRIVES_SHIFT 4
+#define ENCOUNTERS_ARRIVES_MASK 0x7
+#define ENCOUNTERS_ARRIVES_RISE 0
+#define ENCOUNTERS_ARRIVES_LAND 1
+#define ENCOUNTERS_ARRIVES_APPEAR 2
+#define ENCOUNTERS_ARRIVES_COUNT 3
 // A candidate's rule when it has no extra conditions
 #define ENCOUNTERS_NO_RULE 0xffff
 // The slot function index (enc_pokeset.c's ENCOUNT_SLOT_RANDOMIZE_FUNCS) of PaperWhite2_Encounters_PickSlot
@@ -222,6 +238,9 @@ int PaperWhite2_Encounters_PickSlot(int count);
 // slots being made are a wanderer's, which leave out the species met by steps only, as a step's leave out those met as
 // wanderers only
 u8 PaperWhite2_Encounters_GetSpeciesOverworld(u16 species);
+// A species' ways of going and coming as a wanderer (ENCOUNTERS_LEAVES_*, ENCOUNTERS_ARRIVES_*), 0 where the table has
+// none
+u8 PaperWhite2_Encounters_GetSpeciesStyles(u16 species);
 void PaperWhite2_Encounters_SetForWanderer(BOOL forWanderer);
 // After FieldEncount_SetupFromData made a param from a slot: notes the slot and rolls its hidden ability
 void PaperWhite2_Encounters_SetupParam(const WildEncSlot *slot, WildPkmParam *param);

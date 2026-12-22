@@ -13,7 +13,7 @@ All files are in `res/paperwhite2/encounters/`, each with its schema beside it.
 | `settings.json` | The rarity tiers and their shares, and the level gate (`scaled` or `party`). The hidden ability's default chance (10%). Default battle styles. The rustling spots' rule. The outbreaks' share (40%). The editor's import settings. |
 | `groups.json` | Groups of areas that a habitat names as `group:<id>`. The import makes one per parent zone with several areas, and the user adds their own. |
 | `areas/<area>.json` | An area is an original table, `ENCOUNTERS_<AREA>`, shared by the zones whose header names it. The file has its per-step rates per method (`all_year` or per season, the original tables' values) and its kind of rustling spots (`grass`, `dust`, `shadow`). |
-| `species/<species>.json` | A species' levels (min gates it, max caps it), battles, hidden ability chance, habitats and outbreaks, and as a wanderer (`overworld`: where it's met, `appears` both, steps or overworld; how it wanders, `wanders` random, aggressive or passive; and `grass`, false for one that floats over it; plugins.md, Wanderers). A habitat names areas or groups. It has one slot for its listed seasons, or `by_season`, giving each season its own methods, rarity, times and weather, plus extra conditions-engine clauses (`when`). A species without a file isn't found in the wild. |
+| `species/<species>.json` | A species' levels (min gates it, max caps it), battles, hidden ability chance, habitats and outbreaks, and as a wanderer (`overworld`: where it's met, `appears` both, steps or overworld; how it wanders, `wanders` random, aggressive or passive; `grass`, false for one that floats over it; how it goes, `leaves`, a list of run, fly, teleport and burrow, and how it comes, `arrives`, a list of rise, land and appear, one picked at random each time, by default fly and land for a Flying type or one that floats and run and rise for the rest; plugins.md, Wanderers; "Wanderers: how they come and go"). A habitat names areas or groups. It has one slot for its listed seasons, or `by_season`, giving each season its own methods, rarity, times and weather, plus extra conditions-engine clauses (`when`). A species without a file isn't found in the wild. |
 
 The scaled level's percent and spread are the conditions engine's, in `res/paperwhite2/level_scaling.json`: 60% of the
 party's level but at most 10 below it, ±15% of the party's level from 1 to 5 (plugins.md, Level scaling).
@@ -204,7 +204,7 @@ Before, a menu, the Bag or a battle rebuilt the field and its wanderers started 
 closing a menu rerolled them (for a rare or shiny one); and only the 3 near the screen existed, so running or biking
 left them behind where they rose and a route felt empty ahead.
 
-**Kept.** The wanderers live in ARM9 main (`WandererStore`, 16 records of 76 bytes, 1.2 KB of BSS): a battle unloads
+**Kept.** The wanderers live in ARM9 main (`WandererStore`, 16 records of 76 bytes then, 88 since the ways of coming and going, 1.4 KB of BSS): a battle unloads
 overlay 36, whose BSS goes with it. The field's going (`PaperWhite2_WanderersReset`, from `FieldRoutine_Open` and the
 unload, as before) now only forgets their billboards and effects: one walking ends on the tile it was going to, one
 rising is up, one sinking is gone. The next field draws those near the screen again, standing where they were, with
@@ -215,9 +215,9 @@ new population, besides their own going over time.
 
 - **After its own battle** (the record is marked as the touch starts it, `store->battle`, and settled at the next
   field by the last battle's result): beaten (`BTL_RESULT_VICTORY`), caught, fled (Roar, Whirlwind, its own escape) or a
-  draw, it's gone; the player ran (`BTL_RESULT_FLEE`): it stays where it was, the same Pokémon (no reroll, its PID was
-  rolled at its spawn), and keeps away from the player for 5 seconds as a passive one does, so it doesn't walk
-  straight back into a new battle (the player can still walk into it). A loss whites out, which changes the zone.
+  draw, it's gone; the player ran (`BTL_RESULT_FLEE`): it goes, in view, as soon as the field is back (since the
+  same day's later request, "Wanderers: how they come and go"; before, it stayed and kept away for 5 seconds, and
+  late-game players who run often kept walking into the same one). A loss whites out, which changes the zone.
 - **Not kept:** past a soft reset or a power cycle (main's BSS starts empty; the save doesn't hold them), which is the
   original's reset as ever. Overlay 36's own state (the sweep, the touch, the sparkles) starts again with each field.
 
@@ -318,10 +318,10 @@ until the zone changes.
   to vanilla battle mechanics (2026-12-21: "it's using existing mechanics to add more flavour and personality to
   Pokémon interactions, a pillar of this hack"), on the precedent of Gen 7's totem Pokémon, whose aura raises their
   stats as the battle starts. After it, it's an ordinary passive wanderer.
-- **After its battle,** as any wanderer's: beaten, caught or fled, gone; the player ran, it stays (still friendly
-  after a menu battle).
-- **Gone:** joined or ran off (it sinks into its grass, or goes in its dust, as the meeting's message shows). It also
-  goes at its time out, as any wanderer.
+- **After its battle,** as any wanderer's: beaten, caught or fled, gone; the player ran, it goes in its way of going
+  ("Wanderers: how they come and go").
+- **Gone:** joined (gone at once) or ran off (in its way of going, as the meeting's message shows). It also goes at its
+  time out, as any wanderer.
 - **Memory:** the record 8 bytes larger (84; the store +128 bytes of ARM9 main's BSS); the battle overlay's event item
   a few hundred bytes; no heap.
 - **Proven in py-desmume** (2026-12-21, the user's save, Route 19, the records made friendly by a memory poke): the
@@ -333,9 +333,77 @@ until the zone changes.
   left it out, no longer friendly; at mood 7 (poked) Pet asked to join, and Yes sent Spearow to the PC and removed it;
   below friendly (poked), B made it sink away with "Spearow scurried away!".
 - **To flesh out (the user plans to revisit the reactions):** species-specific gifts (its wild held item), a hint
-  in Talk at its liked flavour, its nature as a temper (design section 9), new bubbles (hungry, scared), the run-off
-  as a dash away rather than sinking, a debug toggle that makes every passive wanderer friendly, and the 1 in 100
+  in Talk at its liked flavour, its nature as a temper (design section 9), new bubbles (hungry, scared), a debug
+  toggle that makes every passive wanderer friendly, and the 1 in 100
   chance itself.
+
+## Wanderers: how they come and go
+
+The user's requests of 2026-12-21 (code: `src/paperwhite2/ov036/paperwhite2_wanderers.c`; the data in
+`species/<species>.json`'s `overworld`, the Encounter Editor's Overworld card). Late-game players run from battles
+often, and one they ran from stayed and was walked into again; and every wanderer rose out of and sank into its grass,
+the fliers too. Which species does what is for the next data pass: this is the mechanism, with defaults.
+
+**The data.** `overworld.leaves` lists the ways it may go and `overworld.arrives` the ways it may come; where it lists
+several, one is picked at random each time. Absent, each is its default, by its type and grass: one of the Flying type
+(`res/pokemon/<species>/data.json`'s types) or one that floats over its grass (`grass` false) flies and lands, any
+other runs and rises. Abra and Kadabra (Alakazam has no habitat) teleport and appear, as the example. The packer
+(`encounters.py`'s `species_table`, `style_defaults`) writes a byte a species after the settings' bytes (the member's
+version 3): the ways of going a bit each from bit 0 (`ENCOUNTERS_LEAVES_*`: run, fly, teleport, burrow), the ways of
+coming a bit each from bit 4 (`ENCOUNTERS_ARRIVES_*`: rise, land, appear); `PaperWhite2_Encounters_GetSpeciesStyles`
+reads it, and a wanderer keeps its species' bits in its record at its spawn.
+
+| Way | What it looks like | Constants |
+| --- | --- | --- |
+| `rise` (comes) | out of its grass, or in a dust cloud where its tile has none, as before | `WANDERER_RISE_FRAMES` 12, 20 units deep |
+| `land` (comes) | swoops in from the distance (up to 60 degrees either side of north, never from the camera's side), steeply at first, then gliding in flat, with the actors' shadow under it on the ground; its grass shakes with the rustle as it lands (or the landing puff, but for one that floats), and a shiny one sparkles | `WANDERER_LAND_FRAMES` 30, from 8 tiles out and 6 up (`WANDERER_FLY_REACH`, `_HEIGHT`, `WANDERER_LAND_SPREAD` 60) |
+| `appear` (comes) | blinks in (2 frames shown, 2 hidden) in the Join Avenue's sparkle, then stands in its grass | `WANDERER_TELEPORT_FRAMES` 18, `_BLINK` 2 |
+| `run` (goes) | runs off a tile at a time (5 frames a tile) to the free tile that leaves it farthest from the player, never nearer it, never back the way it came, for up to 10 tiles; gone once it's past the screen and a tile more; where its run ends in view, or it's cornered, it sinks as `burrow` | `WANDERER_RUN_FRAMES`, `_TILES`, `_PAST` |
+| `fly` (goes) | lifts off (its grass shaking, with the rustle), then pulls away as it climbs, heading away from the player (turned up to 30 degrees either way, and a way toward the camera turned as far into the distance), its shadow on the ground under it; gone at the flight's end or past the drawn range | `WANDERER_FLY_FRAMES` 36, 8 tiles out and 6 up, `WANDERER_FLY_SPREAD` 30 |
+| `teleport` (goes) | blinks out in the sparkle | `WANDERER_TELEPORT_FRAMES` 18 |
+| `burrow` (goes) | sinks into its grass, or into sand or snow in a puff, or in a dust cloud from other ground, as before | |
+
+A run respects collision as an actor's step does (`Wanderers_CanRunTo`): ground at most 8 units higher or lower, no
+tile that blocks (`MapTile_BlocksCollision`) or is water (`TILE_FLAG_WATER`), nothing that keeps an actor from leaving
+its tile that way or entering the next (`TileExitBlockCheck_*`, the ledges'), and no actor, other wanderer or the
+player on it; it may leave its grass. A flight ignores the ground and blocks no one (a flier's tile is free once it
+lifts off). One going can't be touched and goes on through an event or a menu, as a sinking one did.
+
+**When.** At its time out (20 to 40 seconds, as before) one drawn goes in one of its ways; one not drawn goes unseen.
+After the player runs from its battle (`BTL_RESULT_FLEE`) it's marked to go (`leaveNow`): once the field is back and
+its fade is done, it's drawn again where it stood and goes at once; until then it can't be touched. One that couldn't
+be drawn by then (a full view, no slot or no room for its sprite) goes unseen. A friendly one that runs off from its meeting goes the same way.
+
+**Kept clear of NPCs.** None spawns within 2 tiles of an NPC (`WANDERER_NPC_CLEAR`, the larger axis; any actor but
+the player and the follower, at its tile or the one it walks from, from the field's actor list), and none steps within
+2 of one; one already that near (an NPC walked up to it) may only step away. This is on top of the 5 tiles between
+wanderers. The spawn's check replaced its actor scan (`Wanderers_IsTaken`), which the clearance covers.
+
+**Proven in py-desmume** (2026-12-21, the user's save, Route 20 from the debug warp, winter night; the harness and
+shots in the session's scratchpad `wanderers3/`):
+
+- Ran from a Swinub's battle (its default, run): drawn again at its tile once the field was back, it waited out the
+  fade-in and ran 8 tiles through the fenced dark grass (left, then down along the fence, then left), then, cornered,
+  sank into its grass (`run_after_battle.png`). `Wanderers_CanRunTo` refused the fence's tiles.
+- A Hoothoot at its time out (Flying: fly) lifted off and flew away; a Mamoswine (run) ran off the screen at once.
+  With its leaves poked to fly, a Swinub flew up and off to the north-west, away from the player, with its shadow
+  billboard made (`fly_away.png`).
+- Every species' byte poked to land: a Piloswine swooped down from the north-west onto its grass tile, its shadow on
+  the path under it (`land.png`). Poked to appear and teleport: a Piloswine blinked in with the sparkle, then stood in
+  its grass (`appear.png`); a Hoothoot blinked out (`montage_tele.png`).
+- NPCs: roaming Route 20 for 4,000 frames, 17 wanderers seen, each at least 3 tiles from every NPC when first seen
+  (3, 3, 4, 4, 4, 4, 5 and on); the only nearer reading was the follower mid-step, which the clearance leaves out.
+
+**Memory.** ARM9 main +0x4a0 (the styles' table, `sSpeciesStyles`, 1 KB of BSS; the record 76 → 88 bytes, the store
++192); overlay 12 +0x60 (the debug readout's new states); overlay 36 +0xa60 (2.6 KB: the ways, the run's checks, the
+shadows); the DS arena 0x18b60 → 0x17c00 (95 KB left); no heap; a shadow billboard of the effects' system for each
+one flying or landing, and the sparkle's slot for one blinking.
+
+**Art the user might draw:** none is needed; the ways reuse the actors' shadow, the Join Avenue's sparkle, the grass
+and the dust. Possible: a teleport's own flash or ring (the sparkle is the shiny one's, so a shiny one's teleport
+reads the same), a burrow's dirt mound for ground types, and a flier's take-off sprite (the follower sprites have no
+flying frames, so a flier flaps with its walking animation). Sounds are silent but for the rustle: a teleport's and a
+wing-flap's sound are for later.
 
 ## To test
 

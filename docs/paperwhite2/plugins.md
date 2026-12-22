@@ -1628,15 +1628,18 @@ drawn as the ambients are, without an actor (`src/paperwhite2/ov036/paperwhite2_
 `include/paperwhite2/wanderers.h`, from the field's update after the ambients'; the records in ARM9 main,
 `src/paperwhite2/main/paperwhite2_wanderer_store.c`). Stage 1: spawning, rising and sinking, random wandering, the
 touch and the battle; 2026-12-21: kept, and the route's population (`encounters.md`, "Wanderers: kept, and the
-route's population", has the design and its numbers).
+route's population", has the design and its numbers); later that day, how they come and go by species (rising,
+landing, appearing; running, flying, teleporting, burrowing), going after the player runs from their battle, and kept
+clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
 
 - **Spawning:** a sweep of the area (49 by 49 tiles round the player, a row a frame) counts the zone's tiles whose
   encounter type is `ENCTYPE_GRASS` or `ENCTYPE_GRASS_RARE` (`EncSys_GetTileEncType`, the step's
   `FieldEncount_DecideTypeByTerrain`) and wants one wanderer for each 16 (16 at most); at its end as many as it lacks
-  are placed on such tiles, at least 3 tiles from the player and 5 from each other, never where a screen round the tile
+  are placed on such tiles, at least 3 tiles from the player and 5 from each other, more than 2 from any NPC (any
+  actor but the player and the follower, `WANDERER_NPC_CLEAR`), never where a screen round the tile
   already holds 3, those ahead of the player (the way it faces) 3 times as likely and those 8 or more tiles from the
   nearest other twice, 11 or more four times. One placed off the screen is data only, standing still until the player
-  comes near; one placed in view rises, at most one every 2 to 4 seconds. Its Pokémon is the one a step there would
+  comes near; one placed in view comes in one of its species' ways, at most one every 2 to 4 seconds. Its Pokémon is the one a step there would
   bring (`EventWildBattleCall_PickWanderer` in `field_encount.c`: `FieldEncount_GenWilds` with one Pokémon, no
   partner and through a Repel, the new encounter data's context and the debug overrides). Its whole PID is rolled
   then as the battle would roll a wild one's (`FieldEncount_RollWildPID`: the lead's Cute Charm, the Shiny Charm and
@@ -1660,10 +1663,19 @@ route's population", has the design and its numbers).
   `EncountTask_PlaySound`, and stays the sign of a real one), by `EncountTask_PlayOnceAt`, an `#ifdef PAPERWHITE2`
   task in `fldeff_encount.c` that draws the phenomenon's shared model at its own frames and puts the model's back after, so a real dust cloud nearby plays on
   as it was. Where a field has no dust cloud, the landing actors' puff (`FldeffDust_StartAt` in `fldeff_dust.c`) for 4
-  frames. How it goes is by the tile it's on then. One not drawn goes unseen when its time is up.
+  frames. How it goes is by the tile it's on then. One not drawn goes unseen when its time is up. These are the
+  `rise` and `burrow` ways; a species may instead land, appear, run, fly or teleport (below).
+- **Coming and going** (`overworld.arrives` and `.leaves`, a way picked at random each time; `encounters.md`, "Wanderers:
+  how they come and go", has the looks and the constants): `land` swoops in from the distance with the actors' shadow
+  under it (`FldeffShadow_GetMaterial`, a billboard of the effects' system as the ambients' shadows), `appear` blinks
+  in in the Join Avenue's sparkle; `run` runs off over free tiles, away from the player, as an actor's step may
+  (`Wanderers_CanRunTo`: no blocking or water tile, ledge or actor), gone past the screen or sinking where it's
+  cornered or its 10 tiles end in view; `fly` lifts off and climbs away with its shadow under it, `teleport` blinks out.
+  By default a Flying type or one that floats flies and lands, any other runs and rises.
 - **Wandering:** a step every 20 to 80 frames onto a neighbouring tile of the same encounter type, at most 8 units
-  higher or lower, that no actor or other wanderer is on or walking to, and not beside the player (where the
-  follower walks), over 12 frames, facing its way, its animation always playing.
+  higher or lower, that no actor or other wanderer is on or walking to, not beside the player (where the
+  follower walks) and not within 2 tiles of an NPC (one already that near steps only away), over 12 frames, facing its
+  way, its animation always playing.
 - **Solid, and the touch:** `CheckActorNewPosOtherActorCollision` (ov012's `field_actor_tool.c`) blocks any actor's
   step onto a wanderer's tile or the one it walks to (`PaperWhite2_WanderersCheckGridCollision`); the player's step
   onto one touches it, as one stepping into the player does. The touch waits for the player to be free (no event, not
@@ -1673,8 +1685,9 @@ route's population", has the design and its numbers).
   ends itself; over the player the actor's bubble), and as the "!" ends (36 frames) the single
   battle with it (`EventWildBattleCall_CreateWanderer`: `FieldEncount_SetupNormal` with one Pokémon, then
   `EventWildBattleCall_CreateCore`). It stays on the field through the battle's transition, and in the store through
-  the battle; back on the field, the last battle's result settles it: the player ran, it stays, keeping away for 5
-  seconds; beaten, caught, fled or a draw, it's gone.
+  the battle; back on the field, the last battle's result settles it: the player ran, it's drawn again and goes in
+  its way of going once the fade-in is done, so it isn't walked into again (`leaveNow`; untouchable meanwhile);
+  beaten, caught, fled or a draw, it's gone.
 - **Kept:** the field's going and making (`PaperWhite2_WanderersReset` in `FieldRoutine_Open` and before
   `FieldEffects_Free`) only forget their billboards and effects (a step ends on its tile, a rise is done, a sink
   gone); the next field draws those near the screen where they were, the same Pokémon in the same state. So menus,
@@ -1700,7 +1713,8 @@ route's population", has the design and its numbers).
   Overworld card; packed as a byte a species in the encounter member's species table,
   `PaperWhite2_Encounters_GetSpeciesOverworld`): `appears` both (by default), steps (a wanderer's slots leave it out,
   `PaperWhite2_Encounters_SetForWanderer` around the pick) or overworld (a step's leave it out), the others' weights
-  filling its share; `wanders` random (by default), aggressive (within 5 tiles of the player, steps that bring it
+  filling its share; `leaves` and `arrives` (Coming and going, above; a second byte a species, version 3,
+  `PaperWhite2_Encounters_GetSpeciesStyles`); `wanders` random (by default), aggressive (within 5 tiles of the player, steps that bring it
   nearer, at 8 frames a tile with pauses of 6 to 20, and may come beside the player to walk into it) or passive
   (within 4 tiles, steps that take it away, never into the player); `grass` false for no grass under it.
 - **Repel:** while one is on, a wanderer weaker than the first Pokémon that can battle wanders as a passive one does
@@ -1708,7 +1722,7 @@ route's population", has the design and its numbers).
   tile behind the player, where the follower walks.
 - **Friendly ones** (2026-12-21, the user's design; `encounters.md`, "Wanderers: a rare friendly one", has the
   reactions): 1 passive one in 100 (`WANDERER_FRIENDLY_PERCENT`, rolled at its spawn) is friendly, kept in its record
-  (`friendly`, `met`, `noteNext`, `gender`; the record 84 bytes, the store +128). It wanders at random, never away
+  (`friendly`, `met`, `noteNext`, `gender`; the record 84 bytes then, 88 with the ways of coming and going). It wanders at random, never away
   from nor into the player, lives 20 seconds longer, and while it stands a music note (the field's own
   `EMOTION_BUBBLE_NOTE` at its feet, silent) pops over it every 4 seconds, holding it still for 40 frames. A step into
   it, or A in front of it (`Wanderers_CheckTalk`, the grid event's check, now before the follower's A), touches it:
@@ -1718,7 +1732,8 @@ route's population", has the design and its numbers).
   meeting starts that memory afresh at mood 2 (`PaperWhite2_Interact_Reset`). The interaction's bubbles show over its
   billboard (`FollowingEffects_EmoteBeginQuad`, the follower's bubble over a scene billboard no actor owns). The
   script ends the meeting with `Interact INTERACT_ACTION_WANDERER_END` (22): it stays (back to wandering, and met again
-  on the next touch with its used choices greyed), runs off (it sinks away at once, while the script's message shows),
+  on the next touch with its used choices greyed), runs off (it goes at once in its way of going, while the script's
+  message shows),
   joined (gone), or its battle once the script is done (the wanderer's own, `store->battle`, with the catch bonus the
   script set), or enraged: friendly no more, its battle with `PaperWhite2_Interact_SetEnraged`, which
   `PaperWhite2_EnragedBattle_Start` (`src/paperwhite2/ov167/paperwhite2_enraged_battle.c`, from
@@ -1726,7 +1741,7 @@ route's population", has the design and its numbers).
   (`ENRAGED_STAT_STAGES`), with the usual stat-rise animation and messages. This is the user's approved exception to
   vanilla battle mechanics (2026-12-21: "it's using existing mechanics to add more flavour and personality to Pokémon
   interactions, a pillar of this hack"), on the precedent of Gen 7's totem Pokémon. After its battle it's as any
-  wanderer's: the player ran, it stays (still friendly after a menu battle, an ordinary passive one after an attack).
+  wanderer's: the player ran, it goes in its way of going.
 - **Not yet:** the zone's switch, a "!" for an aggressive one noticing the player, a sparkle sound, the sparkle's
   height by the sprite; keeping them past a soft reset (they aren't saved); a debug toggle for friendly ones.
 

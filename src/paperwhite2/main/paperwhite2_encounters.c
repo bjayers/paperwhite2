@@ -51,12 +51,18 @@ static const EncountersArea *GetArea(void) {
     return (const EncountersArea *)sBlock;
 }
 
-// Each species' wanderer settings (the species table), and whether the slots being made are a wanderer's
+// Each species' wanderer settings and its ways of going and coming (the species table's two halves), and whether the
+// slots being made are a wanderer's
 static u8 sSpeciesOverworld[ENCOUNTERS_SPECIES_MAX];
+static u8 sSpeciesStyles[ENCOUNTERS_SPECIES_MAX];
 static BOOL sForWanderer;
 
 u8 PaperWhite2_Encounters_GetSpeciesOverworld(u16 species) {
     return sHeaderRead && species < sHeader.speciesCount ? sSpeciesOverworld[species] : 0;
+}
+
+u8 PaperWhite2_Encounters_GetSpeciesStyles(u16 species) {
+    return sHeaderRead && species < sHeader.speciesCount ? sSpeciesStyles[species] : 0;
 }
 
 void PaperWhite2_Encounters_SetForWanderer(BOOL forWanderer) {
@@ -92,6 +98,7 @@ void PaperWhite2_Encounters_Load(ArcTool *arc, u16 zoneId, u8 season, EncData *e
             return;
         }
         GFL_ArcToolReadRange(arc, member, sHeader.species, sHeader.speciesCount, sSpeciesOverworld);
+        GFL_ArcToolReadRange(arc, member, sHeader.species + sHeader.speciesCount, sHeader.speciesCount, sSpeciesStyles);
         sHeaderRead = TRUE;
     }
     if (fileId >= sHeader.areaCount) {
