@@ -282,6 +282,20 @@ static void CalcFieldDynCameraLerpFactors(const CameraArea *cameraArea, const Ve
     } else {
         *progress = tilePos.z - cameraArea->rect.gridZ * FX32_CONST(16);
     }
+    // BUG: an area's exit function (FieldCameraArea_Update) runs with the position the player has already stepped
+    // out to, so the blend runs past its end. Across the second setting's edge the first position out is the edge
+    // itself (exactly the length), but across the first setting's it is a frame's movement before it: a walk leaves
+    // the progress at -2 units, a run at -4, and the camera stays there, off the first setting (Virbank City's turned
+    // area: the yaw 67 or 135 rather than 0, with the pitch and target past theirs too). Inside an area the progress
+    // is always from 0 to the length, so the clamp changes nothing there
+#if defined(BUGFIX) || defined(PAPERWHITE2)
+    // Paper White 2: fixed, so leaving an area by either end leaves the camera exactly on that end's setting
+    if (*progress < 0) {
+        *progress = 0;
+    } else if (*progress > *length) {
+        *progress = *length;
+    }
+#endif
 }
 
 static void FieldCameraAreaCalc_RECT_PitchYawTZLookatFOV_STAY(FieldSceneArea *area, const CameraArea *cameraArea,

@@ -883,6 +883,24 @@ meant was the waterfront's green one to Skyarrow Bridge.
 keep their own colours again; the waterfront's tint moved from the signboard `polygon11` to the gate itself in
 `polygon3`, its frame and panel only (above).
 
+### Camera areas
+
+A zone's camera areas (`res/field/cameras/areas/`, the Overworld Editor's Cameras tab) are checked against the
+player's position each frame (`FieldCameraArea_Update`, `src/ov036/fld_scenearea.c`); a rectangle blends its pitch,
+yaw, distance, target offset and FOV from its first setting to its second across its length
+(`src/ov036/fld_scenearea_loader.c`), and when the player leaves, the camera keeps what the area's exit function set.
+The hack changes three things:
+
+- **Any zone can have areas:** which zones use which file is a table that `camera_data.py` appends to a/1/5/6
+  (`PaperWhite2_GetCameraIDForZone`, in place of `ZONE_CAMERA_ASSIGNMENTS`).
+- **Yaw the short way round:** 0 to 300 degrees turns 60 back, not 300 on.
+- **Leaving restores the end's setting exactly** (an original bug, `// BUG:` in `CalcFieldDynCameraLerpFactors`,
+  fixed under `BUGFIX` or `PAPERWHITE2`): the exit function runs with the position already outside, and across the
+  first setting's edge that is a frame's movement past it, so the blend ran 2 units (walking) or 4 (running) beyond
+  it and the camera stayed slightly off (Virbank City's turned area left the yaw at 67 or 135, 0.4 or 0.7 degrees,
+  rather than 0). The progress is now clamped to the area's length; inside an area it is always within it, so areas
+  look the same as before while you are in them.
+
 ### Custom tints
 
 The hack's own field weathers that tint the map, made for a darker Entree Forest (2026-11-17):

@@ -2,6 +2,28 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: leaving a camera area restores its setting exactly (ROM session, a helper)
+
+- **The report:** after leaving Virbank City's new turned camera area (x 250-255, z 669-671, yaw 0 to -17.8 degrees)
+  the view stayed slightly turned.
+- **Proven (py-desmume, the user's save, the camera's pitch, yaw and target offset read every frame, the exit function
+  hooked):** walking out west, the exit function (`FieldCameraAreaCalc_RECT_PitchYawTZLookatFOV_ResetEnableDelay`)
+  ran with the player at x 4006, 2 units outside the area's edge (4008 is the edge's tile centre); the blend's
+  progress was -2/96, so the camera was left at yaw 67 (0.37 degrees), pitch 9762 rather than 9688 and target offset
+  x -2048 rather than 0, and stayed there. Running out: yaw 135, pitch 9836, offset -4096. An original-game bug
+  (`FieldCameraArea_Update` calls the exit function with the position already out of the area, and
+  `CalcFieldDynCameraLerpFactors` never clamps): across the second setting's edge the first position out is exactly
+  the area's length, so only the first setting's edge overshoots (Virbank's row of areas at z 661, left by its far
+  end, already ended exactly on 9688).
+- **Fix (`src/ov036/fld_scenearea_loader.c`, `// BUG:` under `BUGFIX` or `PAPERWHITE2`, as Shed Shell's):** the
+  progress is clamped to 0 to the length. Inside an area it is always in that range, so nothing changes while in one:
+  the frame-by-frame camera values walking in and out were identical to the old ROM's, except the exit frame, which
+  now gives yaw 0, pitch 9688, offset 0 (walking and running). DSi check intact. Logs and the driver in the session
+  scratchpad's `camera_area/` (`a.log`/`b.log`, `a3.log`/`b3.log`). `plugins.md` "Camera areas" describes the hack's
+  camera area changes.
+- **For the user:** test Virbank's turned area in RetroArch (walk and run out the west side): the view should be the
+  normal one again.
+
 ## 2026-12-22: wanderers on screen at a zone seam leave in their own way; no wrong-colour flash as one goes (ROM session, a helper)
 
 - **The mechanism (from the code):** a seamless zone change is `Field_SwapZoneByMatrix`, from `Field_CheckDoRealTimeLoad`
