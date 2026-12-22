@@ -167,7 +167,6 @@
         }
     ],
     "overworld": {
-        "wanders": "passive",
-        "grass": false
+        "wanders": "passive"
     }
 }
