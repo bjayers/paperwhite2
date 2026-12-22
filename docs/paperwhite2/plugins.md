@@ -1725,7 +1725,8 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   (within 4 tiles, steps that take it away, never into the player); `grass` false for no grass under it;
   `flee_speed` normal, fast or slow (bits 5 and 6, `ENCOUNTERS_FLEE_*`; slow by default from 200 kg); `sprite` and
   `fly_sprite`, its own walking and flying sprites (`encounters.md`, "Wanderers: walking and flying sprites"; a table
-  after the species table, version 4, `PaperWhite2_Encounters_GetSpeciesSprites`): one with a flying sprite has both
+  after the species table, version 4, `PaperWhite2_Encounters_GetSpeciesSprites`; with `water_cut`, its pixels cut
+  at the waterline by facing, version 5, `PaperWhite2_Encounters_GetSpeciesWaterCut`): one with a flying sprite has both
   billboards while it's drawn and shows the flying one while it swoops in and flies away. A walking sheet's code has
   its battle group's palettes in the model table's member 24 (version 3, the walking codes after the followers'), so a
   shiny one shows shiny on its walking sprite too; only on an opted-out sheet does it keep its follower sprite.

@@ -126,7 +126,9 @@ Avenue lines in Join Avenue, and trainers' lines in the Trainer Editor.
 ### Wild encounters
 
 **Encounter Editor → Pokémon**: a species' page lists its habitats (which areas or groups, then for each season the
-methods, rarity, times of day and weather), its levels, outbreaks, Hidden Grotto entries and wanderer settings.
+methods, rarity, times of day and weather), its levels, outbreaks, Hidden Grotto entries and wanderer settings (its
+Overworld card; its **Water** row sets how much of it the water cuts off, for every facing or each, with a preview of
+each facing and its waterline).
 **Whole family** puts the evolution line on one page. **Areas** groups areas and shows each area's Pokémon; **Map**
 shades the town map by species or diversity; **Settings** has the rarity tiers, level scaling and outbreak share. The
 bar at the top previews a season, time, weather and party level. The Overworld Editor's **Wild** panel shows a zone's

@@ -101,10 +101,11 @@ typedef struct {
     u8 hasFly;
     u8 flyByDirection;
     // One on water (its encounter type ENCOUNTERS_SURF): the frames to its next ripple (sWaterLook's shallow water's),
-    // the share of its sprite's frame the water cuts off (FX32_ONE the whole, from its drawn rows as it's shown), and
-    // its ring on the water while it's drawn there (EncountTask_PlayLoopAt), moved with it
+    // the rows of its sprite's frame the water cuts off by facing (from its species' water cut or its drawn rows as
+    // it's shown; 0 for one hovering over it), and its ring on the water while it's drawn there
+    // (EncountTask_PlayLoopAt), moved with it
     u16 rippleNext;
-    u16 waterCut;
+    u8 waterCut[4];
     FieldEffectTask *ring;
     // Its walking sprite's faces (the first of each facing's animation), read as it's shown: each one's first and last
     // rows with a pixel drawn, and their height (0 where they couldn't be read), for its note over its head

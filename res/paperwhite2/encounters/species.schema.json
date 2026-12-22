@@ -24,6 +24,19 @@
                 "grass": { "type": "boolean", "description": "Whether a wanderer stands in its grass (by default) or floats over it, for one that flies or hovers" },
                 "sprite": { "type": "string", "pattern": "^OBJ_CODE_", "description": "Its walking sprite as a wanderer, an object code; its follower sprite by default. A shiny one shows it in its shiny colours (a walking sheet has its battle group's palettes); only where the sheet opts out of them does a shiny one keep its follower sprite" },
                 "fly_sprite": { "type": "string", "pattern": "^OBJ_CODE_", "description": "Its flying sprite as a wanderer, an object code, shown while it swoops in to land and as it flies away (floating, with no grass under it); without one it flies with its walking sprite" },
+                "water_cut": {
+                    "anyOf": [
+                        { "$ref": "#/$defs/water_cut_pixels" },
+                        {
+                            "type": "object", "additionalProperties": false,
+                            "properties": {
+                                "down": { "$ref": "#/$defs/water_cut_pixels" }, "up": { "$ref": "#/$defs/water_cut_pixels" },
+                                "left": { "$ref": "#/$defs/water_cut_pixels" }, "right": { "$ref": "#/$defs/water_cut_pixels" }
+                            }
+                        }
+                    ],
+                    "description": "How many of its sprite's drawn pixels the water cuts off its bottom as a wanderer on water (counted up from its lowest drawn row), one number for every facing or one a facing (down, up, left, right); a facing left out, or the whole setting, takes the default, 40% of that facing's drawn rows. Not for one that floats over its grass, which hovers over the water uncut"
+                },
                 "flee_speed": { "enum": [ "normal", "fast", "slow" ], "description": "How fast a wanderer runs off: a little faster than the player's bicycle (normal), faster still, or slow, a lumber of a tile or two before it sinks. By default slow for a species of 200 kg or more, normal otherwise" },
                 "leaves": {
                     "type": "array",
@@ -55,6 +68,7 @@
     },
     "$defs": {
         "level": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "water_cut_pixels": { "type": "integer", "minimum": 0, "maximum": 63 },
         "battles": {
             "type": "object", "additionalProperties": false, "required": [ "single", "double", "triple", "partners" ],
             "properties": {

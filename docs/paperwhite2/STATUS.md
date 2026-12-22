@@ -2,6 +2,21 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: each species' water cut, one for all facings or one a facing (ROM session, a helper)
+
+- **The request (the user's playtest):** Azumarill sank to its face; the cut should be set per species and facing.
+- **Built** (`encounters.md`, "Wanderers on water", "Each species' water cut"): `overworld.water_cut` in
+  `species/<species>.json`, pixels of the drawn rows cut off (0-63), a number or `{down, up, left, right}`; a facing
+  left out, or no setting, takes the default, now 40% of each facing's own drawn rows (before, the sheet's first face's
+  for all). Packed in the sprites' rows (encounter data version 5, 12-byte rows, 96 at most), read by
+  `PaperWhite2_Encounters_GetSpeciesWaterCut`; the cut follows the facing as it turns. Tests: `test_water_cut.py`.
+- **Editor:** the Overworld card's **Water** row (Default, One for all, Each facing), each facing's frame drawn with
+  its waterline and the cut shaded (the scratchpad's `wanderers6/editor_water_default.png`, `editor_water_each.png`).
+- **Proven in py-desmume** (Route 20, Azumarill forced, a test setting of down 2 and up 4 not kept): facing down cut
+  2 pixels, up 4, left and right by default (`wanderers6/azumarill_water_cut.png`). Azumarill's file is unchanged: the
+  user sets its cut in the editor.
+- Memory: ARM9 main about +0x2c0, arena 85.7 → 84.9 KB.
+
 ## 2026-12-22: wanderers that float over their grass hover over the water (ROM session, a helper)
 
 - **The request (the user's playtest):** a flier such as Pelipper sat in the water, cut, like a swimmer.

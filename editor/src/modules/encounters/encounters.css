@@ -164,3 +164,8 @@
 .enc-overworld-sprite-none { width: 40px; text-align: center; line-height: 1.1; }
 .enc-overworld-sprite-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .enc-overworld-new { align-self: flex-start; margin-left: 64px; }
+.enc-water-cut-one { margin-left: 12px; }
+.enc-water-cut-one input, .enc-water-cut-input input { width: 4.5em; }
+.enc-water-cut-facings { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; }
+.enc-water-cut-facing { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 72px; }
+.enc-water-cut-frame { image-rendering: pixelated; background: var(--panel-2, rgba(127, 127, 127, 0.12)); border-radius: 4px; }

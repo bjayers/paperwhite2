@@ -237,7 +237,15 @@ export interface Overworld {
   sprite?: string;
   /** Its flying sprite (an OBJ_CODE_*), shown swooping in and flying away; absent: it flies with its walking one. */
   fly_sprite?: string;
+  /** The pixels of its sprite's drawn rows the water cuts off it, for every facing or by facing; absent: 40% of each
+   * facing's drawn rows. */
+  water_cut?: WaterCut;
 }
+
+/** The facings a water cut may name, in the file's order (encounters.py's WATER_CUT_FACINGS packs them up first). */
+export const WATER_CUT_FACINGS = ["down", "up", "left", "right"] as const;
+export type WaterCutFacing = (typeof WATER_CUT_FACINGS)[number];
+export type WaterCut = number | Partial<Record<WaterCutFacing, number>>;
 
 export const FLEE_SPEEDS = ["normal", "fast", "slow"] as const;
 export type FleeSpeed = (typeof FLEE_SPEEDS)[number];

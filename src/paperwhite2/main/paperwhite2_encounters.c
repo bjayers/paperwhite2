@@ -56,7 +56,7 @@ static const EncountersArea *GetArea(void) {
 static u8 sSpeciesOverworld[ENCOUNTERS_SPECIES_MAX];
 static u8 sSpeciesStyles[ENCOUNTERS_SPECIES_MAX];
 static BOOL sForWanderer;
-// The species with their own wanderer sprites, and how many
+// The species with their own wanderer sprites or water cut, and how many
 static EncountersSprites sSpeciesSprites[ENCOUNTERS_SPRITES_MAX];
 static u16 sSpriteCount;
 
@@ -68,17 +68,37 @@ u8 PaperWhite2_Encounters_GetSpeciesStyles(u16 species) {
     return sHeaderRead && species < sHeader.speciesCount ? sSpeciesStyles[species] : 0;
 }
 
-BOOL PaperWhite2_Encounters_GetSpeciesSprites(u16 species, u16 *sprite, u16 *flySprite) {
+// A species' row of its own wanderer sprites or water cut, NULL for none
+static const EncountersSprites *Encounters_FindSprites(u16 species) {
     u32 i;
 
     for (i = 0; i < sSpriteCount; i++) {
         if (sSpeciesSprites[i].species == species) {
-            *sprite = sSpeciesSprites[i].sprite;
-            *flySprite = sSpeciesSprites[i].flySprite;
-            return TRUE;
+            return &sSpeciesSprites[i];
         }
     }
-    return FALSE;
+    return NULL;
+}
+
+BOOL PaperWhite2_Encounters_GetSpeciesSprites(u16 species, u16 *sprite, u16 *flySprite) {
+    const EncountersSprites *row = Encounters_FindSprites(species);
+
+    if (row == NULL || (row->sprite == 0 && row->flySprite == 0)) {
+        return FALSE;
+    }
+    *sprite = row->sprite;
+    *flySprite = row->flySprite;
+    return TRUE;
+}
+
+BOOL PaperWhite2_Encounters_GetSpeciesWaterCut(u16 species, u8 *waterCut) {
+    const EncountersSprites *row = Encounters_FindSprites(species);
+    u32 i;
+
+    for (i = 0; i < 4; i++) {
+        waterCut[i] = row != NULL ? row->waterCut[i] : ENCOUNTERS_WATER_CUT_DEFAULT;
+    }
+    return row != NULL;
 }
 
 void PaperWhite2_Encounters_SetForWanderer(BOOL forWanderer) {

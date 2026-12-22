@@ -31,8 +31,9 @@ current area's block when the field loads its table. Its layout (include/paperwh
   (FLEE, from bit 5; by default slow from FLEE_SLOW_WEIGHT, flee_default); then (version 3) a
   byte for each species, its ways of going (LEAVES, a bit each) and of coming (ARRIVES, a bit each from bit 4), each
   list its default where the block has none (style_defaults); then (version 4), from the table's end rounded up to 4
-  bytes, the species with their own wanderer sprites (SPRITES: the species, its walking sprite or 0 for its follower
-  sprite, its flying sprite or 0), as many as the header's last count.
+  bytes, the species with their own wanderer sprites or water cut (SPRITES: the species, its walking sprite or 0 for
+  its follower sprite, its flying sprite or 0, and (version 5) the pixels the water cuts off it facing up, down, left
+  and right, WATER_CUT_DEFAULT for the default), as many as the header's last count.
 
 A candidate is one habitat in one area for one season or for all of its seasons: the species and its family's base
 species, the weathers (a bit each, 0 for any), its rule in the area's table (0xffff for none), the form, the tier, the
@@ -61,13 +62,16 @@ SPECIES = ROOT / "res" / "pokemon"
 ZONES = ROOT / "res" / "field" / "zones"
 
 MAGIC = b"PENC"
-VERSION = 4
+VERSION = 5
 HEADER = struct.Struct("<4sHHHBB8HBBBBHBB3BBII")
 # The header's tail since version 2: the species table's offset and count, and (version 4) the sprites' count
 HEADER_SPECIES = struct.Struct("<IHH")
-# A species' own wanderer sprites (include/paperwhite2/encounters.h's EncountersSprites), and the runtime's most
-SPRITES = struct.Struct("<HHHxx")
-SPRITES_MAX = 64
+# A species' own wanderer sprites and water cut (include/paperwhite2/encounters.h's EncountersSprites), and the runtime's
+# most; the water cut's facings in the field's order (DIR_UP, DIR_DOWN, DIR_LEFT, DIR_RIGHT), and its default's mark
+SPRITES = struct.Struct("<HHH4Bxx")
+SPRITES_MAX = 96
+WATER_CUT_FACINGS = ["up", "down", "left", "right"]
+WATER_CUT_DEFAULT = 0xff
 # A species' wanderer settings (SPECIES_OVERWORLD's byte, include/paperwhite2/encounters.h): where it's met, how it
 # wanders, and a bit for no grass
 APPEARS = {"both": 0, "steps": 1, "overworld": 2}
@@ -387,14 +391,25 @@ def species_table(data: Data) -> bytes:
     return bytes(table) + bytes(styles)
 
 
+def water_cut(overworld: dict) -> list[int]:
+    """A species' water cut by facing (WATER_CUT_FACINGS), in pixels, WATER_CUT_DEFAULT where it takes the default."""
+    cut = overworld.get("water_cut")
+    if cut is None:
+        return [WATER_CUT_DEFAULT] * 4
+    if isinstance(cut, int):
+        return [cut] * 4
+    return [cut.get(facing, WATER_CUT_DEFAULT) for facing in WATER_CUT_FACINGS]
+
+
 def sprite_table(data: Data) -> bytes:
-    """The species with their own wanderer sprites (their overworld block's sprite or fly_sprite, OBJ_CODE_* names), by
-    number: each its walking sprite (0 for its follower sprite) and its flying sprite (0 for none)."""
+    """The species with their own wanderer sprites or water cut (their overworld block's sprite, fly_sprite, OBJ_CODE_*
+    names, and water_cut), by number: each its walking sprite (0 for its follower sprite), its flying sprite (0 for
+    none) and its water cut by facing."""
     names = constants()
     rows = []
     for folder, species in data.species.items():
         overworld = species.get("overworld", {})
-        if "sprite" not in overworld and "fly_sprite" not in overworld:
+        if "sprite" not in overworld and "fly_sprite" not in overworld and "water_cut" not in overworld:
             continue
         where = label(SOURCE / "species" / f"{folder}.json")
         codes = []
@@ -403,9 +418,10 @@ def sprite_table(data: Data) -> bytes:
             if name is not None and name not in names:
                 raise DataError(f"{where}: overworld {key} {name} is no object code")
             codes.append(names[name] if name is not None else 0)
-        rows.append((data.species_number(folder), *codes))
+        rows.append((data.species_number(folder), *codes, *water_cut(overworld)))
     if len(rows) > SPRITES_MAX:
-        raise DataError(f"{len(rows)} species with their own wanderer sprites, past the runtime's {SPRITES_MAX}")
+        raise DataError(f"{len(rows)} species with their own wanderer sprites or water cut, past the runtime's "
+                        f"{SPRITES_MAX}")
     return b"".join(SPRITES.pack(*row) for row in sorted(rows))
 
 

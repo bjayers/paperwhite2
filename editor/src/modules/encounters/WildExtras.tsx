@@ -6,6 +6,8 @@ import { useState } from "react";
 import { navigate } from "../../navigation.ts";
 import type { Constants } from "../../../shared/schema.ts";
 import { ModelPicker, SpriteImage } from "../overworld/fields.tsx";
+import { followerSprite } from "../entree/model.ts";
+import { WaterCutRow } from "./WaterCut.tsx";
 import { constantLabel } from "../schema-form/form.tsx";
 import type { EditorState } from "./EncounterEditor.tsx";
 import { ALL_TIMES, ARRIVES, FLEE_SPEEDS, LEAVES, METHODS, SEASONS, fleeDefault, newKey, styleDefaults, type Arrive, type FleeSpeed,
@@ -125,6 +127,9 @@ export function OverworldCard({ info, entry, constants, update }: {
               + (o.sprite ? " A shiny one shows this sprite in its shiny colours; only where the sheet opts out of its battle palettes does it keep its follower sprite." : "")}
           </p>
         </div>
+        <span className="enc-overworld-label">Water</span>
+        <WaterCutRow o={o} model={o.sprite ?? followerSprite(info.species, constants)} disabled={appears === "steps"}
+                     set={(v) => set("water_cut", v, undefined)} />
         <span className="enc-overworld-label">Goes</span>
         <div>
           <Chips<Leave> all={LEAVES} on={leaves} labelOf={(v) => LEAVE_LABELS[v].label}

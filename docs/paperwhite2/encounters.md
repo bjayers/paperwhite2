@@ -582,7 +582,9 @@ sprite is always shown in the slot's colours too (a follower code for Pidove).
 **The data:** the packer (`encounters.py`'s `sprite_table`, version 4) writes the species that have either, 8 bytes
 each (`EncountersSprites`: the species, its walking sprite or 0, its flying sprite or 0), after the species table
 rounded up to 4 bytes, the count in the header's last u16; 64 at most (`ENCOUNTERS_SPRITES_MAX`), read once into
-main (`PaperWhite2_Encounters_GetSpeciesSprites`).
+main (`PaperWhite2_Encounters_GetSpeciesSprites`). Since version 5 (2026-12-22) a row is 12 bytes, with the species'
+water cut by facing after the sprites (below, "Wanderers on water", "Each species' water cut"), and a species with a
+water cut and no sprites has a row too; 96 rows at most.
 
 **The editor:** the Encounter Editor's Overworld card has a Sprites row: Walking and Flying, each its sprite, Browse…
 (the Overworld Editor's sprite picker, every object code by bank) and × for the default; **New sheet in the Sprite
@@ -652,6 +654,21 @@ written there; the overlay loads it again after a battle):
 It rises out of the water as from grass (no dust, no rustle) and dives into it, inside its ring (a run has no path
 over water, so one that runs dives); one that lands on water gets its ring as it touches down. The surf splash
 (`FldeffSurfPokemonSplash_StartAtPos`) was looked at but not tried: it belongs to the surfing Pokémon.
+
+**Each species' water cut** (2026-12-22, the user's playtest: Azumarill sank to its face). By default each facing is
+cut by 40% of its own face's drawn rows (each facing's animation's first face, read as it's shown: before, the sheet's
+first face, facing up, set every facing's). A species' overworld block may set `water_cut`: the pixels of its drawn
+rows cut off counted up from its lowest drawn row, one number for every facing (`"water_cut": 3`) or one a facing
+(`"water_cut": { "down": 2, "up": 4 }`; a facing left out takes the default), 0 to 63. The packer writes it in the
+sprites' rows (`EncountersSprites.waterCut`, up, down, left, right as the field's `DIR_*`, 0xff for the default;
+version 5), `PaperWhite2_Encounters_GetSpeciesWaterCut` gives it, and `Wanderers_SetWaterCut` turns it into rows of
+the frame for each facing as the wanderer is shown, so the cut follows it as it turns. One that hovers over the water
+isn't cut whatever it says. **The editor:** the Overworld card's **Water** row: Default, One for all or Each facing,
+each facing's frame drawn with the cut shaded under its waterline and its pixels (the default's shown greyed in an
+empty facing). **Proven in py-desmume** (Route 20, every wanderer forced to Azumarill, a test setting of down 2 and up
+4 on a scratch copy of its file, not kept): facing down cut 2 pixels (its face and body over the water), up 4, left
+and right by default (`wanderers6/azumarill_water_cut.png`). The user's Azumarill is left at the default for the user
+to set.
 
 **Over the water** (2026-12-22, the user's playtest: a Pelipper sat in the water). A species that floats over its grass
 (`grass: false`, as the fliers) isn't in the water either (`Wanderers_IsHovering`): it hovers 4 units over it

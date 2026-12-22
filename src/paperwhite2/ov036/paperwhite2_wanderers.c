@@ -208,8 +208,9 @@ enum {
 #define WANDERER_SHADOW_ALPHA 19
 #define WANDERER_SHADOW_POLYGON_ID 2
 // One on water (a surf tile, its encounter type ENCTYPE_SURF): the share of its sprite's drawn rows the water cuts off
-// its bottom, with the empty rows under them (its billboard drawn cut, paperwhite2/billboard_cuts.h), so that it sits
-// part in the water, and the share of the frame cut where its rows can't be read; the look round it while it's in the
+// its bottom by default (each facing's face's; its species' water_cut sets pixels instead), with the empty rows under
+// them (its billboard drawn cut, paperwhite2/billboard_cuts.h), so that it sits part in the water, and the share of the
+// frame cut where its rows can't be read; the look round it while it's in the
 // water (sWaterLook), centred on where it's cut: the rippling water's phenomenon (its shared model, scaled) played over
 // and over and moved with it every frame, WANDERER_WATER_RING_DROP lower (the model stands a little above its place, so
 // that at the waterline its back half would cover the sprite), the shallow water's ripple (scaled) every
@@ -1156,22 +1157,45 @@ static u32 Wanderers_HeadRows(const Wanderer *wanderer) {
         return 0;
     }
     if (Wanderers_IsInWater(wanderer) && wanderer->state != WANDERER_LANDING && wanderer->state != WANDERER_FLYING) {
-        rows += (wanderer->faceHeight * wanderer->waterCut + FX32_HALF) >> FX32_SHIFT;
+        rows += wanderer->waterCut[wanderer->facing];
     }
     return rows < wanderer->faceHeight ? rows : wanderer->faceHeight - 1;
 }
 
-// The share of its walking sprite's frame the water cuts off one on water: WANDERER_WATER_CUT of its drawn rows (its
-// first animation's face), and the empty rows under them
-static u16 Wanderers_WaterCut(const Wanderer *wanderer) {
-    u32 top = wanderer->faceTop[0];
-    u32 bottom = wanderer->faceBottom[0];
-    u32 height = wanderer->faceHeight;
+// The rows of its walking sprite's frame the water cuts off one on water, by facing: the empty rows under its face's
+// drawn ones, and its species' water cut for that facing in pixels, or by default WANDERER_WATER_CUT of its drawn rows
+// (none for one hovering over the water)
+static void Wanderers_SetWaterCut(Wanderer *wanderer) {
+    u8 pixels[4];
+    u32 d;
 
-    if (height == 0) {
+    PaperWhite2_Encounters_GetSpeciesWaterCut(wanderer->param.species, pixels);
+    for (d = 0; d < 4; d++) {
+        u32 top = wanderer->faceTop[d];
+        u32 bottom = wanderer->faceBottom[d];
+        u32 rows = wanderer->faceHeight - 1 - bottom;
+
+        if (!Wanderers_IsInWater(wanderer) || Wanderers_IsHovering(wanderer) || wanderer->faceHeight == 0) {
+            wanderer->waterCut[d] = 0;
+            continue;
+        }
+        rows += pixels[d] != ENCOUNTERS_WATER_CUT_DEFAULT
+                    ? pixels[d]
+                    : ((bottom - top + 1) * WANDERER_WATER_CUT + FX32_HALF) >> FX32_SHIFT;
+        wanderer->waterCut[d] = (u8)(rows < wanderer->faceHeight ? rows : wanderer->faceHeight);
+    }
+}
+
+// The share of its walking sprite's frame the water cuts off it as it faces now (FX32_ONE the whole), or
+// WANDERER_WATER_CUT_FRAME where its faces couldn't be read; 0 where it isn't in the water
+static fx32 Wanderers_WaterCutShare(const Wanderer *wanderer) {
+    if (!Wanderers_IsInWater(wanderer) || Wanderers_IsHovering(wanderer)) {
+        return 0;
+    }
+    if (wanderer->faceHeight == 0) {
         return WANDERER_WATER_CUT_FRAME;
     }
-    return (u16)(((height - 1 - bottom) * FX32_ONE + (bottom - top + 1) * WANDERER_WATER_CUT) / height);
+    return wanderer->waterCut[wanderer->facing] * FX32_ONE / wanderer->faceHeight;
 }
 
 // A drawn wanderer's billboard asked for in its actor slot (its sprite loads over the next frames), its own palette,
@@ -1216,11 +1240,7 @@ static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
     PaperWhite2_ActorPalettes_Set((u32)slot, wanderer->inFlight ? flyCode : wanderer->objCode, wanderer->param.species,
                                   wanderer->param.pid, wanderer->shiny);
     Wanderers_ReadFaces(field, wanderer, &config);
-    // (one hovering over the water isn't cut)
-    wanderer->waterCut = 0;
-    if (Wanderers_IsInWater(wanderer) && !Wanderers_IsHovering(wanderer)) {
-        wanderer->waterCut = Wanderers_WaterCut(wanderer);
-    }
+    Wanderers_SetWaterCut(wanderer);
     FldBillboardActor_AddActorPosOrReserve(field->actorSystem, &config, wanderer->billboard, &at, NULL, NULL,
                                            func_ov012_02166fc0(field->actorSystem));
     if (wanderer->hasFly) {
@@ -2470,7 +2490,7 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
     // On water it sits in it, cut at the waterline (not while it lands or flies away): the cut takes all of it as it
     // starts to rise and as it ends its dive; its ring or shadow round it, where it's cut
     if (inWater) {
-        cut = wanderer->waterCut;
+        cut = Wanderers_WaterCutShare(wanderer);
         if (wanderer->state == WANDERER_RISING) {
             cut += (FX32_ONE - cut) * wanderer->timer / WANDERER_RISE_FRAMES;
         } else if (wanderer->state == WANDERER_SINKING) {
