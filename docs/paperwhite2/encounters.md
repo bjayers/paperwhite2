@@ -230,8 +230,8 @@ the player, and only those near the screen are drawn.
 | Spawn tiles | as before: encounter type `ENCTYPE_GRASS` or `ENCTYPE_GRASS_RARE` (tall and dark grass, and the ground of caves and deserts that step encounters use) |
 | Density | one wanderer for each 16 such tiles in the area, at least one where it has any, 16 at most (`WANDERER_TILES_EACH`, `WANDERER_POPULATION`) |
 | Spacing | none within 4 tiles of another (5 or more apart by the larger axis, `WANDERER_SPREAD_MIN`; 8 or more twice as likely, 11 or more four times), none within 2 of the player, and never where a screen's tiles round the tile (8 by 6 each way) already hold 3, the on-screen goal (`WANDERERS_MAX`) |
-| Drawn | those within the screen's tiles and 2 more (10 by 8 each way), forgotten (their data kept) past 12 by 10; at most 5 at once (`WANDERER_ACTORS`, each with its palette slot) |
-| A full view | none is drawn as it comes near, or rises in view, while 3 are drawn near the view (10 by 8, `WANDERERS_MAX`) or the view (8 by 6) holds 8 sprites (`WANDERER_CROWD`: every billboard shown there, the player, the follower, NPCs, ambients and wanderers); it waits as data until there's room |
+| Drawn | by where the field camera shows its tile's ground (see "In view" below): those whose sprite would be within 32 pixels of the screen, forgotten (their data kept) past 64; at most 5 at once (`WANDERER_ACTORS`, each with its palette slot) |
+| A full view | none is drawn as it comes near, or rises in view, while 3 are drawn near the view (within the 32 pixels, `WANDERERS_MAX`) or the screen holds 8 sprites (`WANDERER_CROWD`: every billboard shown there, the player, the follower, NPCs, ambients and wanderers); it waits as data until there's room |
 
 - **The sweep** finds the tiles: a row of the area a frame (49 tiles; 4 rows a frame for the first 3 sweeps after a
   population starts, so a new zone fills within about a second), counting the zone's grass for the density and
@@ -241,7 +241,7 @@ the player, and only those near the screen are drawn.
   build's rate.
 - **Placed off the screen:** data only, standing still (no pathing off the screen, and no teleport), its time out (20
   to 40 seconds) counting; when it's up it goes unseen. It comes into view already standing there, drawn a little
-  before (its sprite asked for 2 tiles out). Running into an area shows the ones placed there.
+  before (its sprite asked for 32 pixels out). Running into an area shows the ones placed there.
 - **Placed in view** (within the drawn range): it rises out of its grass, or appears in its dust cloud, as before, at
   most one every 2 to 4 seconds (the old spawn's pace, and 2 seconds after the field opens); in view it wanders, steps
   and sinks as before. One that leaves the drawn range stops where it is (a step ends on its tile).
@@ -252,11 +252,34 @@ the player, and only those near the screen are drawn.
   whose sprite takes over 5 seconds to load is let go of (gone if it was rising, kept as data otherwise).
 - **A full view** (2026-12-21, the user's playtest: patches of grass commonly showed 4, and a spot of Floccesy Ranch's
   wheat had 10 or more sprites on screen): each frame, before the wanderers are placed, `Wanderers_CountView` counts the
-  field billboard scene's shown billboards within 8 by 6 tiles of the player (the wanderers' own by their tiles, with
-  those still loading) and the wanderers drawn within 10 by 8. While that's 8 sprites or 3 wanderers, none is drawn as
+  field billboard scene's shown billboards on the screen (the wanderers' own by their tiles, with those still loading)
+  and the wanderers drawn within 32 pixels of it. While that's 8 sprites or 3 wanderers, none is drawn as
   it comes near and none rises in view; it stays data, its time counting, and is drawn standing when there's room
   (NPCs are never held back). One not drawn blocks no one (it's no wall the player can't see); if the player or an
   actor stands on its tile when it would be drawn, it goes, unseen.
+- **In view** (2026-12-22, the user's report from Virbank City: from the street over the canals, wanderers on the
+  water at the top of the screen popped out of existence, and back as the player walked a few tiles toward them).
+  Drawing and forgetting went by a box of tiles round the player (drawn within 10 by 8 each way, forgotten past 12 by
+  10), but the field camera is tilted, so ground below the player's shows farther up the screen than flat ground
+  does: in py-desmume, with the player on the street at (210, 669) and a Wingull on the water 56 units (3.5 tiles)
+  lower at (219, 658), it was forgotten as the player stepped to 11 tiles from it, its feet then at y 33 on the screen
+  and the bird plainly drawn there the frame before (on flat ground there, 10 tiles north is y -3; water 4 tiles down is
+  on the screen up to about 15 tiles north). Now `Wanderers_ViewAt` projects the wanderer's feet (its tile's centre
+  at its ground's height) through the field camera's matrices, as `NNS_G3dWorldPosToScrPos` does but without its
+  division: the camera is flushed to G3D's global state once a frame (`Wanderers_ReadView`, as the field's render does
+  before it draws), and the point is compared with the screen's edges in clip coordinates, each margin a pixel's
+  width or height there times its pixels. Its sprite would show within 16 pixels each side of its feet and 32 above
+  them (`WANDERER_SPRITE_SIDE`, `WANDERER_SPRITE_HEIGHT`); it's drawn within 32 pixels past that
+  (`WANDERER_SHOW_MARGIN`) and forgotten past 64 (`WANDERER_HIDE_MARGIN`), so one at an edge isn't made and forgotten
+  again. The same test places one in view (rising there, as before), counts the sprites on the screen for the full
+  view (the billboards by their positions, with their heights), and ends a run once the runner is off the screen.
+  Only those within 20 tiles of the player are projected (`WANDERER_VIEW_TILES`, a cheap pre-filter), and without a
+  camera the old boxes of tiles are the fallback. The spacing's "screen's tiles round a tile" and a run's path goal
+  stay in tiles (they're about the ground, not the view). Tested in py-desmume: the same Wingull stays drawn at 11, 12
+  and 13 tiles (its feet at y 26, 19, 13), and every draw and forget walking Virbank City's canals and Route 13's two
+  levels (with the debug menu's Walk through walls) came off the screen: drawn with its feet at x -48 or 303 or y 254,
+  forgotten at x 337, y 289, or 20 tiles away at y -58. Cost: at most about 80 projections a frame while a population
+  fills (the sweep's grass tiles, Route 13), a few otherwise.
 - **Repel, the encounter chain, the DexNav:** as before. Each wanderer's Pokémon is still picked at its spawn by
   `EventWildBattleCall_PickWanderer` (the chain's shiny and hidden ability rolls, the debug overrides), and the Repel
   test is made at each step it takes. A Repel'd wanderer off the screen stands still anyway.
@@ -440,8 +463,8 @@ as 40 terrain queries allow (`WANDERER_SEARCH_QUERIES`, about one of the sweep's
 they aren't queried again from another side). A tile's check is one terrain query (`Wanderers_Layer`, its ground and
 tile type at once). The path is kept in the wanderer's actor slot (`sWanderers.paths`).
 
-**The run.** It runs along its path, a part of a tile a frame. At each tile: past the screen and a tile more, it's
-gone, silently; it goes where it is (as `burrow`: sinking into its grass, or its dust cloud) at its path's end still in
+**The run.** It runs along its path, a part of a tile a frame. At each tile: off the screen (by where the camera shows
+it, "In view" above), it's gone, silently; it goes where it is (as `burrow`: sinking into its grass, or its dust cloud) at its path's end still in
 view, when its next tile was taken meanwhile, after 3 seconds (`WANDERER_FLEE_FRAMES`, the search's time included), or
 once the player, having moved since the run started, comes within 2 tiles of it after its third tile
 (`WANDERER_FLEE_CAUGHT`, `_GRACE`). With no path within the search's limits, it goes where it is at once. One going is

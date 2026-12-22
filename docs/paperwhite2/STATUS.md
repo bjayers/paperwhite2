@@ -2,6 +2,24 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: wanderers in view by where the camera shows them (ROM session, a helper)
+
+- **Cause (proven in py-desmume, the user's save):** wanderers were drawn within a box of tiles round the player (10 by
+  8 each way) and forgotten past 12 by 10, but the field camera is tilted, so ground lower than the player's shows
+  farther up the screen. On Virbank City's street at (210, 669), a Wingull on the canal 56 units lower at (219, 658)
+  was forgotten as the player stepped to 11 tiles from it with its feet at y 33 on the screen, drawn there the frame
+  before (shots in the scratchpad's `cull/`, `virbank_old_vs_new.png`). Flat ground 10 tiles north is at y -3 there;
+  water 4 tiles down stays on the screen up to about 15 tiles north.
+- **Fix (`paperwhite2_wanderers.c`, `encounters.md` "In view"):** `Wanderers_ViewAt` projects a wanderer's feet (its
+  tile's ground) through the field camera, flushed to G3D's global state once a frame, and compares it with the
+  screen's edges in clip coordinates: drawn within 32 pixels of where its sprite would show, forgotten past 64. The
+  same test places one in view, counts the full view's sprites (billboards by their positions) and ends a run off the
+  screen. Within 20 tiles only; the old tile boxes are the fallback without a camera. The spacing and the run's path
+  goal stay in tiles.
+- **Tested in py-desmume:** the same Wingull stays drawn at 11, 12 and 13 tiles; walking Virbank's canals and Route
+  13's two levels (Walk through walls), every draw and forget came off the screen. At most about 80 projections a
+  frame while a population fills, a few otherwise. Not run on melonDS DSi (no new memory reads or allocations).
+
 ## 2026-12-22: water wanderers only on water the player can reach (ROM session, a helper)
 
 - **Cause of the Wingull at sea off Virbank City:** the matrix's chunk east of the city (`overworld_2_map08_20`, and

@@ -92,8 +92,22 @@
 #define WANDERER_SPAWN_MIN (2 * WANDERER_FRAMES_A_SECOND)
 #define WANDERER_SPAWN_SPAN (2 * WANDERER_FRAMES_A_SECOND)
 #define WANDERER_SPAWN_FIRST (2 * WANDERER_FRAMES_A_SECOND)
-// The screen's tiles round the player, and the tiles round it where one is drawn (made as it comes within the first
-// range, forgotten as it goes past the second): a margin, so that one is drawn before it scrolls into view
+// Where one is in view (Wanderers_ViewAt): by where the field camera shows its tile's ground on the screen, its feet
+// there; on the screen where its sprite would show (WANDERER_SPRITE_SIDE each side of its feet and
+// WANDERER_SPRITE_HEIGHT above them), drawn as it comes within WANDERER_SHOW_MARGIN pixels of that and forgotten as it
+// goes past WANDERER_HIDE_MARGIN, so that one is drawn before it scrolls into view and isn't made and forgotten again
+// at an edge. The camera is tilted, so ground below the player's shows farther up the screen (from the street over
+// Virbank City's canals, water 14 tiles north is on it): a box of tiles round the player can't say where. Only those
+// within WANDERER_VIEW_TILES of the player are looked at, and without the camera the screen is the tiles round the
+// player, WANDERER_SCREEN_X by WANDERER_SCREEN_Z each way, drawn within WANDERER_SHOW_X by WANDERER_SHOW_Z and
+// forgotten past WANDERER_HIDE_X by WANDERER_HIDE_Z
+#define WANDERER_SCREEN_WIDTH 256
+#define WANDERER_SCREEN_HEIGHT 192
+#define WANDERER_SPRITE_SIDE 16
+#define WANDERER_SPRITE_HEIGHT 32
+#define WANDERER_SHOW_MARGIN 32
+#define WANDERER_HIDE_MARGIN 64
+#define WANDERER_VIEW_TILES 20
 #define WANDERER_SCREEN_X 8
 #define WANDERER_SCREEN_Z 6
 #define WANDERER_SHOW_X (WANDERER_SCREEN_X + 2)
@@ -143,8 +157,8 @@
 // A run away (ENCOUNTERS_LEAVES_RUN): its speed in WANDERER_RUN_UNIT parts of a tile a frame, by its species' flee
 // speed (ENCOUNTERS_FLEE_*). The player's bicycle takes 2 frames a tile (ACMD_WALK_2F, half a tile a frame), so one of
 // normal speed runs a little faster (a tile in 1.67 frames) and a fast one faster still (1.33); a slow one lumbers (6
-// frames a tile) a tile or two (WANDERER_SLOW_TILES at most), then sinks. It's gone once it's past the screen's tiles
-// and WANDERER_RUN_PAST more
+// frames a tile) a tile or two (WANDERER_SLOW_TILES at most), then sinks. Its path's goal is past the screen's tiles
+// round the player and WANDERER_RUN_PAST more, and it's gone once it's off the screen (Wanderers_ViewAt)
 #define WANDERER_RUN_UNIT 60
 #define WANDERER_RUN_SPEED 36
 #define WANDERER_RUN_SPEED_FAST 45
@@ -340,6 +354,25 @@ typedef struct {
 // A node's ground kept in sixteenths of a unit (an fx32 shifted down)
 #define WANDERER_NODE_Y_SHIFT 8
 
+// Where one is from the view (Wanderers_ViewAt): on the screen, near enough to be drawn, near enough for a drawn one to
+// be kept, or out
+enum {
+    WANDERER_VIEW_SCREEN,
+    WANDERER_VIEW_SHOW,
+    WANDERER_VIEW_KEEP,
+    WANDERER_VIEW_OUT,
+};
+
+// A point's clip coordinates (Wanderers_ViewAt): x and y, its w (where the screen's edges are), and a pixel's width and
+// height there
+typedef struct {
+    fx32 x;
+    fx32 y;
+    fx32 w;
+    fx32 pixelX;
+    fx32 pixelY;
+} WandererClip;
+
 // A run's path search's state (Wanderers_Search)
 enum {
     WANDERER_SEARCH_ON,
@@ -354,6 +387,9 @@ typedef struct {
     Field *field;
     // Frames until one may rise in view
     u16 spawnTimer;
+    // Whether the field camera was read this frame (Wanderers_ReadView), and the player's position then
+    u8 hasCamera;
+    VecFx32 viewFrom;
     // The sprites in view and the wanderers drawn near it this frame (Wanderers_CountView), each one more for each
     // wanderer drawn since they were counted
     u8 crowd;
@@ -467,9 +503,88 @@ static s32 Wanderers_Distance(s32 dx, s32 dz) {
     return Wanderers_Abs(dx) > Wanderers_Abs(dz) ? Wanderers_Abs(dx) : Wanderers_Abs(dz);
 }
 
-// Whether a tile is within a range of tiles round the player
-static BOOL Wanderers_IsWithin(FieldActor *player, s32 x, s32 z, s32 rangeX, s32 rangeZ) {
-    return Wanderers_Abs(x - GetGPosX(player)) <= rangeX && Wanderers_Abs(z - GetGPosZ(player)) <= rangeZ;
+// The field camera this frame, for Wanderers_ViewAt: flushed to G3D's global state, as the field's render does before
+// it draws (so its camera and projection matrices are the field's, whatever drew last), and the player's position
+static void Wanderers_ReadView(Field *field) {
+    sWanderers.hasCamera = field->g3dCamera != NULL;
+    if (sWanderers.hasCamera) {
+        GFL_G3DCameraFlush(field->g3dCamera);
+    }
+    FieldPlayer_GetWPos(field->player, &sWanderers.viewFrom);
+}
+
+// A coordinate of a point after the camera's matrix, through a column of the projection matrix
+static fx32 Wanderers_Clip(const VecFx32 *view, const MtxFx44 *proj, u32 column) {
+    return (fx32)(((fx64)view->x * proj->m[0][column] + (fx64)view->y * proj->m[1][column] +
+                   (fx64)view->z * proj->m[2][column]) >>
+                  FX32_SHIFT) +
+           proj->m[3][column];
+}
+
+// Whether a point is on the screen, or within a margin of pixels past it, as its feet: where its sprite would show
+// (WANDERER_SPRITE_SIDE each side and WANDERER_SPRITE_HEIGHT above it) plus the margin. The screen's edges are at its
+// clip coordinates' w, and its middle at 0
+static BOOL Wanderers_IsInMargin(const WandererClip *clip, s32 margin) {
+    fx32 sideEdge = clip->w + clip->pixelX * (WANDERER_SPRITE_SIDE + margin);
+
+    return clip->x <= sideEdge && -clip->x <= sideEdge && clip->y <= clip->w + clip->pixelY * margin &&
+           -clip->y <= clip->w + clip->pixelY * (WANDERER_SPRITE_HEIGHT + margin);
+}
+
+// Where a point is from the view (WANDERER_VIEW_*), as the feet of a sprite: by where the field camera shows it (as
+// NNS_G3dWorldPosToScrPos finds it, in the field's full-screen viewport, without its division), or by the tiles round
+// the player without the camera; out past WANDERER_VIEW_TILES of the player either way
+static u32 Wanderers_ViewAt(const VecFx32 *pos) {
+    const MtxFx44 *proj = &NNS_G3dGlb.projMtx;
+    fx32 dx = Wanderers_Abs(pos->x - sWanderers.viewFrom.x);
+    fx32 dz = Wanderers_Abs(pos->z - sWanderers.viewFrom.z);
+    VecFx32 view;
+    WandererClip clip;
+
+    if (dx > WANDERER_VIEW_TILES * WANDERER_TILE_UNITS || dz > WANDERER_VIEW_TILES * WANDERER_TILE_UNITS) {
+        return WANDERER_VIEW_OUT;
+    }
+    if (!sWanderers.hasCamera) {
+        if (dx <= WANDERER_SCREEN_X * WANDERER_TILE_UNITS && dz <= WANDERER_SCREEN_Z * WANDERER_TILE_UNITS) {
+            return WANDERER_VIEW_SCREEN;
+        }
+        if (dx <= WANDERER_SHOW_X * WANDERER_TILE_UNITS && dz <= WANDERER_SHOW_Z * WANDERER_TILE_UNITS) {
+            return WANDERER_VIEW_SHOW;
+        }
+        if (dx <= WANDERER_HIDE_X * WANDERER_TILE_UNITS && dz <= WANDERER_HIDE_Z * WANDERER_TILE_UNITS) {
+            return WANDERER_VIEW_KEEP;
+        }
+        return WANDERER_VIEW_OUT;
+    }
+    MTX_MultVec43(pos, &NNS_G3dGlb.cameraMtx, &view);
+    clip.w = Wanderers_Clip(&view, proj, 3);
+    // (behind the camera)
+    if (clip.w <= 0) {
+        return WANDERER_VIEW_OUT;
+    }
+    clip.x = Wanderers_Clip(&view, proj, 0);
+    clip.y = Wanderers_Clip(&view, proj, 1);
+    clip.pixelX = clip.w / (WANDERER_SCREEN_WIDTH / 2);
+    clip.pixelY = clip.w / (WANDERER_SCREEN_HEIGHT / 2);
+    if (Wanderers_IsInMargin(&clip, 0)) {
+        return WANDERER_VIEW_SCREEN;
+    }
+    if (Wanderers_IsInMargin(&clip, WANDERER_SHOW_MARGIN)) {
+        return WANDERER_VIEW_SHOW;
+    }
+    if (Wanderers_IsInMargin(&clip, WANDERER_HIDE_MARGIN)) {
+        return WANDERER_VIEW_KEEP;
+    }
+    return WANDERER_VIEW_OUT;
+}
+
+// Where a tile's ground is from the view (WANDERER_VIEW_*), as one's feet standing there
+static u32 Wanderers_View(s32 x, s32 z, fx32 y) {
+    VecFx32 pos;
+
+    ConvGXZToVector((s16)x, (s16)z, &pos);
+    pos.y = y;
+    return Wanderers_ViewAt(&pos);
 }
 
 // The direction from one tile to another next to it (or toward it, by the longer axis)
@@ -1088,14 +1203,12 @@ static s32 Wanderers_NearestOther(const Wanderer *self, s16 x, s16 z, u32 *onScr
     return nearest;
 }
 
-// The view counted: how many sprites are in it, the screen's tiles round the player (the field's billboards shown
-// there, the player's, the follower's, the NPCs' and the ambients', and the wanderers drawn there or loading), and how
-// many wanderers are drawn or loading near it, where they're drawn
-static void Wanderers_CountView(Field *field, BillboardActorSys *sys) {
-    FieldActor *player = FieldPlayer_GetActor(field->player);
+// The view counted: how many sprites are on the screen (Wanderers_ViewAt: the field's billboards shown there, the
+// player's, the follower's, the NPCs' and the ambients', and the wanderers drawn there or loading), and how many
+// wanderers are drawn or loading near it, where they're drawn
+static void Wanderers_CountView(BillboardActorSys *sys) {
     BillboardActorScene *scene = BillboardActorSys_GetScene(sys);
     Wanderer *list = Wanderers_List();
-    VecFx32 at;
     // The wanderers' own billboards in the scene (their flying sprites' too), which are counted by their tiles, below,
     // with those still loading
     u32 own[2 * WANDERER_ACTORS];
@@ -1115,13 +1228,11 @@ static void Wanderers_CountView(Field *field, BillboardActorSys *sys) {
             own[ownCount++] = BillboardActorSys_GetSceneActor(sys, list[i].flyBillboard[1]);
         }
     }
-    FieldPlayer_GetWPos(field->player, &at);
     for (i = 0; i < scene->setup.actorCount; i++) {
         const BillboardActor *billboard = &scene->actors[i];
 
         if (billboard->material == BILLBOARD_ACTOR_MATERIAL_NONE || !billboard->visible ||
-            Wanderers_Abs(billboard->pos.x - at.x) > WANDERER_SCREEN_X * WANDERER_TILE_UNITS ||
-            Wanderers_Abs(billboard->pos.z - at.z) > WANDERER_SCREEN_Z * WANDERER_TILE_UNITS) {
+            Wanderers_ViewAt(&billboard->pos) != WANDERER_VIEW_SCREEN) {
             continue;
         }
         j = 0;
@@ -1134,13 +1245,16 @@ static void Wanderers_CountView(Field *field, BillboardActorSys *sys) {
     }
     sWanderers.near = 0;
     for (i = 0; i < WANDERER_POPULATION; i++) {
+        u32 view;
+
         if (list[i].state == WANDERER_FREE || list[i].actor == WANDERER_NONE) {
             continue;
         }
-        if (Wanderers_IsWithin(player, list[i].x, list[i].z, WANDERER_SCREEN_X, WANDERER_SCREEN_Z)) {
+        view = Wanderers_View(list[i].x, list[i].z, list[i].y);
+        if (view == WANDERER_VIEW_SCREEN) {
             count++;
         }
-        if (Wanderers_IsWithin(player, list[i].x, list[i].z, WANDERER_SHOW_X, WANDERER_SHOW_Z)) {
+        if (view <= WANDERER_VIEW_SHOW) {
             sWanderers.near++;
         }
     }
@@ -1154,8 +1268,8 @@ static BOOL Wanderers_IsViewFull(void) {
 
 // How likely a grass tile is to be picked for one more, 0 where none may go: not near the player, spread from the
 // others, clear of the NPCs, not in view while one may not rise there yet or the view is full; and whether it's in view
-// (where one rises)
-static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, BOOL *inView) {
+// (where one rises: its ground, y, near enough the screen to be drawn)
+static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, fx32 y, BOOL *inView) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     u8 facing = (u8)GetActorFaceDir(player);
     s32 dx = x - GetGPosX(player);
@@ -1167,7 +1281,7 @@ static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, BOOL *inView) {
     if (Wanderers_Distance(dx, dz) < WANDERER_SPAWN_NEAR) {
         return 0;
     }
-    *inView = Wanderers_IsWithin(player, x, z, WANDERER_SHOW_X, WANDERER_SHOW_Z);
+    *inView = Wanderers_View(x, z, y) <= WANDERER_VIEW_SHOW;
     if (*inView && (sWanderers.spawnTimer != 0 || Wanderers_IsViewFull())) {
         return 0;
     }
@@ -1503,7 +1617,7 @@ static void Wanderers_SweepEnd(Field *field) {
         Wanderer *wanderer;
         BOOL inView;
 
-        if (pick->total == 0 || Wanderers_SpawnWeight(field, pick->x, pick->z, &inView) == 0) {
+        if (pick->total == 0 || Wanderers_SpawnWeight(field, pick->x, pick->z, pick->y, &inView) == 0) {
             continue;
         }
         wanderer = Wanderers_FreeRecord(field);
@@ -1546,7 +1660,7 @@ static void Wanderers_SweepRow(Field *field, fx32 near) {
         if (encType != ENCTYPE_SURF || (x + z) % WANDERER_WATER_TILES_EACH == 0) {
             sWanderers.sweepGrass++;
         }
-        weight = Wanderers_SpawnWeight(field, x, z, &inView);
+        weight = Wanderers_SpawnWeight(field, x, z, ground, &inView);
         if (weight == 0) {
             continue;
         }
@@ -2285,7 +2399,6 @@ static BOOL Wanderers_IsCaught(Field *field, const Wanderer *wanderer, u32 lengt
 // view, at its time out, where the player has caught up with it, or where its next tile was taken meanwhile. A slow one
 // lumbers its tile or two away from the player (Wanderers_RunStep), then sinks
 static void Wanderers_TickRun(Field *field, Wanderer *wanderer) {
-    FieldActor *player = FieldPlayer_GetActor(field->player);
     s8 index = (s8)(wanderer - Wanderers_List());
     u32 length = sWanderers.pathLen[wanderer->actor];
 
@@ -2328,8 +2441,7 @@ static void Wanderers_TickRun(Field *field, Wanderer *wanderer) {
     }
     wanderer->timer -= WANDERER_RUN_UNIT;
     Wanderers_Arrive(field, wanderer);
-    if (!Wanderers_IsWithin(player, wanderer->x, wanderer->z, WANDERER_SCREEN_X + WANDERER_RUN_PAST,
-                            WANDERER_SCREEN_Z + WANDERER_RUN_PAST)) {
+    if (Wanderers_View(wanderer->x, wanderer->z, wanderer->y) != WANDERER_VIEW_SCREEN) {
         Wanderers_Remove(field->actorSystem, wanderer);
     } else if (length == 0) {
         if (--wanderer->runLeft == 0 || !Wanderers_RunStep(field, wanderer)) {
@@ -2371,17 +2483,18 @@ static void Wanderers_Land(Field *field, Wanderer *wanderer) {
 }
 
 // Whether a wanderer is drawn: those coming near the screen are (where an actor slot is free and its sprite can load),
-// those far past it aren't (their data kept). One coming near while the view is full waits as data until there's
-// room; one whose tile the player or an actor came onto meanwhile goes, unseen, as does one that comes onto the screen
-// with no slot or sprite to be drawn
+// those far past it aren't (their data kept), by where the camera shows its tile's ground (Wanderers_ViewAt). One
+// coming near while the view is full waits as data until there's room; one whose tile the player or an actor came onto
+// meanwhile goes, unseen, as does one that comes onto the screen with no slot or sprite to be drawn
 static void Wanderers_Place(Field *field, Wanderer *wanderer) {
-    FieldActor *player = FieldPlayer_GetActor(field->player);
+    u32 view;
 
     if (wanderer->state == WANDERER_FREE || wanderer->state == WANDERER_TOUCHED) {
         return;
     }
+    view = Wanderers_View(wanderer->x, wanderer->z, wanderer->y);
     if (wanderer->actor == WANDERER_NONE) {
-        if (Wanderers_IsWithin(player, wanderer->x, wanderer->z, WANDERER_SHOW_X, WANDERER_SHOW_Z)) {
+        if (view <= WANDERER_VIEW_SHOW) {
             s8 slot;
 
             if (Wanderers_IsPlayer(field, wanderer->x, wanderer->z) ||
@@ -2396,11 +2509,11 @@ static void Wanderers_Place(Field *field, Wanderer *wanderer) {
             if (slot != WANDERER_NONE && Wanderers_Show(field, wanderer, slot)) {
                 sWanderers.crowd++;
                 sWanderers.near++;
-            } else if (Wanderers_IsWithin(player, wanderer->x, wanderer->z, WANDERER_SCREEN_X, WANDERER_SCREEN_Z)) {
+            } else if (view == WANDERER_VIEW_SCREEN) {
                 Wanderers_Remove(field->actorSystem, wanderer);
             }
         }
-    } else if (!Wanderers_IsWithin(player, wanderer->x, wanderer->z, WANDERER_HIDE_X, WANDERER_HIDE_Z)) {
+    } else if (view == WANDERER_VIEW_OUT) {
         Wanderers_Hide(field->actorSystem, wanderer);
     }
 }
@@ -2764,9 +2877,10 @@ void PaperWhite2_WanderersUpdate(Field *field) {
         return;
     }
     Wanderers_LoadTrees(field);
+    Wanderers_ReadView(field);
     // Still while an event or a menu runs
     paused = GSYS_GetNowEvent(field->gameSystem) != NULL || Field_IsEventRunning(field) || field->fadeFlag;
-    Wanderers_CountView(field, sys);
+    Wanderers_CountView(sys);
     for (i = 0; i < WANDERER_POPULATION; i++) {
         Wanderer *wanderer = &store->list[i];
 

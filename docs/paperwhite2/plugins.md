@@ -1649,10 +1649,11 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   sprite for its species, form, sex and shininess (`PaperWhite2_FollowingCodeFor`, the follower's registry match
   without its side effects), loaded on demand where the sprite cache has room (`FldBillboardActor_CanLoadObjCode`),
   with a palette of its own varied by its PID (`paperwhite2_actor_palettes.c`, a slot for each of the 5 actor slots;
-  palette-variation.md, Field sprites). Drawn from 2 tiles past the screen (10 by 8 round the player), forgotten past
-  12 by 10 with its data kept; one that reaches the screen with no slot free or no room for its sprite goes, unseen.
-  While the view is full (3 wanderers drawn within 10 by 8, or 8 sprites of the field's billboard scene within the
-  screen's 8 by 6, `WANDERER_CROWD`: the player, the follower, NPCs, ambients and wanderers), none is drawn as it comes
+  palette-variation.md, Field sprites). In view by where the field camera shows its feet (`Wanderers_ViewAt`, its
+  tile's ground projected through the camera's matrices, so lower ground farther up the screen counts): drawn within 32
+  pixels of the screen, forgotten past 64 with its data kept; one that reaches the screen with no slot free or no room
+  for its sprite goes, unseen. While the view is full (3 wanderers drawn within the 32 pixels, or 8 sprites of the
+  field's billboard scene on the screen, `WANDERER_CROWD`: the player, the follower, NPCs, ambients and wanderers), none is drawn as it comes
   near and none rises in view: it waits as data, and one not drawn blocks no one (`encounters.md`, "A full view").
 - **Rising and sinking:** from 20 units under its tile's ground over 12 frames (the ground hides what's under it),
   and back down at the end of its 20 to 40 seconds, where its tile has grass (`0x20`). Where it has none (a cave's

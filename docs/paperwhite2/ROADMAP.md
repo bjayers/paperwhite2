@@ -207,7 +207,9 @@ nearest tree within 5 steps by a chance that falls with its distance, small cops
 "Wanderers: walking and flying sprites"), shiny on walking sprites too (2026-12-21); wanderers on water, cut at the
 waterline with the rippling water's ring under them, moving with them (2026-12-21, "Wanderers on water"), each
 species' cut set by facing in the Encounter Editor, fliers hovering over the water with their shadow, and the ring's
-own art importable (2026-12-22); bubbles over a wanderer's drawn head (2026-12-22); the user's
+own art importable (2026-12-22); bubbles over a wanderer's drawn head (2026-12-22); drawn and forgotten by where
+the field camera shows them, lower ground farther up the screen included (2026-12-22, "Wanderers: kept, and the
+route's population", In view); the user's
 hand placements up to Castelia ported.
 
 Left:
