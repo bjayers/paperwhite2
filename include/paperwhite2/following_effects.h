@@ -2,6 +2,7 @@
 #define PAPERWHITE2_FOLLOWING_EFFECTS_H
 
 #include "types.h"
+#include "field/field_actor.h"
 #include "gfl/g3d.h"
 #include "nitro/fx.h"
 #include "struct_decls.h"
@@ -43,6 +44,13 @@ void FollowingEffects_Snapshot(FieldActor *actor);
 void FollowingEffects_Out(FieldActor *actor);
 // The recall: the silhouette shrinks from the standing body into the ball, with the ball's sound
 void FollowingEffects_Recall(FieldActor *actor);
+// The same recall of a body that isn't the follower, into ball (a ball ID, as FollowingEffects_SetBall's; any other
+// shows the Poké Ball), the follower's own ball type kept for its next effect: a map actor, hidden as its silhouette
+// takes its place (the caller deletes it once FollowingEffects_IsBusy is FALSE), or the field's billboard quadIndex
+// with its object code's sheet, its ball at at (a wanderer, paperwhite2/wanderers.h). FALSE, with nothing changed,
+// while another effect plays or where the effects can't load; without the body's sheet the ball alone shows
+BOOL FollowingEffects_RecallActor(FieldActor *actor, u32 ball);
+BOOL FollowingEffects_RecallQuad(MMSys *system, u32 quadIndex, u16 objCode, const VecFx32 *at, u32 ball);
 // The effects' frame, from the field's update
 void FollowingEffects_Tick(void);
 // The effects' VRAM uploads that the update left (the send-out's white sheet, the ball's art, a bubble's frames), from
@@ -70,6 +78,12 @@ void FollowingEffects_RestRecall(void);
 // One bounce of the resting ball once it is up: a switch to it
 void FollowingEffects_RestBounce(void);
 BOOL FollowingEffects_IsBusy(void);
+// The movement step that recalls its actor into a Poké Ball: the hack's action command, after the original 193 (0-192)
+// of ACTOR_ACTION_COMMAND_TABLES (src/ov036/field_actor_movedata.c; res/paperwhite2/scripts/movements.json's
+// recall_into_ball). It waits for an effect that plays to end, recalls the actor as FollowingEffects_RecallActor does
+// (hidden even where the effects can't play), and ends once the recall has; the script deletes the actor after
+#define ACMD_PAPERWHITE2_RECALL 193
+extern const ActorAcmdFunc PAPERWHITE2_ACMD_RECALL_TABLE[];
 // Whether the effects are loaded: the follower switches only then
 BOOL FollowingEffects_IsAvailable(void);
 // The player, only to keep a bubble behind them when they stand in front of it; NULL for none

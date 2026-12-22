@@ -373,8 +373,9 @@ static void CheckAction(FieldActor *actor, u32 code) {
         Recall();
         return;
     }
+    // (the recall into a ball moves nothing, and recalling the follower too would take its effect)
     if (code < ACMD_WALK_32F || (code >= ACMD_NO_MOVE_FIRST && code <= ACMD_NO_MOVE_LAST) || code == ACMD_END ||
-        code == ACMD_NONE) {
+        code == ACMD_NONE || code == ACMD_PAPERWHITE2_RECALL) {
         return;
     }
     if (actor == sScene.player) {

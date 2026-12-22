@@ -342,7 +342,9 @@ best mood, joining and the ×2.5 bonus need a berry it loves or its favourite; a
 | 8 | it lets you (+1 mood) | ×2.5 | the NPC's special gift, or joining where the script allows |
 
 (As built, Pet is +1 from 2 up, the standard pet asks to join at 8, and the gifts are the berry drops of the table
-above, not chances.)
+above, not chances. A Pokémon that joined goes into its ball as a recalled follower does, its white silhouette
+shrinking into the ball (since 2026-12-22, Interact's `RECALL`), and is then gone, as if caught; before, it just
+vanished.)
 
 **How the player reads it:**
 - **Each tier has its own emote and message**, so the reaction itself says how good the berry was.
@@ -454,7 +456,7 @@ wary, a run or fly-off for fleeing.
 **Built 2026-12-21 as friendly wanderers** (encounters.md, "Wanderers: a rare friendly one", has the reactions): 1
 passive one in 100, a note over it, its menu Feed, Battle and Interact (Pet and Talk), one shared global script
 (10257). Its likes are the species'; its temper isn't its nature yet. Rewards: a berry or item gift, the catch bonus,
-joining at the most mood; an angered one may attack, enraged (its Attack and Sp. Atk raised at the battle's start,
+joining at the most mood (into a Poké Ball with the follower's recall, 2026-12-22); an angered one may attack, enraged (its Attack and Sp. Atk raised at the battle's start,
 the user's approved exception to vanilla battle mechanics, section 4.1). The design as first written:
 
 The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on contact. Rarely one is **docile**:

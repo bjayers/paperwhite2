@@ -20,6 +20,34 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   13's two levels (Walk through walls), every draw and forget came off the screen. At most about 80 projections a
   frame while a population fills, a few otherwise. Not run on melonDS DSi (no new memory reads or allocations).
 
+## 2026-12-22: joining Pokémon go into their ball; a script can recall any NPC (ROM session, a helper)
+
+- **The user's request:** a wild Pokémon that joins through the interaction menu just disappeared. It now goes into
+  its ball as a recalled follower does (its white silhouette shrinks into the ball with the ball's sound, the ball
+  goes), then it's gone, as if caught: the standard pet's joining (global 10252 after 10858) in the ball it joined in
+  (0x8013), a friendly wanderer's (10257) in a Poké Ball.
+- **For any NPC:** `Interact INTERACT_ACTION_RECALL, actor, ball, var` (23; the card "Recall NPC … into the …") plays
+  it on a map actor (hidden after; the script deletes it) or a friendly wanderer (taken away at once), waiting for it
+  and for any effect that plays first; 1 if it played. And a movement step, `recall_into_ball` (action command 193, a
+  Poké Ball): the movement tables had a clean place for it, a 194th entry under `PAPERWHITE2` in
+  `src/ov036/field_actor_movedata.c` (the rails' table after its NULL), with its steps in the effects' file and the
+  follower's scene told it moves nothing. The effects keep the follower's ball type for its next effect.
+- **Code:** `paperwhite2_following_effects.c` (`FollowingEffects_RecallActor`, `_RecallQuad`, `RecallOther`, `TakeQuad`
+  split from the snapshot, `sBallOther`, `PAPERWHITE2_ACMD_RECALL_TABLE`), `paperwhite2_interact_commands.c` (RECALL,
+  `WaitRecall`), `paperwhite2_wanderers.c` (`PaperWhite2_WanderersRecall` only, beside the meeting's end),
+  `paperwhite2_following_scene.c` (the step moves nothing), `global_10250.s`. Editor: the Interact card and the
+  movement (`commands.json`, `movements.json`, `cardLabels.ts`); tsc clean, 386 tests pass. Docs: scripting.md,
+  reference/script-commands.md, design/pokemon-interaction.md, encounters.md, plugins.md ("Into a ball"),
+  following-pokemon.md, ROADMAP.md.
+- **Checked in py-desmume** (the save copy; PNGs in the scratchpad's `recall/`): Route 19's Patrat petted at the best
+  mood joins (to the PC) and goes into a Poké Ball; a friendly wanderer (a Marill on Route 20) joins the same way; a
+  test build of the Patrat's Play recalling it into an Ultra Ball from the script (the Ultra Ball's art shown) and its
+  Talk with `Move 193` then `ActorDelete` (not committed). The hack builds without warnings and `verify_dsi_rom.py`
+  passes. Not tried: the nickname screen's path (the field reloads; RECALL waits up to 60 frames for a wanderer's
+  sprite and then just lets it go), melonDS's DSi mode.
+- **Note:** the recall comes after the joining's messages (and the nickname), since 10858 and 10256 don't know the
+  actor; moving it before the fanfare would need them to take the actor.
+
 ## 2026-12-22: water wanderers only on water the player can reach (ROM session, a helper)
 
 - **Cause of the Wingull at sea off Virbank City:** the matrix's chunk east of the city (`overworld_2_map08_20`, and

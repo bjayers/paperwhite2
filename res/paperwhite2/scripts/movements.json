@@ -1158,6 +1158,12 @@
             "name": "action_192",
             "description": "Action 192 (ACMD_DRAW_READY_WAIT_INIT13_TABLE)",
             "table": "ACMD_DRAW_READY_WAIT_INIT13_TABLE"
+        },
+        {
+            "code": 193,
+            "name": "recall_into_ball",
+            "description": "Goes into a Poké Ball as a recalled follower does (Paper White 2): its white silhouette shrinks into the ball, which then goes; it stays hidden after, for the script to delete it",
+            "table": "PAPERWHITE2_ACMD_RECALL_TABLE"
         }
     ]
 }

@@ -354,7 +354,8 @@ Bidoof on the ground; before, the note over the water's Azurill stood 25 pixels 
   stats as the battle starts. After it, it's an ordinary passive wanderer.
 - **After its battle,** as any wanderer's: beaten, caught or fled, gone; the player ran, it goes in its way of going
   ("Wanderers: how they come and go").
-- **Gone:** joined (gone at once) or ran off (in its way of going, as the meeting's message shows). It also goes at its
+- **Gone:** joined (into its Poké Ball with the follower's recall, its silhouette shrinking into the ball, then gone;
+  since 2026-12-22) or ran off (in its way of going, as the meeting's message shows). It also goes at its
   time out, as any wanderer.
 - **Memory:** the record 8 bytes larger (84; the store +128 bytes of ARM9 main's BSS); the battle overlay's event item
   a few hundred bytes; no heap.

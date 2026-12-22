@@ -768,7 +768,8 @@ L_InteractGiftNoRoom:
 // 10858: species 0x8010 at level 0x8011 offers to join, in Poké Ball 0x8013 (0 for a Poké Ball), with ability 0x8017
 // (0 the first, 1 the second, 2 either at random, 3 the hidden one) and gender 0x8018 (0 male, 1 female, 2 by the
 // species' ratio): to the party, or the PC when it is full, with a nickname; 0x8012 is 1 when it joined, 0 when
-// declined or there was no room. The caller marks the actor gone and takes it away
+// declined or there was no room. The caller marks the actor gone and takes it away (the standard pet recalls it into
+// the ball in 0x8013 first, Interact's RECALL)
 Script_9:
     WordSetPokeSpecies 0, 0x8010
     SystemMsg Global10850_Text_InteractWantsToJoin, 0

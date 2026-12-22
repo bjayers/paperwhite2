@@ -95,8 +95,9 @@ L_FeedEnd:
 
 // 10252, Pet: welcome once it is friendly (a heart, the mood up), wary below, and it runs off when upset. At the most
 // mood it asks to come along (global 10858, at four fifths of the lead's level, with the ability 0x8017 and the gender
-// 0x8018 that the interaction set, which nothing here changes); otherwise, or when the player says no, the first pet
-// after a liked berry gets a dropped berry (global 10857). The menu offers Pet once for each meeting (MENU_OPEN)
+// 0x8018 that the interaction set, which nothing here changes), and once it joined it goes into its ball as a recalled
+// follower does (Interact's RECALL) and is gone; otherwise, or when the player says no, the first pet after a liked
+// berry gets a dropped berry (global 10857). The menu offers Pet once for each meeting (MENU_OPEN)
 Script_3:
     WorkSetConst 0x8012, 0
     WordSetPokeSpecies 0, 0x8010
@@ -133,14 +134,20 @@ L_PetJoin:
     WorkMul 0x8011, 4
     WorkSetConst 0x8013, 0
     RTCallGlobal 10858
-    WorkSet 0x8013, 0x8014
     // (declined, or no room: the berry it would have dropped)
     WorkCmpConst 0x8012, 1
-    VMJumpIf CMP_NE, L_PetGift
+    VMJumpIf CMP_NE, L_PetJoinDeclined
     Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
+    // (into the ball it joined in, 0x8013, as a caught one)
+    Interact INTERACT_ACTION_RECALL, 0x8014, 0x8013, 0x800c
+    WorkSet 0x8013, 0x8014
     Interact INTERACT_ACTION_SET_MARK, 0x8014, INTERACT_MARK_GONE, 0x800c
     ActorDelete 0x8014
     RTEndGlobal
+
+L_PetJoinDeclined:
+    WorkSet 0x8013, 0x8014
+    VMJump L_PetGift
 
 L_PetWary:
     Interact INTERACT_ACTION_EMOTE, 0x8013, INTERACT_EMOTE_ELLIPSIS, 0x800c
@@ -414,8 +421,8 @@ L_WandererPetWary:
     SystemMsgClose
     VMJump L_WandererChoose
 
-// At the most mood it asks to come along: its own species, level, form, shininess, ability and sex, in a Poké Ball
-// (declined, or no room: the gift instead)
+// At the most mood it asks to come along: its own species, level, form, shininess, ability and sex, in a Poké Ball,
+// which it goes into as a recalled follower does (Interact's RECALL); declined, or no room: the gift instead
 L_WandererJoin:
     WordSetPokeSpecies 0, 0x8020
     SystemMsg Global10250_Text_WandererWantsToJoin, 0
@@ -435,6 +442,8 @@ L_WandererJoin:
     WorkCmpConst 0x8012, 1
     VMJumpIf CMP_NE, L_WandererGift
     Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
+    // (into its Poké Ball, as a caught one; gone with it)
+    Interact INTERACT_ACTION_RECALL, 0x8022, ITEM_POKE_BALL, 0x800c
     Interact INTERACT_ACTION_WANDERER_END, INTERACT_WANDERER_JOINED, 0, 0x800c
     VMJump L_WandererEnd
 

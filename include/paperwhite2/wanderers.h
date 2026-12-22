@@ -147,6 +147,9 @@ BOOL PaperWhite2_WanderersUseObjCode(u16 objCode);
 // paperwhite2/interact_actions.h), which a leave or a join carries out at once and a battle once the script is done
 BOOL PaperWhite2_WanderersEmote(u32 actorId, u32 emote);
 void PaperWhite2_WanderersEndMeeting(u32 outcome);
+// The wanderer of an actor ID recalled into ball as the follower is (FollowingEffects_RecallQuad), and gone at once (a
+// joining one: a meeting's WANDERER_END then finds it gone); FALSE where it isn't drawn or the effect can't play now
+BOOL PaperWhite2_WanderersRecall(u32 actorId, u32 ball);
 
 // A drawn wanderer for the debug menu's readout: FALSE past the last
 typedef struct {

@@ -468,6 +468,9 @@ Done. What is ported, each from Pokeweb's file of the same name, in `src/paperwh
 - `ov036/paperwhite2_following_effects.c` (`following_effects.h`), `effects.c`: the send-out flash, the recall's white
   silhouette shrinking into the ball, the resting ball and its hop, the refused switch's cue, the warm upload under a
   fade, the follower's own ball type (member 23's art over the ball model), the emote bubbles that the talk shows.
+  Paper White 2's own (2026-12-22): the same recall for another body, an NPC or a wanderer, in a ball of its own
+  (`FollowingEffects_RecallActor`, `_RecallQuad`, and the movement step `recall_into_ball`), for a Pokémon that joins
+  the player and for any script (Interact's `RECALL`, plugins.md's "Into a ball").
 - `ov036/paperwhite2_following_reactions.c` and `paperwhite2_following_gifts.c`, `reactions.c` and `gifts.c`: the
   rules of the interactions, contextual dialogues and gifts, chosen by HP, friendship, status, facing, zone, species,
   form, type and tile; the gifts' claims on the party member.

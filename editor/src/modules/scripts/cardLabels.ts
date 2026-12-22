@@ -134,6 +134,7 @@ export const INTERACT_ACTIONS: Record<string, CardDef> = {
   INTERACT_ACTION_ADD_MOOD: action("Add mood to NPC {1} {2}", "Change NPC {1}'s mood by {2}", { 3: UNUSED }, { 2: "number" }),
   INTERACT_ACTION_FEED_MOOD: action("Mood by berry of NPC {1} {2}", "Change NPC {1}'s mood by a berry's tier, {2}", { 3: UNUSED }, { 2: { prefix: "INTERACT_REACTION_" } }),
   INTERACT_ACTION_EMOTE: action("Show emote {2} over NPC {1}", "Show the {2} bubble over NPC {1} and wait for it", { 3: UNUSED }, { 2: { prefix: "INTERACT_EMOTE_" } }),
+  INTERACT_ACTION_RECALL: action("Recall NPC {1} into {2}", "Recall NPC {1} into the {2} as a follower is, and wait for it (delete the NPC after)", { 3: UNUSED }, { 2: "item" }),
   INTERACT_ACTION_GET_MARKS: action("Get marks of NPC {1} → {3}", "Put NPC {1}'s marks in {3}", { 2: "0" }),
   INTERACT_ACTION_SET_MARK: action("Mark NPC {1} {2}", "Give NPC {1} the mark {2}", { 3: UNUSED }, { 2: { prefix: "INTERACT_MARK_" } }),
   INTERACT_ACTION_CLEAR_MARK: action("Unmark NPC {1} {2}", "Take the mark {2} from NPC {1}", { 3: UNUSED }, { 2: { prefix: "INTERACT_MARK_" } }),
