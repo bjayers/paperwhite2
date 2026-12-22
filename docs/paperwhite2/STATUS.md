@@ -2,6 +2,35 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: the Route 20 freeze and the Virbank Complex exception: one overflow of the tree slots (ROM session, a helper)
+
+- **Cause (proven in melonDS DS's DSi mode, the user's core and options):** `Wanderers_LoadTrees` picks a slot for a
+  chunk's tree bitmap that holds none of the four wanted chunks. A wanted chunk outside the matrix is key 0, and an
+  empty slot's key is 0 too, so at a matrix's edge (Floccesy's south side, the Virbank Complex door, every interior)
+  no slot qualified, the search ran to slot 4, and each frame the bitmap was read into `treeRows[4]`: 128 bytes past
+  the array, over `ringState`/`ringModel` (the wanderers' ring model task) and on into the weather fog's statics.
+  The next ring made for a wanderer on water then read through the tree row as a task pointer: on the DSi an abort.
+  - **Route 20:** the overflow at the start in Floccesy wrote its chunk's rows 0-1 (`dff8fff6 8c188040`, the
+    `MAP03_21` bitmap read from the ROM's tree member) over `ringState`/`ringModel`; a few seconds into Route 20 a water
+    wanderer's ring called `EncountTask_PlayLoopAt` with copy `0x8c188040`, and the load faulted in an unmapped region
+    with the interrupts off: the freeze, with no red screen (breadcrumbs in a test build: in `Wanderers_Water` →
+    `EncountTask_GetOnceEffect`, copy `0x8c188040`).
+  - **Virbank Complex ↔ Complex 2:** at the complex's door the same overflow wrote `MAP06_21`'s rows (3 and 3); the
+    pool's next ring read through task 3. Reproduced the user's blue screen word for word (pc+4 2, lr 0206CEFC,
+    sp 01FFFFE0, cpsr 600000B7, r0-r3 0 281C221C 3 02FE364C); the breadcrumbs put it in the same call, copy 3.
+  - **Why py-desmume never showed it:** it runs in DS mode without the DSi's protection unit, so the bad pointer read
+    zeros and the ring quietly fell back; melonDS in DSi mode faults, as the hardware would.
+- **Fix:** an empty slot is free (its 0 isn't a match for a wanted 0), so there's always a slot; and the search stops
+  short of writing when there's none. Also ends the two archive reads a frame the overflow made at every edge.
+- **Verified (melonDS DSi, the user's save):** Floccesy → Route 20 and 7000 frames of walking there, and the complex's
+  door both ways with the pool's wanderers, no freeze or exception; `ringState`/`ringModel` in Route 20 now `1` and the
+  copy's task (were the tree rows).
+- **Tool:** a headless melonDS DS (the user's `melondsds_libretro.dll` 1.3.1, DSi mode, the user's `.opt`) driven
+  from Windows Python through libretro, with the BIOS/NAND copied into the worktree's `build/t/sys` (the scratchpad's
+  `reg/mel.py`, `reg/mrun.sh`): reads main RAM (not DTCM), presses keys; no savestates in DSi mode, so each run boots
+  (~13 s for 3300 frames). The debug warp needs its `A` presses 60 frames apart in melonDS, and RAM pokes don't reach the cached
+  variables.
+
 ## 2026-12-22: fleeing wanderers take a tree by chance, small copses too, and dash into the wood (ROM session, a helper)
 
 - **Why small copses were never taken (proven in py-desmume,** Route 20's pond copse, a Marill placed on each of 110

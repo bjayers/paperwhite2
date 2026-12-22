@@ -599,12 +599,19 @@ static void Wanderers_LoadTrees(Field *field) {
     if (i == WANDERER_TREE_CHUNKS) {
         return;
     }
-    // (a slot that none of the four wants: there's one, as this one isn't kept)
+    // (an empty slot, or one whose chunk none of the four wants: there's one, as this one isn't kept, so the others
+    // hold at most three slots. An empty slot's 0 is no match for a wanted 0, a tile with no chunk: taken as one, it
+    // left no slot at the edge of a matrix, and the read went past the slots, over the rings' model and the weather
+    // fog's state, which made the next ring on water read through a tree row as a pointer)
     for (slot = 0; slot < WANDERER_TREE_CHUNKS; slot++) {
-        if (sWanderers.treeChunk[slot] != wanted[0] && sWanderers.treeChunk[slot] != wanted[1] &&
-            sWanderers.treeChunk[slot] != wanted[2] && sWanderers.treeChunk[slot] != wanted[3]) {
+        u16 kept = sWanderers.treeChunk[slot];
+
+        if (kept == 0 || (kept != wanted[0] && kept != wanted[1] && kept != wanted[2] && kept != wanted[3])) {
             break;
         }
+    }
+    if (slot == WANDERER_TREE_CHUNKS) {
+        return;
     }
     GFL_ArcSysReadRange(&entry, ARCID_MAP_TERRAIN, sWanderers.treeFile, 2 * sizeof(u32) + (wanted[i] - 1) * sizeof(u16),
                         sizeof(entry));
