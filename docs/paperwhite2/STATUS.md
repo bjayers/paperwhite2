@@ -2,6 +2,30 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: shiny walking sprites; water wanderers cut at the waterline with the ring under them (ROM session, a helper)
+
+- **Shiny walking sprites** (`encounters.md`, "Wanderers: walking and flying sprites"): the model table's palettes
+  member (version 3) also lists each walking sheet's code (640, bank 1's too) with its battle group's pair, so a shiny
+  wanderer (its alternate shiny palettes and its palette variation too) shows shiny on a walking sprite as on a
+  follower one. A shiny keeps its follower sprite only where the walking sheet opts out (Castform, Cherrim, Hydrapple,
+  the ??? Arceus: not in the member). **Proven:** a shiny Pidove blue on its flapping and standing sprites against a
+  normal one's grey (the scratchpad's `wanderers5/pidove_shiny.png`).
+- **Water wanderers, why they looked wrong** (the user's Route 20 screenshot, proven in py-desmume): the map's water
+  is a translucent surface, which tints and never hides, so the sprite lowered 8 units showed whole (it vanished only
+  16-24 units lower, under the seabed: `wanderers5/depth.png`); the ring was a phenomenon played once where it started,
+  the next only as each ended, so it lagged a second behind each step (`old_step.png`); and its model stands a few
+  units above its place, so at the waterline it covered the sprite (`ring_depth.png`).
+- **Built:** the sprite is drawn cut at the waterline: 40% of its drawn rows (read from its sheet's first frame as it's
+  shown) and the empty rows under them cut off its bottom, the rest lowered by as much (`paperwhite2_billboard_cuts.c`,
+  a hook in `BillboardActorScene_Draw` that shortens the quad and its texture by whole rows); it rises and dives as the
+  cut changes. The ring is one looping task (`EncountTask_PlayLoopAt`) moved with it every frame, 3 units lower, drawn
+  with the actors' shadows (`PaperWhite2_WanderersDrawRings`), so the sprite covers its back half. **Proven:** a shiny
+  Azurill stepping a tile with its ring under it every frame (`water_step.png`) and diving into it (`water_dive.png`).
+- Memory: ARM9 main +0x220, overlay 36 +0x4e0, arena 89.8 → 88.1 KB. Tests: `test_overworld_palettes.py` (the walking
+  codes), `test_shiny_variants.py` (version 3).
+- **For the user:** the cut's share (`WANDERER_WATER_CUT`, 40% of the drawn rows) and the ring's drop are tuning to
+  check on the hardware.
+
 ## 2026-12-21: PokéStar Studios' Pokémon among the Nightmares; the editor shows the save's limits (ROM session, a helper)
 
 - **PokéStar Studios' species** (652-684, `SPECIES_POKESTAR_*`, `res/pokemon/pokestar/`; `species_list.pokestar_species()`)

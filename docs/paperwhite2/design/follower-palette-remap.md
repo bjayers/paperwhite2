@@ -284,7 +284,9 @@ fine). Nothing outside the followers named a `_SHINY` code.
   the same art) stops it too, asking for a map or an opt-out. It writes the followers' palettes as `a/0/4/7` member
   24 (`FOLLOWING_PALETTES_FILE`): "FWCL", version 1, a u16 per follower code (the index of its pair, 0xffff for
   none) and the distinct (normal, shiny) pairs, 32 + 32 bytes; 1302 codes, 1288 with a pair, 699 pairs, 47,348 bytes. Since 2026-12-21 version 2: a u16 a pair after the codes' indices points to the pair's alternate shiny
-  palettes, if its group has any (shiny-palettes.md, "As built").
+  palettes, if its group has any (shiny-palettes.md, "As built"). Since 2026-12-21 version 3: the header's last u16
+  counts the walking sheets' codes, listed after the pairs' indices as (code, pair) in code order, so a shiny wanderer
+  shows shiny on its walking sprite (encounters.md, "Wanderers: walking and flying sprites"; opt-outs aren't listed).
   The Entralink markers moved to member 25 (`entralink_run.MARKER_FIRST_MEMBER`).
 - **Editing a battle `normal.pal` and rebuilding** recolours every overworld sheet of the group, NPCs and ambients
   included; `shiny.pal` the shiny followers and wanderers.

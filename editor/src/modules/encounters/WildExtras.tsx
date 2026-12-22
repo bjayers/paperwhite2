@@ -122,7 +122,7 @@ export function OverworldCard({ info, entry, constants, update }: {
           <p className="small muted">
             {appears === "steps" ? "It's never seen walking." : `Walking: ${o.sprite ? "this sprite" : "its follower sprite"}, ${grass ? "standing in its grass" : "floating over its grass"} (Grass, above). `
               + (o.fly_sprite ? "Flying: this sprite, floating with no grass under it, as it swoops in to land and as it flies away; it lands on its walking sprite and takes off on this one." : "No flying sprite: it flies with its walking one.")
-              + (o.sprite ? " A shiny one keeps its follower sprite unless this is a follower sprite (only those have shiny colours)." : "")}
+              + (o.sprite ? " A shiny one shows this sprite in its shiny colours; only where the sheet opts out of its battle palettes does it keep its follower sprite." : "")}
           </p>
         </div>
         <span className="enc-overworld-label">Goes</span>

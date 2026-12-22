@@ -100,8 +100,12 @@ typedef struct {
     u16 flyBillboard[2];
     u8 hasFly;
     u8 flyByDirection;
-    // One on water (its encounter type ENCOUNTERS_SURF): the frames to its next ripple
+    // One on water (its encounter type ENCOUNTERS_SURF): the frames to its next ripple (sWaterLook's shallow water's),
+    // the share of its sprite's frame the water cuts off (FX32_ONE the whole, from its drawn rows as it's shown), and
+    // its ring on the water while it's drawn there (EncountTask_PlayLoopAt), moved with it
     u16 rippleNext;
+    u16 waterCut;
+    FieldEffectTask *ring;
 } Wanderer;
 
 // The zone's wanderers, in main so that they outlive the field's overlay (a battle unloads it): whether there is a
@@ -121,6 +125,9 @@ void PaperWhite2_WanderersReset(void);
 // The wanderers placed, spawned, moved, shown and drawn, which the field's update calls every frame, after the
 // ambients'
 void PaperWhite2_WanderersUpdate(Field *field);
+// The rings round those on water (their rippling water's phenomenon), drawn with the actors' shadows, which the
+// field's draw nearer than the effects' models: so their sprites cover them, as an actor covers its shadow
+void PaperWhite2_WanderersDrawRings(void);
 // Whether an actor's step onto a tile is blocked by a wanderer there (or on its way there): blocked as the other
 // checks found it, or TRUE (only a drawn one blocks). The player's step onto one touches it
 BOOL PaperWhite2_WanderersCheckGridCollision(const FieldActor *actor, s16 x, s16 z, BOOL blocked);

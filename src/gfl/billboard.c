@@ -6,6 +6,9 @@
 #include "nitro/gx.h"
 #include "nitro/mi.h"
 #include "nnsys/gfd.h"
+#ifdef PAPERWHITE2
+#include "paperwhite2/billboard_cuts.h"
+#endif
 
 // A scene of billboard actors and the materials they show, drawn straight to the geometry engine
 
@@ -74,6 +77,10 @@ BillboardActorScene *BillboardActorScene_Create(const BillboardActorSceneSetup *
 }
 
 void BillboardActorScene_Delete(BillboardActorScene *scene) {
+#ifdef PAPERWHITE2
+    // Paper White 2: its actors' cuts dropped with it, so that a scene made later at its address draws whole
+    PaperWhite2_BillboardActorCuts_DropScene(scene);
+#endif
     BillboardActorScene_FreeAllMaterials(scene);
     GFL_HeapFree(scene->actors);
     GFL_HeapFree(scene->materials);
@@ -357,6 +364,10 @@ u32 BillboardActorScene_AddNewActor(BillboardActorScene *scene, u32 material, s1
 }
 
 void BillboardActorScene_ClearActorMaterial(BillboardActorScene *scene, u32 actor) {
+#ifdef PAPERWHITE2
+    // Paper White 2: its cut dropped as it goes, so that the next actor in its slot draws whole
+    PaperWhite2_BillboardActorCuts_Set(scene, actor, 0);
+#endif
     if (scene->actors[actor].material != BILLBOARD_ACTOR_MATERIAL_NONE) {
         scene->actors[actor].material = BILLBOARD_ACTOR_MATERIAL_NONE;
     }
@@ -458,6 +469,9 @@ void BillboardActorScene_Draw(BillboardActorScene *scene, G3DCamera *camera, G3D
     fx16 normalX;
     fx16 normalY;
     fx16 normalZ;
+#ifdef PAPERWHITE2
+    u32 cut;
+#endif
 
     G3X_Reset();
     scene->keepViewMtx = FALSE;
@@ -513,6 +527,13 @@ void BillboardActorScene_Draw(BillboardActorScene *scene, G3DCamera *camera, G3D
             continue;
         }
         mat = &scene->materials[actor->material];
+#ifdef PAPERWHITE2
+        // Paper White 2: the rows cut off its face; one cut whole isn't drawn
+        cut = actor->flipT ? 0 : PaperWhite2_BillboardActorCuts_Get(scene, i, mat->faceHeight);
+        if (cut >= mat->faceHeight) {
+            continue;
+        }
+#endif
 
         // The face's corners in the texture, read from the far side when flipped
         if (actor->flipS) {
@@ -554,6 +575,15 @@ void BillboardActorScene_Draw(BillboardActorScene *scene, G3DCamera *camera, G3D
         bottom = BILLBOARD_ACTOR_GEOM_QUADS[setup->origin].bottom;
         left = BILLBOARD_ACTOR_GEOM_QUADS[setup->origin].left;
         right = BILLBOARD_ACTOR_GEOM_QUADS[setup->origin].right;
+#ifdef PAPERWHITE2
+        // Paper White 2: an actor drawn cut shows its face without its bottom rows, lowered by as much: its quad's top
+        // comes down and its texture stops short, so that the face is cut where its quad's bottom is (a wanderer half
+        // in the water, paperwhite2_wanderers.c)
+        if (cut != 0) {
+            top -= (s16)((top - bottom) * (s32)cut / mat->faceHeight);
+            t1 -= (fx32)cut << FX32_SHIFT;
+        }
+#endif
         G3_Begin(GX_BEGIN_QUADS);
         if (actor->lights) {
             G3_Normal(normalX, normalY, normalZ);

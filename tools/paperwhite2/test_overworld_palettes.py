@@ -79,14 +79,30 @@ def test_palette_member_layout():
     shiny = [(0, 8 * i, 0) for i in range(16)]
     member = overworld_palettes.palette_member([(0x3000, (normal, shiny)), (0x3001, None), (0x3002, (normal, shiny))],
                                                0x3000)
-    magic, version, count, pairs = struct.unpack_from("<4sHHH", member)
+    magic, version, count, pairs, walking = struct.unpack_from("<4sHHHH", member)
     index = struct.unpack_from("<3H", member, 12)
-    assert (magic, version, count, pairs) == (b"FWCL", 2, 3, 1)
+    assert (magic, version, count, pairs, walking) == (b"FWCL", 3, 3, 1, 0)
     assert index == (0, 0xFFFF, 0)
     assert struct.unpack_from("<H", member, 18)[0] == 0xFFFF  # the pair has no alternates
     assert len(member) == 12 + 6 + 2 + 64
     assert struct.unpack_from("<H", member, 20 + 2)[0] == 1  # normal colour 1: red 8 is 5-bit 1
     assert struct.unpack_from("<H", member, 20 + 32 + 2)[0] == 1 << 5
+
+
+def test_palette_member_walking_codes():
+    normal = [(8 * i, 0, 0) for i in range(16)]
+    shiny = [(0, 8 * i, 0) for i in range(16)]
+    other = [(0, 0, 8 * i) for i in range(16)]
+    member = overworld_palettes.palette_member([(0x3000, (normal, shiny))], 0x3000,
+                                               [(0x4001, (other, shiny), None), (0x120, (normal, shiny), None),
+                                                (0x121, None, None)])
+    magic, version, count, pairs, walking = struct.unpack_from("<4sHHHH", member)
+    assert (magic, version, count, pairs, walking) == (b"FWCL", 3, 1, 2, 2)
+    # The walking codes in code order, after the codes' and pairs' indices, sharing the followers' pairs
+    assert struct.unpack_from("<4H", member, 12 + 2 + 4) == (0x120, 0, 0x4001, 1)
+    assert len(member) == 12 + 2 + 4 + 8 + 2 * 64
+    with pytest.raises(ValueError, match="followers"):
+        overworld_palettes.palette_member([(0x3000, (normal, shiny))], 0x3000, [(0x3000, (normal, shiny), None)])
 
 
 def groups(tmp_path, monkeypatch_dirs):
@@ -118,6 +134,9 @@ def test_row_palettes(tmp_path):
             overworld_palettes.row_palettes({"follower": {"species": "SPECIES_APPLETUN", "form": 0}}, owner)
         assert overworld_palettes.row_palettes({"follower": row["follower"], "palette": {"opt_out": "x"}}, owner) is None
         assert overworld_palettes.row_palettes(row, {"palette": {"opt_out": "x"}}) is None
+        assert overworld_palettes.sheet_palettes(owner) == (a, list(reversed(a)))
+        assert overworld_palettes.sheet_palettes({"palette": {"opt_out": "x"}}) is None
+        assert overworld_palettes.sheet_palettes({}) is None
     finally:
         overworld_palettes.POKEMON = old
 

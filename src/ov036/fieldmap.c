@@ -1565,6 +1565,9 @@ void FieldRenderPhase2_Fieldmap(Field *field) {
     PaperWhite2_FollowingEffectsDraw(field->effectBillboardActor, field->g3dCamera, field->g3dLights);
     // Paper White 2: the Entralink run's markers, among the effects (paperwhite2_entralink_markers.c)
     PaperWhite2_EntralinkMarkersDraw(field->g3dCamera, field->g3dLights);
+    // Paper White 2: the rings round the wanderers on water, with the shadows, under their sprites
+    // (paperwhite2_wanderers.c)
+    PaperWhite2_WanderersDrawRings();
 #else
     BillboardActorSys_Draw(field->effectBillboardActor, field->g3dCamera, field->g3dLights);
 #endif

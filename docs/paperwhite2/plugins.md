@@ -1724,11 +1724,15 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   `flee_speed` normal, fast or slow (bits 5 and 6, `ENCOUNTERS_FLEE_*`; slow by default from 200 kg); `sprite` and
   `fly_sprite`, its own walking and flying sprites (`encounters.md`, "Wanderers: walking and flying sprites"; a table
   after the species table, version 4, `PaperWhite2_Encounters_GetSpeciesSprites`): one with a flying sprite has both
-  billboards while it's drawn and shows the flying one while it swoops in and flies away.
+  billboards while it's drawn and shows the flying one while it swoops in and flies away. A walking sheet's code has
+  its battle group's palettes in the model table's member 24 (version 3, the walking codes after the followers'), so a
+  shiny one shows shiny on its walking sprite too; only on an opted-out sheet does it keep its follower sprite.
 - **On water** (`encounters.md`, "Wanderers on water"): surf tiles are swept too (one in 4 counting for the
-  density); one there is a surf encounter's Pokémon, sits 8 units into the water (the map's translucent water covers
-  its bottom half), keeps to the water, rises out and dives in, with the rippling water phenomenon's ring under it
-  (`sWaterLook`: the ring, the actors' shadow, the shallow water's ripple or none).
+  density); one there is a surf encounter's Pokémon, drawn cut at the waterline (40% of its sprite's drawn rows cut
+  off its bottom, the rest lowered by as much: `paperwhite2_billboard_cuts.c`, hooked in `BillboardActorScene_Draw`),
+  keeps to the water, rises out and dives in as the cut takes less or all of it, with the rippling water phenomenon's
+  ring under it, one looping task moved with it every frame and drawn with the actors' shadows so the sprite covers its
+  back half (`sWaterLook`: the ring, the actors' shadow, the shallow water's ripple or none).
 - **Repel:** while one is on, a wanderer weaker than the first Pokémon that can battle wanders as a passive one does
   and never walks into the player (who can still walk into it), as a Repel keeps a step's away. None goes onto the
   tile behind the player, where the follower walks.

@@ -477,9 +477,10 @@ The user's request of 2026-12-21 (code: `src/paperwhite2/ov036/paperwhite2_wande
 which for a bird is its flapping one, so a Pidove walked in the grass flapping. Now a species may have two:
 
 - **`sprite`**, its walking sprite (an `OBJ_CODE_*`; its follower sprite by default), standing in its grass or
-  floating over it by its `grass` setting, as before. A shiny one keeps its follower sprite unless this is a follower
-  code (`FOLLOWING_CODE_BASE` and on): only those have shiny colours (the followers' palettes,
-  `PaperWhite2_ActorPalettes_Set`).
+  floating over it by its `grass` setting, as before. A shiny one shows it in its shiny colours (and its alternate
+  shiny palette, and the palette variation), as a follower sprite does: since 2026-12-21 a walking Pokémon sheet's
+  code has its battle group's palettes too (below). Only where the sheet opts out of them (Castform, Cherrim, Hydrapple
+  and the ??? Arceus) does a shiny one keep its follower sprite (`PaperWhite2_ActorPalettes_HasBattleColors`).
 - **`fly_sprite`**, its flying sprite (an `OBJ_CODE_*`; none by default, when it flies with its walking one), shown
   while it swoops in to land and as it flies away. It's always in the air then, so it floats with no grass under it;
   its grass setting is its walking sprite's (the take-off's grass shake and the landing's are on the ground, by
@@ -494,6 +495,18 @@ its own in the view's count (`Wanderers_CountView`).
 
 **Pidove** is the first: walking `OBJ_CODE_POKEMON_PIDOVE` (the game's standing Pidove, the ambients' perch sprite),
 flying `OBJ_CODE_FOLLOWER_PIDOVE` (its flapping follower), as Route 20's Pidove ambients pair them.
+
+**Shiny walking sprites** (2026-12-21). The walking sheets (`res/field/actors/pokemon/<name>/`) are indexed on
+their battle group's palette (follower-palette-remap.md section 9), like the follower sheets, but only the follower
+codes had their pair of palettes in the model table's member 24, so a walking code showed its sheet's own colours
+only. The member (version 3, `overworld_palettes.palette_member`) now also lists each walking sprite code, any code
+outside the followers' range whose sheet's `"palette"` names a battle group (640 of them, the bank 1 codes too), with
+the index of its group's pair (all 640 share the followers' pairs: +2.5 KB of ROM, no new pairs), in code order;
+`ActorPalettes_FindPair` finds a follower code by its row and a walking code by halving that list, and the slot's
+colours are the pair's normal or shiny palette, or the alternate its PID picks, then varied as before. Opted-out sheets
+aren't listed, so they keep their own colours, and a shiny wanderer whose walking sprite is one keeps its follower
+sprite. A row mapped onto another species' sheet is a follower row, so walking codes never need a map. The flying
+sprite is always shown in the slot's colours too (a follower code for Pidove).
 
 **The data:** the packer (`encounters.py`'s `sprite_table`, version 4) writes the species that have either, 8 bytes
 each (`EncountersSprites`: the species, its walking sprite or 0, its flying sprite or 0), after the species table
@@ -514,11 +527,19 @@ switched to its flapping sprite and flew north, away from the player (`pidove_ta
 overlay 36 +0x2a0 (the second billboard, the switch); the DS arena 0x16e80 → 0x16900 (90.25 KB left); a second sprite
 in the sprite cache for each drawn wanderer that has one.
 
+**Shiny walking sprites proven in py-desmume** (2026-12-21, the user's save, Route 19 from the debug warp, every
+wanderer made a shiny Pidove by a hook on `EventWildBattleCall_PickWanderer`'s result): the shiny Pidove spawned with
+its walking code (`OBJ_CODE_POKEMON_PIDOVE`, 0x123c), swooped in blue on its flapping sprite and stood blue on its
+standing one, against a normal Pidove's grey on both (the scratchpad's `wanderers5/pidove_shiny.png`: normal and
+shiny flying, normal and shiny standing). The built member lists Pidove's walking code with its follower's pair and
+leaves out Castform's, Cherrim's and Hydrapple's.
+
 ## Wanderers on water
 
 The user's request of 2026-12-21, after an earlier try whose wanderers hovered above the water (code:
-`src/paperwhite2/ov036/paperwhite2_wanderers.c`, `Wanderers_IsInWater`, `Wanderers_Water`; `FldeffRipple_StartAt` in
-`fldeff_ripple.c` and the scale of `EncountTask_PlayOnceAt` in `fldeff_encount.c`, both `#ifdef PAPERWHITE2`).
+`src/paperwhite2/ov036/paperwhite2_wanderers.c`, `Wanderers_IsInWater`, `Wanderers_Water`, `Wanderers_WaterCut`;
+`src/paperwhite2/main/paperwhite2_billboard_cuts.c` and its hook in `BillboardActorScene_Draw`; `FldeffRipple_StartAt`
+in `fldeff_ripple.c` and `EncountTask_PlayLoopAt` in `fldeff_encount.c`, both `#ifdef PAPERWHITE2`).
 
 **Where.** The sweep takes surf tiles (encounter type `ENCTYPE_SURF`) as well as grass, one in 4 of them counting for
 the area's density (`WANDERER_WATER_TILES_EACH`; lakes are wide, and at half Route 20 had 7 of its 13 wanderers in the
@@ -526,23 +547,39 @@ water). A wanderer placed there is the Pokémon a surf encounter there would bri
 with `ENCTYPE_SURF`), so the species whose habitats have `surf` there. It wanders over the water's tiles only (a step
 keeps its encounter type), as a grass one keeps to its grass.
 
-**How it sits.** Its sprite is drawn 8 units into the water (`WANDERER_WATER_SINK`), so the water's surface, a
-translucent polygon of the map drawn over it, covers its bottom half: it reads as swimming, half-sunk, tinted by the
-water below the line. No billboard trick, texture or VRAM: the map's own water does the clipping, as deep sand hides an
-actor's feet. Not while it lands or flies away (in the air).
+**How it sits** (reworked the same day, after the user's screenshot of Route 20). Its billboard is drawn cut at the
+waterline: the bottom of its frame is cut off and the rest lowered by as much, so the cut edge sits where its feet
+were, at its tile on the water, and it looks half out of the water. The cut is 40% of the rows its sprite draws
+(`WANDERER_WATER_CUT`) and the empty rows under them, read from its sheet's first frame as it's shown
+(`PaperWhite2_ActorSprite_GetDrawnRows`, a few hundred bytes of the sheet's file; 30% of the frame where they can't be
+read), so a small Azurill and a tall Pokémon both lose about the same share of themselves. `BillboardActorScene_Draw`
+draws a cut actor's quad with its top brought down and its texture stopped short by whole rows
+(`paperwhite2/billboard_cuts.h`: a table of 8 cut actors beside the scene, so its actors' layout stays the original's;
+an actor's going or its scene's drops its entry). It rises out of the water and dives in as the cut takes less or all
+of it. Not while it lands or flies away (in the air).
+
+**Why the first try failed** (proven in py-desmume, 2026-12-21, `wanderers5/old_step.png`, `depth.png`): the sprite
+lowered 8 units showed whole, because the map's water is a translucent surface over a seabed: a translucent polygon
+only tints what's behind it, it never hides it. The sprite went from view only once lowered 16 to 24 units more, below
+the seabed (`depth.png`, the record's height lowered 8 units at a time), which is the map's depth, not a waterline. The
+ring stayed where it started: a phenomenon played once at a place, with the next one started only as each ended (about
+a second), so it caught up after each step. And it covered the sprite: the phenomenon's model stands a few units above
+its place, so at the waterline its back half was in front of the sprite's bottom (lowered 3 units, behind it; drawn
+with the actors' shadows, which the field draws a little farther than the actors and the effects' models, the sprite
+covers it: `wanderers5/ring_depth.png`, the ring lowered 3, 6 and 9 units and moved 4 and 8 north).
 
 **What's under it** (`sWaterLook`, a debug toggle: a byte of overlay 36 that a memory poke changes, the default
 written there; the overlay loads it again after a battle):
 
 | Look | What | Notes |
 | --- | --- | --- |
-| `WANDERER_WATER_RIPPLES` (the default, the user's choice) | the rippling water phenomenon's ring (`ENCOUNT_EFFECT_WATER_0`, its shared model played once at a time by `EncountTask_PlayOnceAt`, at 1.25 times its size, again as each ends), 10 units north of its tile's middle, round the waterline its sprite shows | on fields that load the phenomenon (those with surf encounters); none elsewhere |
+| `WANDERER_WATER_RIPPLES` (the default, the user's choice) | the rippling water phenomenon's ring (`ENCOUNT_EFFECT_WATER_0`, its shared model at 1.25 times its size, played over and over by one task, `EncountTask_PlayLoopAt`), moved with the wanderer every frame as its shadow is, centred on the cut 3 units lower (`WANDERER_WATER_RING_DROP`), and drawn with the actors' shadows (`PaperWhite2_WanderersDrawRings`, called after the shadows in `FieldRenderPhase2_Fieldmap`), so the sprite covers its back half | on fields that load the phenomenon (those with surf encounters); none elsewhere |
 | `WANDERER_WATER_SHADOW` | the actors' oval shadow (`FldeffShadow_GetMaterial`'s billboard, as the fliers'), on the water | every field with shadows |
 | `WANDERER_WATER_PUDDLE` | the shallow water's ripple (`FLDEFF_RIPPLE`, a billboard as an actor's in a puddle, twice its size, every 20 frames) | only where the field loads it (shallow water); Route 20 doesn't, so it showed nothing there |
 | `WANDERER_WATER_NONE` | nothing: the sprite half-sunk in the water alone | |
 
-It rises out of the water as from grass (no dust, no rustle) and dives into it with a ripple (a run has no path over
-water, so one that runs dives); one that lands on water ripples as it touches down. The surf splash
+It rises out of the water as from grass (no dust, no rustle) and dives into it, inside its ring (a run has no path
+over water, so one that runs dives); one that lands on water gets its ring as it touches down. The surf splash
 (`FldeffSurfPokemonSplash_StartAtPos`) was looked at but not tried: it belongs to the surfing Pokémon.
 
 **Proven in py-desmume** (2026-12-21, the user's save, Route 20, winter night; a water wanderer moved by a memory poke
@@ -552,8 +589,16 @@ water over its lower half (`water_looks.png`: ripples, shadow, none, and the pud
 dove with a ring where it went (`water_dive.png`). Not tried: a surfing player's battle with one (its touch starts the
 battle as any wanderer's, with the surf encounter type).
 
+**Proven in py-desmume, the rework** (2026-12-21, the same save and place, every wanderer made shiny by the hook
+above): a shiny Azurill walked a tile on the water cut at the waterline with its ring under it, the ring moving with
+it every frame of the step (`wanderers5/water_step.png`, every 4 frames), and dove into its ring at its time out
+(`wanderers5/water_dive.png`).
+
 **Memory.** Overlay 36 +0x1c0 (the water's look, the ripples, `FldeffRipple_StartAt`); the record unchanged (its
-ripple timer in its padding, 96 bytes); the DS arena 0x16900 → 0x16740 (89.8 KB left).
+ripple timer in its padding, 96 bytes); the DS arena 0x16900 → 0x16740 (89.8 KB left). The rework and the shiny walking
+sprites: ARM9 main +0x220 (the cut table and its hook, 0x40 of BSS; the record 96 → 104 bytes for its cut and ring,
+the store +128), overlay 36 +0x4e0 (the cut, the looping ring, the drawn rows' reader, the walking codes' search); the
+arena 0x16740 → 0x16040 (88.1 KB left).
 
 **Art the user might draw:** a ripple ring or an oval of its own for the water wanderers; the rippling water ring is
 the phenomenon's, so a real rippling spot and a wanderer look alike.

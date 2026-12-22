@@ -15,8 +15,9 @@
 #define ACTOR_PALETTE_FOLLOWER WANDERER_ACTORS
 #define ACTOR_PALETTES (WANDERER_ACTORS + 1)
 
-// The model table's member with the followers' palettes: each follower code's battle normal and shiny colours
-// (tools/paperwhite2/overworld_palettes.py, docs/paperwhite2/design/follower-palette-remap.md)
+// The model table's member with the overworld Pokémon's palettes: each follower code's and walking Pokémon sheet's
+// code's battle normal and shiny colours (tools/paperwhite2/overworld_palettes.py,
+// docs/paperwhite2/design/follower-palette-remap.md)
 #define FOLLOWING_PALETTES_FILE 24
 
 // The individual a slot shows: its sprite's object code, species, PID and whether it is shiny, which takes its code's
@@ -28,6 +29,13 @@ void PaperWhite2_ActorPalettes_Set(u32 slot, u16 objCode, u32 species, u32 perso
 // sprite's colours weren't kept as it loaded, they're read from its file in the archive, once. Where there's no room (a
 // material slot or palette VRAM) or the file has no palette, the billboard keeps its shared material
 void PaperWhite2_ActorPalettes_Bind(u32 slot, MMSys *actorSystem, u16 billboard);
+// Whether a sprite's object code has its battle group's colours (a follower code, or a walking Pokémon sheet's that
+// doesn't opt out), so that a shiny one shows shiny on it
+BOOL PaperWhite2_ActorPalettes_HasBattleColors(MMSys *actorSystem, u16 objCode);
+// The first and last rows of a sprite's first frame with a pixel drawn, and the frame's height, read from its sheet's
+// file in the field actors' archive (a few hundred bytes); FALSE where it isn't a 16-colour texture or has nothing
+// drawn
+BOOL PaperWhite2_ActorSprite_GetDrawnRows(MMSys *actorSystem, u16 objCode, u32 *top, u32 *bottom, u32 *height);
 // The slot's palette freed, its billboard (if still out) back on its shared material, and the slot emptied
 void PaperWhite2_ActorPalettes_Release(u32 slot);
 // Every slot of sys freed, as the field's billboards go (FldBillboardActor_Exit)

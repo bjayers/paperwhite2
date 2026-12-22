@@ -24,6 +24,7 @@
 #include "nitro/fx.h"
 #include "nitro/mi.h"
 #include "paperwhite2/actor_palettes.h"
+#include "paperwhite2/billboard_cuts.h"
 #include "paperwhite2/encounters.h"
 #include "paperwhite2/following.h"
 #include "paperwhite2/following_effects.h"
@@ -187,14 +188,18 @@
 #define WANDERER_SHADOW_LIFT FX32_ONE
 #define WANDERER_SHADOW_ALPHA 19
 #define WANDERER_SHADOW_POLYGON_ID 2
-// One on water (a surf tile, its encounter type ENCTYPE_SURF): how deep it sits, so that the water's surface covers its
-// sprite's bottom; the look under it while it's in the water (sWaterLook), centred WANDERER_WATER_RING_NORTH north of
-// its tile's middle: the rippling water's phenomenon (its shared model, scaled) played again as each ends, the shallow
-// water's ripple (scaled) every WANDERER_PUDDLE_EVERY frames, the actors' shadow on the water, or none; and the share
-// of water tiles that count for the area's density (one in WANDERER_WATER_TILES_EACH, against each grass tile)
-#define WANDERER_WATER_SINK FX32_CONST(8)
+// One on water (a surf tile, its encounter type ENCTYPE_SURF): the share of its sprite's drawn rows the water cuts off
+// its bottom, with the empty rows under them (its billboard drawn cut, paperwhite2/billboard_cuts.h), so that it sits
+// part in the water, and the share of the frame cut where its rows can't be read; the look round it while it's in the
+// water (sWaterLook), centred on where it's cut: the rippling water's phenomenon (its shared model, scaled) played over
+// and over and moved with it every frame, WANDERER_WATER_RING_DROP lower (the model stands a little above its place, so
+// that at the waterline its back half would cover the sprite), the shallow water's ripple (scaled) every
+// WANDERER_PUDDLE_EVERY frames, the actors' shadow on the water, or none; and the share of water tiles that count for
+// the area's density (one in WANDERER_WATER_TILES_EACH, against each grass tile)
+#define WANDERER_WATER_CUT FX32_CONST(0.4)
+#define WANDERER_WATER_CUT_FRAME FX32_CONST(0.3)
 #define WANDERER_WATER_RIPPLE_SCALE FX32_CONST(1.25)
-#define WANDERER_WATER_RING_NORTH FX32_CONST(10)
+#define WANDERER_WATER_RING_DROP FX32_CONST(3)
 #define WANDERER_WATER_PUDDLE_SCALE FX32_CONST(2)
 #define WANDERER_PUDDLE_EVERY 20
 #define WANDERER_WATER_TILES_EACH 4
@@ -666,6 +671,14 @@ static u16 Wanderers_Cloud(Field *field, const Wanderer *wanderer, u32 maxFrames
     return (u16)frames;
 }
 
+// Its ring on the water deleted, where it has one
+static void Wanderers_DeleteRing(Wanderer *wanderer) {
+    if (wanderer->ring != NULL) {
+        FieldEffects_DeleteObject(wanderer->ring);
+        wanderer->ring = NULL;
+    }
+}
+
 static void Wanderers_DeleteGrass(FieldEffectTask **grass) {
     if (*grass != NULL) {
         FieldEffects_DeleteObject(*grass);
@@ -756,6 +769,7 @@ static void Wanderers_Forget(Wanderer *wanderer) {
     wanderer->actor = WANDERER_NONE;
     wanderer->loading = FALSE;
     wanderer->grass = NULL;
+    wanderer->ring = NULL;
     wanderer->sparkleTimer = 0;
     wanderer->billboard[1] = BILLBOARD_ACTOR_NONE;
     wanderer->flyBillboard[1] = BILLBOARD_ACTOR_NONE;
@@ -787,6 +801,7 @@ static void Wanderers_Hide(MMSys *actorSystem, Wanderer *wanderer) {
         sWanderers.search = WANDERER_NONE;
     }
     Wanderers_DeleteGrass(&wanderer->grass);
+    Wanderers_DeleteRing(wanderer);
     Wanderers_DeleteShadow(wanderer);
     if (sWanderers.sparkles != NULL) {
         FldeffFesSparkle_Hide(sWanderers.sparkles, (u8)wanderer->actor);
@@ -967,6 +982,19 @@ static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, BOOL *inView) {
     return weight;
 }
 
+// The share of its walking sprite's frame the water cuts off one on water: WANDERER_WATER_CUT of its drawn rows (its
+// frame's first, facing down), and the empty rows under them
+static u16 Wanderers_WaterCut(Field *field, const Wanderer *wanderer) {
+    u32 top;
+    u32 bottom;
+    u32 height;
+
+    if (!PaperWhite2_ActorSprite_GetDrawnRows(field->actorSystem, wanderer->objCode, &top, &bottom, &height)) {
+        return WANDERER_WATER_CUT_FRAME;
+    }
+    return (u16)(((height - 1 - bottom) * FX32_ONE + (bottom - top + 1) * WANDERER_WATER_CUT) / height);
+}
+
 // A drawn wanderer's billboard asked for in its actor slot (its sprite loads over the next frames), its own palette,
 // varied by its PID, asked for first so that the load keeps the sprite's colours; FALSE where its sprite can't load.
 // Where its species has a flying sprite that can load, that one's billboard too, shown while it swoops in to land (as
@@ -1008,6 +1036,9 @@ static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
                                                  : wanderer->y;
     PaperWhite2_ActorPalettes_Set((u32)slot, wanderer->inFlight ? flyCode : wanderer->objCode, wanderer->param.species,
                                   wanderer->param.pid, wanderer->shiny);
+    if (Wanderers_IsInWater(wanderer)) {
+        wanderer->waterCut = Wanderers_WaterCut(field, wanderer);
+    }
     FldBillboardActor_AddActorPosOrReserve(field->actorSystem, &config, wanderer->billboard, &at, NULL, NULL,
                                            func_ov012_02166fc0(field->actorSystem));
     if (wanderer->hasFly) {
@@ -1089,10 +1120,10 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
     }
     wanderer->objCode = PaperWhite2_FollowingCodeFor(field->actorSystem, wanderer->param.species, wanderer->param.form,
                                                      gender, (u8)shiny);
-    // Its species' own walking sprite, where it has one (but a shiny one keeps its follower sprite where that one isn't
-    // a follower code, as only those have shiny colours)
+    // Its species' own walking sprite, where it has one (a walking sheet takes its battle group's colours, shiny ones
+    // too; but a shiny one keeps its follower sprite where the walking sheet opts out of them)
     if (PaperWhite2_Encounters_GetSpeciesSprites(wanderer->param.species, &sprite, &flySprite) && sprite != 0 &&
-        (!shiny || sprite >= FOLLOWING_CODE_BASE)) {
+        (!shiny || PaperWhite2_ActorPalettes_HasBattleColors(field->actorSystem, sprite))) {
         wanderer->objCode = sprite;
     }
     if (wanderer->objCode == 0) {
@@ -1975,38 +2006,35 @@ static void Wanderers_Place(Field *field, Wanderer *wanderer) {
     }
 }
 
-// One on water a frame on: the look under it (sWaterLook) while it's in the water (not while it lands or flies away),
-// played again as each ends: the rippling water's phenomenon, scaled to its size, or the shallow water's ripple
-// (where the field has them; the actors' shadow is placed as it's drawn)
+// One on water a frame on: the look round it (sWaterLook) while it's in the water (not while it lands or flies away):
+// the rippling water's phenomenon, scaled to its size, made once and moved with it as it's drawn
+// (Wanderers_Draw), or the shallow water's ripple played again as each ends (where the field has them; the actors'
+// shadow is placed as it's drawn)
 static void Wanderers_Water(Field *field, Wanderer *wanderer) {
     VecFx32 feet;
 
     if (!Wanderers_IsInWater(wanderer) || wanderer->state == WANDERER_LANDING || wanderer->state == WANDERER_FLYING) {
+        Wanderers_DeleteRing(wanderer);
         return;
     }
-    // (its shadow made or taken away as the look changes)
+    // (its shadow and ring made or taken away as the look changes)
     if (sWaterLook == WANDERER_WATER_SHADOW) {
         Wanderers_AddShadow(wanderer);
     } else {
         Wanderers_DeleteShadow(wanderer);
     }
-    if (wanderer->rippleNext-- != 0) {
+    Wanderers_Feet(wanderer, &feet);
+    if (sWaterLook != WANDERER_WATER_RIPPLES) {
+        Wanderers_DeleteRing(wanderer);
+    } else if (wanderer->ring == NULL) {
+        wanderer->ring = EncountTask_PlayLoopAt(field->fieldEffects, ENCOUNT_EFFECT_WATER_0, &feet, FX32_ONE,
+                                                WANDERER_WATER_RIPPLE_SCALE);
+    }
+    if (sWaterLook != WANDERER_WATER_PUDDLE || wanderer->rippleNext-- != 0) {
         return;
     }
-    // (a little north of its tile's middle, round the waterline its sprite shows above the surface)
-    Wanderers_Feet(wanderer, &feet);
-    feet.z -= WANDERER_WATER_RING_NORTH;
     wanderer->rippleNext = WANDERER_PUDDLE_EVERY;
-    if (sWaterLook == WANDERER_WATER_RIPPLES) {
-        u32 frames = EncountTask_PlayOnceAt(field->fieldEffects, ENCOUNT_EFFECT_WATER_0, &feet, 0, FX32_ONE,
-                                            WANDERER_WATER_RIPPLE_SCALE);
-
-        if (frames != 0) {
-            wanderer->rippleNext = (u16)frames;
-        }
-    } else if (sWaterLook == WANDERER_WATER_PUDDLE) {
-        FldeffRipple_StartAt(field->fieldEffects, &feet, WANDERER_WATER_PUDDLE_SCALE);
-    }
+    FldeffRipple_StartAt(field->fieldEffects, &feet, WANDERER_WATER_PUDDLE_SCALE);
 }
 
 // A wanderer a frame on: its time, and, while it's drawn, its coming, steps and going; one not drawn stands still, and
@@ -2098,19 +2126,35 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
     }
 }
 
+// The share of its frame cut off the bottom of the billboard it shows (0 for none), and none off its other one
+static void Wanderers_SetCut(BillboardActorSys *sys, const Wanderer *wanderer, u16 drawn, fx32 cut) {
+    BillboardActorScene *scene = BillboardActorSys_GetScene(sys);
+
+    PaperWhite2_BillboardActorCuts_Set(scene, BillboardActorSys_GetSceneActor(sys, drawn), cut);
+    if (wanderer->hasFly) {
+        u16 other = drawn == wanderer->billboard[1] ? wanderer->flyBillboard[1] : wanderer->billboard[1];
+
+        PaperWhite2_BillboardActorCuts_Set(scene, BillboardActorSys_GetSceneActor(sys, other), 0);
+    }
+}
+
 // Its billboard placed and animated: risen as far as its rise or sink has come (or, in a dust cloud, shown and gone
-// once the dust covers it), part way along its step or run, along its flight or landing (with its shadow under it),
-// blinking as it appears or vanishes, sunk into deep sand
+// once the dust covers it; on water, cut at the waterline), part way along its step or run, along its flight or
+// landing (with its shadow under it), blinking as it appears or vanishes, sunk into deep sand
 static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wanderer) {
     VecFx32 pos;
     u16 drawn;
     u16 anim;
+    BOOL inWater;
+    fx32 cut = 0;
 
     if (wanderer->state == WANDERER_FREE || wanderer->actor == WANDERER_NONE || wanderer->loading ||
         wanderer->billboard[1] == BILLBOARD_ACTOR_NONE) {
         return;
     }
     drawn = Wanderers_Drawn(wanderer);
+    inWater =
+        Wanderers_IsInWater(wanderer) && wanderer->state != WANDERER_LANDING && wanderer->state != WANDERER_FLYING;
     ConvGXZToVector(wanderer->x, wanderer->z, &pos);
     pos.y = wanderer->y;
     if (wanderer->state == WANDERER_WALKING || wanderer->state == WANDERER_RUNNING) {
@@ -2146,6 +2190,8 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
     } else if (wanderer->puff && (wanderer->state == WANDERER_RISING || wanderer->state == WANDERER_SINKING)) {
         // (hidden until its rise's time is up, and shown until its sink's is, when it goes)
         Wanderers_SetHidden(sys, wanderer, wanderer->state == WANDERER_RISING);
+    } else if (inWater) {
+        // (on water, cut further as it rises or dives, below)
     } else if (wanderer->state == WANDERER_RISING) {
         pos.y -= WANDERER_RISE_DEPTH * wanderer->timer / WANDERER_RISE_FRAMES;
     } else if (wanderer->state == WANDERER_SINKING) {
@@ -2166,14 +2212,26 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
     if (wanderer->sunk && wanderer->state != WANDERER_LANDING) {
         pos.y -= WANDERER_DEEP_SAND_SINK;
     }
-    // On water it sits in it, the surface over its sprite's bottom (not while it lands or flies away), with its shadow
-    // on the water where that's the look
-    if (Wanderers_IsInWater(wanderer) && wanderer->state != WANDERER_LANDING && wanderer->state != WANDERER_FLYING) {
+    // On water it sits in it, cut at the waterline (not while it lands or flies away): the cut takes all of it as it
+    // starts to rise and as it ends its dive; its ring or shadow round it, where it's cut
+    if (inWater) {
+        cut = wanderer->waterCut;
+        if (wanderer->state == WANDERER_RISING) {
+            cut += (FX32_ONE - cut) * wanderer->timer / WANDERER_RISE_FRAMES;
+        } else if (wanderer->state == WANDERER_SINKING) {
+            cut += (FX32_ONE - cut) * (WANDERER_SINK_FRAMES - wanderer->timer) / WANDERER_SINK_FRAMES;
+        }
         if (sWaterLook == WANDERER_WATER_SHADOW) {
             Wanderers_PlaceShadow(field, wanderer, &pos);
         }
-        pos.y -= WANDERER_WATER_SINK;
+        if (wanderer->ring != NULL) {
+            VecFx32 at = pos;
+
+            at.y -= WANDERER_WATER_RING_DROP;
+            FieldEffects_SetObjectPos(wanderer->ring, &at);
+        }
     }
+    Wanderers_SetCut(sys, wanderer, drawn, cut);
     pos.y += Field_GetActorYOffset(field);
     PaperWhite2_ActorPalettes_Bind((u32)wanderer->actor, field->actorSystem, drawn);
     BillboardActorScene_SetActorPos(BillboardActorSys_GetScene(sys), drawn, &pos);
@@ -2185,6 +2243,17 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
         wanderer->anim = anim;
         BillboardActorSys_SetActorAnim(sys, drawn, anim);
         BillboardActorSys_SetActorAnimating(sys, drawn, TRUE);
+    }
+}
+
+void PaperWhite2_WanderersDrawRings(void) {
+    Wanderer *list = Wanderers_List();
+    u32 i;
+
+    for (i = 0; i < WANDERER_POPULATION; i++) {
+        if (list[i].ring != NULL && list[i].actor != WANDERER_NONE && !list[i].hidden) {
+            EncountTask_DrawLoop(list[i].ring);
+        }
     }
 }
 

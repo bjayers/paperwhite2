@@ -344,6 +344,23 @@ def row_palettes(row: dict, owner: dict) -> tuple[list, list] | None:
     return normal, shiny
 
 
+def sheet_palettes(owner: dict) -> tuple[list, list] | None:
+    """A walking (not follower) code's normal and shiny colours: those of the battle group its sheet is indexed on, or
+    None where the sheet keeps its own (an opt-out, or a sheet that isn't a Pokémon's)."""
+    palette = owner.get("palette", {})
+    if "pokemon" not in palette or "map" in palette:
+        return None
+    return group_palettes(palette["pokemon"])
+
+
+def sheet_alternates(owner: dict) -> tuple[list[int], list[list]] | None:
+    """A walking code's alternate shiny palettes with their limits (row_alternates), None where its group has none or
+    its sheet keeps its own colours."""
+    if sheet_palettes(owner) is None:
+        return None
+    return shiny_variants.alternates(POKEMON / owner["palette"]["pokemon"])
+
+
 def row_alternates(row: dict, owner: dict) -> tuple[list[int], list[list]] | None:
     """A follower row's alternate shiny palettes (shiny_2.pal on, 16 colours each, through the row's map where it has
     one) with its group's limits, or None where its group has none or the row keeps its sheet's own colours."""
@@ -362,7 +379,7 @@ def row_alternates(row: dict, owner: dict) -> tuple[list[int], list[list]] | Non
 
 
 PALETTE_MAGIC = b"FWCL"
-PALETTE_VERSION = 2
+PALETTE_VERSION = 3
 NO_PALETTE = 0xFFFF
 
 
@@ -376,32 +393,43 @@ def alternates_bytes(found: tuple[list[int], list[list]], shiny: list) -> bytes:
     return bytes([count, *padded_limits]) + b"".join(palette_bytes(colours) for colours in padded)
 
 
-def palette_member(rows: list[tuple], code_base: int) -> bytes:
-    """The followers' palettes member of the model table (FOLLOWING_PALETTES_FILE). Each row is (code, its
-    row_palettes()) or (code, its row_palettes(), its row_alternates()). "FWCL", version 2, the count of codes from
-    code_base it covers, the count of pairs and two bytes of padding; then a u16 a code (the index of its pair, 0xffff
-    for none: its sheet's own colours); a u16 a pair (the index of its alternates block, 0xffff for none); the pairs,
-    32 bytes of normal colours and 32 of shiny (BGR555, index 0 transparent), each once; the alternates blocks
+def palette_member(rows: list[tuple], code_base: int, walking: list[tuple] = ()) -> bytes:
+    """The overworld Pokémon's palettes member of the model table (FOLLOWING_PALETTES_FILE). Each row is (code, its
+    row_palettes()) or (code, its row_palettes(), its row_alternates()); each of walking is (code, its
+    sheet_palettes(), its sheet_alternates()) for a walking sheet's code, outside the followers' codes. "FWCL",
+    version 3, the count of codes from code_base it covers, the count of pairs and the count of walking codes; then a
+    u16 a code (the index of its pair, 0xffff for none: its sheet's own colours); a u16 a pair (the index of its
+    alternates block, 0xffff for none); a (code, pair index) u16 pair a walking code with colours, in code order; the
+    pairs, 32 bytes of normal colours and 32 of shiny (BGR555, index 0 transparent), each once; the alternates blocks
     (alternates_bytes)."""
     count = max((row[0] - code_base + 1 for row in rows), default=0)
     index = [NO_PALETTE] * count
     entries: list[tuple[bytes, bytes | None]] = []
-    for row in rows:
-        code, palettes = row[0], row[1]
-        found = row[2] if len(row) > 2 else None
-        if palettes is None:
-            continue
+
+    def entry_of(palettes, found) -> int:
         entry = (palette_bytes(palettes[0]) + palette_bytes(palettes[1]),
                  alternates_bytes(found, palettes[1]) if found is not None else None)
         if entry not in entries:
             entries.append(entry)
-        index[code - code_base] = entries.index(entry)
+        return entries.index(entry)
+
+    for row in rows:
+        code, palettes = row[0], row[1]
+        if palettes is not None:
+            index[code - code_base] = entry_of(palettes, row[2] if len(row) > 2 else None)
+    walking_index = []
+    for code, palettes, found in sorted(walking, key=lambda row: row[0]):
+        if code_base <= code < code_base + count:
+            raise ValueError(f"walking code {code:#x} is among the followers' codes")
+        if palettes is not None:
+            walking_index.append((code, entry_of(palettes, found)))
     pairs = [pair for pair, _ in entries]
     blocks = list(dict.fromkeys(block for _, block in entries if block is not None))
     pair_alternates = [NO_PALETTE if block is None else blocks.index(block) for _, block in entries]
-    header = PALETTE_MAGIC + struct.pack("<HHHH", PALETTE_VERSION, count, len(pairs), 0)
+    header = PALETTE_MAGIC + struct.pack("<HHHH", PALETTE_VERSION, count, len(pairs), len(walking_index))
     return (header + b"".join(struct.pack("<H", i) for i in index) +
-            b"".join(struct.pack("<H", i) for i in pair_alternates) + b"".join(pairs) + b"".join(blocks))
+            b"".join(struct.pack("<H", i) for i in pair_alternates) +
+            b"".join(struct.pack("<HH", code, i) for code, i in walking_index) + b"".join(pairs) + b"".join(blocks))
 
 
 def palette_bytes(colors: list) -> bytes:

@@ -270,6 +270,7 @@ def pack(root: Path, table_output: Path, graphics_output: Path):
     records = []
     followers = []
     palettes = []
+    walking = []
     by_code = {code: data for code, _, _, data in entries}
     for code, number, path, data in entries:
         if "follower" in data:
@@ -280,6 +281,14 @@ def pack(root: Path, table_output: Path, graphics_output: Path):
                 palettes.append((number, overworld_palettes.row_palettes(data, by_code[owner]),
                                  overworld_palettes.row_alternates(data, by_code[owner])))
             except (ValueError, OSError) as error:
+                raise DataError(f"{label(path)}: {error}") from None
+        elif data["type"] == "sprite":
+            # (a walking Pokémon sheet's code, coloured by its battle group as an individual, shiny or varied)
+            owner = by_code.get(data.get("sprite", code), {})
+            try:
+                walking.append((number, overworld_palettes.sheet_palettes(owner),
+                                overworld_palettes.sheet_alternates(owner)))
+            except OSError as error:
                 raise DataError(f"{label(path)}: {error}") from None
         if data["type"] == "sprite":
             owner = data.get("sprite", code)
@@ -312,9 +321,13 @@ def pack(root: Path, table_output: Path, graphics_output: Path):
         except ValueError as error:
             raise DataError(f"{label(root)}: {error}") from error
         table += following_assets.members()
-        # Paper White 2: the followers' palettes, each row's normal and shiny colours from its battle group, and its
-        # alternate shiny ones (tools/paperwhite2/overworld_palettes.py, paperwhite2_actor_palettes.c)
-        table.append(overworld_palettes.palette_member(palettes, followers[0][0]))
+        # Paper White 2: the overworld Pokémon's palettes, each follower row's and walking sheet's normal and shiny
+        # colours from its battle group, and its alternate shiny ones (tools/paperwhite2/overworld_palettes.py,
+        # paperwhite2_actor_palettes.c)
+        try:
+            table.append(overworld_palettes.palette_member(palettes, followers[0][0], walking))
+        except ValueError as error:
+            raise DataError(f"{label(root)}: {error}") from error
         # Paper White 2: the Entralink run's ground and NPC markers (tools/paperwhite2/entralink_run.py), whose
         # members' numbers its header gives the game
         if len(table) != entralink_run.MARKER_FIRST_MEMBER:

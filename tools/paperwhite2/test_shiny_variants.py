@@ -123,7 +123,7 @@ def test_the_followers_palettes_member(tmp_path):
     member = overworld_palettes.palette_member([(0x3000, (NORMAL, SHINY), found), (0x3001, None, None),
                                                 (0x3002, (NORMAL, SHINY), None)], 0x3000)
     magic, version, count, pairs = struct.unpack_from("<4sHHH", member)
-    assert (magic, version, count, pairs) == (b"FWCL", 2, 3, 2)
+    assert (magic, version, count, pairs) == (b"FWCL", 3, 3, 2)
     assert struct.unpack_from("<3H", member, 12) == (0, 0xFFFF, 1)
     assert struct.unpack_from("<2H", member, 18) == (0, 0xFFFF)
     block = member[22 + 2 * 64:]

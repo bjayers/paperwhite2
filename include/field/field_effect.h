@@ -67,6 +67,11 @@ void EncountTask_SetDrawHidden(FieldEffectTask *task, BOOL hidden);
 // own (0 for none), at a speed (FX32_ONE as the field plays it, more for faster) and a scale (FX32_ONE as it is), for
 // what appears or goes without an actor (the wanderers); the frames it plays for, 0 where the field has none
 u32 EncountTask_PlayOnceAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, u32 maxFrames, fx32 speed, fx32 scale);
+// Paper White 2: the same played over and over until its owner deletes it (FieldEffects_DeleteObject), which moves it
+// with FieldEffects_SetObjectPos and draws it with EncountTask_DrawLoop where it should be in the frame (a wanderer's
+// ring on the water, drawn with the shadows so that its sprite covers it); NULL where the field has none
+FieldEffectTask *EncountTask_PlayLoopAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, fx32 speed, fx32 scale);
+void EncountTask_DrawLoop(FieldEffectTask *task);
 #endif
 // The effects that actors make on the terrain
 void FldeffShadow_Start(FieldActor *actor, FieldEffects *effects);

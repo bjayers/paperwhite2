@@ -365,11 +365,14 @@ static void EncountTask_Draw(FieldEffectTask *task, void *work) {
 
 #ifdef PAPERWHITE2
 // Paper White 2: a phenomenon's animation played once at a place, whole or cut off after some frames, at a speed, for
-// what appears or goes without an actor (the wanderers, paperwhite2_wanderers.c). It draws the phenomenon's model at
-// its own frames, putting back the model's after, so a phenomenon of the same kind on the field plays on as it was
+// what appears or goes without an actor (the wanderers, paperwhite2_wanderers.c), or played over and over until its
+// owner deletes it, moved and drawn by its owner (EncountTask_DrawLoop). It draws the phenomenon's model at its own
+// frames, putting back the model's after, so a phenomenon of the same kind on the field plays on as it was
 typedef struct {
     FieldEffectEncount *effect;
     u8 variant;
+    // Whether it plays over and over, drawn by its owner rather than with the field's effects
+    u8 loops;
     // The frame it ends at, its frames a field frame, and its scale
     fx32 end;
     fx32 speed;
@@ -402,12 +405,16 @@ static void EncountOnceTask_Update(FieldEffectTask *task, void *work) {
 
     once->frame += once->params.speed;
     if (once->frame >= once->params.end) {
-        FieldEffects_DeleteObject(task);
+        if (once->params.loops) {
+            once->frame -= once->params.end;
+        } else {
+            FieldEffects_DeleteObject(task);
+        }
     }
 }
 
-static void EncountOnceTask_Draw(FieldEffectTask *task, void *work) {
-    EncountOnceTask *once = work;
+// Its model drawn at its frame
+static void EncountOnceTask_DrawModel(FieldEffectTask *task, EncountOnceTask *once) {
     SRTMatrix srt = { { 0, 0, 0 }, { once->params.scale, once->params.scale, once->params.scale } };
     G3DActor *actor = once->params.effect->objs[once->params.variant].actor;
     fx32 saved[4];
@@ -427,6 +434,18 @@ static void EncountOnceTask_Draw(FieldEffectTask *task, void *work) {
     }
 }
 
+static void EncountOnceTask_Draw(FieldEffectTask *task, void *work) {
+    EncountOnceTask *once = work;
+
+    if (!once->params.loops) {
+        EncountOnceTask_DrawModel(task, once);
+    }
+}
+
+void EncountTask_DrawLoop(FieldEffectTask *task) {
+    EncountOnceTask_DrawModel(task, FieldEffects_GetObjectWork(task));
+}
+
 // clang-format off
 static const FieldEffectTaskVTable ENCOUNT_ONCE_TASK_VTABLE = {
     sizeof(EncountOnceTask),
@@ -438,28 +457,49 @@ static const FieldEffectTaskVTable ENCOUNT_ONCE_TASK_VTABLE = {
 
 // clang-format on
 
-u32 EncountTask_PlayOnceAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, u32 maxFrames, fx32 speed, fx32 scale) {
-    EncountOnceParams params;
+// The phenomenon's model of a kind and its animation's frames, where the field has it
+static BOOL EncountTask_GetOnceEffect(FieldEffects *effects, u32 kind, EncountOnceParams *params, fx32 *count) {
     u32 effectIndex;
-    fx32 count;
 
     if (kind >= ENCOUNT_EFFECT_NONE) {
-        return 0;
+        return FALSE;
     }
     effectIndex = ENCOUNT_EFFECT_INDICES[kind];
-    params.effect = FieldEffects_GetHandleData(effects, FLDEFF_ENCOUNT_GRASS + effectIndex);
-    if (params.effect == NULL) {
+    params->effect = FieldEffects_GetHandleData(effects, FLDEFF_ENCOUNT_GRASS + effectIndex);
+    if (params->effect == NULL) {
+        return FALSE;
+    }
+    params->variant = effectIndex == ENCOUNT_SPEC_GRASS ? kind : 0;
+    return GFL_G3DActorGetAnmFrameCount(params->effect->objs[params->variant].actor, 0, count) && *count > 0;
+}
+
+u32 EncountTask_PlayOnceAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, u32 maxFrames, fx32 speed, fx32 scale) {
+    EncountOnceParams params;
+    fx32 count;
+
+    if (!EncountTask_GetOnceEffect(effects, kind, &params, &count)) {
         return 0;
     }
-    params.variant = effectIndex == ENCOUNT_SPEC_GRASS ? kind : 0;
-    if (!GFL_G3DActorGetAnmFrameCount(params.effect->objs[params.variant].actor, 0, &count) || count <= 0) {
-        return 0;
-    }
+    params.loops = FALSE;
     params.end = maxFrames != 0 && FX32_CONST(maxFrames) < count ? FX32_CONST(maxFrames) : count;
     params.speed = speed;
     params.scale = scale;
     FieldEffects_TCBCreate(effects, &ENCOUNT_ONCE_TASK_VTABLE, pos, 0, &params, 0);
     // (the field frames it takes, a part of one counted whole)
     return (u32)((params.end + speed - 1) / speed);
+}
+
+FieldEffectTask *EncountTask_PlayLoopAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, fx32 speed, fx32 scale) {
+    EncountOnceParams params;
+    fx32 count;
+
+    if (!EncountTask_GetOnceEffect(effects, kind, &params, &count)) {
+        return NULL;
+    }
+    params.loops = TRUE;
+    params.end = count;
+    params.speed = speed;
+    params.scale = scale;
+    return FieldEffects_TCBCreate(effects, &ENCOUNT_ONCE_TASK_VTABLE, pos, 0, &params, 0);
 }
 #endif

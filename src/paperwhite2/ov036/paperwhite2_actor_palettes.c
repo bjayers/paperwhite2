@@ -23,7 +23,8 @@
 // the build writes into the model table (FOLLOWING_PALETTES_FILE, docs/paperwhite2/design/follower-palette-remap.md):
 // the sheet's indices are the battle palette's, so a shiny follower or wanderer shows its normal row's sheet in the
 // shiny colours, or in the alternate shiny palette its PID picks where its group has alternates
-// (paperwhite2/shiny_variants.h)
+// (paperwhite2/shiny_variants.h). A walking Pokémon sheet's code (OBJ_CODE_POKEMON_*, a wanderer's walking sprite) has
+// its group's pair in the same member, found by code, so that it shows shiny too
 
 // The colours of a sprite's palette (a 16-colour texture's)
 #define ACTOR_PALETTE_COLORS 16
@@ -31,16 +32,36 @@
 #define ACTOR_PALETTE_CAPTURES 8
 // The kind of a G3D file's texture block, "TEX0"
 #define ACTOR_PALETTE_TEX_BLOCK 0x30584554
-// The followers' palettes' header: "FWCL", its version, the count of codes it covers and the count of pairs; then a u16
-// a code, the index of its pair of palettes (normal, then shiny) or ACTOR_PALETTE_NONE; a u16 a pair, the index of its
-// alternates block or ACTOR_PALETTE_NONE; the pairs; the alternates blocks, each the group's variant count and limits
-// (ACTOR_PALETTE_VARIANTS_SIZE bytes) and then SHINY_VARIANT_ALTERNATES palettes
+// A texture dictionary's header's size and the index of its entries' offset in it (as u16s), where an entry's data
+// starts after the entries' header, and how many bytes of a sprite's rows are read at once
+#define ACTOR_SPRITE_DICT_HEADER_SIZE 8
+#define ACTOR_SPRITE_DICT_OFS_ENTRY 3
+#define ACTOR_SPRITE_ENTRY_DATA 4
+#define ACTOR_SPRITE_ROWS_READ 128
+// The overworld Pokémon's palettes' header: "FWCL", its version, the count of follower codes it covers, the count of
+// pairs and the count of walking codes; then a u16 a follower code, the index of its pair of palettes (normal, then
+// shiny) or ACTOR_PALETTE_NONE; a u16 a pair, the index of its alternates block or ACTOR_PALETTE_NONE; a walking code
+// and the index of its pair (ActorPaletteWalking) each, in code order; the pairs; the alternates blocks, each the
+// group's variant count and limits (ACTOR_PALETTE_VARIANTS_SIZE bytes) and then SHINY_VARIANT_ALTERNATES palettes
 // (tools/paperwhite2/overworld_palettes.py)
 #define ACTOR_PALETTE_MAGIC 0x4c435746
-#define ACTOR_PALETTE_VERSION 2
+#define ACTOR_PALETTE_VERSION 3
 #define ACTOR_PALETTE_HEADER_SIZE 12
 #define ACTOR_PALETTE_NONE 0xffff
 #define ACTOR_PALETTE_VARIANTS_SIZE 4
+
+typedef struct {
+    u16 objCode;
+    u16 pair;
+} ActorPaletteWalking;
+
+// The member's counts, as its header gives them
+typedef struct {
+    u32 length;
+    u32 codes;
+    u32 pairs;
+    u32 walking;
+} ActorPaletteMember;
 
 typedef struct {
     u16 objCode;
@@ -127,105 +148,220 @@ static void ActorPalettes_Keep(u16 objCode, const u16 *colors, u32 count) {
     MI_CpuCopy16(colors, entry->colors, count * sizeof(u16));
 }
 
-// The colours of a sprite whose load wasn't seen, read from its sheet's file in the field actors' archive and kept as a
-// capture's: the file's header, its texture block's offset and header, then the palette, 124 bytes of reads in all and
-// never the sheet. FALSE where the file isn't a texture with a palette
-static BOOL ActorPalettes_ReadFromArchive(MMSys *actorSystem, u16 objCode) {
+// A sprite's sheet's file in the field actors' archive, and its texture block's offset and header: the file's header,
+// then the block's offset and header. FALSE where the file isn't a texture
+static BOOL ActorPalettes_ReadTexBlock(MMSys *actorSystem, u16 objCode, u32 *fileId, u32 *length, u32 *blockOfs,
+                                       NNSG3dResTex *tex) {
     ArcTool *arc = GetMMSysDataArcHandle(actorSystem);
     FieldActorConfig config;
     NNSG3dResFileHeader header;
-    NNSG3dResTex tex;
-    u16 colors[ACTOR_PALETTE_COLORS];
-    u32 fileId;
-    u32 length;
     u32 offset;
-    u32 blockOfs;
-    u32 count;
 
     GetNPCMdlInfoForOBJCODE(actorSystem, objCode, &config);
-    fileId = GetNPCMdlInfoG2DRscGroup(&config)->res1;
-    if (config.uid != objCode || fileId >= GFL_ArcToolGetDataMax(arc)) {
+    *fileId = GetNPCMdlInfoG2DRscGroup(&config)->res1;
+    if (config.uid != objCode || *fileId >= GFL_ArcToolGetDataMax(arc)) {
         return FALSE;
     }
-    length = GFL_ArcToolGetDataLength(arc, fileId);
-    if (length < sizeof(header)) {
+    *length = GFL_ArcToolGetDataLength(arc, *fileId);
+    if (*length < sizeof(header)) {
         return FALSE;
     }
-    GFL_ArcToolReadRange(arc, fileId, 0, sizeof(header), &header);
+    GFL_ArcToolReadRange(arc, *fileId, 0, sizeof(header), &header);
     // The texture block is a texture file's only one, and a model file's second (as NNS_G3dGetTex finds it); the
     // blocks' offsets follow the header
     if (header.dataBlocks == 0 || (header.dataBlocks == 1 && header.signature != NNS_G3D_SIGNATURE_BTX0)) {
         return FALSE;
     }
     offset = header.headerSize + (header.dataBlocks == 1 ? 0 : sizeof(u32));
-    if (offset + sizeof(blockOfs) > length) {
+    if (offset + sizeof(*blockOfs) > *length) {
         return FALSE;
     }
-    GFL_ArcToolReadRange(arc, fileId, offset, sizeof(blockOfs), &blockOfs);
-    if (blockOfs >= length || length - blockOfs < sizeof(tex)) {
+    GFL_ArcToolReadRange(arc, *fileId, offset, sizeof(*blockOfs), blockOfs);
+    if (*blockOfs >= *length || *length - *blockOfs < sizeof(*tex)) {
         return FALSE;
     }
-    GFL_ArcToolReadRange(arc, fileId, blockOfs, sizeof(tex), &tex);
+    GFL_ArcToolReadRange(arc, *fileId, *blockOfs, sizeof(*tex), tex);
+    return tex->header.kind == ACTOR_PALETTE_TEX_BLOCK;
+}
+
+// The colours of a sprite whose load wasn't seen, read from its sheet's file in the field actors' archive and kept as a
+// capture's: the file's header, its texture block's offset and header, then the palette, 124 bytes of reads in all and
+// never the sheet. FALSE where the file isn't a texture with a palette
+static BOOL ActorPalettes_ReadFromArchive(MMSys *actorSystem, u16 objCode) {
+    NNSG3dResTex tex;
+    u16 colors[ACTOR_PALETTE_COLORS];
+    u32 fileId;
+    u32 length;
+    u32 blockOfs;
+    u32 count;
+
+    if (!ActorPalettes_ReadTexBlock(actorSystem, objCode, &fileId, &length, &blockOfs, &tex)) {
+        return FALSE;
+    }
     // The palette's size is in units of 8 bytes, 4 colours
     count = tex.plttInfo.sizePltt * 4;
     if (count > ACTOR_PALETTE_COLORS) {
         count = ACTOR_PALETTE_COLORS;
     }
-    if (tex.header.kind != ACTOR_PALETTE_TEX_BLOCK || count == 0 || tex.plttInfo.ofsPlttData >= length - blockOfs ||
+    if (count == 0 || tex.plttInfo.ofsPlttData >= length - blockOfs ||
         length - blockOfs - tex.plttInfo.ofsPlttData < count * sizeof(u16)) {
         return FALSE;
     }
-    GFL_ArcToolReadRange(arc, fileId, blockOfs + tex.plttInfo.ofsPlttData, count * sizeof(u16), colors);
+    GFL_ArcToolReadRange(GetMMSysDataArcHandle(actorSystem), fileId, blockOfs + tex.plttInfo.ofsPlttData,
+                         count * sizeof(u16), colors);
     ActorPalettes_Keep(objCode, colors, count);
     return TRUE;
 }
 
-// A follower code's colours from the followers' palettes, its battle group's normal or shiny palette, or the alternate
+BOOL PaperWhite2_ActorSprite_GetDrawnRows(MMSys *actorSystem, u16 objCode, u32 *top, u32 *bottom, u32 *height) {
+    ArcTool *arc = GetMMSysDataArcHandle(actorSystem);
+    NNSG3dResTex tex;
+    u16 dictHeader[ACTOR_SPRITE_DICT_HEADER_SIZE / sizeof(u16)];
+    u32 entry;
+    u32 param;
+    u8 rows[ACTOR_SPRITE_ROWS_READ];
+    u32 fileId;
+    u32 length;
+    u32 blockOfs;
+    u32 image;
+    u32 rowSize;
+    u32 rowCount;
+    u32 row;
+    u32 i;
+    BOOL found = FALSE;
+
+    if (!ActorPalettes_ReadTexBlock(actorSystem, objCode, &fileId, &length, &blockOfs, &tex) ||
+        tex.texInfo.ofsDict >= length - blockOfs || length - blockOfs - tex.texInfo.ofsDict < sizeof(dictHeader)) {
+        return FALSE;
+    }
+    // The texture dictionary's header, then its first entry's data (the entries' header comes first): the first
+    // texture's image parameters, its offset in units of 8 bytes and its size, as GX_TexImageParam packs them
+    GFL_ArcToolReadRange(arc, fileId, blockOfs + tex.texInfo.ofsDict, sizeof(dictHeader), dictHeader);
+    entry = blockOfs + tex.texInfo.ofsDict + dictHeader[ACTOR_SPRITE_DICT_OFS_ENTRY] + ACTOR_SPRITE_ENTRY_DATA;
+    // (the header's first u16 holds its revision, then its count of entries)
+    if (dictHeader[0] >> 8 == 0 || entry > length || length - entry < sizeof(param)) {
+        return FALSE;
+    }
+    GFL_ArcToolReadRange(arc, fileId, entry, sizeof(param), &param);
+    if (((param >> 26) & 7) != GX_TEXFMT_PLTT16) {
+        return FALSE;
+    }
+    image = blockOfs + tex.texInfo.ofsTex + ((param & 0xffff) << 3);
+    // (4 bits a pixel)
+    rowSize = (8 << ((param >> 20) & 7)) / 2;
+    rowCount = 8 << ((param >> 23) & 7);
+    if (rowSize > sizeof(rows) || image > length || length - image < rowSize * rowCount) {
+        return FALSE;
+    }
+    *height = rowCount;
+    // Its rows a few at a time, for the first and last with a pixel drawn (colour 0 is transparent)
+    for (row = 0; row < rowCount; row += sizeof(rows) / rowSize) {
+        u32 count = sizeof(rows) / rowSize;
+
+        if (count > rowCount - row) {
+            count = rowCount - row;
+        }
+        GFL_ArcToolReadRange(arc, fileId, image + row * rowSize, count * rowSize, rows);
+        for (i = 0; i < count * rowSize; i++) {
+            if (rows[i] != 0) {
+                if (!found) {
+                    *top = row + i / rowSize;
+                    found = TRUE;
+                }
+                *bottom = row + i / rowSize;
+            }
+        }
+    }
+    return found;
+}
+
+// The overworld Pokémon's palettes' member's counts. FALSE where it isn't there
+static BOOL ActorPalettes_ReadMember(ArcTool *arc, ActorPaletteMember *member) {
+    u32 header[ACTOR_PALETTE_HEADER_SIZE / sizeof(u32)];
+
+    if (arc == NULL || GFL_ArcToolGetDataMax(arc) <= FOLLOWING_PALETTES_FILE) {
+        return FALSE;
+    }
+    member->length = GFL_ArcToolGetDataLength(arc, FOLLOWING_PALETTES_FILE);
+    if (member->length < sizeof(header)) {
+        return FALSE;
+    }
+    GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE, 0, sizeof(header), header);
+    member->codes = header[1] >> 16;
+    member->pairs = header[2] & 0xffff;
+    member->walking = header[2] >> 16;
+    return header[0] == ACTOR_PALETTE_MAGIC && (header[1] & 0xffff) == ACTOR_PALETTE_VERSION &&
+           member->length >= sizeof(header) + (member->codes + member->pairs) * sizeof(u16) +
+                                 member->walking * sizeof(ActorPaletteWalking);
+}
+
+// The index of a code's pair of palettes, ACTOR_PALETTE_NONE where it has none (its sheet keeps its own colours): a
+// follower code's from its row, a walking code's found in their list by halves
+static u32 ActorPalettes_FindPair(ArcTool *arc, const ActorPaletteMember *member, u16 objCode) {
+    u32 walkingStart = ACTOR_PALETTE_HEADER_SIZE + (member->codes + member->pairs) * sizeof(u16);
+    ActorPaletteWalking entry;
+    u32 low = 0;
+    u32 high = member->walking;
+    u16 index;
+
+    if (objCode >= FOLLOWING_CODE_BASE && objCode - FOLLOWING_CODE_BASE < member->codes) {
+        GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE,
+                             ACTOR_PALETTE_HEADER_SIZE + (objCode - FOLLOWING_CODE_BASE) * sizeof(u16), sizeof(index),
+                             &index);
+        return index < member->pairs ? index : ACTOR_PALETTE_NONE;
+    }
+    while (low < high) {
+        u32 middle = (low + high) / 2;
+
+        GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE, walkingStart + middle * sizeof(entry), sizeof(entry),
+                             &entry);
+        if (entry.objCode == objCode) {
+            return entry.pair < member->pairs ? entry.pair : ACTOR_PALETTE_NONE;
+        }
+        if (entry.objCode < objCode) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return ACTOR_PALETTE_NONE;
+}
+
+// A code's colours from the overworld Pokémon's palettes, its battle group's normal or shiny palette, or the alternate
 // shiny palette its PID picks. FALSE where the code has none (its sheet keeps its own colours) or the member isn't
 // there
 static BOOL ActorPalettes_ReadGenerated(MMSys *actorSystem, ActorPalette *slot) {
     ArcTool *arc = actorSystem->actorConfigArc;
-    u32 header[ACTOR_PALETTE_HEADER_SIZE / sizeof(u32)];
+    ActorPaletteMember member;
     u8 variants[ACTOR_PALETTE_VARIANTS_SIZE];
-    u32 count;
-    u32 pairs;
-    u32 length;
+    u32 pairsStart;
     u32 offset;
     u32 variant;
-    u16 index;
+    u32 index;
     u16 alternates;
 
-    if (slot->objCode < FOLLOWING_CODE_BASE || arc == NULL || GFL_ArcToolGetDataMax(arc) <= FOLLOWING_PALETTES_FILE) {
+    if (!ActorPalettes_ReadMember(arc, &member)) {
         return FALSE;
     }
-    length = GFL_ArcToolGetDataLength(arc, FOLLOWING_PALETTES_FILE);
-    if (length < sizeof(header)) {
+    index = ActorPalettes_FindPair(arc, &member, slot->objCode);
+    if (index == ACTOR_PALETTE_NONE) {
         return FALSE;
     }
-    GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE, 0, sizeof(header), header);
-    count = header[1] >> 16;
-    pairs = header[2] & 0xffff;
-    if (header[0] != ACTOR_PALETTE_MAGIC || (header[1] & 0xffff) != ACTOR_PALETTE_VERSION ||
-        slot->objCode - FOLLOWING_CODE_BASE >= count || length < sizeof(header) + (count + pairs) * sizeof(u16)) {
-        return FALSE;
-    }
-    GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE,
-                         sizeof(header) + (slot->objCode - FOLLOWING_CODE_BASE) * sizeof(u16), sizeof(index), &index);
-    if (index == ACTOR_PALETTE_NONE || index >= pairs) {
-        return FALSE;
-    }
-    // After the codes' and the pairs' indices, the pairs, each the normal palette, then the shiny one
-    offset =
-        sizeof(header) + (count + pairs) * sizeof(u16) + (index * 2 + (slot->shiny ? 1 : 0)) * sizeof(slot->colors);
+    // After the codes', the pairs' and the walking codes' indices, the pairs, each the normal palette, then the shiny
+    // one
+    pairsStart = ACTOR_PALETTE_HEADER_SIZE + (member.codes + member.pairs) * sizeof(u16) +
+                 member.walking * sizeof(ActorPaletteWalking);
+    offset = pairsStart + (index * 2 + (slot->shiny ? 1 : 0)) * sizeof(slot->colors);
     if (slot->shiny) {
-        GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE, sizeof(header) + (count + index) * sizeof(u16),
-                             sizeof(alternates), &alternates);
+        GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE,
+                             ACTOR_PALETTE_HEADER_SIZE + (member.codes + index) * sizeof(u16), sizeof(alternates),
+                             &alternates);
         if (alternates != ACTOR_PALETTE_NONE) {
             // Then the alternates blocks, after the pairs: the group's variants, and its alternates' palettes
-            u32 block = sizeof(header) + (count + pairs) * sizeof(u16) + pairs * 2 * sizeof(slot->colors) +
+            u32 block = pairsStart + member.pairs * 2 * sizeof(slot->colors) +
                         alternates * (sizeof(variants) + SHINY_VARIANT_ALTERNATES * sizeof(slot->colors));
 
-            if (block <= length && length - block >= sizeof(variants)) {
+            if (block <= member.length && member.length - block >= sizeof(variants)) {
                 GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE, block, sizeof(variants), variants);
                 variant = PaperWhite2_PickShinyVariant(slot->personality, variants[0], &variants[1]);
                 if (variant >= SHINY_VARIANT_FIRST_ALTERNATE && variant <= SHINY_VARIANTS_MAX) {
@@ -235,11 +371,19 @@ static BOOL ActorPalettes_ReadGenerated(MMSys *actorSystem, ActorPalette *slot) 
             }
         }
     }
-    if (offset > length || length - offset < sizeof(slot->colors)) {
+    if (offset > member.length || member.length - offset < sizeof(slot->colors)) {
         return FALSE;
     }
     GFL_ArcToolReadRange(arc, FOLLOWING_PALETTES_FILE, offset, sizeof(slot->colors), slot->colors);
     return TRUE;
+}
+
+BOOL PaperWhite2_ActorPalettes_HasBattleColors(MMSys *actorSystem, u16 objCode) {
+    ArcTool *arc = actorSystem->actorConfigArc;
+    ActorPaletteMember member;
+
+    return ActorPalettes_ReadMember(arc, &member) &&
+           ActorPalettes_FindPair(arc, &member, objCode) != ACTOR_PALETTE_NONE;
 }
 
 // The slot's unvaried colours: its code's battle palette, else its sprite's colours as kept, else read from its file
