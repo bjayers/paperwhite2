@@ -100,6 +100,8 @@ typedef struct {
     u16 flyBillboard[2];
     u8 hasFly;
     u8 flyByDirection;
+    // One on water (its encounter type ENCOUNTERS_SURF): the frames to its next ripple
+    u16 rippleNext;
 } Wanderer;
 
 // The zone's wanderers, in main so that they outlive the field's overlay (a battle unloads it): whether there is a

@@ -2,6 +2,19 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-21: wanderers on water, half-sunk with the rippling water's ring (ROM session, a helper)
+
+- **Built** (`encounters.md`, "Wanderers on water"): surf tiles are swept (one in 4 counting for the density); a
+  surf encounter's Pokémon sits 8 units into the water, the map's translucent water covering its bottom half (no
+  billboard or VRAM trick), keeps to the water, rises out and dives in.
+- **Under it** (`sWaterLook`, a debug byte in overlay 36): the rippling water phenomenon's ring, scaled 1.25 (the
+  default, the user's choice); the actors' oval shadow; the shallow water's ripple (only where a field loads it, not on
+  Route 20); or none. Comparison: the scratchpad's `wanderers4/water_looks.png` (ripples, shadow, none, puddle).
+- **Proven in py-desmume** (Route 20): Azurill, Marill and Bidoof in the water, half-sunk; a dive with its ring.
+  Not tried: a surfing player's battle with one. Memory: overlay 36 +0x1c0, arena 90.25 → 89.8 KB.
+- **For the user:** which look (the toggle's default is the ring), the water density (one in 4 tiles), and art of
+  their own for the ring or oval if wanted.
+
 ## 2026-12-21: wanderers' own walking and flying sprites, Pidove first (ROM session, a helper)
 
 - **Data:** `overworld.sprite` (walking, its follower sprite by default) and `overworld.fly_sprite` (shown as it

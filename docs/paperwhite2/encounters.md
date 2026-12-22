@@ -514,6 +514,50 @@ switched to its flapping sprite and flew north, away from the player (`pidove_ta
 overlay 36 +0x2a0 (the second billboard, the switch); the DS arena 0x16e80 → 0x16900 (90.25 KB left); a second sprite
 in the sprite cache for each drawn wanderer that has one.
 
+## Wanderers on water
+
+The user's request of 2026-12-21, after an earlier try whose wanderers hovered above the water (code:
+`src/paperwhite2/ov036/paperwhite2_wanderers.c`, `Wanderers_IsInWater`, `Wanderers_Water`; `FldeffRipple_StartAt` in
+`fldeff_ripple.c` and the scale of `EncountTask_PlayOnceAt` in `fldeff_encount.c`, both `#ifdef PAPERWHITE2`).
+
+**Where.** The sweep takes surf tiles (encounter type `ENCTYPE_SURF`) as well as grass, one in 4 of them counting for
+the area's density (`WANDERER_WATER_TILES_EACH`; lakes are wide, and at half Route 20 had 7 of its 13 wanderers in the
+water). A wanderer placed there is the Pokémon a surf encounter there would bring (`EventWildBattleCall_PickWanderer`
+with `ENCTYPE_SURF`), so the species whose habitats have `surf` there. It wanders over the water's tiles only (a step
+keeps its encounter type), as a grass one keeps to its grass.
+
+**How it sits.** Its sprite is drawn 8 units into the water (`WANDERER_WATER_SINK`), so the water's surface, a
+translucent polygon of the map drawn over it, covers its bottom half: it reads as swimming, half-sunk, tinted by the
+water below the line. No billboard trick, texture or VRAM: the map's own water does the clipping, as deep sand hides an
+actor's feet. Not while it lands or flies away (in the air).
+
+**What's under it** (`sWaterLook`, a debug toggle: a byte of overlay 36 that a memory poke changes, the default
+written there; the overlay loads it again after a battle):
+
+| Look | What | Notes |
+| --- | --- | --- |
+| `WANDERER_WATER_RIPPLES` (the default, the user's choice) | the rippling water phenomenon's ring (`ENCOUNT_EFFECT_WATER_0`, its shared model played once at a time by `EncountTask_PlayOnceAt`, at 1.25 times its size, again as each ends), 10 units north of its tile's middle, round the waterline its sprite shows | on fields that load the phenomenon (those with surf encounters); none elsewhere |
+| `WANDERER_WATER_SHADOW` | the actors' oval shadow (`FldeffShadow_GetMaterial`'s billboard, as the fliers'), on the water | every field with shadows |
+| `WANDERER_WATER_PUDDLE` | the shallow water's ripple (`FLDEFF_RIPPLE`, a billboard as an actor's in a puddle, twice its size, every 20 frames) | only where the field loads it (shallow water); Route 20 doesn't, so it showed nothing there |
+| `WANDERER_WATER_NONE` | nothing: the sprite half-sunk in the water alone | |
+
+It rises out of the water as from grass (no dust, no rustle) and dives into it with a ripple (a run has no path over
+water, so one that runs dives); one that lands on water ripples as it touches down. The surf splash
+(`FldeffSurfPokemonSplash_StartAtPos`) was looked at but not tried: it belongs to the surfing Pokémon.
+
+**Proven in py-desmume** (2026-12-21, the user's save, Route 20, winter night; a water wanderer moved by a memory poke
+to the tile 3 east of the shore by the player, the look poked in turn; shots in the session's scratchpad
+`wanderers4/`): Azurill, Marill and Bidoof spawned on Route 20's water (surf species there); each sat half-sunk, the
+water over its lower half (`water_looks.png`: ripples, shadow, none, and the puddle ripple, absent there); a Marill
+dove with a ring where it went (`water_dive.png`). Not tried: a surfing player's battle with one (its touch starts the
+battle as any wanderer's, with the surf encounter type).
+
+**Memory.** Overlay 36 +0x1c0 (the water's look, the ripples, `FldeffRipple_StartAt`); the record unchanged (its
+ripple timer in its padding, 96 bytes); the DS arena 0x16900 → 0x16740 (89.8 KB left).
+
+**Art the user might draw:** a ripple ring or an oval of its own for the water wanderers; the rippling water ring is
+the phenomenon's, so a real rippling spot and a wanderer look alike.
+
 ## To test
 
 - **Route 20, grass, spring day, party around Lv. 30:** `encounters.py odds route_20 grass spring day WEATHER_SUNNY 24 30`

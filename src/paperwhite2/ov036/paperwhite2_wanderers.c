@@ -187,6 +187,23 @@
 #define WANDERER_SHADOW_LIFT FX32_ONE
 #define WANDERER_SHADOW_ALPHA 19
 #define WANDERER_SHADOW_POLYGON_ID 2
+// One on water (a surf tile, its encounter type ENCTYPE_SURF): how deep it sits, so that the water's surface covers its
+// sprite's bottom; the look under it while it's in the water (sWaterLook), centred WANDERER_WATER_RING_NORTH north of
+// its tile's middle: the rippling water's phenomenon (its shared model, scaled) played again as each ends, the shallow
+// water's ripple (scaled) every WANDERER_PUDDLE_EVERY frames, the actors' shadow on the water, or none; and the share
+// of water tiles that count for the area's density (one in WANDERER_WATER_TILES_EACH, against each grass tile)
+#define WANDERER_WATER_SINK FX32_CONST(8)
+#define WANDERER_WATER_RIPPLE_SCALE FX32_CONST(1.25)
+#define WANDERER_WATER_RING_NORTH FX32_CONST(10)
+#define WANDERER_WATER_PUDDLE_SCALE FX32_CONST(2)
+#define WANDERER_PUDDLE_EVERY 20
+#define WANDERER_WATER_TILES_EACH 4
+enum {
+    WANDERER_WATER_RIPPLES,
+    WANDERER_WATER_PUDDLE,
+    WANDERER_WATER_SHADOW,
+    WANDERER_WATER_NONE,
+};
 // A teleport (ENCOUNTERS_LEAVES_TELEPORT, ENCOUNTERS_ARRIVES_APPEAR): its frames, in a sparkle, blinking this many
 // frames shown and as many hidden
 #define WANDERER_TELEPORT_FRAMES 18
@@ -345,6 +362,9 @@ typedef struct {
 } WandererTouch;
 
 static WandererState sWanderers;
+// The look under one in the water (WANDERER_WATER_*): the rippling water's by default; a debug toggle, kept in the
+// overlay's data so that it can be changed in memory to compare the looks (the overlay loads it again after a battle)
+static u8 sWaterLook = WANDERER_WATER_RIPPLES;
 
 static const s8 DIR_DX[4] = { 0, 0, -1, 1 };
 static const s8 DIR_DZ[4] = { -1, 1, 0, 0 };
@@ -535,6 +555,11 @@ static u32 Wanderers_TileType(Field *field, s16 x, s16 z, fx32 ground) {
     return GetTileTypeAtPos(field->g3DMapper, &pos);
 }
 
+// Whether one is on water (a surf tile), sitting in it, which it rises out of and dives into
+static BOOL Wanderers_IsInWater(const Wanderer *wanderer) {
+    return wanderer->encType == ENCTYPE_SURF;
+}
+
 // Whether a tile is deep sand, which one that walks sinks into
 static BOOL Wanderers_IsDeepSand(const Wanderer *wanderer, u32 tile) {
     return !wanderer->noGrass && tile != TILE_TYPE_NONE && MapTile_IsDeepSand(GetTileClass(tile));
@@ -633,7 +658,7 @@ static u16 Wanderers_Cloud(Field *field, const Wanderer *wanderer, u32 maxFrames
     u32 frames;
 
     Wanderers_Feet(wanderer, &feet);
-    frames = EncountTask_PlayOnceAt(field->fieldEffects, ENCOUNT_EFFECT_DUST_CLOUD, &feet, maxFrames, speed);
+    frames = EncountTask_PlayOnceAt(field->fieldEffects, ENCOUNT_EFFECT_DUST_CLOUD, &feet, maxFrames, speed, FX32_ONE);
     if (frames == 0) {
         FldeffDust_StartAt(field->fieldEffects, &feet);
         return WANDERER_PUFF_HIDE;
@@ -1089,7 +1114,9 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
     wanderer->leaves = (u8)(styles & ENCOUNTERS_LEAVES_MASK);
     wanderer->arrives = (u8)((styles >> ENCOUNTERS_ARRIVES_SHIFT) & ENCOUNTERS_ARRIVES_MASK);
     tile = Wanderers_TileType(field, x, z, y);
-    wanderer->puff = tile == TILE_TYPE_NONE || !(GetTileFlags(tile) & WANDERER_TILE_FLAG_GRASS);
+    // (one on water rises out of it, with no dust)
+    wanderer->puff =
+        type != ENCTYPE_SURF && (tile == TILE_TYPE_NONE || !(GetTileFlags(tile) & WANDERER_TILE_FLAG_GRASS));
     wanderer->sunk = (u8)Wanderers_IsDeepSand(wanderer, tile);
     wanderer->footprint = config.footprintType;
     wanderer->facing = (u8)GFL_RandomLC(4);
@@ -1216,10 +1243,14 @@ static void Wanderers_SweepRow(Field *field, fx32 near) {
         u32 weight;
 
         if (!Wanderers_TileAt(field, x, z, near, &ground, &encType) ||
-            (encType != ENCTYPE_GRASS && encType != ENCTYPE_GRASS_RARE) || !Wanderers_IsInZone(field, x, z, zone)) {
+            (encType != ENCTYPE_GRASS && encType != ENCTYPE_GRASS_RARE && encType != ENCTYPE_SURF) ||
+            !Wanderers_IsInZone(field, x, z, zone)) {
             continue;
         }
-        sWanderers.sweepGrass++;
+        // (water, a surf tile, counts for less: lakes are wide)
+        if (encType != ENCTYPE_SURF || (x + z) % WANDERER_WATER_TILES_EACH == 0) {
+            sWanderers.sweepGrass++;
+        }
         weight = Wanderers_SpawnWeight(field, x, z, &inView);
         if (weight == 0) {
             continue;
@@ -1658,7 +1689,7 @@ static void Wanderers_Loaded(Field *field, Wanderer *wanderer) {
     if (wanderer->state == WANDERER_RISING) {
         if (wanderer->puff) {
             wanderer->timer = Wanderers_Cloud(field, wanderer, WANDERER_CLOUD_FRAMES, FX32_ONE);
-        } else {
+        } else if (!Wanderers_IsInWater(wanderer)) {
             wanderer->grass = Wanderers_Grass(field, wanderer, wanderer->x, wanderer->z, wanderer->y, TRUE);
             GFL_SndSEPlay(WANDERER_RUSTLE_SE);
         }
@@ -1672,6 +1703,10 @@ static void Wanderers_Loaded(Field *field, Wanderer *wanderer) {
         wanderer->sparkleNext = 1 + GFL_RandomLC(WANDERER_SPARKLE_EVERY);
     }
     wanderer->noteNext = 1 + GFL_RandomLC(WANDERER_NOTE_EVERY);
+    wanderer->rippleNext = 0;
+    if (Wanderers_IsInWater(wanderer) && sWaterLook == WANDERER_WATER_SHADOW) {
+        Wanderers_AddShadow(wanderer);
+    }
 }
 
 // A friendly one's music note over its head (the field's own bubble, silent), and it holds still while it shows
@@ -1693,6 +1728,12 @@ static void Wanderers_StartSink(Field *field, Wanderer *wanderer) {
 
     wanderer->state = WANDERER_SINKING;
     wanderer->timer = WANDERER_SINK_FRAMES;
+    // (one on water dives, a ripple where it goes)
+    if (Wanderers_IsInWater(wanderer)) {
+        wanderer->puff = FALSE;
+        wanderer->rippleNext = 0;
+        return;
+    }
     wanderer->puff =
         tile == TILE_TYPE_NONE || !(GetTileFlags(tile) & (WANDERER_TILE_FLAG_GRASS | WANDERER_TILE_FLAG_FOOTMARK));
     if (wanderer->puff) {
@@ -1884,6 +1925,12 @@ static void Wanderers_Land(Field *field, Wanderer *wanderer) {
     wanderer->grass = Wanderers_Grass(field, wanderer, wanderer->x, wanderer->z, wanderer->y, TRUE);
     if (wanderer->grass != NULL) {
         GFL_SndSEPlay(WANDERER_RUSTLE_SE);
+    } else if (Wanderers_IsInWater(wanderer)) {
+        // (on water, a ripple as it lands, and its shadow kept where that's the look)
+        wanderer->rippleNext = 0;
+        if (sWaterLook == WANDERER_WATER_SHADOW) {
+            Wanderers_AddShadow(wanderer);
+        }
     } else if (!wanderer->noGrass) {
         VecFx32 feet;
 
@@ -1928,6 +1975,40 @@ static void Wanderers_Place(Field *field, Wanderer *wanderer) {
     }
 }
 
+// One on water a frame on: the look under it (sWaterLook) while it's in the water (not while it lands or flies away),
+// played again as each ends: the rippling water's phenomenon, scaled to its size, or the shallow water's ripple
+// (where the field has them; the actors' shadow is placed as it's drawn)
+static void Wanderers_Water(Field *field, Wanderer *wanderer) {
+    VecFx32 feet;
+
+    if (!Wanderers_IsInWater(wanderer) || wanderer->state == WANDERER_LANDING || wanderer->state == WANDERER_FLYING) {
+        return;
+    }
+    // (its shadow made or taken away as the look changes)
+    if (sWaterLook == WANDERER_WATER_SHADOW) {
+        Wanderers_AddShadow(wanderer);
+    } else {
+        Wanderers_DeleteShadow(wanderer);
+    }
+    if (wanderer->rippleNext-- != 0) {
+        return;
+    }
+    // (a little north of its tile's middle, round the waterline its sprite shows above the surface)
+    Wanderers_Feet(wanderer, &feet);
+    feet.z -= WANDERER_WATER_RING_NORTH;
+    wanderer->rippleNext = WANDERER_PUDDLE_EVERY;
+    if (sWaterLook == WANDERER_WATER_RIPPLES) {
+        u32 frames = EncountTask_PlayOnceAt(field->fieldEffects, ENCOUNT_EFFECT_WATER_0, &feet, 0, FX32_ONE,
+                                            WANDERER_WATER_RIPPLE_SCALE);
+
+        if (frames != 0) {
+            wanderer->rippleNext = (u16)frames;
+        }
+    } else if (sWaterLook == WANDERER_WATER_PUDDLE) {
+        FldeffRipple_StartAt(field->fieldEffects, &feet, WANDERER_WATER_PUDDLE_SCALE);
+    }
+}
+
 // A wanderer a frame on: its time, and, while it's drawn, its coming, steps and going; one not drawn stands still, and
 // goes unseen when its time is up (or when it would go at once, as one the player ran from)
 static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
@@ -1963,6 +2044,7 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
     if (wanderer->shiny && !Wanderers_IsGoing(wanderer) && --wanderer->sparkleNext == 0) {
         Wanderers_Sparkle(field, wanderer);
     }
+    Wanderers_Water(field, wanderer);
     // (one the player ran from goes once it's drawn)
     if (wanderer->leaveNow) {
         Wanderers_StartLeave(field, wanderer);
@@ -2083,6 +2165,14 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
     // (sunk below its sparkle, which stays over the sand)
     if (wanderer->sunk && wanderer->state != WANDERER_LANDING) {
         pos.y -= WANDERER_DEEP_SAND_SINK;
+    }
+    // On water it sits in it, the surface over its sprite's bottom (not while it lands or flies away), with its shadow
+    // on the water where that's the look
+    if (Wanderers_IsInWater(wanderer) && wanderer->state != WANDERER_LANDING && wanderer->state != WANDERER_FLYING) {
+        if (sWaterLook == WANDERER_WATER_SHADOW) {
+            Wanderers_PlaceShadow(field, wanderer, &pos);
+        }
+        pos.y -= WANDERER_WATER_SINK;
     }
     pos.y += Field_GetActorYOffset(field);
     PaperWhite2_ActorPalettes_Bind((u32)wanderer->actor, field->actorSystem, drawn);

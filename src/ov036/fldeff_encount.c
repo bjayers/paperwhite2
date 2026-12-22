@@ -370,9 +370,10 @@ static void EncountTask_Draw(FieldEffectTask *task, void *work) {
 typedef struct {
     FieldEffectEncount *effect;
     u8 variant;
-    // The frame it ends at, and its frames a field frame
+    // The frame it ends at, its frames a field frame, and its scale
     fx32 end;
     fx32 speed;
+    fx32 scale;
 } EncountOnceParams;
 
 typedef struct {
@@ -406,8 +407,8 @@ static void EncountOnceTask_Update(FieldEffectTask *task, void *work) {
 }
 
 static void EncountOnceTask_Draw(FieldEffectTask *task, void *work) {
-    SRTMatrix srt = { { 0, 0, 0 }, { FX32_ONE, FX32_ONE, FX32_ONE } };
     EncountOnceTask *once = work;
+    SRTMatrix srt = { { 0, 0, 0 }, { once->params.scale, once->params.scale, once->params.scale } };
     G3DActor *actor = once->params.effect->objs[once->params.variant].actor;
     fx32 saved[4];
     fx32 frame;
@@ -437,7 +438,7 @@ static const FieldEffectTaskVTable ENCOUNT_ONCE_TASK_VTABLE = {
 
 // clang-format on
 
-u32 EncountTask_PlayOnceAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, u32 maxFrames, fx32 speed) {
+u32 EncountTask_PlayOnceAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, u32 maxFrames, fx32 speed, fx32 scale) {
     EncountOnceParams params;
     u32 effectIndex;
     fx32 count;
@@ -456,6 +457,7 @@ u32 EncountTask_PlayOnceAt(FieldEffects *effects, u32 kind, const VecFx32 *pos, 
     }
     params.end = maxFrames != 0 && FX32_CONST(maxFrames) < count ? FX32_CONST(maxFrames) : count;
     params.speed = speed;
+    params.scale = scale;
     FieldEffects_TCBCreate(effects, &ENCOUNT_ONCE_TASK_VTABLE, pos, 0, &params, 0);
     // (the field frames it takes, a part of one counted whole)
     return (u32)((params.end + speed - 1) / speed);

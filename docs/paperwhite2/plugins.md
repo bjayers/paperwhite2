@@ -1725,6 +1725,10 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   `fly_sprite`, its own walking and flying sprites (`encounters.md`, "Wanderers: walking and flying sprites"; a table
   after the species table, version 4, `PaperWhite2_Encounters_GetSpeciesSprites`): one with a flying sprite has both
   billboards while it's drawn and shows the flying one while it swoops in and flies away.
+- **On water** (`encounters.md`, "Wanderers on water"): surf tiles are swept too (one in 4 counting for the
+  density); one there is a surf encounter's Pokémon, sits 8 units into the water (the map's translucent water covers
+  its bottom half), keeps to the water, rises out and dives in, with the rippling water phenomenon's ring under it
+  (`sWaterLook`: the ring, the actors' shadow, the shallow water's ripple or none).
 - **Repel:** while one is on, a wanderer weaker than the first Pokémon that can battle wanders as a passive one does
   and never walks into the player (who can still walk into it), as a Repel keeps a step's away. None goes onto the
   tile behind the player, where the follower walks.
