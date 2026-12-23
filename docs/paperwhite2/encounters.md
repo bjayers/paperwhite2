@@ -338,7 +338,7 @@ Bidoof on the ground; before, the note over the water's Azurill stood 25 pixels 
 | Feed | neutral | eaten, ellipsis |
 | Feed | dislikes | refused, sad, -1 (now below friendly) |
 | Feed | hates | refused, angry, -3, angered: **half the time it attacks** (below), else it runs off |
-| Pet | friendly (2) or more | heart, +1; at the most (8) it asks to come along (Yes: it joins, its own species, level, form, shininess, sex and hidden ability if it had it, in a Poké Ball, to the party or the PC); the first pet after a liked berry, when it doesn't join, a gift: a random berry, or one of Poké Ball, Great Ball, Potion, Super Potion, Honey, Tiny Mushroom, Pearl, Stardust, half each |
+| Pet | friendly (2) or more | heart, +1; at the most (8) it asks to come along (Yes: it joins as a caught one, the very Pokémon seen: its own species, level, form, PID (so its shininess, shiny variant, palette variation and nature), sex and hidden ability if it had it, in a Poké Ball; the Pokédex's entry page for a new species, a nickname, the party or a box; since 2026-12-22); the first pet after a liked berry, when it doesn't join, a gift: a random berry, or one of Poké Ball, Great Ball, Potion, Super Potion, Honey, Tiny Mushroom, Pearl, Stardust, half each |
 | Pet | below friendly | wary, ellipsis |
 | Pet | angered, or upset (-3 or less) | half the time it attacks, else it runs off |
 | Talk | any | its cry and its mood as a bubble (angry, ellipsis, note, heart) |

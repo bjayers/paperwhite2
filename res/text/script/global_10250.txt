@@ -15,3 +15,4 @@ Global10250_Text_WandererEntryTalk = Talk
 Global10250_Text_WandererWantsToJoin = {0101:0} seems to want to\ncome with you!
 Global10250_Text_WandererAttacks = {0101:0} attacked in a rage!
 Global10250_Text_WandererCurious = The wild {0101:0} is looking\nat you curiously.
+Global10250_Text_WandererJoined = {0100:0} and {0101:1}\nbecame friends!

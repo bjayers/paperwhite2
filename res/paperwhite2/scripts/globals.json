@@ -186,10 +186,16 @@
                     "var": "0x8018",
                     "kind": "number",
                     "description": "0 male, 1 female, 2 by the species' ratio"
+                },
+                {
+                    "name": "actor",
+                    "var": "0x8019",
+                    "kind": "actor",
+                    "description": "The map actor that joins: it goes into the ball, is marked gone and deleted"
                 }
             ],
             "result": "0x8012",
-            "description": "An interacting Pokémon asks to come along: yes or no, to the party or the PC, a nickname; 0x8012 is 1 when it joined (global_10850.s, Script_9). The standard pet calls it with the ability and gender its interaction set"
+            "description": "An interacting Pokémon asks to come along: yes or no, the fanfare, then actor 0x8019 goes into the ball and is gone, and it joins as a caught one (Interact's JOIN: the Pokédex entry page for a species caught the first time, a nickname, then the party or a box), shiny by chance as a wild one; 0x8012 is 1 when it joined (global_10850.s, Script_9). The standard pet calls it with the ability and gender its interaction set"
         },
         {
             "name": "interact_wild_battle",

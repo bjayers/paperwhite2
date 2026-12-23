@@ -344,7 +344,7 @@ best mood, joining and the ×2.5 bonus need a berry it loves or its favourite; a
 (As built, Pet is +1 from 2 up, the standard pet asks to join at 8, and the gifts are the berry drops of the table
 above, not chances. A Pokémon that joined goes into its ball as a recalled follower does, its white silhouette
 shrinking into the ball (since 2026-12-22, Interact's `RECALL`), and is then gone, as if caught; before, it just
-vanished.)
+vanished. Since the same day it then joins as a caught one, section 7.2.)
 
 **How the player reads it:**
 - **Each tier has its own emote and message**, so the reaction itself says how good the berry was.
@@ -400,8 +400,17 @@ taken away by the interaction menu; it follows the highlighted berry as Up and D
 ### 7.2 Joining
 
 A Pokémon that likes the player enough (a high mood, its favourite berry, petted) offers to come along: "It seems to
-want to come with you!", Yes/No, then the original's give-Pokémon command (to the party, or the PC when it is full),
-with the Poké Ball the script names. Rare and per NPC.
+want to come with you!", Yes/No, with the Poké Ball the script names. Rare and per NPC.
+
+**As built (2026-12-22, the user's notes after a hardware test):** Yes plays the fanfare ("You and it became
+friends!"), the Pokémon goes into its ball (the follower's recall) and is gone, and it joins **as a caught one**: the
+field fades out to the return of a capture (the Entree Forest's, overlay 330), which registers it as caught in the
+Pokédex, shows the Pokédex's entry page ("Pokédex registration completed") for a species caught the first time (its
+cry alone otherwise), asks "Give a nickname to the caught ...?" (the name entry on Yes), and puts it in the party, or
+in a box with the box's message where the party is full (the nickname is offered for both). It counts as a capture in
+the records, as a caught one. An NPC's Pokémon is shiny by chance as a wild one is (the Shiny Charm's and the Pass
+Power's rolls; always under the debug menu's Always shiny); a wanderer keeps its own PID, so the Pokémon that joins is
+the one seen (its shininess, shiny variant, palette variation and nature). Interact's `JOIN` (plugins.md).
 
 ### 7.3 Items
 

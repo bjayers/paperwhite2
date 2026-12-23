@@ -72,6 +72,15 @@
 // script deletes it (ActorDelete); a wanderer is gone at once. Returns FALSE where the effect couldn't play (the NPC is
 // then left as it was)
 #define INTERACT_ACTION_RECALL 23
+// The Pokémon of the gift routine's work (0x8010-0x8018: species, level, ball, form, shininess, held item, ability and
+// gender, as global 10256 takes them) joins as a caught one (paperwhite2/join.h): the field fades out to the Pokédex's
+// entry page for a species caught the first time (the cry alone otherwise), the nickname question, and the party, or a
+// box with its message where the party is full. Its PID is arg1 (the low half) and arg2 (the high half), a met
+// wanderer's own (0x8029 and 0x802a of its meeting, paperwhite2/wanderers.h), or a new one where both are 0, rolled as
+// a wild Pokémon's (shiny by chance with the Shiny Charm and the Pass Power, and the debug menu's Always shiny) where
+// the shininess is 2. Waited for; returns INTERACT_JOIN_PARTY or INTERACT_JOIN_BOX, or INTERACT_JOIN_NONE at once where
+// the party and the boxes are full
+#define INTERACT_ACTION_JOIN 24
 
 // The choices of MENU_OPEN's mask, and where the menu goes when the script decides
 #define INTERACT_MASK_BATTLE 0x1
@@ -91,6 +100,11 @@
 #define INTERACT_WANDERER_JOINED 2
 #define INTERACT_WANDERER_BATTLE 3
 #define INTERACT_WANDERER_ATTACKS 4
+
+// JOIN's results: where the Pokémon went (paperwhite2/join.h's JOIN_*)
+#define INTERACT_JOIN_NONE 0
+#define INTERACT_JOIN_PARTY 1
+#define INTERACT_JOIN_BOX 2
 
 // LIST_ADD's value's flag for an entry that can be chosen again
 #define INTERACT_ENTRY_REPEAT 0x100

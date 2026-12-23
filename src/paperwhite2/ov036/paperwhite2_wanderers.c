@@ -329,6 +329,9 @@ enum {
 #define WANDERER_WORK_GENDER 0x8026
 // And whether it's a friendly one (1) or one met with A (0), for its greeting
 #define WANDERER_WORK_FRIENDLY 0x8028
+// And its PID's low and high halves, which it joins with (the interaction command's JOIN)
+#define WANDERER_WORK_PID_LOW 0x8029
+#define WANDERER_WORK_PID_HIGH 0x802a
 #define WANDERER_ABILITY_EITHER 2
 #define WANDERER_ABILITY_HIDDEN 3
 // A person's billboard animations, past which a sprite has one a direction (as paperwhite2_ambients.c)
@@ -3198,6 +3201,8 @@ static GameEvent *Wanderers_MeetingScript(GameEvent *event, WandererTouch *touch
                           touch->param.hiddenAbility ? WANDERER_ABILITY_HIDDEN : WANDERER_ABILITY_EITHER);
     ScriptWork_SetWkValue(work, WANDERER_WORK_GENDER, wanderer->gender);
     ScriptWork_SetWkValue(work, WANDERER_WORK_FRIENDLY, wanderer->friendly);
+    ScriptWork_SetWkValue(work, WANDERER_WORK_PID_LOW, touch->param.pid & 0xffff);
+    ScriptWork_SetWkValue(work, WANDERER_WORK_PID_HIGH, touch->param.pid >> 16);
     return script;
 }
 

@@ -428,6 +428,6 @@ sets its inputs' variables and calls the script; the result is in the variable g
 | `zone_reload()` | 2823 | 0x8000: 1 when it reloaded |
 | `interact_feed(species, npc)`, `interact_pet`, `interact_battle`, `interact_run`, `interact_talk` | 10251-10255 | 0x8012: 1 when the Pokémon left (the standards, outside a block) |
 | `interact_gift(item)` | 10857 | 0x8012: 1 when given (0 for a random berry) |
-| `interact_join(species, level, ball, ability, gender)` | 10858 | 0x8012: 1 when it joined (ability 0 first, 1 second, 2 either, 3 hidden; gender 0 male, 1 female, 2 by ratio) |
+| `interact_join(species, level, ball, ability, gender, actor)` | 10858 | 0x8012: 1 when it joined (ability 0 first, 1 second, 2 either, 3 hidden; gender 0 male, 1 female, 2 by ratio); the actor goes into the ball and is deleted, then it joins as a caught one (the Pokédex's page, a nickname, the party or a box) |
 | `interact_wild_battle(species, npc)` | 10859 | 0x8012 as `wild_battle` |
 | `pokemon_gift(species, level, ...)` | 10256 | 0x8012: 1 when given; the language's block (Gifts), with its usual arguments left out |

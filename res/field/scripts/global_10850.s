@@ -765,11 +765,14 @@ L_InteractGiftNoRoom:
     WorkSetConst 0x8012, 0
     RTEndGlobal
 
-// 10858: species 0x8010 at level 0x8011 offers to join, in Poké Ball 0x8013 (0 for a Poké Ball), with ability 0x8017
-// (0 the first, 1 the second, 2 either at random, 3 the hidden one) and gender 0x8018 (0 male, 1 female, 2 by the
-// species' ratio): to the party, or the PC when it is full, with a nickname; 0x8012 is 1 when it joined, 0 when
-// declined or there was no room. The caller marks the actor gone and takes it away (the standard pet recalls it into
-// the ball in 0x8013 first, Interact's RECALL)
+// 10858: species 0x8010 at level 0x8011, map actor 0x8019, offers to join, in Poké Ball 0x8013 (0 for a Poké Ball),
+// with ability 0x8017 (0 the first, 1 the second, 2 either at random, 3 the hidden one) and gender 0x8018 (0 male, 1
+// female, 2 by the species' ratio): yes or no and the fanfare; then the menu closes, the actor goes into the ball
+// (Interact's RECALL), is marked gone and deleted, and it joins as a caught one (Interact's JOIN: the Pokédex's entry
+// page for a species caught the first time, the nickname question, then the party or a box), in its usual form,
+// holding nothing and shiny by chance as a wild one is (0x8014 to 0x8016 are set so). The recall comes first: after
+// JOIN the field has been made again, and a recall then froze the game (STATUS.md, 2026-12-22). 0x8012 is 1 when it
+// joined, 0 when declined or there was no room (the actor stays)
 Script_9:
     WordSetPokeSpecies 0, 0x8010
     SystemMsg Global10850_Text_InteractWantsToJoin, 0
@@ -779,32 +782,17 @@ Script_9:
     VMJumpIf CMP_NE, L_InteractJoinNo
     WorkCmpConst 0x8013, 0
     VMJumpIf CMP_NE, L_InteractJoinBall
-    WorkSetConst 0x8013, 4
+    WorkSetConst 0x8013, ITEM_POKE_BALL
 
 L_InteractJoinBall:
     PokePartyGetCount 0x800c, 0
     WorkCmpConst 0x800c, 6
-    VMJumpIf CMP_EQ, L_InteractJoinBox
-    PokePartyAddEx 0x800c, 0x8010, 0, 0x8011, 0x8017, 0x8018, 0, 0, 0x8013
-    VMJump L_InteractJoined
-
-L_InteractJoinBox:
-    BoxAddEx 0x800c, 0x8010, 0, 0x8011, 0x8017, 0x8018, 0, 0, 0x8013
+    VMJumpIf CMP_LT, L_InteractJoinRoom
+    BoxGetCount 0x800c, 5
     WorkCmpConst 0x800c, 0
     VMJumpIf CMP_EQ, L_InteractJoinNoRoom
-    WordSetPlayerName 0
-    WordSetPokeSpecies 1, 0x8010
-    MEPlay SEQ_ME_POKEGET
-    SystemMsg Global10850_Text_InteractJoined, 0
-    MEWait
-    MsgWaitAdvance
-    SystemMsg Global10850_Text_InteractToBox, 0
-    LastKeyWait
-    SystemMsgClose
-    WorkSetConst 0x8012, 1
-    RTEndGlobal
 
-L_InteractJoined:
+L_InteractJoinRoom:
     WordSetPlayerName 0
     WordSetPokeSpecies 1, 0x8010
     MEPlay SEQ_ME_POKEGET
@@ -812,18 +800,14 @@ L_InteractJoined:
     MEWait
     MsgWaitAdvance
     SystemMsgClose
-    WordSetPokeSpecies 0, 0x8010
-    SystemMsg Global10850_Text_InteractNickname, 0
-    YesNoWin 0x800c
-    SystemMsgClose
-    WorkCmpConst 0x800c, 0
-    VMJumpIf CMP_NE, L_InteractJoinDone
-    PokePartyGetCount 0x800c, 0
-    WorkSub 0x800c, 1
-    WorkSetConst 0x8000, 0
-    CallPokeNameInput 0x8000, 0x800c, 1
-
-L_InteractJoinDone:
+    Interact INTERACT_ACTION_MENU_CLOSE, 0, 0, 0x800c
+    Interact INTERACT_ACTION_RECALL, 0x8019, 0x8013, 0x800c
+    Interact INTERACT_ACTION_SET_MARK, 0x8019, INTERACT_MARK_GONE, 0x800c
+    ActorDelete 0x8019
+    WorkSetConst 0x8014, 0
+    WorkSetConst 0x8015, 2
+    WorkSetConst 0x8016, 0
+    Interact INTERACT_ACTION_JOIN, 0, 0, 0x800c
     WorkSetConst 0x8012, 1
     RTEndGlobal
 

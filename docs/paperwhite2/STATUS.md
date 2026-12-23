@@ -33,6 +33,44 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   +0x120: the DS arena 81,792 to 81,504 bytes left. The editor's flee speed notes say so too.
 - **For the user:** flee from walking, running and riding and see whether the pace reads well.
 
+## 2026-12-22: joining: a nickname, the Pokédex entry, and shininess kept (ROM session, a helper)
+
+- **The user's notes after a hardware test:** a joining Pokémon should get the nickname prompt, be registered as caught
+  (ideally with the catch's Pokédex page), and keep its shininess; the debug Always shiny didn't make Route 19's
+  Patrat shiny.
+- **Proven before the change** (py-desmume, the user's save copy, the pre-change build `/home/riku/paperwhite2/build`
+  of 19:13): the Patrat joined with Always shiny on as PID 0x122fc5b2 (not shiny for the trainer ID 0x9571ce37), since
+  global 10858 passed shininess 0 (never shiny) to `PokePartyAddEx`/`BoxAddEx`; a wanderer joined through the gift
+  routine with a new PID of its shininess only (its nature, shiny variant and palette variation not the ones seen); the
+  nickname was asked only when it went to the party (`CallPokeNameInput` has no box form). Both already registered it
+  as caught (`addPkmToDex`), without the catch's page.
+- **Now (Interact's `JOIN`, 24; `src/paperwhite2/ov012/paperwhite2_join.c`, `paperwhite2/join.h`; plugins.md, Pokémon
+  interaction menu, "Joining as a caught one"):** after the yes and the fanfare, the Pokémon goes into its ball and the
+  actor is gone, then the field fades out to the Entree Forest capture's return (overlay 330): the Pokédex's entry
+  page for a species not caught yet (its cry otherwise), "Give a nickname to the caught ...?", the party or a box with
+  the box's message, as a catch (it counts in the capture records). An NPC's Pokémon is rolled as a wild one's (shiny by
+  chance, the Shiny Charm and Pass Power, always under Always shiny); a wanderer joins with its own PID (0x8029-0x802a
+  of the meeting, two lines in `paperwhite2_wanderers.c`). Global 10858 now takes the actor in 0x8019 and recalls and
+  deletes it itself (`interact_join`'s new `actor`); 10252 hands it on; 10257 recalls, ends the meeting, then joins.
+- **Tested (py-desmume, save copy):** Patrat with Always shiny: the party (count set to 5) got PID 0xa546fe02, shiny
+  (XOR 0x0002), with the nickname screen and name entry; the box path the same PID and screens; with its caught bit
+  cleared, the "Pokédex registration completed" page (mode 0). A shiny Piloswine wanderer (record PID 0xc7e39cbf):
+  `JOIN` got that PID, the page showed it shiny (yellow), and the box got 0xc7e39cbf; it was gone and the follower
+  came back. **DSi harness (melonDS DS 1.3.1, copies of the BIOS, firmware, NAND and save in the worktree's
+  `build/t/`):** the Patrat's join to the nickname screen (a shiny star by its icon), the name entry and back to the
+  field, no exception or freeze. Shots in the session scratchpad's `joins/shots/` (`n_sheet`, `p2_sheet`, `y_sheet`,
+  `z_sheet`, `m_sheet`, `m2_sheet`).
+- **Found, not fixed (in the old flow too):** in one script, `RECALL` of an NPC after a field subprocess (the old
+  flow's nickname entry, then the pet's recall) freezes the game a frame after the script ends: the crash report is red
+  with r12 in `NNS_FndGetTotalFreeSizeForExpHeap` and a wild PC, after `CycleFollower` began a switch (the follower
+  picked again after the field came back). Reproduced on the pre-change build, choosing a nickname when the Patrat
+  joined the party (the user's hardware test likely had a full party, which skipped the nickname). The cause (a heap
+  overwrite by the recall's effect state across the field's rebuild is the guess) isn't proven; the joinings now
+  recall before the field closes, which doesn't freeze (tested to 800 frames after, both emulators). A script that
+  recalls an NPC after any name entry or menu in the same script would still hit it.
+- **For the user:** test a join in RetroArch: Patrat at mood 8 (with and without Always shiny), and a friendly wanderer
+  (a shiny one too); the nickname with a full party and with room.
+
 ## 2026-12-22: leaving a camera area restores its setting exactly (ROM session, a helper)
 
 - **The report:** after leaving Virbank City's new turned camera area (x 250-255, z 669-671, yaw 0 to -17.8 degrees)
