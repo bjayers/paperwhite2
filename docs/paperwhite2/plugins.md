@@ -4051,9 +4051,15 @@ The C-Gear's Party page's two additions of round 4 on the real party screen (ove
   Pokémon's (`FieldEncount_RollPID`: 2 more for the Shiny Charm, the Pass Power, and until shiny under the debug
   menu's Always shiny). Before, 10858 passed shininess 0 to `PokePartyAddEx` (never shiny, so Always shiny did
   nothing) and a wanderer joined through the gift routine with a new PID of its shininess only; the nickname was
-  offered only for the party (`CallPokeNameInput`). **The recall comes first:** in the same script, a `RECALL` after
-  a field subprocess (the old flow's nickname entry, then the pet's recall) froze the game a frame after the script
-  ended, on the original flow too (STATUS.md, 2026-12-22), so both joinings recall and delete the actor, then `JOIN`.
+  offered only for the party (`CallPokeNameInput`). Both joinings recall and delete the actor, then `JOIN`.
+- **The menu over a screen that closes the field (2026-12-22):** the menu's memory, text, cell actors and windows are
+  the field's, so a script that opens a name entry, the bag, a battle or `JOIN` with the menu up frees it with the field
+  (`PaperWhite2_Interact_OnFieldUnload`, called by `FieldRoutine_MapUnload`; overlay 12 is loaded with the field) and
+  keeps its actor, mask and species; the next `MENU_CHOOSE` or `MENU_SHOW` opens it again on the new field with the
+  same entries, and `MENU_CLOSE` or `MENU_OPEN` forgets it. Before, the menu kept over the field's rebuild was freed at
+  `MENU_CLOSE` into the new field's heap and cell actor system, which froze the game or raised an exception on the
+  DSi (the old joining's nickname entry with the menu up, then the recall and the close: STATUS.md, 2026-12-22).
+  `RECALL` itself is safe after any of these screens.
 - **The C-Gear's berry page:** its request is in ARM9 main (`paperwhite2/cgear_berry.h`): the berry list asks for it
   on opening and every scroll, and hides it on closing.
 - **Patrat** uses them: Battle through 10859; its favourite's and the pet's gifts through 10857; at mood 8 a pet asks

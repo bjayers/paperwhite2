@@ -76,5 +76,8 @@ void PaperWhite2_Interact_OnFieldLoad(u32 zoneId);
 
 // The script command, Interact action, arg1, arg2, result (src/paperwhite2/ov012/paperwhite2_interact_commands.c)
 BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env);
+// As the field unloads (FieldRoutine_MapUnload; overlay 12 is loaded with the field): an open menu is freed with the
+// field it was made on, and the next MENU_CHOOSE or MENU_SHOW opens it again on the new field
+void PaperWhite2_Interact_OnFieldUnload(void);
 
 #endif // PAPERWHITE2_INTERACT_H

@@ -2,6 +2,38 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: the interaction menu freed with the field; the "recall after a name entry" freeze (ROM session, a helper)
+
+- **The bug (found by the joining's helper, below):** the old joining flow (the nickname entry, then the pet's recall)
+  froze a frame after the script ended, with the crash report red in `NNS_FndGetTotalFreeSizeForExpHeap`; the guess was
+  the recall's effect state across the field's rebuild.
+- **The cause, proven: the interaction menu, not the recall.** Everything `OpenMenu` makes is the field's: the menu on
+  the field's heap, the message BG's data, the cell actors, the windows. A screen that closes the field (a name entry,
+  the bag, a battle, `JOIN`) deletes that heap (heaps 0x89/0x92/0x93/0x96 deleted and made again in py-desmume's trace)
+  while `sMenu` keeps pointing into it, and the old flow's `MENU_CLOSE` after the recall then freed the stale menu into
+  the new field's heap and cell actor system. Test builds of Route 19's Patrat (not committed; the user's save copies):
+  - menu **closed** before a name entry, then `RECALL`: no fault (py-desmume, and melonDS DS's DSi mode for 900 frames);
+  - menu **left open** over a name entry, then `MENU_CLOSE`, **no recall at all**: a data abort on the DSi
+    (`G3i_PerspectiveW_`, frame ~5850, twice); py-desmume (DS mode) runs on, the old block's header still in memory;
+  - the old flow's order (menu open, name entry, `RECALL`, `MENU_CLOSE`): an exception in `ClActor_Delete` ->
+    `ClActAnim_Free` (the menu's stale cell actors) on the DSi.
+  The effects' state (`sFx`, the held resources, `sBallOther`) is reset by `FollowingEffects_Destroy` on the unload and
+  plays normally on the new field; `RECALL` after any of these screens is safe.
+- **The fix:** `PaperWhite2_Interact_OnFieldUnload` (`paperwhite2_interact_commands.c`, called from
+  `FieldRoutine_MapUnload` beside the follower's unload) frees an open menu while its field is still there and keeps its
+  actor, mask and species; the next `MENU_CHOOSE` or `MENU_SHOW` opens it again on the new field with the same entries
+  (`ResumeMenu`); `MENU_CLOSE` and `MENU_OPEN` forget it. A script can now keep the menu up over any screen.
+- **Tested** (the fix, the test scripts with the menu up over each screen; PNGs in the session scratchpad's
+  `recallfix/shots/`): py-desmume: a name entry, the bag and a wild battle (run from), each then `RECALL` and
+  `MENU_CLOSE` (the white silhouette into the ball, the Patrat gone), then SELECT off and on (the follower's recall and
+  send-out); after the battle the follower's send-out played first and the recall waited for it; the menu reopened by
+  `MENU_CHOOSE` after a name entry with its entries (Interact, Play, then the bag and the recall). melonDS DS (DSi mode,
+  copies of the BIOS, firmware, NAND and save): the menu-open name entry and the bag, each with the recall and SELECT
+  twice, no exception over ~1,700 frames after; the no-recall case that faulted before runs clean. The hack builds
+  without warnings and `verify_dsi_rom.py` passes. Not run on the DSi: the battle (the harness can't run from one).
+- **For the user:** nothing changes in the shipped scripts (the joinings already closed the menu first); a script may
+  now leave the menu up over a name entry, the bag or a battle.
+
 ## 2026-12-22: the wanderers' frame cost on entering an area (ROM session, a helper)
 
 - **The profile** (melonDS DSi harness, JIT off, `OS_GetTick` probes; session scratchpad `perf/`): the sweep's end
@@ -93,8 +125,8 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   picked again after the field came back). Reproduced on the pre-change build, choosing a nickname when the Patrat
   joined the party (the user's hardware test likely had a full party, which skipped the nickname). The cause (a heap
   overwrite by the recall's effect state across the field's rebuild is the guess) isn't proven; the joinings now
-  recall before the field closes, which doesn't freeze (tested to 800 frames after, both emulators). A script that
-  recalls an NPC after any name entry or menu in the same script would still hit it.
+  recall before the field closes, which doesn't freeze (tested to 800 frames after, both emulators). **Since found and
+  fixed (above):** the interaction menu, left open over the nickname entry and closed after the recall, not the recall.
 - **For the user:** test a join in RetroArch: Patrat at mood 8 (with and without Always shiny), and a friendly wanderer
   (a shiny one too); the nickname with a full party and with room.
 

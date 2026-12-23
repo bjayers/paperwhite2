@@ -320,6 +320,19 @@ static s32 sScore;
 // (LIST_ADD) before choosing
 static InteractEntry sEntries[ENTRY_MAX];
 static u8 sEntryCount;
+// Paper White 2 (2026-12-22): a menu that was open when the field closed (a name entry, the bag, a battle, a joining's
+// screens), freed with the field (PaperWhite2_Interact_OnFieldUnload) and opened again on the new field by the next
+// MENU_CHOOSE or MENU_SHOW: its actor, mask and species. Everything the menu holds is the field's (its heap, the
+// message BG's data, the cell actors, the windows), so the menu kept over the field's rebuild was freed later into the
+// new field's heap and system, which froze the game or raised an exception (STATUS.md, 2026-12-22)
+typedef struct {
+    BOOL on;
+    u16 actorId;
+    u16 mask;
+    u16 species;
+} InteractSuspended;
+
+static InteractSuspended sSuspended;
 
 static Field *GetField(FieldScriptEnv *env) {
     return GSYS_GetField(FieldScriptEnv_GetGameSystem(env));
@@ -716,12 +729,8 @@ static void ClosePanel(InteractMenu *menu) {
     }
 }
 
-static void CloseMenu(void) {
-    InteractMenu *menu = sMenu;
-
-    if (menu == NULL) {
-        return;
-    }
+// The menu's sprites, text and memory freed; the entries stay
+static void FreeMenu(InteractMenu *menu) {
     DeletePanel(menu);
     DeleteSprites(menu);
     GFL_FontFree(menu->smallFont);
@@ -731,7 +740,38 @@ static void CloseMenu(void) {
     MsgBGPrinter_DeleteMsgData(menu->msgData);
     GFL_HeapFree(menu);
     sMenu = NULL;
+}
+
+static void CloseMenu(void) {
+    sSuspended.on = FALSE;
+    if (sMenu == NULL) {
+        return;
+    }
+    FreeMenu(sMenu);
     sEntryCount = 0;
+}
+
+void PaperWhite2_Interact_OnFieldUnload(void) {
+    if (sMenu == NULL) {
+        return;
+    }
+    sSuspended.on = TRUE;
+    sSuspended.actorId = sMenu->actorId;
+    sSuspended.mask = sMenu->mask;
+    sSuspended.species = sMenu->species;
+    FreeMenu(sMenu);
+}
+
+// The menu freed with the last field, opened again on this one
+static void ResumeMenu(FieldScriptEnv *env) {
+    if (!sSuspended.on || sMenu != NULL) {
+        return;
+    }
+    sSuspended.on = FALSE;
+    OpenMenu(env, sSuspended.actorId, sSuspended.mask);
+    if (sMenu != NULL) {
+        sMenu->species = sSuspended.species;
+    }
 }
 
 // A string's width in a font, for centring
@@ -1292,10 +1332,12 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
 
     switch (action) {
     case INTERACT_ACTION_MENU_OPEN:
+        sSuspended.on = FALSE;
         OpenMenu(env, arg1, arg2);
         *result = TRUE;
         return FALSE;
     case INTERACT_ACTION_MENU_CHOOSE:
+        ResumeMenu(env);
         if (sMenu == NULL) {
             *result = INTERACT_CHOICE_RUN;
             return FALSE;
@@ -1386,6 +1428,7 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         if (sMenu != NULL) {
             sMenu->species = arg1;
         }
+        sSuspended.species = arg1;
         *result = arg1;
         return FALSE;
     case INTERACT_ACTION_MENU_HIDE:
@@ -1393,6 +1436,7 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         *result = TRUE;
         return FALSE;
     case INTERACT_ACTION_MENU_SHOW:
+        ResumeMenu(env);
         SetShown(TRUE);
         *result = TRUE;
         return FALSE;

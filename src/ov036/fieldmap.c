@@ -662,6 +662,9 @@ u32 FieldRoutine_MapUnload(GameSystem *gsys, Field *field) {
 #ifdef PAPERWHITE2
     // Paper White 2: the Following Pokémon's follower goes before the field's actors (field-unload)
     PaperWhite2_FollowingUnload(gsys, field);
+    // Paper White 2: the interaction menu's sprites, windows and memory are the field's (a script's menu open over a
+    // name entry, the bag or a battle)
+    PaperWhite2_Interact_OnFieldUnload();
 #endif
     FesGimmick_DeleteSparkles(field->fesGimmick);
     EncEff_Free(field->encEff);

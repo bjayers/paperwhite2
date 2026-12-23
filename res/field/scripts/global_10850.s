@@ -770,9 +770,9 @@ L_InteractGiftNoRoom:
 // female, 2 by the species' ratio): yes or no and the fanfare; then the menu closes, the actor goes into the ball
 // (Interact's RECALL), is marked gone and deleted, and it joins as a caught one (Interact's JOIN: the Pokédex's entry
 // page for a species caught the first time, the nickname question, then the party or a box), in its usual form,
-// holding nothing and shiny by chance as a wild one is (0x8014 to 0x8016 are set so). The recall comes first: after
-// JOIN the field has been made again, and a recall then froze the game (STATUS.md, 2026-12-22). 0x8012 is 1 when it
-// joined, 0 when declined or there was no room (the actor stays)
+// holding nothing and shiny by chance as a wild one is (0x8014 to 0x8016 are set so). The recall comes first, while
+// the actor is still where the player saw it. 0x8012 is 1 when it joined, 0 when declined or there was no room (the
+// actor stays)
 Script_9:
     WordSetPokeSpecies 0, 0x8010
     SystemMsg Global10850_Text_InteractWantsToJoin, 0
