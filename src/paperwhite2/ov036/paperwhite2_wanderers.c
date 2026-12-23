@@ -465,6 +465,12 @@ typedef struct {
     u16 sweepGrass;
     u16 target;
     WandererPick picks[WANDERER_SWEEP_BANDS];
+    // The sweep's end's spawns, one a frame (Wanderers_SpawnNext): whether they're on, the band they start from, how
+    // many of the bands they have taken, and how many of the population are in the area (the target counts against)
+    u8 spawning;
+    u8 spawnFirst;
+    u8 spawnBand;
+    u8 spawnCount;
     // A run's path search, for one at a time: its record (WANDERER_NONE for none), the player's tile as it started, its
     // goal, its tiles and how many it has expanded; and each actor slot's path, its ways with the first step last, and
     // its length (0 for a slow one's run, which takes no path)
@@ -1218,6 +1224,7 @@ static void Wanderers_Clear(MMSys *actorSystem, u16 zone) {
     sWanderers.spawnTimer = WANDERER_SPAWN_FIRST;
     sWanderers.sweeping = FALSE;
     sWanderers.sweeps = 0;
+    sWanderers.spawning = FALSE;
 }
 
 // How far a tile is from the nearest other wanderer (on its tile, or the one it walks to), in tiles by the larger
@@ -1442,7 +1449,7 @@ static fx32 Wanderers_WaterCutShare(const Wanderer *wanderer) {
 // varied by its PID, asked for first so that the load keeps the sprite's colours; FALSE where its sprite can't load.
 // Where its species has a flying sprite that can load, that one's billboard too, shown while it swoops in to land (as
 // it starts, where it's landing) and as it flies away, with its own palette in its own slot (ACTOR_PALETTE_FLY)
-static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
+static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot, const FieldActorConfig *known) {
     FieldActorConfig config;
     FieldActorConfig flyConfig;
     u16 flyCode = Wanderers_FlyCode(wanderer);
@@ -1451,7 +1458,12 @@ static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
     if (!FldBillboardActor_CanLoadObjCode(field->actorSystem, wanderer->objCode)) {
         return FALSE;
     }
-    GetNPCMdlInfoForOBJCODE(field->actorSystem, wanderer->objCode, &config);
+    // (its config as its spawn read it, where it's given: read again, it's the same)
+    if (known != NULL) {
+        config = *known;
+    } else {
+        GetNPCMdlInfoForOBJCODE(field->actorSystem, wanderer->objCode, &config);
+    }
     if (config.uid != wanderer->objCode) {
         return FALSE;
     }
@@ -1630,7 +1642,7 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
         wanderer->timer = WANDERER_RISE_FRAMES;
         break;
     }
-    if (!Wanderers_Show(field, wanderer, slot)) {
+    if (!Wanderers_Show(field, wanderer, slot, &config)) {
         wanderer->state = WANDERER_FREE;
         return FALSE;
     }
@@ -1677,15 +1689,17 @@ static Wanderer *Wanderers_FreeRecord(Field *field) {
     return farthest;
 }
 
-// The sweep's end: how many the area wants, and as many more as it lacks (one a band) at the tiles picked, each checked
-// again (the player and the others may have moved since)
+// The sweep's end: how many the area wants, and as many more as it lacks (one a band) at the tiles picked, from the
+// next frame on, one a frame (Wanderers_SpawnNext; a spawn reads the encounter's Pokémon and its sprite's config, about
+// half a frame's time, and three in one frame missed frames)
 static void Wanderers_SweepEnd(Field *field) {
     Wanderer *list = Wanderers_List();
     FieldActor *player = FieldPlayer_GetActor(field->player);
     u32 count = 0;
-    u32 first = GFL_RandomLC(WANDERER_SWEEP_BANDS);
     u32 i;
 
+    // (the bands from a random one, so that none is always first)
+    sWanderers.spawnFirst = (u8)GFL_RandomLC(WANDERER_SWEEP_BANDS);
     sWanderers.target =
         sWanderers.sweepGrass == 0 ? 0 : (sWanderers.sweepGrass + WANDERER_TILES_EACH - 1) / WANDERER_TILES_EACH;
     if (sWanderers.target > WANDERER_POPULATION) {
@@ -1697,12 +1711,21 @@ static void Wanderers_SweepEnd(Field *field) {
             count++;
         }
     }
-    // (the bands from a random one, so that none is always first)
-    for (i = 0; i < WANDERER_SWEEP_BANDS && count < sWanderers.target; i++) {
-        WandererPick *pick = &sWanderers.picks[(first + i) % WANDERER_SWEEP_BANDS];
+    sWanderers.spawnCount = (u8)count;
+    sWanderers.spawnBand = 0;
+    sWanderers.spawning = count < sWanderers.target;
+}
+
+// The sweep's end's next spawn at the tiles picked, each checked again (the player and the others may have moved since,
+// over the frames too): the bands from the first taken in turn, those with nothing to spawn passed over in the same
+// frame. TRUE where it tried one (the frame's spawn), FALSE where they're done without one
+static BOOL Wanderers_SpawnNext(Field *field) {
+    while (sWanderers.spawnBand < WANDERER_SWEEP_BANDS && sWanderers.spawnCount < sWanderers.target) {
+        WandererPick *pick = &sWanderers.picks[(sWanderers.spawnFirst + sWanderers.spawnBand) % WANDERER_SWEEP_BANDS];
         Wanderer *wanderer;
         BOOL inView;
 
+        sWanderers.spawnBand++;
         if (pick->total == 0 || Wanderers_SpawnWeight(field, pick->x, pick->z, pick->y, &inView) == 0) {
             continue;
         }
@@ -1711,12 +1734,15 @@ static void Wanderers_SweepEnd(Field *field) {
             break;
         }
         if (Wanderers_Spawn(field, wanderer, pick->x, pick->z, pick->y, pick->encType, inView)) {
-            count++;
+            sWanderers.spawnCount++;
             if (inView) {
                 sWanderers.spawnTimer = WANDERER_SPAWN_MIN + GFL_RandomLC(WANDERER_SPAWN_SPAN);
             }
         }
+        return TRUE;
     }
+    sWanderers.spawning = FALSE;
+    return FALSE;
 }
 
 // A row of the sweep: each tile of the zone's grass counted, and one picked by weight for its band
@@ -1761,12 +1787,16 @@ static void Wanderers_SweepRow(Field *field, fx32 near) {
     }
 }
 
-// The sweep a frame on: its rows for the frame, and at its end the spawns and the next sweep from the player's tile
+// The sweep a frame on: its rows for the frame, and at its end the spawns (one a frame from the next, and no rows while
+// they're on, as the next sweep picks its tiles again) and then the next sweep from the player's tile
 static void Wanderers_Sweep(Field *field) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     u32 rows = sWanderers.sweeps < WANDERER_FILL_SWEEPS ? WANDERER_SWEEP_ROWS_FILL : WANDERER_SWEEP_ROWS;
     VecFx32 at;
 
+    if (sWanderers.spawning && Wanderers_SpawnNext(field)) {
+        return;
+    }
     FieldPlayer_GetWPos(field->player, &at);
     while (rows-- != 0) {
         if (!sWanderers.sweeping || sWanderers.sweepRow >= WANDERER_AREA_ROWS) {
@@ -1774,6 +1804,10 @@ static void Wanderers_Sweep(Field *field) {
                 Wanderers_SweepEnd(field);
                 if (sWanderers.sweeps < WANDERER_FILL_SWEEPS) {
                     sWanderers.sweeps++;
+                }
+                if (sWanderers.spawning) {
+                    sWanderers.sweeping = FALSE;
+                    return;
                 }
             }
             sWanderers.sweeping = TRUE;
@@ -2646,7 +2680,7 @@ static void Wanderers_Place(Field *field, Wanderer *wanderer) {
                 return;
             }
             slot = Wanderers_FreeSlot();
-            if (slot != WANDERER_NONE && Wanderers_Show(field, wanderer, slot)) {
+            if (slot != WANDERER_NONE && Wanderers_Show(field, wanderer, slot, NULL)) {
                 sWanderers.crowd++;
                 sWanderers.near++;
             } else if (view == WANDERER_VIEW_SCREEN) {
@@ -3008,6 +3042,7 @@ static void Wanderers_Depart(Field *field, u16 zone) {
     sWanderers.spawnTimer = WANDERER_SPAWN_FIRST;
     sWanderers.sweeping = FALSE;
     sWanderers.sweeps = 0;
+    sWanderers.spawning = FALSE;
 }
 
 // The field back after the battle with a wanderer: one the player ran from goes, in view, as soon as it's drawn again
