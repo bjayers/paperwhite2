@@ -1748,7 +1748,8 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   `PaperWhite2_Encounters_GetSpeciesStyles`); `wanders` random (by default), aggressive (within 5 tiles of the player, steps that bring it
   nearer, at 8 frames a tile with pauses of 6 to 20, and may come beside the player to walk into it) or passive
   (within 4 tiles, steps that take it away, never into the player); `grass` false for no grass under it;
-  `flee_speed` normal, fast or slow (bits 5 and 6, `ENCOUNTERS_FLEE_*`; slow by default from 200 kg); `sprite` and
+  `flee_speed` normal, fast or slow (bits 5 and 6, `ENCOUNTERS_FLEE_*`; slow by default from 200 kg; a run keeps
+  a fifth ahead of the player's pace, walking, running or riding, and a fast one half as fast again); `sprite` and
   `fly_sprite`, its own walking and flying sprites (`encounters.md`, "Wanderers: walking and flying sprites"; a table
   after the species table, version 4, `PaperWhite2_Encounters_GetSpeciesSprites`; with `water_cut`, its pixels cut
   at the waterline by facing, version 5, `PaperWhite2_Encounters_GetSpeciesWaterCut`): one with a flying sprite has both

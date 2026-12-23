@@ -8,6 +8,7 @@
 #include "field/enc_pokeset.h"
 #include "field/event_wild_battle.h"
 #include "field/field.h"
+#include "field/field_acmd.h"
 #include "field/field_actor.h"
 #include "field/field_actor_drawdata.h"
 #include "field/field_effect.h"
@@ -157,25 +158,33 @@
 // How near an NPC one may be (any actor but the player and the follower): none spawns, or steps, within this many
 // tiles of one (by the larger axis), so that they don't crowd the shopkeepers and the trainers
 #define WANDERER_NPC_CLEAR 2
-// A run away (ENCOUNTERS_LEAVES_RUN): its speed in WANDERER_RUN_UNIT parts of a tile a frame, by its species' flee
-// speed (ENCOUNTERS_FLEE_*). The player's bicycle takes 2 frames a tile (ACMD_WALK_2F, half a tile a frame), so one of
-// normal speed runs a little faster (a tile in 1.67 frames) and a fast one faster still (1.33); a slow one lumbers (6
-// frames a tile) a tile or two (WANDERER_SLOW_TILES at most), then sinks. Its path's goal is past the screen's tiles
-// round the player and WANDERER_RUN_PAST more, and it's gone once it's off the screen (Wanderers_ViewAt)
+// A run away (ENCOUNTERS_LEAVES_RUN): its speed in WANDERER_RUN_UNIT parts of a tile a frame, by how the player moves
+// (its pace, WANDERER_PACE_*, Wanderers_PlayerPace: a walk takes 8 frames a tile, a run or a surf 4, the bicycle 2) and
+// its species' flee speed (ENCOUNTERS_FLEE_*): one of normal speed runs a fifth faster than the player (a tile in 6.67,
+// 3.33 or 1.67 frames), a fast one half as fast again (5.45, 2.73, 1.33), so that it keeps just ahead of the player
+// rather than darting off the screen. Its pace is the player's as it starts (a walk's where the player stands) and
+// follows the player's steps after, so that it keeps ahead of one who starts to run or rides. A slow one lumbers (6
+// frames a tile) a tile or two (WANDERER_SLOW_TILES at most) whatever the player does, then sinks. Its path's goal is
+// past the screen's tiles round the player and WANDERER_RUN_PAST more, and it's gone once it's off the screen
+// (Wanderers_ViewAt)
 #define WANDERER_RUN_UNIT 60
-#define WANDERER_RUN_SPEED 36
-#define WANDERER_RUN_SPEED_FAST 45
 #define WANDERER_RUN_SPEED_SLOW 10
 #define WANDERER_SLOW_TILES 2
 #define WANDERER_RUN_PAST 1
+enum {
+    WANDERER_PACE_WALK,
+    WANDERER_PACE_RUN,
+    WANDERER_PACE_BIKE,
+    WANDERER_PACE_COUNT,
+};
 // A run's path (Wanderers_Search), found once as it starts: toward a goal off the screen straight away from the player,
 // over at most WANDERER_SEARCH_NODES tiles (those it can't enter among them), as many expanded a frame as
 // WANDERER_SEARCH_QUERIES terrain queries allow (about a row of the sweep's, which waits meanwhile) and
 // WANDERER_SEARCH_MAX in all, and at most WANDERER_FLEE_STEPS long; a step nearer the player costs
 // WANDERER_SEARCH_NEARER steps more, so that it's taken only where walls leave no other way. One with no path, still
-// running after WANDERER_FLEE_FRAMES, or that the player comes after and catches up with (within WANDERER_FLEE_CAUGHT
-// tiles, once it has run WANDERER_FLEE_GRACE) leaves where it is; tiles left of WANDERER_RUN_SEARCHING mean its path
-// isn't found yet
+// running WANDERER_FLEE_FRAMES after its longest path would take at the pace it started at, or that the player comes
+// after and catches up with (within WANDERER_FLEE_CAUGHT tiles, once it has run WANDERER_FLEE_GRACE) leaves where it
+// is; tiles left of WANDERER_RUN_SEARCHING mean its path isn't found yet
 #define WANDERER_SEARCH_NODES 160
 #define WANDERER_SEARCH_QUERIES 40
 #define WANDERER_SEARCH_MAX 112
@@ -476,10 +485,12 @@ typedef struct {
     u8 paths[WANDERER_ACTORS][WANDERER_FLEE_STEPS];
     u8 pathLen[WANDERER_ACTORS];
     // Each actor slot's run: the player's tile as it started, so that it's caught up with only by a player who came
-    // after it; and how many of its path's last steps go into a tree (0 for none)
+    // after it; how many of its path's last steps go into a tree (0 for none); and the player's pace it keeps ahead of
+    // (WANDERER_PACE_*)
     s16 fleeFromX[WANDERER_ACTORS];
     s16 fleeFromZ[WANDERER_ACTORS];
     u8 pathTree[WANDERER_ACTORS];
+    u8 fleePace[WANDERER_ACTORS];
     // The tree tiles (Wanderers_LoadTrees): whether the member was read (WANDERER_TREES_*), its file and its models'
     // count, where its bitmaps start, and the chunks' bitmaps kept, each by its model plus 1 (0 for none)
     u8 treeState;
@@ -1782,17 +1793,54 @@ static u16 Wanderers_WalkFrames(const Wanderer *wanderer) {
     return wanderer->fast ? WANDERER_FAST_WALK_FRAMES : WANDERER_WALK_FRAMES;
 }
 
-// A run's speed, in WANDERER_RUN_UNIT parts of a tile a frame, by its species' flee speed
+// A run's speed by the player's pace (WANDERER_PACE_*), for a species of normal and of fast flee speed, in
+// WANDERER_RUN_UNIT parts of a tile a frame: a fifth faster than the player, and half as fast again
+static const u8 sRunSpeeds[WANDERER_PACE_COUNT][2] = {
+    { 9, 11 },
+    { 18, 22 },
+    { 36, 45 },
+};
+
+// Its species' flee speed (ENCOUNTERS_FLEE_*)
+static u32 Wanderers_FleeSpeed(const Wanderer *wanderer) {
+    return (PaperWhite2_Encounters_GetSpeciesOverworld(wanderer->param.species) >> ENCOUNTERS_FLEE_SHIFT) &
+           ENCOUNTERS_FLEE_MASK;
+}
+
+// A run's speed, in WANDERER_RUN_UNIT parts of a tile a frame, by the player's pace it keeps ahead of and its species'
+// flee speed
 static u32 Wanderers_RunSpeed(const Wanderer *wanderer) {
-    switch ((PaperWhite2_Encounters_GetSpeciesOverworld(wanderer->param.species) >> ENCOUNTERS_FLEE_SHIFT) &
-            ENCOUNTERS_FLEE_MASK) {
-    case ENCOUNTERS_FLEE_FAST:
-        return WANDERER_RUN_SPEED_FAST;
-    case ENCOUNTERS_FLEE_SLOW:
+    u32 flee = Wanderers_FleeSpeed(wanderer);
+
+    if (flee == ENCOUNTERS_FLEE_SLOW) {
         return WANDERER_RUN_SPEED_SLOW;
-    default:
-        return WANDERER_RUN_SPEED;
     }
+    return sRunSpeeds[sWanderers.fleePace[wanderer->actor]][flee == ENCOUNTERS_FLEE_FAST];
+}
+
+// Whether an action command is a step of base's, in one of the four directions
+static BOOL Wanderers_IsStep(u16 acmd, u16 base) {
+    return acmd >= base && acmd < base + 4;
+}
+
+// How the player moves now (WANDERER_PACE_*): riding the bicycle, else by the step it takes (a run's or a surf's 4
+// frames a tile, or a slide's 2), else pace, where it takes none now (it stands or turns)
+static u8 Wanderers_PlayerPace(Field *field, u8 pace) {
+    u16 acmd = FldAct_GetAcmd(FieldPlayer_GetActor(field->player));
+
+    if (FieldPlayer_GetExState(field->player) == FLD_PLAYER_EXSTATE_CYCLING || Wanderers_IsStep(acmd, ACMD_WALK_2F) ||
+        Wanderers_IsStep(acmd, ACMD_WALK_3F)) {
+        return WANDERER_PACE_BIKE;
+    }
+    if (Wanderers_IsStep(acmd, ACMD_WALK_4F) || Wanderers_IsStep(acmd, ACMD_DASH) ||
+        Wanderers_IsStep(acmd, ACMD_WALK_UPHILL_4F) || Wanderers_IsStep(acmd, ACMD_DASH_UPHILL)) {
+        return WANDERER_PACE_RUN;
+    }
+    if (Wanderers_IsStep(acmd, ACMD_WALK_8F) || Wanderers_IsStep(acmd, ACMD_WALK_7F) ||
+        Wanderers_IsStep(acmd, ACMD_WALK_UPHILL_8F) || Wanderers_IsStep(acmd, ACMD_WALK_16F)) {
+        return WANDERER_PACE_WALK;
+    }
+    return pace;
 }
 
 static u16 Wanderers_Pause(const Wanderer *wanderer) {
@@ -2424,8 +2472,9 @@ static void Wanderers_StartLeave(Field *field, Wanderer *wanderer) {
         wanderer->toX = wanderer->x;
         wanderer->toZ = wanderer->z;
         wanderer->toY = wanderer->y;
-        // A slow one lumbers a tile or two, then sinks; any other looks for its path, facing away from the player
-        if (Wanderers_RunSpeed(wanderer) == WANDERER_RUN_SPEED_SLOW) {
+        // A slow one lumbers a tile or two, then sinks; any other looks for its path, facing away from the player, at
+        // the player's pace
+        if (Wanderers_FleeSpeed(wanderer) == ENCOUNTERS_FLEE_SLOW) {
             sWanderers.pathLen[wanderer->actor] = 0;
             wanderer->runLeft = (u8)(1 + GFL_RandomLC(WANDERER_SLOW_TILES));
             if (Wanderers_RunStep(field, wanderer)) {
@@ -2434,7 +2483,9 @@ static void Wanderers_StartLeave(Field *field, Wanderer *wanderer) {
             break;
         }
         wanderer->runLeft = WANDERER_RUN_SEARCHING;
-        wanderer->life = WANDERER_FLEE_FRAMES;
+        sWanderers.fleePace[wanderer->actor] = Wanderers_PlayerPace(field, WANDERER_PACE_WALK);
+        wanderer->life =
+            (u16)(WANDERER_FLEE_FRAMES + WANDERER_FLEE_STEPS * WANDERER_RUN_UNIT / Wanderers_RunSpeed(wanderer));
         sWanderers.fleeFromX[wanderer->actor] = (s16)GetGPosX(player);
         sWanderers.fleeFromZ[wanderer->actor] = (s16)GetGPosZ(player);
         wanderer->facing = Wanderers_DirTo(wanderer->x - GetGPosX(player), wanderer->z - GetGPosZ(player));
@@ -2464,15 +2515,18 @@ static void Wanderers_StartLeave(Field *field, Wanderer *wanderer) {
 }
 
 // Whether the player has caught up with one running along its path: it has run WANDERER_FLEE_GRACE tiles, the player
-// has moved since its run started and is within WANDERER_FLEE_CAUGHT tiles of it
+// has moved since its run started and is within WANDERER_FLEE_CAUGHT tiles of it, where it is on the screen (its
+// tile is already the one it steps to: a walking player following one that keeps only a fifth ahead was caught at once)
 static BOOL Wanderers_IsCaught(Field *field, const Wanderer *wanderer, u32 length) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
-    s32 px = GetGPosX(player);
-    s32 pz = GetGPosZ(player);
+    VecFx32 feet;
 
+    ConvGXZToVector(wanderer->x, wanderer->z, &feet);
     return length - wanderer->runLeft >= WANDERER_FLEE_GRACE &&
-           (px != sWanderers.fleeFromX[wanderer->actor] || pz != sWanderers.fleeFromZ[wanderer->actor]) &&
-           Wanderers_Distance(wanderer->x - px, wanderer->z - pz) <= WANDERER_FLEE_CAUGHT;
+           (GetGPosX(player) != sWanderers.fleeFromX[wanderer->actor] ||
+            GetGPosZ(player) != sWanderers.fleeFromZ[wanderer->actor]) &&
+           Wanderers_Distance(feet.x - sWanderers.viewFrom.x, feet.z - sWanderers.viewFrom.z) <=
+               WANDERER_FLEE_CAUGHT * WANDERER_TILE_UNITS;
 }
 
 // A run's frame. First its path is searched for (one runner at a time; its time out counting): with none it leaves
@@ -2516,6 +2570,10 @@ static void Wanderers_TickRun(Field *field, Wanderer *wanderer) {
             Wanderers_StartSink(field, wanderer);
         }
         return;
+    }
+    // (at the player's pace now, so that it keeps ahead of one who starts to run or rides)
+    if (length != 0) {
+        sWanderers.fleePace[wanderer->actor] = Wanderers_PlayerPace(field, sWanderers.fleePace[wanderer->actor]);
     }
     wanderer->timer += Wanderers_RunSpeed(wanderer);
     if (wanderer->timer < WANDERER_RUN_UNIT) {

@@ -32,8 +32,8 @@ const LEAVE_LABELS: Record<Leave, { label: string; note: string }> = {
   burrow: { label: "Burrows", note: "sinks into its grass at once (or a dust cloud)" },
 };
 const FLEE_LABELS: Record<FleeSpeed, { label: string; note: string }> = {
-  normal: { label: "Normal", note: "Runs off a little faster than the player's bicycle, along a path to the screen's edge, and is gone past it." },
-  fast: { label: "Fast", note: "Runs off faster still, along a path to the screen's edge, and is gone past it." },
+  normal: { label: "Normal", note: "Runs off a little faster than the player walks, runs or rides, along a path to the screen's edge, and is gone past it." },
+  fast: { label: "Fast", note: "Runs off faster still (half as fast again), along a path to the screen's edge, and is gone past it." },
   slow: { label: "Slow", note: "Lumbers a tile or two away from the player, then sinks (or goes in a dust cloud)." },
 };
 const ARRIVE_LABELS: Record<Arrive, { label: string; note: string }> = {

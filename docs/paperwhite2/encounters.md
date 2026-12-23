@@ -511,8 +511,8 @@ the player. Built the same day (code: `src/paperwhite2/ov036/paperwhite2_wandere
 
 **Speed.** The player's bicycle takes 2 field frames a tile (`ACMD_WALK_2F` in `field_player_grid.c`, half a tile a
 frame; walking takes 8, running 4). A run's speed is in sixtieths of a tile a frame (`WANDERER_RUN_UNIT` 60), so it
-isn't held to whole frames: normal 36 (a tile in 1.67 frames, a fifth faster than the bicycle), fast 45 (1.33), slow 10
-(6 frames, a lumber). The ways of going are faster than before: a sink 6 frames (12), a vanish 10 (18), a flight 22
+isn't held to whole frames, and goes by the player's pace (since 2026-12-22, below): a normal one a fifth faster than
+the player, a fast one half as fast again, a slow one 10 whatever the player does (6 frames, a lumber). The ways of going are faster than before: a sink 6 frames (12), a vanish 10 (18), a flight 22
 (36), the dust cloud of a burrow from bare ground played at twice its speed (`EncountTask_PlayOnceAt`'s new speed).
 
 **The path.** As a run starts, the wanderer faces away from the player and its path is searched for once: a best-first
@@ -529,9 +529,10 @@ tile type at once). The path is kept in the wanderer's actor slot (`sWanderers.p
 
 **The run.** It runs along its path, a part of a tile a frame. At each tile: off the screen (by where the camera shows
 it, "In view" above), it's gone, silently; it goes where it is (as `burrow`: sinking into its grass, or its dust cloud) at its path's end still in
-view, when its next tile was taken meanwhile, after 3 seconds (`WANDERER_FLEE_FRAMES`, the search's time included), or
+view, when its next tile was taken meanwhile, 3 seconds after its longest path (20 tiles) would take at the pace it started at (`WANDERER_FLEE_FRAMES`, the
+search's time included: 7.4 seconds from a walk, 5.2 from a run, 4.1 from the bicycle), or
 once the player, having moved since the run started, comes within 2 tiles of it after its third tile
-(`WANDERER_FLEE_CAUGHT`, `_GRACE`). With no path within the search's limits, it goes where it is at once. One going is
+(`WANDERER_FLEE_CAUGHT`, `_GRACE`; measured from where the player is on the screen since 2026-12-22, below). With no path within the search's limits, it goes where it is at once. One going is
 no wall for the player (`PaperWhite2_WanderersCheckGridCollision`), so the player is never held up, and it can't be
 touched, as before.
 
@@ -540,6 +541,32 @@ and 6 of the species' overworld byte, `ENCOUNTERS_FLEE_*`, no new memory). By de
 or more (`res/pokemon/<species>/data.json`'s `weight` 2000 or more, `encounters.py`'s `flee_default`: Mamoswine,
 Onix, Golurk, Beartic, Crustle and the like) and `normal` otherwise. A slow one doesn't search: it lumbers 1 or 2
 tiles to the free tile farthest from the player (`Wanderers_RunStep`, as the old run), then sinks.
+
+**Flee speed by the player's pace** (2026-12-22). The user found the runners, always a little faster than the bicycle,
+too fast: from a walking player they darted across the screen 10 pixels a frame and seemed to jump about. A run now
+keeps a fifth ahead of how the player moves (`Wanderers_PlayerPace`: the bicycle, by `FieldPlayer_GetExState`, else
+the player's step, `FldAct_GetAcmd`: a run, a surf or an uphill run's 4-frame steps, a slide's 2, a walk's 8; a
+standing player keeps the pace it had, a walk's at the start), kept in its actor slot (`sWanderers.fleePace`) and
+taken again each frame of its run, so that it keeps ahead of a player who starts to run or rides:
+
+| Pace | The player, frames a tile | Normal, frames a tile (speed) | Fast |
+| --- | --- | --- | --- |
+| Walking | 8 | 6.67 (9) | 5.45 (11) |
+| Running, surfing | 4 | 3.33 (18) | 2.73 (22) |
+| Bicycle | 2 | 1.67 (36) | 1.33 (45) |
+
+Its motion was already smooth: it moves less than a tile a frame at any of these, and its drawn place is its tile
+plus the part of the next it has run (the timer's remainder carried across tiles). At the bicycle's pace it still
+moves 10 pixels a field frame, as fast as the player.
+
+At a walk's pace a player walking after it came within 2 tiles of its tile at once: the player's tile is the one it
+steps to, a tile ahead of where it is, so `Wanderers_IsCaught` now measures from where the player is
+(`sWanderers.viewFrom`) and a runner a fifth ahead is no longer caught by a player who only follows it (traced in
+py-desmume: before, a Seedot 3 tiles ahead sank after its third tile; after, it ran its path). The time out grows by
+the path's time at its pace, since 3 seconds at a walk's pace is 13 tiles. Checked in py-desmume on Route 20: a
+runner from a walking player ran at 0.15 tiles a field frame, from a running one at 0.3 once the player ran; the
+bicycle's pace is the old speeds. Sheets in the session scratchpad's `swapspeed/` (`3_flee_walking.png`,
+`4_flee_running.png`). The ways of going other than a run are as before (a sink 6 frames, a vanish 10, a flight 22).
 
 **Burrow and teleport** were already on the spot (no run first), after a battle too; they're only faster now.
 
@@ -693,7 +720,7 @@ frame being drawn. With a slot each, a switch now reads, allocates, copies and s
 no `MakeCopy`, no load at a take-off or a landing's end); the two copies are made where the sprites are shown, as
 every sprite's is. The other strip seen in the traces is the water ring's model (`EncountTask_LoadModelCopy`), sent to
 VRAM mid-frame once a field as the first wanderer on rippling water is drawn. Costs 5 more slots: overlay 36 +0x180
-(0x168 of it BSS), 0x180 bytes less of the DS arena (80,640 to 80,256 bytes left), and up to 5 more 16-colour palettes
+(0x168 of it BSS), 0x180 bytes less of the DS arena (82,176 to 81,792 bytes left), and up to 5 more 16-colour palettes
 (160 bytes of palette VRAM) and material slots while fliers are drawn.
 
 **Pidove** is the first: walking `OBJ_CODE_POKEMON_PIDOVE` (the game's standing Pidove, the ambients' perch sprite),

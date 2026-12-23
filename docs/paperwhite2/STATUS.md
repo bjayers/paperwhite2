@@ -2,7 +2,7 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
-## 2026-12-22: wanderers' sprite switch without its palette rebuild (ROM session, a helper)
+## 2026-12-22: wanderers' sprite switch without its palette rebuild; flee speed by the player's pace (ROM session, a helper)
 
 - **The report (3DS hardware):** strips of pixels flickered across the screen as a Pidove switched between its walking
   and flying sprites (landing, take-off).
@@ -17,11 +17,21 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
   wanderer is shown and kept bound while it's drawn; the switch only hides one billboard and shows the other. Traced
   after: no card read, copy or load at a take-off or a landing's end. Checked in py-desmume (take-off and landing on
   Route 20, a forced Pidove) and in the melonDS DSi harness (take-off, no exception; copies of the BIOS, firmware, NAND
-  and save in the worktree's `build/t/`). Overlay 36 +0x180 (0x168 of it BSS): the DS arena 80,640 to 80,256 bytes left. Sheets in the session
+  and save in the worktree's `build/t/`). Overlay 36 +0x180 (0x168 of it BSS): the DS arena 82,176 to 81,792 bytes left. Sheets in the session
   scratchpad's `swapspeed/` (`1_dsi_takeoff.png`, `2_pydesmume_takeoff.png`). Seen in the traces, not changed: the
   water ring's model (`EncountTask_LoadModelCopy`) goes to VRAM mid-frame, once a field.
 - **For the user:** watch a Pidove land and take off on the 3DS; if the strips remain, they come from something other
   than the switch's palette work.
+- **Flee speed** (`encounters.md`, "Flee speed by the player's pace"): a run kept a fifth ahead of the bicycle whatever
+  the player did (1.67 frames a tile), 10 pixels a field frame past a walking player. It now keeps a fifth ahead of the
+  player's pace (walking 6.67, running or surfing 3.33, the bicycle 1.67 frames a tile; a fast one half as fast again,
+  a slow one lumbers as before), read from the bicycle state and the player's step as it starts and on each frame of
+  its run. Traced in py-desmume: 0.15 tiles a field frame from a walking player, 0.3 once the player ran. At a walk's
+  pace a player following it caught it at once (its tile is the one it steps to, a tile ahead), so the catch now
+  measures from where the player is; the time out adds the path's time at its pace. The bicycle wasn't ridden in the
+  emulator (its speeds are the old ones). The motion was already interpolated, under a tile a frame. Overlay 36
+  +0x120: the DS arena 81,792 to 81,504 bytes left. The editor's flee speed notes say so too.
+- **For the user:** flee from walking, running and riding and see whether the pace reads well.
 
 ## 2026-12-22: leaving a camera area restores its setting exactly (ROM session, a helper)
 
