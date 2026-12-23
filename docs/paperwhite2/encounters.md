@@ -754,7 +754,7 @@ on a flashcart or nds-bootstrap a card read can hold off interrupts, which would
 frame being drawn. With a slot each, a switch now reads, allocates, copies and sends nothing (traced: no card read,
 no `MakeCopy`, no load at a take-off or a landing's end); the two copies are made where the sprites are shown, as
 every sprite's is. The other strip seen in the traces is the water ring's model (`EncountTask_LoadModelCopy`), sent to
-VRAM mid-frame once a field as the first wanderer on rippling water is drawn. Costs 5 more slots: overlay 36 +0x180
+VRAM mid-frame once a field as the first wanderer on rippling water is drawn (sent at the VBlank since 2026-12-23: "Wanderers: VRAM only at the VBlank"). Costs 5 more slots: overlay 36 +0x180
 (0x168 of it BSS), 0x180 bytes less of the DS arena (82,176 to 81,792 bytes left), and up to 5 more 16-colour palettes
 (160 bytes of palette VRAM) and material slots while fliers are drawn.
 
@@ -1066,6 +1066,54 @@ and the next frame's encounter data, a warp's loads, Virbank's every one. Of the
 follower's update), the ring's model below among them. Not changed: the water ring's model, read once a field when the first water wanderer is drawn
 (`EncountTask_LoadModelCopy`, about 90% of its frame), a cold spawn's pick (the first of each species, 44-59%, its
 records read), the ambients' first frame (43-62%, now alone in it), and the field's (out of scope).
+
+## Wanderers: VRAM only at the VBlank
+
+The user's 3DS test (2026-12-23, DSi mode): black horizontal lines, often after a battle with a wanderer ends
+(mostly on running from it), with or without the follower, on every C-Gear page, on Route 19; no emulator shows
+them. The follower had the same symptom early on, from textures sent while the screen was drawn (following-pokemon.md,
+"Performance"). On the DS the 3D engine draws each frame from line 214 of the one before, 48 lines ahead of the
+display, so a texture or texture-palette bank taken away from it (to LCDC, which every texture load does:
+`GX_BeginLoadTex`, `GX_BeginLoadTexPltt`) anywhere outside lines 192-213 leaves it reading zeros: transparent texels,
+lines of the clear colour. Emulators draw a frame's 3D at once, so they never show it.
+
+**The measure** (py-desmume; the session scratchpad's `fliers/ft.py`, `vram:on`, and `vram/vsum.py`): every write to
+the VRAM bank registers with its scanline and caller, every texture and palette load (`GX_BeginLoadTex*`, `GX_LoadTex*`,
+`NNS_G3dTexLoad`, `NNS_G3dPlttLoad`, `GFL_G3DResUploadTexData*`, `NNS_GfdDoVramTransfer`), every DMA and CPU write to
+VRAM, palettes and OAM, the 2D loads of both engines (`GX(S)_Load*`), and the display, brightness and power registers;
+`vsum.py` flags a 3D bank in LCDC outside lines 192-213, a 3D load from the field's update rather than the VBlank (the
+main loop's `GFLAppUpdate` to `GFL_VBlankUpdate`: such a load lands at whatever line the update reached, the line
+emulated only by chance), and a 2D bank to LCDC or a write to 2D VRAM at a visible line, each only while its screen
+shows (not behind a fade). Scenarios: Route 19, a wanderer touched, run from (with and without the follower) and
+beaten, 900-1,500 frames each after the field is back; 5,000 frames of every drawn wanderer made to leave and new
+ones to land, fliers and water ones among them, with the follower.
+
+**Found:** one wanderer path loads VRAM outside the VBlank: the water ring's model copy
+(`Wanderers_Water` → `EncountTask_LoadModelCopy` → `EncountCopyTask_Init` → `GFL_G3DResUploadTexData`), which took
+texture banks A-C and palette bank G to LCDC from the field's update the first time each field drew a wanderer on
+rippling water, so again after every battle (the field is made again) on a route with water wanderers, as Route 19's
+Ducklett. In the traces it ran at line 198-200 by chance (its card reads ended there); on hardware it lands wherever
+the update is. Everything else the wanderers show goes through the VBlank: sprites and their flying sprites
+(`FldBillboardActor_AddActorPosOrReserve`, bound by the field's VBlank task; a field rebuilt after a battle binds its
+sprites in the update, but behind the fade), the palette slots (queued for `NNS_GfdDoVramTransfer`), the shadows,
+sparkles, dust, bubbles and notes (the effects' shared resources, no load). The VBlank's work ended by line 200 in
+every frame drawn (213 at most, in a battle). The C-Gear pages' own writes are the vanilla clock's (`GXS_LoadBG2Char`
+once a minute, mid-frame on the sub engine; 2D VRAM writes don't blank a line) and the battle's are its own.
+
+**The fix:** the copy takes its texture VRAM as it's read (`GFL_G3DResSetupTexData`) and waits
+(`EncountCopyTask.texturesWait`); `PaperWhite2_WanderersVBlank`, from the field's VBlank task
+(`FldActSys_AsyncMatLoadTCBFunc`, beside the follower's and the screen shadow's), sends it
+(`EncountTask_SendCopyTextures`), and the rings aren't drawn until it's sent (`EncountTask_AreCopyTexturesSent`), so
+the first ring shows a frame later. A copy freed before its VBlank sends its textures first, so its VRAM is let go of
+as before (the field goes behind a fade). **After:** the same run-from scenario flags nothing in the field; the ring's
+textures go at line 192-193 in the VBlank task, and the ring draws round a Route 20 Azumarill as before. Overlay 36
++0x60. The melonDS DSi harness (copies of the BIOS, firmware, NAND and save) ran Route 20 for 3,000 frames, into a
+wanderer's battle, without an exception.
+
+**Not proven:** that the ring was the whole of what the user saw. It sent once a field, so a band for a frame after
+each battle on a route with water wanderers; lines that last longer, or that come with no water wanderer about, would
+be another cause that no emulator shows (such as the 3D engine running out of time on a line), and the trace found no
+other wanderer VRAM write outside the VBlank to blame.
 
 ## To test
 

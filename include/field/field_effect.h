@@ -81,6 +81,11 @@ FieldEffectTask *EncountTask_PlayLoopAt(FieldEffects *effects, u32 kind, FieldEf
 // A task holds it and frees it as it goes, with the field's effects or by FieldEffects_DeleteObject; NULL where its
 // files aren't models
 FieldEffectTask *EncountTask_LoadModelCopy(FieldEffects *effects, u32 kind, u32 arcId, u32 fileId);
+// Paper White 2: a copy's textures sent to VRAM, which its owner does in the field's VBlank task
+// (FldActSys_AsyncMatLoadTCBFunc), so that they never go while the screen is drawn; and whether they're sent (its loops
+// aren't drawn till then: a load in the update landed mid-frame, black lines on a 3DS)
+void EncountTask_SendCopyTextures(FieldEffectTask *task);
+BOOL EncountTask_AreCopyTexturesSent(FieldEffectTask *task);
 void EncountTask_DrawLoop(FieldEffectTask *task);
 #endif
 // The effects that actors make on the terrain

@@ -151,6 +151,10 @@ void PaperWhite2_WanderersUpdate(Field *field);
 // The rings round those on water (their rippling water's phenomenon), drawn with the actors' shadows, which the
 // field's draw nearer than the effects' models: so their sprites cover them, as an actor covers its shadow
 void PaperWhite2_WanderersDrawRings(void);
+// The rings' model's textures sent to VRAM once it's read, which the field's VBlank task calls
+// (FldActSys_AsyncMatLoadTCBFunc), so that they never go while the screen is drawn; the rings are drawn once they're
+// sent
+void PaperWhite2_WanderersVBlank(void);
 // Whether an actor's step onto a tile is blocked by a wanderer there (or on its way there): blocked as the other
 // checks found it, or TRUE (only a drawn one blocks). The player's step onto one touches it
 BOOL PaperWhite2_WanderersCheckGridCollision(const FieldActor *actor, s16 x, s16 z, BOOL blocked);

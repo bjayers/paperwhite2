@@ -1138,8 +1138,10 @@ void FldActSys_AsyncMatLoadTCBFunc(TCB *tcb, void *data) {
 #endif
         }
 #ifdef PAPERWHITE2
-        // Paper White 2: the screen shadow's texture, here for the same reason (paperwhite2_screen_shadow.c)
+        // Paper White 2: the screen shadow's texture, here for the same reason (paperwhite2_screen_shadow.c), and the
+        // wanderers' rings' model's (paperwhite2_wanderers.c)
         PaperWhite2_ScreenShadow_VBlank();
+        PaperWhite2_WanderersVBlank();
 #endif
         if (field->g3DObjSystem != NULL) {
             FieldG3DObjSystem_SetupResources(field->g3DObjSystem);

@@ -406,6 +406,10 @@ typedef struct {
     G3DResource *mdlRes;
     G3DResource *anmRes[4];
     EncountEffectObj obj;
+    // Whether its textures wait for its owner's VBlank task to send them (EncountTask_SendCopyTextures): sent in the
+    // field's update, as it's read, they landed at whatever line the update had reached, while the 3D engine drew from
+    // the banks they took (black lines on a 3DS)
+    BOOL texturesWait;
 } EncountCopyTask;
 
 static void EncountOnceTask_Init(FieldEffectTask *task, void *work) {
@@ -479,7 +483,8 @@ static const FieldEffectTaskVTable ENCOUNT_ONCE_TASK_VTABLE = {
 // clang-format on
 
 // A copy read: its model (the variant's file, as the phenomenon's own are indoors and outdoors) and its
-// textures sent to VRAM, the phenomenon's animations, and the actor made of them as the phenomenon's are
+// textures' VRAM taken (sent later, by its owner's VBlank task), the phenomenon's animations, and the actor made of
+// them as the phenomenon's are
 static void EncountCopyTask_Init(FieldEffectTask *task, void *work) {
     EncountCopyTask *copy = work;
     EncountCopyParams *params = FieldEffects_GetObjectParam(task);
@@ -492,7 +497,7 @@ static void EncountCopyTask_Init(FieldEffectTask *task, void *work) {
         offset = FieldEffects_GetAreaIsExterior(params->effects);
     }
     copy->mdlRes = GFL_G3DSysReadArcSysResource(params->arcId, params->fileId + offset);
-    GFL_G3DResUploadTexData(copy->mdlRes);
+    copy->texturesWait = GFL_G3DResSetupTexData(copy->mdlRes);
     for (i = 0; i < copy->spec.anmCount; i++) {
         copy->anmRes[i] = GFL_G3DSysReadArcToolResource(arc, offset + copy->spec.anmIds[i]);
     }
@@ -506,10 +511,15 @@ static void EncountCopyTask_Init(FieldEffectTask *task, void *work) {
     }
 }
 
-// A copy freed as its task goes: by its owner, or with the field's effects
+// A copy freed as its task goes: by its owner, or with the field's effects (its textures sent first where they still
+// wait, so that their VRAM is let go of as sent textures' is; the field goes behind a fade)
 static void EncountCopyTask_Exit(FieldEffectTask *task, void *work) {
     EncountCopyTask *copy = work;
     int i;
+
+    if (copy->texturesWait) {
+        GFL_G3DResUploadTexDataCore(copy->mdlRes);
+    }
 
     for (i = 0; i < copy->spec.anmCount; i++) {
         GFL_G3DAnmFree(copy->obj.anms[i]);
@@ -570,6 +580,21 @@ FieldEffectTask *EncountTask_LoadModelCopy(FieldEffects *effects, u32 kind, u32 
     params.arcId = arcId;
     params.fileId = fileId;
     return FieldEffects_TCBCreate(effects, &ENCOUNT_COPY_TASK_VTABLE, NULL, 0, &params, 0);
+}
+
+void EncountTask_SendCopyTextures(FieldEffectTask *task) {
+    EncountCopyTask *copy = FieldEffects_GetObjectWork(task);
+
+    if (copy->texturesWait) {
+        GFL_G3DResUploadTexDataCore(copy->mdlRes);
+        copy->texturesWait = FALSE;
+    }
+}
+
+BOOL EncountTask_AreCopyTexturesSent(FieldEffectTask *task) {
+    EncountCopyTask *copy = FieldEffects_GetObjectWork(task);
+
+    return !copy->texturesWait;
 }
 
 // The phenomenon's model of a kind (or its copy's) and its animation's frames, where the field has it

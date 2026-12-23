@@ -2,6 +2,34 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-23: the wanderers' VRAM writes audited; the water ring's model sent at the VBlank (ROM session, a helper)
+
+- **The report (the user's 3DS, DSi mode):** black horizontal lines, often after a wanderer's battle ends (mostly
+  running from it), with or without the follower, on every C-Gear page, on Route 19; no emulator shows them.
+- **The measure:** a py-desmume trace (session scratchpad `fliers/ft.py` `vram:on`, `vram/vsum.py`) of every VRAM bank
+  register write, texture/palette load, VRAM/palette/OAM DMA and CPU write, 2D load of both engines and display
+  register, with scanline and caller, flagging a 3D bank in LCDC outside lines 192-213 (the 3D engine draws from line
+  214), a 3D load from the field's update instead of the VBlank, and 2D writes at visible lines, only while that screen
+  shows. Scenarios: Route 19, a wanderer run from (with and without the follower) and beaten, then 900-1,500 frames;
+  5,000 frames of wanderers forced to leave and land (fliers, water ones, the follower).
+- **Found (the cause, as far as an emulator can show it):** one wanderer path wrote VRAM outside the VBlank: the water
+  ring's model copy (`Wanderers_Water` → `EncountTask_LoadModelCopy` → `EncountCopyTask_Init` →
+  `GFL_G3DResUploadTexData`), from the field's update, once a field, so again after every battle where water wanderers
+  are drawn (Route 19's Ducklett); in the traces at line 198-200 by chance, on hardware wherever the update is.
+  Everything else (sprites, flying sprites, palette slots, shadows, sparkles, dust, bubbles, notes, the follower's
+  effects) went through the VBlank; the field rebuilt after a battle binds sprites in the update but behind the fade;
+  the VBlank work ended by line 200 (213 at most, in a battle). The C-Gear's own mid-frame writes are the vanilla
+  clock's (2D, harmless).
+- **The fix:** the copy takes its VRAM as it's read and its textures are sent by `PaperWhite2_WanderersVBlank` from the
+  field's VBlank task (`FldActSys_AsyncMatLoadTCBFunc`); the rings draw once they're sent. After: the same scenario
+  flags nothing, the ring's textures go at line 192-193, the ring draws as before (Route 20's Azumarill); the melonDS
+  DSi harness (copies of the BIOS, firmware, NAND, save) ran Route 20 3,000 frames into a battle, no exception.
+  Overlay 36 +0x60.
+- **Not proven:** that this was all the user saw (it would be a one-frame band after each battle where water
+  wanderers are near). **For the user:** on Route 19, battle wanderers (run and win) near the pond, with the follower
+  out and in: do the lines still appear, and do they last a frame or longer? If they remain, note whether water
+  wanderers are on screen and which screen the lines are on.
+
 ## 2026-12-23: wanderers' flights clear of walkways and cliffs (ROM session, a helper)
 
 - **The bug (the user's 3DS test):** in Virbank City fliers flew through the walkways over the canals as they landed

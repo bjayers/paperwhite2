@@ -1769,7 +1769,10 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   its grass (`grass: false`) hovers 4 units over the water instead, uncut, with the actors' shadow under it, and
   comes and goes in its ways as on land (2026-12-22). The ring is the wanderers' own copy of the phenomenon's model
   (`tools/paperwhite2/wanderer_ripple.py`, `res/paperwhite2/wanderer_ripple/ripple.png`, two members of a/1/2/7 before
-  the encounter data's; `EncountTask_LoadModelCopy`), so its art can differ from the real rippling spots'.
+  the encounter data's; `EncountTask_LoadModelCopy`), so its art can differ from the real rippling spots'. Its
+  textures are sent by the field's VBlank task (`PaperWhite2_WanderersVBlank`, from `FldActSys_AsyncMatLoadTCBFunc`
+  as the follower's and the screen shadow's; the rings drawn once they're sent), not from the update, where they
+  blanked lines on a 3DS (2026-12-23, `encounters.md`, "Wanderers: VRAM only at the VBlank")
 - **Repel:** while one is on, a wanderer weaker than the first Pokémon that can battle wanders as a passive one does
   and never walks into the player (who can still walk into it), as a Repel keeps a step's away. None goes onto the
   tile behind the player, where the follower walks.

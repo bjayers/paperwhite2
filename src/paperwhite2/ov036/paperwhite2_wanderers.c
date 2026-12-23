@@ -3293,10 +3293,20 @@ void PaperWhite2_WanderersDrawRings(void) {
     Wanderer *list = Wanderers_List();
     u32 i;
 
+    // (none till their model's textures are sent, PaperWhite2_WanderersVBlank)
+    if (sWanderers.ringState == WANDERER_RING_READ && !EncountTask_AreCopyTexturesSent(sWanderers.ringModel)) {
+        return;
+    }
     for (i = 0; i < WANDERER_RECORDS; i++) {
         if (list[i].ring != NULL && list[i].actor != WANDERER_NONE && !list[i].hidden) {
             EncountTask_DrawLoop(list[i].ring);
         }
+    }
+}
+
+void PaperWhite2_WanderersVBlank(void) {
+    if (sWanderers.ringState == WANDERER_RING_READ) {
+        EncountTask_SendCopyTextures(sWanderers.ringModel);
     }
 }
 
