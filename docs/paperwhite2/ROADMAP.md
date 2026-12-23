@@ -212,7 +212,9 @@ the field camera shows them, lower ground farther up the screen included (2026-1
 route's population", In view); those on the screen at a zone seam leaving in their own ways, and no wrong-colour
 frame as one goes (2026-12-22, "Wanderers: leaving at a seam"); A to meet almost any wanderer (the menu, its battle or
 it runs off, by shares; a lower first mood for rarer and aggressive ones) and shy common ones running off as the player
-comes near (2026-12-22, "Wanderers: A to meet one"); the user's
+comes near (2026-12-22, "Wanderers: A to meet one"); the wanderers' frame cost on entering an area trimmed (spawns one
+a frame, the species' data and sprites' faces kept, the chunks' spawn tiles at build time; 2026-12-22, "Wanderers: the
+frame's cost"); the user's
 hand placements up to Castelia ported.
 
 Left:

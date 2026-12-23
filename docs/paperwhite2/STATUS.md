@@ -2,6 +2,33 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: the wanderers' frame cost on entering an area (ROM session, a helper)
+
+- **The profile** (melonDS DSi harness, JIT off, `OS_GetTick` probes; session scratchpad `perf/`): the sweep's end
+  spawned up to 3 wanderers in a frame (144-208%), a spawn's pick read ~14 species' records, a wanderer shown read its
+  faces in ~50 card reads (75-98%), a chunk's tree/water bitmaps opened the archive by path 3 times (57-73%), and the
+  sweep's rows read every tile's terrain (25-50% of every frame for ~1.3 s after entry, and all of it after a warp's
+  fade).
+- **Built** (`encounters.md`, "Wanderers: the frame's cost"; five commits): the sweep's end spawns one a frame, its
+  config passed on to the show; `PML_PersonalFetchBW2` keeps the last 8 species (ARM9 main, `#ifdef PAPERWHITE2`);
+  the faces' rows kept for 16 sprites, read with one card read a part, and a spawn's read the frame after; the tree
+  member through one handle for the field, a chunk's trees and water on separate frames and never while the field's
+  chunks load; `tree_tiles.py` adds each chunk's spawn tiles (member `PWT3`), so the sweep reads only those tiles'
+  terrain; the fill sweeps run while a new field's entry pauses it, off the screen only. configure.py's duplicate
+  `a/0/0/8` key in `HACK_MEMBER_EXTRA_SOURCES` merged (the matrices didn't rebuild the member).
+- **Proven the same** (a check build comparing each with the old path on every call): personal entries, face rows,
+  bitmaps and every tile the sweep passed over (374,873) all agree, over the scenarios and a 3,000-frame roam of Route
+  20. The spawns' timing changes (one a frame; the fill during a warp's fade) shift when the rolls happen, not what
+  they roll from.
+- **Measured** (the same scenarios, before and after): loops over a VBlank 7 → 3 at the Floccesy seams, 7 → 2 on the
+  Route 20 warp, 2 → 0 walking Route 20; the wanderers' worst frame 256-258% → 84-91%; their total time about halved.
+  The worst loops left are the field's own (zone swap, warp loads); Virbank's warp is mostly those (16 → 14).
+- **Not done:** the ambients' first frame (43-62%, now alone in its frame, so not spread); the water ring's model,
+  read once a field (~90% of its frame); a cold spawn's pick (44-59% for each species' first).
+- **Memory:** the DS arena 81,504 → 77,408 bytes left (ARM9 main and overlay 36 together +4 KB; `design/memory.md`).
+- **For the user:** walk from Floccesy into Routes 19 and 20 and warp to Route 20: the stutter as wanderers appear should
+  be gone; the population should fill as before (a few seconds), with none popping in view during a warp's fade.
+
 ## 2026-12-22: wanderers' sprite switch without its palette rebuild; flee speed by the player's pace (ROM session, a helper)
 
 - **The report (3DS hardware):** strips of pixels flickered across the screen as a Pidove switched between its walking
