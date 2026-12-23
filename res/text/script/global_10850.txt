@@ -18,6 +18,4 @@ Global10850_Text_Empty_17 =                                                     
 Global10850_Text_InteractDropped = It dropped something...{be01}
 Global10850_Text_InteractWantsToJoin = {0101:0} seems to want\nto come with you!
 Global10850_Text_InteractJoined = {0100:0} and {0101:1}\nbecame friends!
-Global10850_Text_InteractNickname = Would you like to give a\nnickname to {0101:0}?
-Global10850_Text_InteractToBox = {0101:1} was sent to the PC.
 Global10850_Text_InteractNoRoom = There's no room for {0101:0}\nin your party or the PC...

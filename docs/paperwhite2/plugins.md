@@ -1785,7 +1785,8 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   script ends the meeting with `Interact INTERACT_ACTION_WANDERER_END` (22): it stays (back to wandering, and met again
   on the next touch with its used choices greyed), runs off (it goes at once in its way of going, while the script's
   message shows),
-  joined (gone; the script first sends it into its Poké Ball with `RECALL`, below, which takes it away), or its battle
+  joined (gone; the script first sends it into its Poké Ball with `RECALL`, below, which takes it away, then it
+  joins with its PID through Interact's `JOIN`, Pokémon interaction menu below), or its battle
   once the script is done (the wanderer's own, `store->battle`, with the catch bonus the
   script set), or enraged: friendly no more, its battle with `PaperWhite2_Interact_SetEnraged`, which
   `PaperWhite2_EnragedBattle_Start` (`src/paperwhite2/ov167/paperwhite2_enraged_battle.c`, from
@@ -4005,10 +4006,10 @@ The C-Gear's Party page's two additions of round 4 on the real party screen (ove
   lasts the one battle. An exception to vanilla battles, the user's wish (2026-12-10).
 - **Shared routines** (global scripts in `global_10850.s`, now full; global-scripts.md): **10857** a gift (item 0x8010,
   or a random berry for 0; "It dropped something..." and script 2805; 0x8012 1 if given); **10858** joining (species
-  0x8010, level 0x8011, ball 0x8013 or 0 for a Poké Ball: yes/no, to the party or the PC when it is full, a nickname;
-  0x8012 1 if it joined); **10859** a battle with the catch bonus of actor 0x8013's mood, then Script_5's wild battle
+  0x8010, level 0x8011, ball 0x8013 or 0 for a Poké Ball, actor 0x8019: yes/no, the fanfare, the actor recalled
+  into the ball, marked gone and deleted, then Interact's `JOIN`, below; 0x8012 1 if it joined); **10859** a battle with the catch bonus of actor 0x8013's mood, then Script_5's wild battle
   (species 0x8010, its cry, four fifths of the lead's level; 0x8012 as Script_5's). The caller marks the actor gone and
-  deletes it after a join or a battle; the standard pet (10252) first recalls a joined one into its ball (`RECALL`). Wrap 10858 in `MENU_HIDE`/`MENU_SHOW`: its yes/no would overlap the buttons.
+  deletes it after a battle; the joining does it itself. Wrap 10858 in `MENU_HIDE`/`MENU_SHOW`: its yes/no would overlap the buttons.
 - **The save** (the Pokédex area, design/save-expansion.md section 8): `lastBerry` (0x00e), the berry list's first
   row; `flavoursLearned` (0xbf4, a bit a species), set by a reaction that isn't neutral (`BERRY_REACTION`), for the
   Pokédex's Likes and Dislikes (the Info page's Data panel, 2026-12-20). 164 bytes of the area stay free.
@@ -4026,12 +4027,31 @@ The C-Gear's Party page's two additions of round 4 on the real party screen (ove
   sheet does), takes the silhouette from the body's quad as the field drew it (`TakeQuad`, split from
   `FollowingEffects_Snapshot`), and shows its ball through `sBallOther`, so the follower's own ball type
   (`sBallWant`) comes back with its next effect; the resting ball's hop and trail don't move it. Only one ball effect
-  plays at a time. Global 10252's joining recalls the Pokémon into the ball it joined in, 10257's into a Poké Ball.
+  plays at a time. Global 10858's joining recalls the Pokémon into the ball it joins in, 10257's into a Poké Ball, each before
+  `JOIN`.
   **The movement step** `recall_into_ball` (action command 193, `ACMD_PAPERWHITE2_RECALL`,
   `PAPERWHITE2_ACMD_RECALL_TABLE`): `ACTOR_ACTION_COMMAND_TABLES` gets a 194th entry and the rails' table one after
   its NULL (both under `PAPERWHITE2`, `src/ov036/field_actor_movedata.c`); its steps wait for an effect that plays,
   recall into a Poké Ball (hidden even where the effect can't play), and end once it has. The Following Pokémon's
   scene treats it as a step that moves nothing (`CheckAction`), so it doesn't recall the follower for it.
+- **Joining as a caught one (2026-12-22, the user's notes after a hardware test):** `JOIN pidLow, pidHigh` (24,
+  `src/paperwhite2/ov012/paperwhite2_join.c`, `paperwhite2/join.h`) makes the Pokémon of the gift routine's work
+  (0x8010-0x8018, global 10256's) on the game event's heap, as `GameData_MakeBoxPkm` does but with its own PID, and
+  runs the Entree Forest capture's return (`EVENT_PDC_RETURN_PROC_FUNCTIONS`, overlay 330) under a field subprocess
+  transition (`EventFieldSubprocessTransition_CreateWithCallback`, the field faded out and back): it registers the
+  Pokémon as seen and caught, shows the Pokédex's entry page (overlay 297) for a species not caught before (else its
+  cry), asks for a nickname (overlay 280) and puts it in the party or a box, with the box's message; the callback frees
+  the Pokémon. It counts as a capture in the records (7 and 0x54) and the Join Avenue's activity, as the return does
+  for a catch. Waited for; `INTERACT_JOIN_PARTY`/`_BOX`, or `_NONE` at once where both are full (the scripts check
+  first, `BoxGetCount` kind 5). The PID: a met wanderer's own, its halves in 0x8029 and 0x802a of the meeting
+  (`WANDERER_WORK_PID_LOW`/`_HIGH`, `Wanderers_MeetingScript`), or, with both 0, a new one: `PML_GenPID` with the
+  work's sex, ability and shininess (0 never, 1 always, 2 by chance), and by chance it is rolled again as a wild
+  Pokémon's (`FieldEncount_RollPID`: 2 more for the Shiny Charm, the Pass Power, and until shiny under the debug
+  menu's Always shiny). Before, 10858 passed shininess 0 to `PokePartyAddEx` (never shiny, so Always shiny did
+  nothing) and a wanderer joined through the gift routine with a new PID of its shininess only; the nickname was
+  offered only for the party (`CallPokeNameInput`). **The recall comes first:** in the same script, a `RECALL` after
+  a field subprocess (the old flow's nickname entry, then the pet's recall) froze the game a frame after the script
+  ended, on the original flow too (STATUS.md, 2026-12-22), so both joinings recall and delete the actor, then `JOIN`.
 - **The C-Gear's berry page:** its request is in ARM9 main (`paperwhite2/cgear_berry.h`): the berry list asks for it
   on opening and every scroll, and hides it on closing.
 - **Patrat** uses them: Battle through 10859; its favourite's and the pet's gifts through 10857; at mood 8 a pet asks

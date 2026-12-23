@@ -28,6 +28,7 @@
 #include "paperwhite2/following_interaction.h"
 #include "paperwhite2/interact.h"
 #include "paperwhite2/interact_actions.h"
+#include "paperwhite2/join.h"
 #include "paperwhite2/screen_shadow.h"
 #include "paperwhite2/wanderers.h"
 #include "pml/item.h"
@@ -1420,6 +1421,10 @@ BOOL Scrcmd_PaperWhite2_Interact(VM *vm, FieldScriptEnv *env) {
         }
         VM_SetNativeCallback(vm, WaitRecall);
         return TRUE;
+    case INTERACT_ACTION_JOIN:
+        // (the script waits for the joining's event where there was room)
+        *result = PaperWhite2_Join_Start(env, arg1 != 0 || arg2 != 0, arg1 | ((u32)arg2 << 16));
+        return *result != JOIN_NONE;
     }
     *result = 0;
     return FALSE;

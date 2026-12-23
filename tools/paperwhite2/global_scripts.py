@@ -144,7 +144,9 @@ HACK_SCRIPTS = {
            "script 2805; 0x8012 is 1 when given, 0 when the bag had no room (design/pokemon-interaction.md)",
     10858: "The interaction menu's joining: species 0x8010 at level 0x8011 in ball 0x8013 (0 for a Poké Ball), with "
            "ability 0x8017 (0 first, 1 second, 2 either, 3 hidden) and gender 0x8018 (0 male, 1 female, 2 by ratio), "
-           "asks to come along, yes/no, to the party or the PC, a nickname; 0x8012 is 1 when it joined",
+           "asks to come along, yes/no, the fanfare, then map actor 0x8019 goes into the ball (RECALL) and is gone, and "
+           "it joins as a caught one (Interact's JOIN: the Pokédex entry for a new species, a nickname, the party or a "
+           "box), shiny by chance; 0x8012 is 1 when it joined",
     10251: "The interaction menu's standard Feed (an interact block's feed(), design/script-blocks.md): the berry "
            "chosen, by how much species 0x8010 likes it, with actor 0x8013's emote, mood and message; 0x8012 is 1 "
            "when it left",
@@ -162,7 +164,8 @@ HACK_SCRIPTS = {
     10257: "A wanderer met, a friendly one or one met with A (SCRID_WANDERER_FRIENDLY, "
            "src/paperwhite2/ov036/paperwhite2_wanderers.c): the interaction menu with its species, level, actor ID, "
            "form, shininess, ability and sex in 0x8020-0x8026 and whether it's friendly in 0x8028 (its greeting); "
-           "Feed, Battle, Pet and Talk, and how the meeting ends (Interact's WANDERER_END)",
+           "Feed, Battle, Pet and Talk (joining with its own PID, 0x8029-0x802a, through Interact's JOIN), and how the "
+           "meeting ends (Interact's WANDERER_END)",
     10859: "The interaction menu's battle: the catch bonus by the mood of actor 0x8013 (Interact's "
            "CATCH_BONUS_FROM_MOOD), then Script_5's wild battle with species 0x8010; 0x8012 as Script_5's",
 }
