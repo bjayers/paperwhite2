@@ -1389,7 +1389,7 @@ static void Wanderers_ReadFaces(Field *field, Wanderer *wanderer, const FieldAct
                        : 0;
     }
     wanderer->faceHeight = 0;
-    if (PaperWhite2_ActorSprite_GetFaceRows(field->actorSystem, wanderer->objCode, faces, 4, wanderer->faceTop,
+    if (PaperWhite2_ActorSprite_GetFaceRows(field->actorSystem, config, faces, 4, wanderer->faceTop,
                                             wanderer->faceBottom, &height)) {
         wanderer->faceHeight = (u8)height;
     }
