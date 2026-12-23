@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Paper White 2's tree tiles and reachable water: which tiles of each map chunk are a tree a fleeing wanderer can
-dash into, and which water tiles a wanderer may appear on (docs/paperwhite2/encounters.md, "Wanderers: into the trees"
-and "Wanderers on water"; src/paperwhite2/ov036/paperwhite2_wanderers.c).
+"""Paper White 2's tree tiles, reachable water and spawn tiles: which tiles of each map chunk are a tree a fleeing
+wanderer can dash into, which water tiles a wanderer may appear on, and which tiles the wanderers' sweep need look at
+(docs/paperwhite2/encounters.md, "Wanderers: into the trees", "Wanderers on water" and "The sweep's spawn tiles";
+src/paperwhite2/ov036/paperwhite2_wanderers.c).
 
     tree_tiles.py archive PACKED OUTPUT     # the map models' archive (a/0/0/8) with the member after its models
     tree_tiles.py check ZONE [ZONE...]      # each of a zone's chunks as a map of letters, for review
@@ -27,13 +28,20 @@ dock). Water joins across chunks, so it's worked out on each matrix whole (res/f
 once for each value of its chunk replacements' conditions (map_replacements: the seasons', the versions'), and a
 chunk's model gets the tiles reachable in any of them.
 
+A spawn tile is one whose grass or water the sweep could count: a tile of any of its collision layers (terrain_*.csv)
+that has encounters and isn't water (the field's grass and rare grass, FieldEncount_DecideTypeByTerrain), or a
+reachable water tile. Every tile the field finds grass or reachable water on is one, so the sweep passes the others
+over without reading their terrain; a model with no collision in its folder, or a resort chunk ("RD", whose collision
+the field patches as it loads, ResortMapCreate_PatchChunk), has no spawn bitmap, and the sweep looks at all its tiles.
+
 Keyed by the chunk model, not the zone: a matrix's chunk, a season's chunk swapped in (map_replacements) and a chunk
 the hack adds each have their own.
 
-The member (little-endian): u32 magic "PWT2", u16 the models' count, u16 the bitmaps' count, then for each model by
-its number in the archive a u16 for its trees' bitmap and a u16 for its reachable water's, each the bitmap's index or
-0xffff for none (equal bitmaps shared); then the bitmaps, 128 bytes each: 32 rows of u32 from the chunk's north
-(z 0), bit x set for a tree tile or a reachable water tile.
+The member (little-endian): u32 magic "PWT3", u16 the models' count, u16 the bitmaps' count, then for each model by
+its number in the archive a u16 for its trees' bitmap, a u16 for its reachable water's and a u16 for its spawn tiles',
+each the bitmap's index or 0xffff for none (no trees, no reachable water; for the spawn tiles, unknown: every tile is
+looked at), equal bitmaps shared; then the bitmaps, 128 bytes each: 32 rows of u32 from the chunk's north (z 0), bit x
+set for a tree tile, a reachable water tile or a spawn tile.
 """
 import argparse
 import csv
@@ -52,7 +60,11 @@ from map_model_data import accessor_values, read_glb  # noqa: E402
 from map_maker import TILE, _tables  # noqa: E402
 from narc import read_narc, write_narc  # noqa: E402
 
-MAGIC = b"PWT2"
+MAGIC = b"PWT3"
+# The kinds of chunk whose collision the field changes as it loads: the resort's ("RD")
+PATCHED = {b"RD"}
+# The entries of a model: its trees', its reachable water's and its spawn tiles' bitmaps
+ENTRIES = 3
 HEADER = struct.Struct("<4sHH")
 NONE = 0xffff
 SIZE = 32
@@ -267,6 +279,22 @@ def water_tiles():
     return out
 
 
+def spawn_tiles(folder, water):
+    """A chunk's spawn tiles, a set of (x, z): those of any collision layer with encounters that aren't water, and its
+    reachable water tiles; None where its folder has no collision (the field then looks at every tile)."""
+    layers = sorted(folder.glob("terrain_*.csv"))
+    layers = [path for path in layers if re.fullmatch(r"terrain_\d+\.csv", path.name)]
+    if not layers:
+        return None
+    tiles = set(water or ())
+    for path in layers:
+        for row in csv.DictReader(path.open()):
+            tile = int(row["tile_type"])
+            if tile & ENCOUNT and not tile & WATER:
+                tiles.add((int(row["x"]), int(row["z"])))
+    return tiles
+
+
 def bitmap(tiles):
     rows = [0] * SIZE
     for x, z in tiles:
@@ -274,16 +302,17 @@ def bitmap(tiles):
     return struct.pack(f"<{SIZE}I", *rows)
 
 
-def member(folders, water=None):
-    """The member: each model's trees and reachable water (water_tiles(), worked out here unless given)."""
+def member(folders, water=None, kinds=None):
+    """The member: each model's trees, reachable water (water_tiles(), worked out here unless given) and spawn tiles
+    (none for a model of a kind in PATCHED, by kinds, each model's first 2 bytes in the archive, where given)."""
     if water is None:
         water = water_tiles()
     index = []
     bitmaps = []
     shared = {}
 
-    def add(tiles):
-        if not tiles:
+    def add(tiles, kept_empty=False):
+        if tiles is None or (not tiles and not kept_empty):
             return NONE
         data = bitmap(tiles)
         if data not in shared:
@@ -291,8 +320,10 @@ def member(folders, water=None):
             bitmaps.append(data)
         return shared[data]
 
-    for folder in folders:
-        index += [add(tree_tiles(folder)[0]), add(water.get(folder.name))]
+    for number, folder in enumerate(folders):
+        patched = kinds is not None and kinds[number] in PATCHED
+        index += [add(tree_tiles(folder)[0]), add(water.get(folder.name)),
+                  add(None if patched else spawn_tiles(folder, water.get(folder.name)), True)]
     if len(bitmaps) >= NONE:
         raise ValueError("too many bitmaps")
     return HEADER.pack(MAGIC, len(folders), len(bitmaps)) + struct.pack(f"<{len(index)}H", *index) + b"".join(bitmaps)
@@ -304,7 +335,7 @@ def archive(packed: Path, output: Path):
     if len(folders) != len(files):
         raise ValueError(f"{packed} has {len(files)} map models and res/field/maps/models {len(folders)}")
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(write_narc(files + [member(folders)]))
+    output.write_bytes(write_narc(files + [member(folders, kinds=[data[:2] for data in files])]))
 
 
 def zone_chunks(zone):
@@ -347,8 +378,8 @@ def dump(path: Path):
     magic, models, count = HEADER.unpack_from(data)
     if magic != MAGIC:
         sys.exit(f"{path}: not a tree member")
-    index = struct.unpack_from(f"<{2 * models}H", data, HEADER.size)
-    start = HEADER.size + 4 * models
+    index = struct.unpack_from(f"<{ENTRIES * models}H", data, HEADER.size)
+    start = HEADER.size + 2 * ENTRIES * models
     folders = directories("a/0/0/8")
 
     def tiles(entry):
@@ -357,10 +388,11 @@ def dump(path: Path):
         return sum(bin(row).count("1") for row in struct.unpack_from(f"<{SIZE}I", data, start + BITMAP * entry))
 
     for number in range(models):
-        trees, water = tiles(index[2 * number]), tiles(index[2 * number + 1])
-        if trees or water:
+        trees, water = tiles(index[ENTRIES * number]), tiles(index[ENTRIES * number + 1])
+        spawn = "unknown" if index[ENTRIES * number + 2] == NONE else tiles(index[ENTRIES * number + 2])
+        if trees or water or spawn:
             name = folders[number].name if number < len(folders) else "?"
-            print(f"{number} {name}: {trees} tree tiles, {water} reachable water tiles")
+            print(f"{number} {name}: {trees} tree tiles, {water} reachable water tiles, {spawn} spawn tiles")
     print(f"{models} models, {count} bitmaps, {len(data)} bytes")
 
 
