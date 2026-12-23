@@ -287,9 +287,11 @@ L_GiftNoRoom:
     WorkSetConst 0x8012, 0
     RTEndGlobal
 
-// 10257, a friendly wanderer met (docs/paperwhite2/encounters.md, "Wanderers: a rare friendly one"), started by the
-// wanderers' code (paperwhite2/wanderers.h) with its Pokémon in 0x8020-0x8026: species, level, actor ID, form, shiny,
-// ability and sex. Its memory started at a friendly mood at the first meeting. Feed, Battle and Interact (Pet and
+// 10257, a wanderer met (docs/paperwhite2/encounters.md, "Wanderers: a rare friendly one" and "Wanderers: A to meet
+// one"), started by the wanderers' code (paperwhite2/wanderers.h) with its Pokémon in 0x8020-0x8026: species, level,
+// actor ID, form, shiny, ability and sex; and 0x8028, 1 for a friendly one, 0 for one met with A. Its memory started at
+// the first meeting, at a friendly mood for a friendly one and a neutral one for another, which greets the player
+// curiously instead. Feed, Battle and Interact (Pet and
 // Talk), each once a meeting; WANDERER_END says how it ends. Feed and Talk are the standard ones; Pet is, but that it
 // joins with its own Pokémon (the gift routine, Script_7) and its gift after a liked berry is a berry or an item, half
 // each. A hated berry, or B or Pet once it is angered or upset, and it attacks half the time (its battle enraged, its
@@ -298,7 +300,15 @@ L_GiftNoRoom:
 Script_8:
     ActorsPauseAll
     WordSetPokeSpecies 0, 0x8020
+    WorkCmpConst 0x8028, 0
+    VMJumpIf CMP_EQ, L_WandererCurious
     SystemMsg Global10250_Text_WandererGreeting, 2
+    VMJump L_WandererGreeted
+
+L_WandererCurious:
+    SystemMsg Global10250_Text_WandererCurious, 2
+
+L_WandererGreeted:
     LastKeyWait
     SystemMsgClose
     PokeDexRegist 0, 0x8020

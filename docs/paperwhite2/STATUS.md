@@ -24,6 +24,26 @@ Kept by both Claude sessions (see CLAUDE.md). Newest first.
 - **For the user:** test Virbank's turned area in RetroArch (walk and run out the west side): the view should be the
   normal one again.
 
+## 2026-12-22: A to meet a wanderer; shy common ones may run off as you come near (ROM session, a helper)
+
+- **A in front of a wanderer** (`paperwhite2_wanderers.c`, `encounters.md` "Wanderers: A to meet one"): a friendly
+  one, or one met before that stayed, opens the interaction menu as before; a shiny one battles; any other rolls the
+  menu, its battle (a "!" over it) or running off at once in its way of going: 60/30/10 for a passive or random one,
+  20/70/10 for an aggressive one (`WANDERER_MEET_*SHARE`). Walking into one still always battles (a friendly one's
+  still meets it). The same global 10257, with 0x8028 = 0 for its curious greeting (a new line in
+  `global_10250.txt`). Its first mood is lower than a friendly one's 2: 0 common, -1 uncommon, -2 rarer, a step lower
+  for an aggressive one, never below -2 (`Wanderers_MetMood`), so a liked berry comes before Pet. One met that stayed
+  wanders at random and never into the player (an aggressive one no longer chases). The field's NPC and sign checks
+  still come first and the follower's A after.
+- **Shy common ones:** a passive one of its area's common tier (settings.json's first tier, the candidate's tier 0;
+  `PaperWhite2_Encounters_GetPickedTier` in main, the record's `tier`) runs off at 5% when the player first comes
+  within 2 tiles (`playerNear`, once an approach); never a shiny, friendly, met or leaving one.
+- **Memory:** overlay 36 about +0x1b0, main +0x20; the record unchanged (120 bytes, its padding).
+- **Tested:** py-desmume with forced-share test builds (menu, battle, runs off, shiny battles, an aggressive rare one
+  at -2, shy Seedot running at 2 tiles, an NPC in front taking A first); the melonDS DSi harness (A → greeting and
+  menu, no exception). Small PNGs in the session scratchpad's `meet/`.
+- **For the user to judge in play:** the shares, the moods and the 5% shy chance.
+
 ## 2026-12-22: wanderers on screen at a zone seam leave in their own way; no wrong-colour flash as one goes (ROM session, a helper)
 
 - **The mechanism (from the code):** a seamless zone change is `Field_SwapZoneByMatrix`, from `Field_CheckDoRealTimeLoad`

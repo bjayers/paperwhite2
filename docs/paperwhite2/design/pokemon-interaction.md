@@ -457,7 +457,11 @@ wary, a run or fly-off for fleeing.
 passive one in 100, a note over it, its menu Feed, Battle and Interact (Pet and Talk), one shared global script
 (10257). Its likes are the species'; its temper isn't its nature yet. Rewards: a berry or item gift, the catch bonus,
 joining at the most mood (into a Poké Ball with the follower's recall, 2026-12-22); an angered one may attack, enraged (its Attack and Sp. Atk raised at the battle's start,
-the user's approved exception to vanilla battle mechanics, section 4.1). The design as first written:
+the user's approved exception to vanilla battle mechanics, section 4.1). **Since 2026-12-22 A meets almost any
+wanderer** (encounters.md, "Wanderers: A to meet one"): A in front of one that isn't friendly opens the same menu 60%
+of the time for a passive one (20% for an aggressive one; else its battle, or it runs off), shinies always battle, and
+its mood starts lower (0 for a common one, down to -2 for a rare or aggressive one), so a liked berry comes before Pet.
+The design as first written:
 
 The overworld wild Pokémon (plugins.md, Wanderers) are normally a battle on contact. Rarely one is **docile**:
 

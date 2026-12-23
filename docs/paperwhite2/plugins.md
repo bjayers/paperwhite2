@@ -1775,7 +1775,8 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   `EMOTION_BUBBLE_NOTE`, silent) pops over it every 4 seconds, holding it still for 40 frames; since 2026-12-22 its
   bubbles stand 3 pixels over its sprite as drawn (its facing's face's first drawn row, less the water's cut; the lift
   `FldeffEmotionBubble_SetPos` takes, and the rows over its head `FollowingEffects_EmoteBeginQuad` takes). A step into
-  it, or A in front of it (`Wanderers_CheckTalk`, the grid event's check, now before the follower's A), touches it:
+  it, or A in front of it (`Wanderers_CheckTalk`, the grid event's check, now before the follower's A; since
+  2026-12-22 A at any wanderer, below), touches it:
   the two face each other, a note (with its sound) and its cry, then global script 10257 (`SCRID_WANDERER_FRIENDLY`,
   `global_10250.s`) with its species, level, actor ID, form, shininess, ability and sex in 0x8020-0x8026. Its actor
   ID in the interaction's memory and commands is `WANDERER_ACTOR_FIRST` (0xf000) plus its record's index; its first
@@ -1793,6 +1794,19 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   vanilla battle mechanics (2026-12-21: "it's using existing mechanics to add more flavour and personality to Pokémon
   interactions, a pillar of this hack"), on the precedent of Gen 7's totem Pokémon. After its battle it's as any
   wanderer's: the player ran, it goes in its way of going.
+- **A to meet one** (2026-12-22, the user's design; `encounters.md`, "Wanderers: A to meet one", has the shares and
+  moods): A in front of any wanderer (`Wanderers_CheckTalk`) touches it with a kind (`WANDERER_TOUCH_*`, from
+  `Wanderers_TalkKind`): a friendly or met one is met; a shiny one battles; any other rolls meet, battle or run off,
+  60/30/10 for a passive or random one and 20/70/10 for an aggressive one (`WANDERER_MEET_*SHARE`). Met: the same
+  touch event with a "?", global script 10257 with 0x8028 = 0 (its curious greeting), its memory started at its tier's
+  and wandering's mood (`Wanderers_MetMood`: 0, -1 or -2) instead of 2. Run off: the event sets `leaveNow` and ends at
+  once. A walk into one is still `WANDERER_TOUCH_BATTLE` (a friendly one's `MEET`). One met that stayed wanders as a
+  friendly one does (at random, never into the player). The grid event runs after the field's NPC and sign checks and
+  before the follower's, so neither is shadowed.
+- **Shy common ones** (2026-12-22): a passive one whose candidate was of the common tier (the record's `tier`, from
+  `PaperWhite2_Encounters_GetPickedTier` in `paperwhite2_encounters.c` right after `EventWildBattleCall_PickWanderer`)
+  sets `leaveNow` at 5% (`WANDERER_SHY_PERCENT`) when the player first comes within 2 tiles (`Wanderers_CheckShy`,
+  `playerNear` so once an approach); never a shiny, friendly, met or leaving one.
 - **Not yet:** the zone's switch, a "!" for an aggressive one noticing the player, a sparkle sound, the sparkle's
   height by the sprite; keeping them past a soft reset (they aren't saved); a debug toggle for friendly ones.
 

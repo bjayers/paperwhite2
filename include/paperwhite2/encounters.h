@@ -22,6 +22,12 @@
 // The runtime's limits, which the packer checks: the tiers, an area's block, the slots of one encounter (the
 // candidates, the rustling spots' species and the outbreaks) and the outbreak entries
 #define ENCOUNTERS_TIER_MAX 8
+// The common and uncommon tiers: settings.json's first two, the largest shares (55% and 25%), which the packer
+// numbers by the tiers' order (tools/paperwhite2/encounters.py), the rarer ones after; and no tier, for a slot that
+// isn't one of the area's candidates
+#define ENCOUNTERS_TIER_COMMON 0
+#define ENCOUNTERS_TIER_UNCOMMON 1
+#define ENCOUNTERS_TIER_NONE 0xff
 #define ENCOUNTERS_BLOCK_MAX 0x1000
 #define ENCOUNTERS_SLOT_MAX 64
 #define ENCOUNTERS_OUTBREAK_MAX 128
@@ -275,6 +281,9 @@ BOOL PaperWhite2_Encounters_GetSpeciesWaterCut(u16 species, u8 *waterCut);
 void PaperWhite2_Encounters_SetForWanderer(BOOL forWanderer);
 // After FieldEncount_SetupFromData made a param from a slot: notes the slot and rolls its hidden ability
 void PaperWhite2_Encounters_SetupParam(const WildEncSlot *slot, WildPkmParam *param);
+// The tier of the candidate the last encounter's first Pokémon came from (PaperWhite2_Encounters_SetupParam), for a
+// wanderer just picked; ENCOUNTERS_TIER_NONE for a rustling spot's or an outbreak's, or without the new data
+u8 PaperWhite2_Encounters_GetPickedTier(void);
 // After the first wild Pokémon is made: its battle styles may make it a double or a triple battle, with partners from
 // its family or from the area. A double needs two of the party's Pokémon that can fight (able), a triple three, or it
 // is a double. Sets the manager's doubleBattle and pokeCount

@@ -13,7 +13,8 @@
 // are drawn, as the ambients are, without an actor. Each comes and goes in its species' ways (rising out of its grass,
 // swooping in to land or appearing; running off, flying away, vanishing or sinking), and keeps clear of the map's
 // NPCs. Touching one starts a single battle with it, and one the player ran from goes at once; a rare friendly one (a
-// passive one) shows a music note now and then, and touching or talking to it opens the interaction menu instead
+// passive one) shows a music note now and then, and touching or talking to it opens the interaction menu instead. A at
+// any other may meet it too, or it attacks, or it runs off; and a shy common one may run off as the player comes near
 
 // The most on one screen at once: a spawn keeps to fewer within a screen's tiles round it, and no more are drawn near
 // the screen while this many are
@@ -94,11 +95,17 @@ typedef struct {
     // it: no part of the new zone's population, its spacing or its view's count, and gone with the field
     u8 leaving;
     // A friendly one (a passive one, rarely): its music note's frames to the next, whether it was met (its memory of
-    // the interaction menu started), and its sex as rolled at its spawn (for joining)
+    // the interaction menu started; any wanderer met with A, docs/paperwhite2/encounters.md, "Wanderers: A to meet
+    // one"), and its sex as rolled at its spawn (for joining)
     u16 noteNext;
     u8 friendly;
     u8 met;
     u8 gender;
+    // The tier of its area's it came from (ENCOUNTERS_TIER_*, paperwhite2/encounters.h): a passive common one is shy
+    // (it may run off as the player comes near), and a rarer one starts its meeting at a lower mood; and whether the
+    // player was near it when last checked (so that a shy one is rolled once an approach)
+    u8 tier;
+    u8 playerNear;
     // Whether it shows its species' flying sprite now (swooping in to land, flying away), where its species has one
     // (PaperWhite2_Encounters_GetSpeciesSprites); that sprite's billboard while it's drawn, as billboard
     // (BILLBOARD_ACTOR_NONE without one), whether it has one, and whether that sprite has one animation a direction

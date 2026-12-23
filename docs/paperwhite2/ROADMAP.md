@@ -210,13 +210,15 @@ species' cut set by facing in the Encounter Editor, fliers hovering over the wat
 own art importable (2026-12-22); bubbles over a wanderer's drawn head (2026-12-22); drawn and forgotten by where
 the field camera shows them, lower ground farther up the screen included (2026-12-22, "Wanderers: kept, and the
 route's population", In view); those on the screen at a zone seam leaving in their own ways, and no wrong-colour
-frame as one goes (2026-12-22, "Wanderers: leaving at a seam"); the user's
+frame as one goes (2026-12-22, "Wanderers: leaving at a seam"); A to meet almost any wanderer (the menu, its battle or
+it runs off, by shares; a lower first mood for rarer and aggressive ones) and shy common ones running off as the player
+comes near (2026-12-22, "Wanderers: A to meet one"); the user's
 hand placements up to Castelia ported.
 
 Left:
 - a script's `SpawnRefresh`, and NPCs walking off when their time is over (plugins.md, NPC spawns, "Not yet");
 - ambients: the zone's switch, a "!" for an aggressive one noticing the player, a sparkle sound (plugins.md, Ambients,
-  "Not yet"); wanderers: flying off when the player comes near, picking again in the zone, sprites from the
+  "Not yet"); wanderers: flying off when the player comes near (beyond the shy common ones), picking again in the zone, sprites from the
   encounters, and keeping them past a soft reset (plugins.md, Wanderers, "Not yet");
 - the maps with many NPCs that freeze: the research found the limits (actors, event data, the 64 billboard materials
   and 128 handles per map) but each map is still checked as the user places things.
