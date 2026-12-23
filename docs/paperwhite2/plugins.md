@@ -1652,8 +1652,9 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
 
 - **Spawning:** a sweep of the area (49 by 49 tiles round the player, a row a frame) counts the zone's tiles whose
   encounter type is `ENCTYPE_GRASS` or `ENCTYPE_GRASS_RARE` (`EncSys_GetTileEncType`, the step's
-  `FieldEncount_DecideTypeByTerrain`) and wants one wanderer for each 16 (16 at most); at its end as many as it lacks
-  are placed on such tiles, at least 3 tiles from the player and 5 from each other, more than 2 from any NPC (any
+  `FieldEncount_DecideTypeByTerrain`; only the chunks' spawn tiles, which `tools/paperwhite2/tree_tiles.py` marks, have
+  their terrain read) and wants one wanderer for each 16 (16 at most); at its end as many as it lacks are placed on
+  such tiles, one a frame (`encounters.md`, "Wanderers: the frame's cost"), at least 3 tiles from the player and 5 from each other, more than 2 from any NPC (any
   actor but the player and the follower, `WANDERER_NPC_CLEAR`), never where a screen round the tile
   already holds 3, those ahead of the player (the way it faces) 3 times as likely and those 8 or more tiles from the
   nearest other twice, 11 or more four times. One placed off the screen is data only, standing still until the player

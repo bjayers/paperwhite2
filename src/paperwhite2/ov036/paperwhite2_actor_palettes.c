@@ -37,15 +37,18 @@
 // The kind of a G3D file's texture block, "TEX0"
 #define ACTOR_PALETTE_TEX_BLOCK 0x30584554
 // A texture dictionary's header's size and the index of its entries' offset in it (as u16s), where an entry's data
-// starts after the entries' header, and how many bytes of a sprite's rows are read at once
+// starts after the entries' header, and how many bytes of a sprite's rows are read at once (a 32-pixel face whole)
 #define ACTOR_SPRITE_DICT_HEADER_SIZE 8
 #define ACTOR_SPRITE_DICT_OFS_ENTRY 3
 #define ACTOR_SPRITE_ENTRY_DATA 4
-#define ACTOR_SPRITE_ROWS_READ 128
+#define ACTOR_SPRITE_ROWS_READ 512
 // A texture's entry's size in the dictionary's data (its image parameters, then its extra ones), and the most rows of a
 // face read (a 64-pixel sheet's)
 #define ACTOR_SPRITE_ENTRY_SIZE 8
 #define ACTOR_SPRITE_ROWS_MAX 64
+// How many sprites' faces' rows are kept (PaperWhite2_ActorSprite_GetFaceRows), and the most faces of an entry
+#define ACTOR_SPRITE_FACES_KEPT 16
+#define ACTOR_SPRITE_FACES_MAX 4
 // The overworld Pokémon's palettes' header: "FWCL", its version, the count of follower codes it covers, the count of
 // pairs and the count of walking codes; then a u16 a follower code, the index of its pair of palettes (normal, then
 // shiny) or ACTOR_PALETTE_NONE; a u16 a pair, the index of its alternates block or ACTOR_PALETTE_NONE; a walking code
@@ -100,6 +103,19 @@ typedef struct {
     u16 colors[ACTOR_PALETTE_COLORS];
 } ActorPalette;
 
+// A sprite's faces' rows as they were read: its code and the faces asked for, whether they could be read, their height
+// and each one's first and last drawn rows; and when it was last used, 0 for an empty entry
+typedef struct {
+    u16 objCode;
+    u16 faces[ACTOR_SPRITE_FACES_MAX];
+    u8 count;
+    u8 readable;
+    u8 height;
+    u8 tops[ACTOR_SPRITE_FACES_MAX];
+    u8 bottoms[ACTOR_SPRITE_FACES_MAX];
+    u32 age;
+} KeptFaceRows;
+
 // A copy's palette VRAM freed, held until no frame on the screen draws with it (PaperWhite2_ActorPalettes_Tick): its
 // key and its field frames left, 0 for an empty entry
 typedef struct {
@@ -111,6 +127,8 @@ static ActorPalette sSlots[ACTOR_PALETTES];
 static CapturedPalette sCaptured[ACTOR_PALETTE_CAPTURES];
 static HeldPalette sHeld[ACTOR_PALETTE_HELD];
 static u32 sAge;
+static KeptFaceRows sFaceRows[ACTOR_SPRITE_FACES_KEPT];
+static u32 sFaceRowsAge;
 
 static CapturedPalette *ActorPalettes_FindCaptured(u16 objCode) {
     u32 i;
@@ -164,16 +182,28 @@ static void ActorPalettes_Keep(u16 objCode, const u16 *colors, u32 count) {
     MI_CpuCopy16(colors, entry->colors, count * sizeof(u16));
 }
 
-// A sprite's sheet's file in the field actors' archive, and its texture block's offset and header: the file's header,
-// then the block's offset and header. FALSE where the file isn't a texture
-static BOOL ActorPalettes_ReadTexBlock(MMSys *actorSystem, u16 objCode, u32 *fileId, u32 *length, u32 *blockOfs,
-                                       NNSG3dResTex *tex) {
+// Size bytes at an offset of a file of the archive whose data starts at start (GFL_ArcToolGetDataOfs): one card read,
+// where GFL_ArcToolReadRange reads the file's entry in the archive's table first each time
+static void ActorPalettes_ReadAt(ArcTool *arc, u32 start, u32 offset, u32 size, void *dest) {
+    GFL_ArcToolSeek(arc, start + offset);
+    GFL_ArcToolReadRaw(arc, size, dest);
+}
+
+// A sprite's sheet's file in the field actors' archive, where its data starts, and its texture block's offset and
+// header: the file's header, then the block's offset and header. Its config is read unless known is given. FALSE where
+// the file isn't a texture
+static BOOL ActorPalettes_ReadTexBlock(MMSys *actorSystem, u16 objCode, const FieldActorConfig *known, u32 *fileId,
+                                       u32 *start, u32 *length, u32 *blockOfs, NNSG3dResTex *tex) {
     ArcTool *arc = GetMMSysDataArcHandle(actorSystem);
     FieldActorConfig config;
     NNSG3dResFileHeader header;
     u32 offset;
 
-    GetNPCMdlInfoForOBJCODE(actorSystem, objCode, &config);
+    if (known != NULL) {
+        config = *known;
+    } else {
+        GetNPCMdlInfoForOBJCODE(actorSystem, objCode, &config);
+    }
     *fileId = GetNPCMdlInfoG2DRscGroup(&config)->res1;
     if (config.uid != objCode || *fileId >= GFL_ArcToolGetDataMax(arc)) {
         return FALSE;
@@ -182,7 +212,8 @@ static BOOL ActorPalettes_ReadTexBlock(MMSys *actorSystem, u16 objCode, u32 *fil
     if (*length < sizeof(header)) {
         return FALSE;
     }
-    GFL_ArcToolReadRange(arc, *fileId, 0, sizeof(header), &header);
+    *start = GFL_ArcToolGetDataOfs(arc, *fileId);
+    ActorPalettes_ReadAt(arc, *start, 0, sizeof(header), &header);
     // The texture block is a texture file's only one, and a model file's second (as NNS_G3dGetTex finds it); the
     // blocks' offsets follow the header
     if (header.dataBlocks == 0 || (header.dataBlocks == 1 && header.signature != NNS_G3D_SIGNATURE_BTX0)) {
@@ -192,11 +223,11 @@ static BOOL ActorPalettes_ReadTexBlock(MMSys *actorSystem, u16 objCode, u32 *fil
     if (offset + sizeof(*blockOfs) > *length) {
         return FALSE;
     }
-    GFL_ArcToolReadRange(arc, *fileId, offset, sizeof(*blockOfs), blockOfs);
+    ActorPalettes_ReadAt(arc, *start, offset, sizeof(*blockOfs), blockOfs);
     if (*blockOfs >= *length || *length - *blockOfs < sizeof(*tex)) {
         return FALSE;
     }
-    GFL_ArcToolReadRange(arc, *fileId, *blockOfs, sizeof(*tex), tex);
+    ActorPalettes_ReadAt(arc, *start, *blockOfs, sizeof(*tex), tex);
     return tex->header.kind == ACTOR_PALETTE_TEX_BLOCK;
 }
 
@@ -207,11 +238,12 @@ static BOOL ActorPalettes_ReadFromArchive(MMSys *actorSystem, u16 objCode) {
     NNSG3dResTex tex;
     u16 colors[ACTOR_PALETTE_COLORS];
     u32 fileId;
+    u32 start;
     u32 length;
     u32 blockOfs;
     u32 count;
 
-    if (!ActorPalettes_ReadTexBlock(actorSystem, objCode, &fileId, &length, &blockOfs, &tex)) {
+    if (!ActorPalettes_ReadTexBlock(actorSystem, objCode, NULL, &fileId, &start, &length, &blockOfs, &tex)) {
         return FALSE;
     }
     // The palette's size is in units of 8 bytes, 4 colours
@@ -223,14 +255,16 @@ static BOOL ActorPalettes_ReadFromArchive(MMSys *actorSystem, u16 objCode) {
         length - blockOfs - tex.plttInfo.ofsPlttData < count * sizeof(u16)) {
         return FALSE;
     }
-    GFL_ArcToolReadRange(GetMMSysDataArcHandle(actorSystem), fileId, blockOfs + tex.plttInfo.ofsPlttData,
+    ActorPalettes_ReadAt(GetMMSysDataArcHandle(actorSystem), start, blockOfs + tex.plttInfo.ofsPlttData,
                          count * sizeof(u16), colors);
     ActorPalettes_Keep(objCode, colors, count);
     return TRUE;
 }
 
-BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, u16 objCode, const u16 *faces, u32 count, u8 *tops,
-                                         u8 *bottoms, u32 *height) {
+// PaperWhite2_ActorSprite_GetFaceRows from the sheet's file: each face's texture's entry and its rows, a face that is
+// the same texture as one before it taken from that one's
+static BOOL ActorSprite_ReadFaceRows(MMSys *actorSystem, const FieldActorConfig *config, const u16 *faces, u32 count,
+                                     u8 *tops, u8 *bottoms, u32 *height) {
     ArcTool *arc = GetMMSysDataArcHandle(actorSystem);
     NNSG3dResTex tex;
     u16 dictHeader[ACTOR_SPRITE_DICT_HEADER_SIZE / sizeof(u16)];
@@ -238,20 +272,22 @@ BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, u16 objCode, const 
     u32 param;
     u8 rows[ACTOR_SPRITE_ROWS_READ];
     u32 fileId;
+    u32 start;
     u32 length;
     u32 blockOfs;
+    u8 heights[ACTOR_SPRITE_FACES_MAX];
     u32 face;
     u32 row;
     u32 i;
 
-    if (!ActorPalettes_ReadTexBlock(actorSystem, objCode, &fileId, &length, &blockOfs, &tex) ||
+    if (!ActorPalettes_ReadTexBlock(actorSystem, config->uid, config, &fileId, &start, &length, &blockOfs, &tex) ||
         tex.texInfo.ofsDict >= length - blockOfs || length - blockOfs - tex.texInfo.ofsDict < sizeof(dictHeader)) {
         return FALSE;
     }
     // The texture dictionary's header, then its entries' data (the entries' header comes first): each texture's image
     // parameters, its offset in units of 8 bytes and its size, as GX_TexImageParam packs them, a face a texture.
     // (The header's first u16 holds its revision, then its count of entries)
-    GFL_ArcToolReadRange(arc, fileId, blockOfs + tex.texInfo.ofsDict, sizeof(dictHeader), dictHeader);
+    ActorPalettes_ReadAt(arc, start, blockOfs + tex.texInfo.ofsDict, sizeof(dictHeader), dictHeader);
     if (dictHeader[0] >> 8 == 0) {
         return FALSE;
     }
@@ -264,10 +300,23 @@ BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, u16 objCode, const 
         u32 rowCount;
         BOOL found = FALSE;
 
+        // (the same texture as a face before it: its rows, and the height, are that one's)
+        for (i = 0; i < face && face < ACTOR_SPRITE_FACES_MAX; i++) {
+            if (entries + (faces[i] < (u32)(dictHeader[0] >> 8) ? faces[i] : 0) * ACTOR_SPRITE_ENTRY_SIZE == entry) {
+                break;
+            }
+        }
+        if (i < face && face < ACTOR_SPRITE_FACES_MAX) {
+            tops[face] = tops[i];
+            bottoms[face] = bottoms[i];
+            *height = heights[i];
+            heights[face] = heights[i];
+            continue;
+        }
         if (entry > length || length - entry < sizeof(param)) {
             return FALSE;
         }
-        GFL_ArcToolReadRange(arc, fileId, entry, sizeof(param), &param);
+        ActorPalettes_ReadAt(arc, start, entry, sizeof(param), &param);
         if (((param >> 26) & 7) != GX_TEXFMT_PLTT16) {
             return FALSE;
         }
@@ -280,6 +329,9 @@ BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, u16 objCode, const 
             return FALSE;
         }
         *height = rowCount;
+        if (face < ACTOR_SPRITE_FACES_MAX) {
+            heights[face] = (u8)rowCount;
+        }
         // Its rows a few at a time, for the first and last with a pixel drawn (colour 0 is transparent); a face with
         // nothing drawn counts as drawn whole
         tops[face] = 0;
@@ -290,7 +342,7 @@ BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, u16 objCode, const 
             if (read > rowCount - row) {
                 read = rowCount - row;
             }
-            GFL_ArcToolReadRange(arc, fileId, image + row * rowSize, read * rowSize, rows);
+            ActorPalettes_ReadAt(arc, start, image + row * rowSize, read * rowSize, rows);
             for (i = 0; i < read * rowSize; i++) {
                 if (rows[i] != 0) {
                     if (!found) {
@@ -302,6 +354,52 @@ BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, u16 objCode, const 
             }
         }
     }
+    return TRUE;
+}
+
+BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, const FieldActorConfig *config, const u16 *faces,
+                                         u32 count, u8 *tops, u8 *bottoms, u32 *height) {
+    KeptFaceRows *entry = &sFaceRows[0];
+    u32 i;
+    u32 face;
+
+    if (count > ACTOR_SPRITE_FACES_MAX) {
+        return ActorSprite_ReadFaceRows(actorSystem, config, faces, count, tops, bottoms, height);
+    }
+    for (i = 0; i < ACTOR_SPRITE_FACES_KEPT; i++) {
+        KeptFaceRows *kept = &sFaceRows[i];
+
+        if (kept->age != 0 && kept->objCode == config->uid && kept->count == count) {
+            for (face = 0; face < count && kept->faces[face] == faces[face]; face++) {
+            }
+            if (face == count) {
+                kept->age = ++sFaceRowsAge;
+                if (!kept->readable) {
+                    return FALSE;
+                }
+                *height = kept->height;
+                MI_CpuCopy8(kept->tops, tops, count);
+                MI_CpuCopy8(kept->bottoms, bottoms, count);
+                return TRUE;
+            }
+        }
+        // (an empty entry, or else the one used longest ago)
+        if (kept->age < entry->age) {
+            entry = kept;
+        }
+    }
+    entry->objCode = config->uid;
+    entry->count = (u8)count;
+    MI_CpuCopy16(faces, entry->faces, count * sizeof(u16));
+    entry->readable =
+        (u8)ActorSprite_ReadFaceRows(actorSystem, config, faces, count, entry->tops, entry->bottoms, height);
+    entry->age = ++sFaceRowsAge;
+    if (!entry->readable) {
+        return FALSE;
+    }
+    entry->height = (u8)*height;
+    MI_CpuCopy8(entry->tops, tops, count);
+    MI_CpuCopy8(entry->bottoms, bottoms, count);
     return TRUE;
 }
 

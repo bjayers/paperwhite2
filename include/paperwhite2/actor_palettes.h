@@ -2,6 +2,7 @@
 #define PAPERWHITE2_ACTOR_PALETTES_H
 
 #include "types.h"
+#include "field/field_actor.h"
 #include "gfl/billboard_actor.h"
 #include "gfl/g3d.h"
 #include "paperwhite2/wanderers.h"
@@ -36,10 +37,12 @@ void PaperWhite2_ActorPalettes_Bind(u32 slot, MMSys *actorSystem, u16 billboard)
 // doesn't opt out), so that a shiny one shows shiny on it
 BOOL PaperWhite2_ActorPalettes_HasBattleColors(MMSys *actorSystem, u16 objCode);
 // The first and last rows with a pixel drawn of count of a sprite's faces (each a texture of its sheet, by index; one
-// with nothing drawn counts as drawn whole), and a face's height, read from its sheet's file in the field actors'
-// archive (a few hundred bytes a face); FALSE where it isn't a 16-colour texture
-BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, u16 objCode, const u16 *faces, u32 count, u8 *tops,
-                                         u8 *bottoms, u32 *height);
+// with nothing drawn counts as drawn whole), and a face's height, of the sprite of a config (its own, so that it isn't
+// read again), read from its sheet's file in the field actors' archive (a few hundred bytes a face) the first time
+// and kept for the last ACTOR_SPRITE_FACES_KEPT sprites' faces asked for; FALSE where it isn't a 16-colour texture
+// (tops and bottoms then unchanged, or partly written)
+BOOL PaperWhite2_ActorSprite_GetFaceRows(MMSys *actorSystem, const FieldActorConfig *config, const u16 *faces,
+                                         u32 count, u8 *tops, u8 *bottoms, u32 *height);
 // The slot's palette freed, its billboard (if still out) back on its shared material, and the slot emptied
 void PaperWhite2_ActorPalettes_Release(u32 slot);
 // Every slot of sys freed, as the field's billboards go (FldBillboardActor_Exit), with the palette VRAM still held

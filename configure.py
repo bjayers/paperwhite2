@@ -406,9 +406,6 @@ HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/poke
                                          "res/paperwhite2/level_scaling.json", "res/town_map", "res/field/zones/*.json",
                                          "include/system/zone_weather.h", "include/paperwhite2/weather_groups.h"],
                              "a/1/2/6": ["res/paperwhite2/conditions", "res/field/events"],
-                             # The reachable water of tree_tiles.py's member, worked out on the matrices with their
-                             # replacements
-                             "a/0/0/8": ["res/field/matrices", "res/field/map_replacements"],
                              # The C-Gear pages' art, a member before the pictures (tools/paperwhite2/cgear_pages.py),
                              # with Home's rings merged from the C-Gear's own graphics (cgear_pages_rings.py) and the
                              # Map page's places from the town map's (res/town_map) and its routes' cells
@@ -424,8 +421,11 @@ HACK_MEMBER_EXTRA_SOURCES = {"a/1/2/7": ["res/paperwhite2/conditions", "res/poke
                              # (buffs.json's settings.damage_numbers)
                              "a/0/1/1": ["include/paperwhite2/damage_numbers.h",
                                          "res/paperwhite2/entralink/buffs.json"],
-                             # The collision's slopes and heights (map_maker.py's _tables)
-                             "a/0/0/8": ["src/ov036/field_map_chunk_height.c"]}
+                             # The collision's slopes and heights (map_maker.py's _tables), and the reachable water of
+                             # tree_tiles.py's member, worked out on the matrices with their replacements (the two were
+                             # separate keys, and the second took the first's place)
+                             "a/0/0/8": ["src/ov036/field_map_chunk_height.c", "res/field/matrices",
+                                         "res/field/map_replacements"]}
 # Paper White 2: the font archive (ARCID_FONT), which the hack's build makes from the ROM's with the glyphs of
 # FONT_GLYPHS in place (tools/paperwhite2/font_glyphs.py)
 FONT_ARCHIVE = "a/0/2/3"

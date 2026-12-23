@@ -19,6 +19,19 @@
 
 static u16 PML_PersonalGetDatID(u16 species, u16 form);
 
+#ifdef PAPERWHITE2
+// Paper White 2: how many species' data PML_PersonalFetchBW2 keeps, and an entry: its species and form, when it was
+// last used (0 for an empty one) and its data
+#define PERSONAL_CACHE_ENTRIES 8
+
+typedef struct {
+    u16 species;
+    u16 form;
+    u32 age;
+    PersonalData data;
+} PersonalCacheEntry;
+#endif
+
 // The archives: this game's, then Black and White's
 static ArcTool *g_PMLPersonalArcBW2[2];
 
@@ -29,11 +42,45 @@ void PML_PersonalArcInit(HeapID heapId) {
     }
 }
 
-void PML_PersonalFetchBW2(u16 species, u16 form, PersonalData *dest) {
-    u16 file = PML_PersonalGetDatID(species, form);
+#ifdef PAPERWHITE2
+// Paper White 2: the species' data last read kept, so that a species read again isn't read from the card (four reads:
+// its form's file, then the file's offset and data). A wanderer's spawn (EventWildBattleCall_PickWanderer) reads the
+// lead's and each candidate's, by turns, which missed PML_PersonalLoadBW2's single entry each time. The archive doesn't
+// change while the game runs, so an entry is the same as a read; the copy goes to the caller's buffer, which it may
+// change or free as before
+static PersonalCacheEntry sPersonalCache[PERSONAL_CACHE_ENTRIES];
+static u32 sPersonalCacheAge;
+#endif
 
-    GFL_ArcToolSeek(g_PMLPersonalArcBW2[0], GFL_ArcToolGetDataOfs(g_PMLPersonalArcBW2[0], file));
-    GFL_ArcToolReadRaw(g_PMLPersonalArcBW2[0], sizeof(PersonalData), dest);
+void PML_PersonalFetchBW2(u16 species, u16 form, PersonalData *dest) {
+#ifdef PAPERWHITE2
+    PersonalCacheEntry *entry = &sPersonalCache[0];
+    u32 i;
+
+    for (i = 0; i < PERSONAL_CACHE_ENTRIES; i++) {
+        if (sPersonalCache[i].age != 0 && sPersonalCache[i].species == species && sPersonalCache[i].form == form) {
+            sPersonalCache[i].age = ++sPersonalCacheAge;
+            *dest = sPersonalCache[i].data;
+            return;
+        }
+        // (an empty entry, or else the one used longest ago)
+        if (sPersonalCache[i].age < entry->age) {
+            entry = &sPersonalCache[i];
+        }
+    }
+#endif
+    {
+        u16 file = PML_PersonalGetDatID(species, form);
+
+        GFL_ArcToolSeek(g_PMLPersonalArcBW2[0], GFL_ArcToolGetDataOfs(g_PMLPersonalArcBW2[0], file));
+        GFL_ArcToolReadRaw(g_PMLPersonalArcBW2[0], sizeof(PersonalData), dest);
+    }
+#ifdef PAPERWHITE2
+    entry->species = species;
+    entry->form = form;
+    entry->age = ++sPersonalCacheAge;
+    entry->data = *dest;
+#endif
 }
 
 void PML_LearnsetLvUpLoad(u16 species, u16 form, LearnsetEntry *dest) {

@@ -15,12 +15,14 @@
 #include "field/field_g3d_mapper.h"
 #include "field/field_internal.h"
 #include "field/field_map.h"
+#include "field/field_map_chunk.h"
 #include "field/field_player.h"
 #include "field/field_script.h"
 #include "field/field_script_event.h"
 #include "field/player_state.h"
 #include "gfl/arc.h"
 #include "gfl/billboard_actor.h"
+#include "gfl/heap.h"
 #include "gfl/key.h"
 #include "gfl/random.h"
 #include "gfl/sound.h"
@@ -203,8 +205,10 @@ enum {
 // tile and up to WANDERER_TREE_DEPTH tiles in (the blocked tiles of the wood behind, at the tree's height, that the
 // tree member doesn't mark: it marks a wood's edge), as the user's NPCs that run into the trees do, and is gone, with
 // the rustle. The bitmaps of the 2 by 2 chunks round the player are kept (WANDERER_TREE_CHUNKS of WANDERER_CHUNK_TILES
-// rows), one loaded a frame as the player moves, each with its chunk's reachable water (the same member's): the water
-// one appears on (Wanderers_IsReachableWater)
+// rows), one loaded a frame as the player moves, each with its chunk's reachable water (the same member's, read the
+// frame after): the water one appears on (Wanderers_IsReachableWater). The member is read through one handle kept for
+// the field, and none of it while the field's own chunks load (the player crossed into a chunk), nor in the frame the
+// player's chunks change, which the field's load of them may start in
 #define WANDERER_TREE_STEPS 5
 #define WANDERER_TREE_CLEAR 3
 #define WANDERER_TREE_CHANCE 85
@@ -213,8 +217,17 @@ enum {
 #define WANDERER_TREE_DEPTH 2
 #define WANDERER_TREE_CHUNKS 4
 #define WANDERER_CHUNK_TILES 32
-#define WANDERER_TREE_MAGIC 0x32545750
+#define WANDERER_TREE_MAGIC 0x33545750
 #define WANDERER_TREE_NONE 0xffff
+// A model's entries in the member: its trees' bitmap, its reachable water's and its spawn tiles'
+#define WANDERER_TREE_ENTRIES 3
+// The sweep's spawn tiles (the member's third bitmaps): the tiles of any collision layer with encounters that aren't
+// water, and the reachable water. Every tile the sweep counts is one, so it passes the others over without reading
+// their terrain. The bitmaps of the 3 by 3 chunks round the player are kept (the sweep's area reaches into them), one
+// loaded a frame when the trees are; a model with none (no collision in the working tree) has every tile looked at, as
+// has a tile of a chunk not kept, and any while the field's chunks are in layers over each other
+#define WANDERER_SPAWN_CHUNKS 9
+#define WANDERER_SPAWN_ALL 0xffffffff
 enum {
     WANDERER_TREES_UNREAD,
     WANDERER_TREES_READ,
@@ -468,6 +481,12 @@ typedef struct {
     u16 sweepGrass;
     u16 target;
     WandererPick picks[WANDERER_SWEEP_BANDS];
+    // The sweep's end's spawns, one a frame (Wanderers_SpawnNext): whether they're on, the band they start from, how
+    // many of the bands they have taken, and how many of the population are in the area (the target counts against)
+    u8 spawning;
+    u8 spawnFirst;
+    u8 spawnBand;
+    u8 spawnCount;
     // A run's path search, for one at a time: its record (WANDERER_NONE for none), the player's tile as it started, its
     // goal, its tiles and how many it has expanded; and each actor slot's path, its ways with the first step last, and
     // its length (0 for a slow one's run, which takes no path)
@@ -494,15 +513,36 @@ typedef struct {
     s16 fleeFromZ[WANDERER_ACTORS];
     u8 pathTree[WANDERER_ACTORS];
     u8 fleePace[WANDERER_ACTORS];
-    // The tree tiles (Wanderers_LoadTrees): whether the member was read (WANDERER_TREES_*), its file and its models'
-    // count, where its bitmaps start, and the chunks' bitmaps kept, each by its model plus 1 (0 for none)
+    // The tree tiles (Wanderers_LoadTrees): whether the member was read (WANDERER_TREES_*), the map models' archive's
+    // handle (made with the field's first read of it, freed by PaperWhite2_WanderersReset), the member's file and its
+    // models' count, where its bitmaps start, and the chunks' bitmaps kept, each by its model plus 1 (0 for none); the
+    // slot whose water is read next (WANDERER_TREE_CHUNKS for none), its model plus 1 and its water's entry; and
+    // whether the last frame wanted a chunk not kept (the next one may read it), and whether this frame read the member
+    // (its spawn then waits a frame)
     u8 treeState;
+    ArcTool *treeArc;
     u16 treeFile;
     u16 treeModels;
     u32 treeBitmaps;
     u16 treeChunk[WANDERER_TREE_CHUNKS];
+    u8 waterSlot;
+    u8 treeWanted;
+    u8 treeRead;
+    u16 waterKey;
+    u16 waterEntry;
+    // The spawn tiles' bitmaps kept (Wanderers_LoadSpawnTiles), each by its model plus 1 (0 for none), and whether the
+    // last frame wanted a chunk not kept
+    u8 spawnWanted;
+    u16 spawnChunk[WANDERER_SPAWN_CHUNKS];
+    u32 spawnRows[WANDERER_SPAWN_CHUNKS][WANDERER_CHUNK_TILES];
+    // Whether the population started with the field and the field hasn't been free since (the warp's fade): its fill
+    // sweeps go on, placing none in view; and whether such a sweep is on
+    u8 entering;
+    u8 offScreenOnly;
     u32 treeRows[WANDERER_TREE_CHUNKS][WANDERER_CHUNK_TILES];
     u32 waterRows[WANDERER_TREE_CHUNKS][WANDERER_CHUNK_TILES];
+    // Each actor slot's wanderer whose faces are read at its first frame loading (Wanderers_Show)
+    u8 facesWanted[WANDERER_ACTORS];
     // The rings' own model (WANDERER_RING_*), held by a field effect task that goes with the field's effects
     u8 ringState;
     FieldEffectTask *ringModel;
@@ -699,20 +739,39 @@ static BOOL Wanderers_IsInZone(Field *field, s16 x, s16 z, u16 zone) {
 }
 
 // The tree member read once a field: the last file of the map models' archive, its models' count and where its
-// bitmaps start, after a pair of entries a model, its trees' and its reachable water's
-// (tools/paperwhite2/tree_tiles.py); FALSE where there's none
-static BOOL Wanderers_ReadTrees(void) {
-    if (sWanderers.treeState == WANDERER_TREES_UNREAD) {
-        u32 header[2];
+// bitmaps start, after the entries of each model, its trees', its reachable water's and its spawn tiles'
+// (tools/paperwhite2/tree_tiles.py)
+static void Wanderers_ReadTrees(Field *field) {
+    u32 header[2];
 
-        sWanderers.treeFile = (u16)(GFL_ArcSysGetDataMax(ARCID_MAP_TERRAIN) - 1);
-        GFL_ArcSysReadRange(header, ARCID_MAP_TERRAIN, sWanderers.treeFile, 0, sizeof(header));
-        sWanderers.treeState = header[0] == WANDERER_TREE_MAGIC ? WANDERER_TREES_READ : WANDERER_TREES_ABSENT;
-        // (the models' count, then the bitmaps' count)
-        sWanderers.treeModels = (u16)header[1];
-        sWanderers.treeBitmaps = sizeof(header) + sWanderers.treeModels * 2 * sizeof(u16);
+    // (the handle from the field heap's tail, as it lasts as long as the field)
+    sWanderers.treeArc = GFL_ArcSysCreateFileHandle(ARCID_MAP_TERRAIN, HEAPID_TAIL(field->heapId));
+    sWanderers.treeFile = (u16)(GFL_ArcToolGetDataMax(sWanderers.treeArc) - 1);
+    GFL_ArcToolReadRange(sWanderers.treeArc, sWanderers.treeFile, 0, sizeof(header), header);
+    sWanderers.treeState = header[0] == WANDERER_TREE_MAGIC ? WANDERER_TREES_READ : WANDERER_TREES_ABSENT;
+    // (the models' count, then the bitmaps' count)
+    sWanderers.treeModels = (u16)header[1];
+    sWanderers.treeBitmaps = sizeof(header) + sWanderers.treeModels * WANDERER_TREE_ENTRIES * sizeof(u16);
+    sWanderers.waterSlot = WANDERER_TREE_CHUNKS;
+}
+
+// Whether any of the field's chunks is loading (its loader past FIELD_CHUNK_LOAD_NONE), which reads the card
+static BOOL Wanderers_AreChunksLoading(Field *field) {
+    FieldG3DMapper *mapper = field->g3DMapper;
+    u32 i;
+
+    if (mapper == NULL || mapper->chunkDatIds == NULL) {
+        return FALSE;
     }
-    return sWanderers.treeState == WANDERER_TREES_READ;
+    for (i = 0; i < mapper->chunkCapacity; i++) {
+        FieldChunkLoader *loader;
+
+        FieldChunk_GetLoaderHandle(mapper->chunkHandles[i].chunk, &loader);
+        if (loader->state != FIELD_CHUNK_LOAD_NONE) {
+            return TRUE;
+        }
+    }
+    return FALSE;
 }
 
 // The model of the chunk a tile is in, plus 1; 0 where the matrix has none there (or the member doesn't list it)
@@ -745,16 +804,98 @@ static void Wanderers_ReadBitmap(u32 *rows, u16 entry) {
     if (entry == WANDERER_TREE_NONE) {
         MI_CpuClear32(rows, WANDERER_CHUNK_TILES * sizeof(u32));
     } else {
-        GFL_ArcSysReadRange(rows, ARCID_MAP_TERRAIN, sWanderers.treeFile,
-                            sWanderers.treeBitmaps + entry * WANDERER_CHUNK_TILES * sizeof(u32),
-                            WANDERER_CHUNK_TILES * sizeof(u32));
+        GFL_ArcToolReadRange(sWanderers.treeArc, sWanderers.treeFile,
+                             sWanderers.treeBitmaps + entry * WANDERER_CHUNK_TILES * sizeof(u32),
+                             WANDERER_CHUNK_TILES * sizeof(u32), rows);
     }
+}
+
+// The kept spawn tiles' bitmap of a chunk's model (Wanderers_ChunkKey), or -1
+static s32 Wanderers_SpawnSlot(u16 key) {
+    u32 i;
+
+    for (i = 0; i < WANDERER_SPAWN_CHUNKS; i++) {
+        if (key != 0 && sWanderers.spawnChunk[i] == key) {
+            return (s32)i;
+        }
+    }
+    return -1;
+}
+
+// The spawn tiles' bitmaps of the 3 by 3 chunks round the player (those of its tile and of the tiles WANDERER_AREA from
+// it each way and diagonally, which the sweep's area reaches) kept: of those not kept yet, one loaded, into a slot that
+// holds none of them (there's one, as at most 8 others are wanted), not in the first frame it's wanted. TRUE where it
+// read one
+static BOOL Wanderers_LoadSpawnTiles(Field *field, s32 px, s32 pz) {
+    u16 wanted[WANDERER_SPAWN_CHUNKS];
+    u16 entries[WANDERER_TREE_ENTRIES];
+    u32 i;
+    u32 slot;
+
+    for (i = 0; i < WANDERER_SPAWN_CHUNKS; i++) {
+        wanted[i] =
+            Wanderers_ChunkKey(field, px + ((s32)(i % 3) - 1) * WANDERER_AREA, pz + ((s32)(i / 3) - 1) * WANDERER_AREA);
+    }
+    for (i = 0; i < WANDERER_SPAWN_CHUNKS; i++) {
+        if (wanted[i] != 0 && Wanderers_SpawnSlot(wanted[i]) < 0) {
+            break;
+        }
+    }
+    if (i == WANDERER_SPAWN_CHUNKS) {
+        sWanderers.spawnWanted = FALSE;
+        return FALSE;
+    }
+    if (!sWanderers.spawnWanted) {
+        sWanderers.spawnWanted = TRUE;
+        return FALSE;
+    }
+    for (slot = 0; slot < WANDERER_SPAWN_CHUNKS; slot++) {
+        u16 kept = sWanderers.spawnChunk[slot];
+        u32 other;
+
+        for (other = 0; kept != 0 && other < WANDERER_SPAWN_CHUNKS && wanted[other] != kept; other++) {
+        }
+        if (kept == 0 || other == WANDERER_SPAWN_CHUNKS) {
+            break;
+        }
+    }
+    if (slot == WANDERER_SPAWN_CHUNKS) {
+        return FALSE;
+    }
+    GFL_ArcToolReadRange(sWanderers.treeArc, sWanderers.treeFile, 2 * sizeof(u32) + (wanted[i] - 1) * sizeof(entries),
+                         sizeof(entries), entries);
+    // (a model with no bitmap has all its tiles looked at)
+    if (entries[2] == WANDERER_TREE_NONE) {
+        MI_CpuFill32(sWanderers.spawnRows[slot], WANDERER_SPAWN_ALL, WANDERER_CHUNK_TILES * sizeof(u32));
+    } else {
+        Wanderers_ReadBitmap(sWanderers.spawnRows[slot], entries[2]);
+    }
+    sWanderers.spawnChunk[slot] = wanted[i];
+    return TRUE;
+}
+
+// Whether the field's terrain at a tile is its matrix's chunk's, as the spawn tiles' bitmaps have it: not with layers
+// of chunks over each other. (The resort's chunks, patched as they load, have no bitmap in the member; the extra
+// heights that gyms and the Plasma Frigate add, HeightEx, are of tile type 0x800000, with no encounters, so they add no
+// grass)
+static BOOL Wanderers_IsTerrainOfChunks(Field *field) {
+    FieldG3DMapper *mapper = field->g3DMapper;
+
+    return mapper != NULL && mapper->locatorGenType != FIELD_G3D_MAPPER_LOCATORS_LAYERS;
+}
+
+// Whether the sweep need look at a tile: FALSE only where its chunk's kept spawn tiles leave it out
+static BOOL Wanderers_IsSpawnTile(Field *field, s32 x, s32 z) {
+    s32 slot = Wanderers_SpawnSlot(Wanderers_ChunkKey(field, x, z));
+
+    return slot < 0 || ((sWanderers.spawnRows[slot][z % WANDERER_CHUNK_TILES] >> (x % WANDERER_CHUNK_TILES)) & 1);
 }
 
 // The tree and reachable water bitmaps of the 2 by 2 chunks round the player kept (the player's and those beside it on
 // the sides of its chunk it's nearer, which cover at least half a chunk round it each way): of those not kept yet, one
-// is loaded a frame, into a slot that holds none of them. A season's chunk swapped in is its own model, as the matrix
-// has it
+// is loaded, into a slot that holds none of them, its trees one frame and its water the next (the slot kept for none
+// till then). Not while the field's chunks load, nor in the first frame a chunk is wanted. A season's chunk swapped in
+// is its own model, as the matrix has it
 static void Wanderers_LoadTrees(Field *field) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     s32 px = GetGPosX(player);
@@ -762,11 +903,28 @@ static void Wanderers_LoadTrees(Field *field) {
     s32 sideX = px % WANDERER_CHUNK_TILES < WANDERER_CHUNK_TILES / 2 ? -WANDERER_CHUNK_TILES : WANDERER_CHUNK_TILES;
     s32 sideZ = pz % WANDERER_CHUNK_TILES < WANDERER_CHUNK_TILES / 2 ? -WANDERER_CHUNK_TILES : WANDERER_CHUNK_TILES;
     u16 wanted[WANDERER_TREE_CHUNKS];
-    u16 entries[2];
+    u16 entries[WANDERER_TREE_ENTRIES];
     u32 i;
     u32 slot;
 
-    if (!Wanderers_ReadTrees()) {
+    sWanderers.treeRead = FALSE;
+    // (the member's header the field's second frame: the first makes the ambients and reads the field's first chunks)
+    if (sWanderers.treeState == WANDERER_TREES_UNREAD) {
+        if (sWanderers.treeWanted) {
+            Wanderers_ReadTrees(field);
+            sWanderers.treeRead = TRUE;
+        }
+        sWanderers.treeWanted = TRUE;
+        return;
+    }
+    if (sWanderers.treeState != WANDERER_TREES_READ || Wanderers_AreChunksLoading(field)) {
+        return;
+    }
+    sWanderers.treeRead = TRUE;
+    if (sWanderers.waterSlot != WANDERER_TREE_CHUNKS) {
+        Wanderers_ReadBitmap(sWanderers.waterRows[sWanderers.waterSlot], sWanderers.waterEntry);
+        sWanderers.treeChunk[sWanderers.waterSlot] = sWanderers.waterKey;
+        sWanderers.waterSlot = WANDERER_TREE_CHUNKS;
         return;
     }
     for (i = 0; i < WANDERER_TREE_CHUNKS; i++) {
@@ -778,6 +936,14 @@ static void Wanderers_LoadTrees(Field *field) {
         }
     }
     if (i == WANDERER_TREE_CHUNKS) {
+        sWanderers.treeWanted = FALSE;
+        sWanderers.treeRead = Wanderers_LoadSpawnTiles(field, px, pz);
+        return;
+    }
+    // (in the frame it's first wanted, the field may start loading the chunks the player moved to, later in it)
+    if (!sWanderers.treeWanted) {
+        sWanderers.treeWanted = TRUE;
+        sWanderers.treeRead = FALSE;
         return;
     }
     // (an empty slot, or one whose chunk none of the four wants: there's one, as this one isn't kept, so the others
@@ -792,23 +958,26 @@ static void Wanderers_LoadTrees(Field *field) {
         }
     }
     if (slot == WANDERER_TREE_CHUNKS) {
+        sWanderers.treeRead = FALSE;
         return;
     }
-    // (its trees' entry, then its water's)
-    GFL_ArcSysReadRange(entries, ARCID_MAP_TERRAIN, sWanderers.treeFile,
-                        2 * sizeof(u32) + (wanted[i] - 1) * sizeof(entries), sizeof(entries));
+    // (its trees' entry, then its water's; the slot holds none till its water is read)
+    GFL_ArcToolReadRange(sWanderers.treeArc, sWanderers.treeFile, 2 * sizeof(u32) + (wanted[i] - 1) * sizeof(entries),
+                         sizeof(entries), entries);
+    sWanderers.treeChunk[slot] = 0;
     Wanderers_ReadBitmap(sWanderers.treeRows[slot], entries[0]);
-    Wanderers_ReadBitmap(sWanderers.waterRows[slot], entries[1]);
-    sWanderers.treeChunk[slot] = wanted[i];
+    sWanderers.waterSlot = (u8)slot;
+    sWanderers.waterKey = wanted[i];
+    sWanderers.waterEntry = entries[1];
 }
 
 // Whether a water tile is one a wanderer may appear on: water the player can reach, by its chunk's kept bitmap (a pond
 // with a shore, a canal beside a walkway; not the open sea past a coast it can't leave from). FALSE where its chunk
-// isn't kept; TRUE where the ROM has no member, as before it
+// isn't kept (or the member not read yet); TRUE where the ROM has no member, as before it
 static BOOL Wanderers_IsReachableWater(Field *field, s32 x, s32 z) {
     s32 slot;
 
-    if (sWanderers.treeState != WANDERER_TREES_READ) {
+    if (sWanderers.treeState == WANDERER_TREES_ABSENT) {
         return TRUE;
     }
     slot = Wanderers_TreeSlot(Wanderers_ChunkKey(field, x, z));
@@ -1221,6 +1390,7 @@ static void Wanderers_Clear(MMSys *actorSystem, u16 zone) {
     sWanderers.spawnTimer = WANDERER_SPAWN_FIRST;
     sWanderers.sweeping = FALSE;
     sWanderers.sweeps = 0;
+    sWanderers.spawning = FALSE;
 }
 
 // How far a tile is from the nearest other wanderer (on its tile, or the one it walks to), in tiles by the larger
@@ -1349,7 +1519,7 @@ static u32 Wanderers_SpawnWeight(Field *field, s16 x, s16 z, fx32 y, BOOL *inVie
         return 0;
     }
     *inView = Wanderers_View(x, z, y) <= WANDERER_VIEW_SHOW;
-    if (*inView && (sWanderers.spawnTimer != 0 || Wanderers_IsViewFull())) {
+    if (*inView && (sWanderers.spawnTimer != 0 || sWanderers.offScreenOnly || Wanderers_IsViewFull())) {
         return 0;
     }
     spread = Wanderers_NearestOther(NULL, x, z, &onScreen);
@@ -1385,7 +1555,7 @@ static void Wanderers_ReadFaces(Field *field, Wanderer *wanderer, const FieldAct
                        : 0;
     }
     wanderer->faceHeight = 0;
-    if (PaperWhite2_ActorSprite_GetFaceRows(field->actorSystem, wanderer->objCode, faces, 4, wanderer->faceTop,
+    if (PaperWhite2_ActorSprite_GetFaceRows(field->actorSystem, config, faces, 4, wanderer->faceTop,
                                             wanderer->faceBottom, &height)) {
         wanderer->faceHeight = (u8)height;
     }
@@ -1445,7 +1615,7 @@ static fx32 Wanderers_WaterCutShare(const Wanderer *wanderer) {
 // varied by its PID, asked for first so that the load keeps the sprite's colours; FALSE where its sprite can't load.
 // Where its species has a flying sprite that can load, that one's billboard too, shown while it swoops in to land (as
 // it starts, where it's landing) and as it flies away, with its own palette in its own slot (ACTOR_PALETTE_FLY)
-static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
+static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot, const FieldActorConfig *known) {
     FieldActorConfig config;
     FieldActorConfig flyConfig;
     u16 flyCode = Wanderers_FlyCode(wanderer);
@@ -1454,7 +1624,12 @@ static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
     if (!FldBillboardActor_CanLoadObjCode(field->actorSystem, wanderer->objCode)) {
         return FALSE;
     }
-    GetNPCMdlInfoForOBJCODE(field->actorSystem, wanderer->objCode, &config);
+    // (its config as its spawn read it, where it's given: read again, it's the same)
+    if (known != NULL) {
+        config = *known;
+    } else {
+        GetNPCMdlInfoForOBJCODE(field->actorSystem, wanderer->objCode, &config);
+    }
     if (config.uid != wanderer->objCode) {
         return FALSE;
     }
@@ -1486,8 +1661,9 @@ static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
         PaperWhite2_ActorPalettes_Set(ACTOR_PALETTE_FLY + (u32)slot, flyCode, wanderer->param.species,
                                       wanderer->param.pid, wanderer->shiny);
     }
-    Wanderers_ReadFaces(field, wanderer, &config);
-    Wanderers_SetWaterCut(wanderer);
+    // (its faces, for its water cut and its bubbles, read next frame, the first of its load: it isn't drawn till then)
+    wanderer->faceHeight = 0;
+    sWanderers.facesWanted[slot] = TRUE;
     FldBillboardActor_AddActorPosOrReserve(field->actorSystem, &config, wanderer->billboard, &at, NULL, NULL,
                                            func_ov012_02166fc0(field->actorSystem));
     if (wanderer->hasFly) {
@@ -1633,7 +1809,7 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
         wanderer->timer = WANDERER_RISE_FRAMES;
         break;
     }
-    if (!Wanderers_Show(field, wanderer, slot)) {
+    if (!Wanderers_Show(field, wanderer, slot, &config)) {
         wanderer->state = WANDERER_FREE;
         return FALSE;
     }
@@ -1680,15 +1856,17 @@ static Wanderer *Wanderers_FreeRecord(Field *field) {
     return farthest;
 }
 
-// The sweep's end: how many the area wants, and as many more as it lacks (one a band) at the tiles picked, each checked
-// again (the player and the others may have moved since)
+// The sweep's end: how many the area wants, and as many more as it lacks (one a band) at the tiles picked, from the
+// next frame on, one a frame (Wanderers_SpawnNext; a spawn reads the encounter's Pokémon and its sprite's config, about
+// half a frame's time, and three in one frame missed frames)
 static void Wanderers_SweepEnd(Field *field) {
     Wanderer *list = Wanderers_List();
     FieldActor *player = FieldPlayer_GetActor(field->player);
     u32 count = 0;
-    u32 first = GFL_RandomLC(WANDERER_SWEEP_BANDS);
     u32 i;
 
+    // (the bands from a random one, so that none is always first)
+    sWanderers.spawnFirst = (u8)GFL_RandomLC(WANDERER_SWEEP_BANDS);
     sWanderers.target =
         sWanderers.sweepGrass == 0 ? 0 : (sWanderers.sweepGrass + WANDERER_TILES_EACH - 1) / WANDERER_TILES_EACH;
     if (sWanderers.target > WANDERER_POPULATION) {
@@ -1700,12 +1878,21 @@ static void Wanderers_SweepEnd(Field *field) {
             count++;
         }
     }
-    // (the bands from a random one, so that none is always first)
-    for (i = 0; i < WANDERER_SWEEP_BANDS && count < sWanderers.target; i++) {
-        WandererPick *pick = &sWanderers.picks[(first + i) % WANDERER_SWEEP_BANDS];
+    sWanderers.spawnCount = (u8)count;
+    sWanderers.spawnBand = 0;
+    sWanderers.spawning = count < sWanderers.target;
+}
+
+// The sweep's end's next spawn at the tiles picked, each checked again (the player and the others may have moved since,
+// over the frames too): the bands from the first taken in turn, those with nothing to spawn passed over in the same
+// frame. TRUE where it tried one (the frame's spawn), FALSE where they're done without one
+static BOOL Wanderers_SpawnNext(Field *field) {
+    while (sWanderers.spawnBand < WANDERER_SWEEP_BANDS && sWanderers.spawnCount < sWanderers.target) {
+        WandererPick *pick = &sWanderers.picks[(sWanderers.spawnFirst + sWanderers.spawnBand) % WANDERER_SWEEP_BANDS];
         Wanderer *wanderer;
         BOOL inView;
 
+        sWanderers.spawnBand++;
         if (pick->total == 0 || Wanderers_SpawnWeight(field, pick->x, pick->z, pick->y, &inView) == 0) {
             continue;
         }
@@ -1714,12 +1901,15 @@ static void Wanderers_SweepEnd(Field *field) {
             break;
         }
         if (Wanderers_Spawn(field, wanderer, pick->x, pick->z, pick->y, pick->encType, inView)) {
-            count++;
+            sWanderers.spawnCount++;
             if (inView) {
                 sWanderers.spawnTimer = WANDERER_SPAWN_MIN + GFL_RandomLC(WANDERER_SPAWN_SPAN);
             }
         }
+        return TRUE;
     }
+    sWanderers.spawning = FALSE;
+    return FALSE;
 }
 
 // A row of the sweep: each tile of the zone's grass counted, and one picked by weight for its band
@@ -1727,6 +1917,7 @@ static void Wanderers_SweepRow(Field *field, fx32 near) {
     s16 z = sWanderers.sweepZ - WANDERER_AREA + sWanderers.sweepRow;
     WandererPick *pick = &sWanderers.picks[sWanderers.sweepRow / WANDERER_BAND_ROWS];
     u16 zone = PaperWhite2_WandererStore()->zone;
+    BOOL bySpawnTiles = sWanderers.treeState == WANDERER_TREES_READ && Wanderers_IsTerrainOfChunks(field);
     s16 dx;
 
     for (dx = -WANDERER_AREA; dx <= WANDERER_AREA; dx++) {
@@ -1736,6 +1927,10 @@ static void Wanderers_SweepRow(Field *field, fx32 near) {
         BOOL inView;
         u32 weight;
 
+        // (a tile with no grass or reachable water on any layer counts for nothing, its terrain unread)
+        if (bySpawnTiles && !Wanderers_IsSpawnTile(field, x, z)) {
+            continue;
+        }
         if (!Wanderers_TileAt(field, x, z, near, &ground, &encType) ||
             (encType != ENCTYPE_GRASS && encType != ENCTYPE_GRASS_RARE && encType != ENCTYPE_SURF) ||
             !Wanderers_IsInZone(field, x, z, zone)) {
@@ -1764,12 +1959,17 @@ static void Wanderers_SweepRow(Field *field, fx32 near) {
     }
 }
 
-// The sweep a frame on: its rows for the frame, and at its end the spawns and the next sweep from the player's tile
+// The sweep a frame on: its rows for the frame, and at its end the spawns (one a frame from the next, and no rows while
+// they're on, as the next sweep picks its tiles again) and then the next sweep from the player's tile
 static void Wanderers_Sweep(Field *field) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     u32 rows = sWanderers.sweeps < WANDERER_FILL_SWEEPS ? WANDERER_SWEEP_ROWS_FILL : WANDERER_SWEEP_ROWS;
     VecFx32 at;
 
+    // (not in a frame that read the tree member: the spawn waits for the next)
+    if (sWanderers.spawning && (sWanderers.treeRead || Wanderers_SpawnNext(field))) {
+        return;
+    }
     FieldPlayer_GetWPos(field->player, &at);
     while (rows-- != 0) {
         if (!sWanderers.sweeping || sWanderers.sweepRow >= WANDERER_AREA_ROWS) {
@@ -1777,6 +1977,10 @@ static void Wanderers_Sweep(Field *field) {
                 Wanderers_SweepEnd(field);
                 if (sWanderers.sweeps < WANDERER_FILL_SWEEPS) {
                     sWanderers.sweeps++;
+                }
+                if (sWanderers.spawning) {
+                    sWanderers.sweeping = FALSE;
+                    return;
                 }
             }
             sWanderers.sweeping = TRUE;
@@ -2649,7 +2853,7 @@ static void Wanderers_Place(Field *field, Wanderer *wanderer) {
                 return;
             }
             slot = Wanderers_FreeSlot();
-            if (slot != WANDERER_NONE && Wanderers_Show(field, wanderer, slot)) {
+            if (slot != WANDERER_NONE && Wanderers_Show(field, wanderer, slot, NULL)) {
                 sWanderers.crowd++;
                 sWanderers.near++;
             } else if (view == WANDERER_VIEW_SCREEN) {
@@ -2724,6 +2928,15 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
         return;
     }
     if (wanderer->loading) {
+        // (its faces, the first frame of its load: Wanderers_Show's frame read the rest)
+        if (wanderer->actor != WANDERER_NONE && sWanderers.facesWanted[wanderer->actor]) {
+            FieldActorConfig config;
+
+            sWanderers.facesWanted[wanderer->actor] = FALSE;
+            GetNPCMdlInfoForOBJCODE(field->actorSystem, wanderer->objCode, &config);
+            Wanderers_ReadFaces(field, wanderer, &config);
+            Wanderers_SetWaterCut(wanderer);
+        }
         if (wanderer->billboard[1] != BILLBOARD_ACTOR_NONE &&
             (!wanderer->hasFly || wanderer->flyBillboard[1] != BILLBOARD_ACTOR_NONE)) {
             Wanderers_Loaded(field, wanderer);
@@ -2952,6 +3165,10 @@ void PaperWhite2_WanderersReset(void) {
     WandererStore *store = PaperWhite2_WandererStore();
     u32 i;
 
+    if (sWanderers.treeArc != NULL) {
+        GFL_ArcToolFree(sWanderers.treeArc);
+    }
+
     for (i = 0; i < WANDERER_RECORDS; i++) {
         Wanderer *wanderer = &store->list[i];
 
@@ -3011,6 +3228,7 @@ static void Wanderers_Depart(Field *field, u16 zone) {
     sWanderers.spawnTimer = WANDERER_SPAWN_FIRST;
     sWanderers.sweeping = FALSE;
     sWanderers.sweeps = 0;
+    sWanderers.spawning = FALSE;
 }
 
 // The field back after the battle with a wanderer: one the player ran from goes, in view, as soon as it's drawn again
@@ -3061,7 +3279,11 @@ void PaperWhite2_WanderersUpdate(Field *field) {
     sameField = sWanderers.sys == sys;
     if (!sameField) {
         // The field was made again (after a battle or a menu): its billboards went with the old one, and those near the
-        // screen are drawn again where they were
+        // screen are drawn again where they were. (Its reset freed the old field's handle; one still here is this
+        // field's)
+        if (sWanderers.treeArc != NULL) {
+            GFL_ArcToolFree(sWanderers.treeArc);
+        }
         MI_CpuFill8(&sWanderers, 0, sizeof(sWanderers));
         sWanderers.sys = sys;
         if (!FldeffShadow_GetMaterial(field->fieldEffects, &sWanderers.shadowSys, &sWanderers.shadowMaterial)) {
@@ -3073,6 +3295,7 @@ void PaperWhite2_WanderersUpdate(Field *field) {
         sWanderers.search = WANDERER_NONE;
         // (a population already placed is swept at the usual pace)
         sWanderers.sweeps = store->valid && store->zone == zone ? WANDERER_FILL_SWEEPS : 0;
+        sWanderers.entering = TRUE;
         Wanderers_EndBattle(field);
     }
     sWanderers.field = field;
@@ -3122,6 +3345,7 @@ void PaperWhite2_WanderersUpdate(Field *field) {
         sWanderers.touch = WANDERER_NONE;
     }
     if (!paused) {
+        sWanderers.entering = FALSE;
         if (sWanderers.spawnTimer != 0) {
             sWanderers.spawnTimer--;
         }
@@ -3129,6 +3353,13 @@ void PaperWhite2_WanderersUpdate(Field *field) {
         if (sWanderers.search == WANDERER_NONE) {
             Wanderers_Sweep(field);
         }
+    } else if (sWanderers.entering && sWanderers.sweeps < WANDERER_FILL_SWEEPS && sWanderers.search == WANDERER_NONE) {
+        // (a new population's fill sweeps go on while the field's entry pauses it, as the warp fades in: those placed
+        // then are off the screen, data only until the player comes near, so that the fill isn't left for the frames
+        // after it)
+        sWanderers.offScreenOnly = TRUE;
+        Wanderers_Sweep(field);
+        sWanderers.offScreenOnly = FALSE;
     }
 }
 

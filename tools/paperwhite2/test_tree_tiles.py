@@ -1,8 +1,10 @@
-"""Tests of tools/paperwhite2/tree_tiles.py's reachable water, on fixtures: a canal behind a blocked edge, the sea under
-a quay, a lake joined across chunks, and the matrix's replacements.
+"""Tests of tools/paperwhite2/tree_tiles.py's reachable water and spawn tiles, on fixtures: a canal behind a blocked
+edge, the sea under a quay, a lake joined across chunks, the matrix's replacements, a chunk's spawn tiles over its
+layers and the member's entries for them.
 
     python3 -m pytest tools/paperwhite2/test_tree_tiles.py
 """
+import struct
 import sys
 from pathlib import Path
 
@@ -68,3 +70,41 @@ def test_layouts_with_replacements():
     ]
     layouts = list(tree_tiles.matrix_layouts("M", data, replacements))
     assert layouts == [[["A", "B"]], [["A", "BS"]], [["A", "B"]], [["AW", "BW"]]]
+
+
+def terrain(folder, layer, tiles):
+    """A collision layer's CSV of (x, z, tile type), flat."""
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = ["x,z,shape,slope,offset,tile_type,diagonal"] + [f"{x},{z},0,0,0,{tile},0" for x, z, tile in tiles]
+    (folder / f"terrain_{layer}.csv").write_text("\n".join(lines) + "\n")
+
+
+def test_spawn_tiles_over_layers(tmp_path):
+    grass = tree_tiles.ENCOUNT | 2
+    terrain(tmp_path, 0, [(0, 0, grass), (1, 0, WALK), (2, 0, SURF), (3, 0, grass | tree_tiles.BLOCKED)])
+    terrain(tmp_path, 1, [(1, 0, grass)])
+    # (grass on either layer, blocked or not; water only where it's reachable)
+    assert tree_tiles.spawn_tiles(tmp_path, {(5, 5)}) == {(0, 0), (1, 0), (3, 0), (5, 5)}
+
+
+def test_spawn_tiles_without_collision(tmp_path):
+    assert tree_tiles.spawn_tiles(tmp_path, {(5, 5)}) is None
+
+
+def test_member_spawn_entries(tmp_path):
+    unknown = tmp_path / "unknown"
+    unknown.mkdir()
+    bare = tmp_path / "bare"
+    terrain(bare, 0, [(0, 0, WALK)])
+    grassy = tmp_path / "grassy"
+    terrain(grassy, 0, [(4, 2, tree_tiles.ENCOUNT)])
+    data = tree_tiles.member([unknown, bare, grassy], water={})
+    magic, models, count = tree_tiles.HEADER.unpack_from(data)
+    index = struct.unpack_from(f"<{tree_tiles.ENTRIES * models}H", data, tree_tiles.HEADER.size)
+    start = tree_tiles.HEADER.size + 2 * tree_tiles.ENTRIES * models
+    assert (magic, models) == (tree_tiles.MAGIC, 3)
+    # (no collision: no bitmap, every tile looked at; none of it grass: an empty bitmap, none looked at)
+    assert index[2] == tree_tiles.NONE
+    assert index[5] != tree_tiles.NONE and not any(struct.unpack_from(f"<{SIZE}I", data, start + 128 * index[5]))
+    rows = struct.unpack_from(f"<{SIZE}I", data, start + 128 * index[8])
+    assert rows[2] == 1 << 4 and sum(bin(row).count("1") for row in rows) == 1

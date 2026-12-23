@@ -237,7 +237,8 @@ the player, and only those near the screen are drawn.
 - **The sweep** finds the tiles: a row of the area a frame (49 tiles; 4 rows a frame for the first 3 sweeps after a
   population starts, so a new zone fills within about a second), counting the zone's grass for the density and
   picking a tile by weight in each of 7 bands of rows (ahead of the player, the way it faces, 3 times as likely). At
-  its end as many as the area lacks are placed, one a band, each checked again. Its cost: the field kept its 30
+  its end as many as the area lacks are placed, one a band, each checked again (one a frame since 2026-12-22, and only
+  the chunks' spawn tiles have their terrain read: "Wanderers: the frame's cost"). Its cost: the field kept its 30
   frames a second standing in Route 19's grass in py-desmume (300 updates in 600 frames), and running matched the old
   build's rate.
 - **Placed off the screen:** data only, standing still (no pathing off the screen, and no teleport), its time out (20
@@ -787,7 +788,8 @@ water's. A pond or a lake with a shore counts whole, and a canal behind its bloc
 over the water, a tile past the edge); the sea past a coast of blocked tiles or under a quay doesn't (Virbank's dock is
 24 units over the padding's sea). The water joins across chunks, so the tool works it out on each matrix whole, once
 more for each value of its chunk replacements (the seasons', the versions'), and keys it by the chunk's model: a bitmap
-a model in the tree member (format `PWT2`: each model's trees and water), kept with the trees' for the 2 by 2 chunks
+a model in the tree member (format `PWT2`: each model's trees and water; `PWT3` since 2026-12-22 with its spawn
+tiles too, "Wanderers: the frame's cost"), kept with the trees' for the 2 by 2 chunks
 round the player (`Wanderers_IsReachableWater`; water in a chunk not kept yet doesn't count until it is). A wanderer
 stays on reachable water, since it steps only onto surf tiles beside it. The rule chosen over a check at run time of
 water near land: that would drop the middle of a lake the player surfs on, and a build-time check sees across chunks.
@@ -952,6 +954,84 @@ flash in either build). Palettes were already sent at the VBlank (the billboard 
 off and a Patrat ran and sank, a Ducklett and a Roggenrola flew away; crossing back at once, the Sentret kept running
 and Route 19's population filled again. In the melonDS DSi harness a Ducklett flew away and a Sentret ran off, with no
 exception. Frames in the session's scratchpad, `seams/shots/`.
+
+## Wanderers: the frame's cost
+
+A profile of 2026-12-22 (the melonDS DSi harness, JIT off, `OS_GetTick` probes round the field's parts) measured the
+field's frames on entering an area and walking: the field runs at 30 frames a second, a Run frame and an Alt frame a
+loop, and a loop over one VBlank (16.7 ms) is a hitch. The wanderers' share of the hitches, and what changed (the same
+behaviour, the work spread or not done twice):
+
+- **The sweep's end spawned up to 3 in one frame**, each 45-70% of a VBlank (144-208% frames). Its spawns now go one a
+  frame from the next (`Wanderers_SpawnNext`: the bands taken in turn, each pick checked again as before, the sweep's
+  rows waiting till they're done, as the next sweep picks its tiles again). A spawn passes the sprite's config it
+  read on to `Wanderers_Show`, which read it again.
+- **A spawn's Pokémon** (`EventWildBattleCall_PickWanderer`) read about 14 species' data from the card: the encounter's
+  candidates', the lead's, the PID's (`FieldEncount_RollWildPID`'s `PML_PersonalLoad`), by turns, and
+  `PML_PersonalLoadBW2` keeps one. `PML_PersonalFetchBW2` (`poke_personal.c`) keeps the last 8 species and forms read
+  (8 entries of 84 bytes, 672 bytes of ARM9 main's BSS): a species read again is copied from its entry into the caller's buffer
+  (which may still change or free it), not read (four reads: its form's file, then the file's offset and data). The
+  personal archive doesn't change while the game runs, so an entry is the same as a read; `PML_PersonalLoadBW2`'s own
+  entry, and Black and White's data (`PML_PersonalLoadBW1`, which shares it), are as before.
+- **A wanderer shown** read its walking sprite's faces' drawn rows (`PaperWhite2_ActorSprite_GetFaceRows`, for the
+  bubbles and the water cut) 128 bytes at a time through `GFL_ArcToolReadRange`, which reads the file's entry in the
+  archive's table before each read: about 50 card reads, 75-98% of the frame it came into view. It now reads the
+  sheet's data offset once and each part after it in one read (`ActorPalettes_ReadAt`, the palette's reader too), a face
+  whole (512 bytes, a 32-pixel face), a face that is the same texture as one before it once, with the config it's
+  given: about 14 reads. The last 16 sprites' faces are kept (448 bytes of overlay 36's BSS), so a species seen again
+  reads nothing; and one shown by a spawn reads them the frame after, the first of its load (it isn't drawn till its
+  sprite has loaded), so they aren't in the spawn's frame. A
+  build-time table of each sheet's rows was the other way: the field actors' graphics archive (a/0/4/8) can't take a
+  member, since the followers' registry checks its count of files (`Read16(header + 18)`, `paperwhite2_following_registry.c`).
+- **The tree and water bitmaps** (57-73% a chunk) were three `GFL_ArcSysReadRange` calls, each opening the map models'
+  archive by its path and reading its file table. The member is read through one handle now, made the field's second
+  frame (`HEAPID_TAIL` of the field's heap, freed by `PaperWhite2_WanderersReset`); a chunk's trees one frame and its
+  water the next (its slot holds none in between); none while any of the field's chunks is loading
+  (`Wanderers_AreChunksLoading`, its loader past `FIELD_CHUNK_LOAD_NONE`), nor in the frame a chunk is first wanted, when
+  the field's own load of the chunks the player crossed into may start later in the frame. A frame that read the member
+  holds the sweep's spawn to the next. The model's entries are read with its bitmap (6 bytes; the table of all of them
+  would take 6 KB). Before its header is read, water counts as unreachable (it counted as reachable, as with no member).
+- **The sweep's rows** (49 tiles a row, 4 rows a frame for its first 3 sweeps: 25-50% of every Run frame for about 1.3
+  seconds after an entry) read every tile's terrain. `tree_tiles.py` now gives each chunk model a third bitmap, its
+  spawn tiles: a tile of any collision layer with encounters that isn't water (grass and rare grass), or reachable water.
+  Every tile a sweep counts or picks is one, so a row passes the others over (`Wanderers_IsSpawnTile`) and reads the
+  terrain of these alone, as before. The bitmaps of the 3 by 3 chunks round the player are kept (the area reaches them;
+  9 slots, 1.2 KB of overlay 36's BSS), one loaded a frame with the trees'. A tile of a chunk not kept, a model with no
+  collision in its folder (36 of them) or a resort chunk (whose collision the field patches as it loads), and every tile
+  while the field's chunks are in layers (`FIELD_G3D_MAPPER_LOCATORS_LAYERS`), is looked at as before. The extra heights
+  that gyms and the Plasma Frigate add (`HeightEx`, tile type 0x800000) have no encounters, so they add no grass. Route
+  20's chunks have 136 to 236 spawn tiles of 1,024.
+- **After a warp** the field is paused by the warp's event as it fades in (about 55 frames), and the fill waited for it
+  to end, so it all came after the fade. A new field's population now goes on with its fill sweeps while that entry
+  pauses it (`sWanderers.entering`, until the field is first free), placing none in view (`offScreenOnly`: those placed
+  are data only, off the screen, as any placed off the screen); in view they come in their ways as before, once the
+  2 seconds are up.
+
+**Proven the same:** a check build compared each with the old path on every call in the scenarios below:
+the personal data copied from an entry with a fresh read (byte for byte), the face rows with the old reader (each
+answer), the bitmaps read through the handle with `GFL_ArcSysReadRange`'s, and each tile the sweep passed over with
+the full test (its terrain, its encounter type, the reachable water, the zone): none differed (189 personal entries, 22 face rows, 140 bitmaps; of 374,873 tiles passed
+over, none the full test would have counted), over the five scenarios and a 3,000-frame roam of Route 20 (the session
+scratchpad's `perf2/`: `instr_chk.py`, `out/chk3_*.log`).
+
+**Measured** (the melonDS DSi harness, the user's save, boot each run, the profile's scenarios; a loop's time against
+a VBlank; the first frames of a warp are the field's own loading, out of scope):
+
+| Scenario | Loops over 1 VB | Missed VBlanks | Worst loop | The wanderers' worst | The wanderers' total | The sweep's rows | Card reads |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Floccesy Town into Route 20 (600 frames from the seam) | 7 → 3 | 12 → 6 | 405% → 438% | 258% → 91% | 37.0 → 16.3 VB | 27.7 → 7.7 VB | 368 → 230 |
+| Floccesy Town into Route 19 | 7 → 3 | 10 → 5 | 341% → 322% | 183% → 77% | 33.0 → 19.3 VB | 21.9 → 10.1 VB | 361 → 219 |
+| A warp (debug 448; 600 Run frames) | 5 → 3 | 28 → 24 | 1064% → 1069% | 138% → 86% | 30.1 → 14.9 VB | 24.9 → 8.4 VB | 210 → 202 |
+| A warp to Virbank City | 16 → 14 | 87 → 84 | 2084% → 2096% | 90% → 65% | 20.3 → 16.7 VB | 16.7 → 12.8 VB | 1089 → 1051 |
+| A warp to Route 20 | 7 → 2 | 34 → 26 | 1151% → 1153% | 256% → 84% | 34.3 → 20.1 VB | 23.9 → 11.1 VB | 414 → 247 |
+| Walking Route 20, 500 frames | 2 → 0 | 2 → 0 | 121% → 84% | 106% → 45% | 24.8 → 12.4 VB | 17.1 → 6.5 VB | 222 → 78 |
+
+The worst loops left are the field's own: the seam's zone swap (its scripts, NPCs and the place name, 3-4 VBlanks)
+and the next frame's encounter data, a warp's loads, Virbank's every one. Of the wanderers', six frames in all the runs went over a VBlank,
+104-149%, where a spawn, a sprite's load or the member's handle met the field's own work (its chunk load, the
+follower's update), the ring's model below among them. Not changed: the water ring's model, read once a field when the first water wanderer is drawn
+(`EncountTask_LoadModelCopy`, about 90% of its frame), a cold spawn's pick (the first of each species, 44-59%, its
+records read), the ambients' first frame (43-62%, now alone in it), and the field's (out of scope).
 
 ## To test
 
