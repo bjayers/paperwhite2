@@ -2,6 +2,27 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-22: wanderers' sprite switch without its palette rebuild (ROM session, a helper)
+
+- **The report (3DS hardware):** strips of pixels flickered across the screen as a Pidove switched between its walking
+  and flying sprites (landing, take-off).
+- **What the switch did** (py-desmume, every texture and palette load and VRAM bank switch with its scanline, every
+  card read): its one palette slot followed the sprite shown, so the switch's update freed the copy and made it again:
+  seven card reads of the model table's member 24, two personal-record reads for the PID variation, palette VRAM, a
+  material, and the colours queued for the VBlank, about 240 scanlines of the update. All its VRAM writes were already
+  at the VBlank (lines 192-198), and neither emulator draws the strips (both draw a frame's 3D at once), so the
+  hardware's mechanism isn't proven; a card read that holds off interrupts (a flashcart's or nds-bootstrap's) would
+  push the VBlank's transfers into the frame being drawn.
+- **Fix:** the flying sprite has its own palette slot (`ACTOR_PALETTE_FLY` plus the actor slot), both made as the
+  wanderer is shown and kept bound while it's drawn; the switch only hides one billboard and shows the other. Traced
+  after: no card read, copy or load at a take-off or a landing's end. Checked in py-desmume (take-off and landing on
+  Route 20, a forced Pidove) and in the melonDS DSi harness (take-off, no exception; copies of the BIOS, firmware, NAND
+  and save in the worktree's `build/t/`). Overlay 36 +0x180 (0x168 of it BSS): the DS arena 80,640 to 80,256 bytes left. Sheets in the session
+  scratchpad's `swapspeed/` (`1_dsi_takeoff.png`, `2_pydesmume_takeoff.png`). Seen in the traces, not changed: the
+  water ring's model (`EncountTask_LoadModelCopy`) goes to VRAM mid-frame, once a field.
+- **For the user:** watch a Pidove land and take off on the 3DS; if the strips remain, they come from something other
+  than the switch's palette work.
+
 ## 2026-12-22: leaving a camera area restores its setting exactly (ROM session, a helper)
 
 - **The report:** after leaving Virbank City's new turned camera area (x 250-255, z 669-671, yaw 0 to -17.8 degrees)

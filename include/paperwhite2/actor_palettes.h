@@ -11,9 +11,12 @@
 // (src/paperwhite2/ov036/paperwhite2_actor_palettes.c, docs/paperwhite2/design/palette-variation.md). Each owner has
 // a slot: a copy of its billboard's material that draws the same texture with its own 16 colours in palette VRAM
 
-// The slots: one a drawn wanderer's actor slot (0 to WANDERER_ACTORS - 1), then the follower's
+// The slots: one a drawn wanderer's actor slot (0 to WANDERER_ACTORS - 1), then the follower's, then one a drawn
+// wanderer's flying sprite (ACTOR_PALETTE_FLY plus its actor slot), made with its walking one's so that a switch
+// between them as it lands or takes off only shows the other billboard
 #define ACTOR_PALETTE_FOLLOWER WANDERER_ACTORS
-#define ACTOR_PALETTES (WANDERER_ACTORS + 1)
+#define ACTOR_PALETTE_FLY (WANDERER_ACTORS + 1)
+#define ACTOR_PALETTES (2 * WANDERER_ACTORS + 1)
 
 // The model table's member with the overworld Pokémon's palettes: each follower code's and walking Pokémon sheet's
 // code's battle normal and shiny colours (tools/paperwhite2/overworld_palettes.py,

@@ -991,7 +991,9 @@ static void Wanderers_SetHidden(BillboardActorSys *sys, Wanderer *wanderer, BOOL
 }
 
 // Its sprite switched as it lands or takes off, where its species has a flying sprite: the other one hidden, the one it
-// shows now given its palette and shown at its next draw, with its animation set again
+// shows now shown at its next draw, with its animation set again. Both have their palettes from its showing
+// (Wanderers_Show, Wanderers_Draw), so that the switch reads, allocates and sends nothing: it was a palette made again,
+// with its reads from the card in the field's update, at each landing and take-off
 static void Wanderers_SetFlight(Field *field, Wanderer *wanderer, BOOL inFlight) {
     if (!wanderer->hasFly || wanderer->inFlight == inFlight) {
         return;
@@ -1000,8 +1002,6 @@ static void Wanderers_SetFlight(Field *field, Wanderer *wanderer, BOOL inFlight)
     wanderer->inFlight = (u8)inFlight;
     wanderer->hidden = TRUE;
     wanderer->anim = 0xffff;
-    PaperWhite2_ActorPalettes_Set((u32)wanderer->actor, inFlight ? Wanderers_FlyCode(wanderer) : wanderer->objCode,
-                                  wanderer->param.species, wanderer->param.pid, wanderer->shiny);
 }
 
 // Its feet
@@ -1164,6 +1164,7 @@ static void Wanderers_Hide(MMSys *actorSystem, Wanderer *wanderer) {
         FldBillboardActor_CancelPendingPos(actorSystem, wanderer->billboard);
     }
     PaperWhite2_ActorPalettes_Release((u32)wanderer->actor);
+    PaperWhite2_ActorPalettes_Release(ACTOR_PALETTE_FLY + (u32)wanderer->actor);
     FldBillboardActor_DeleteActorPos(actorSystem, wanderer->billboard);
     FldBillboardActor_ReleaseObjCode(actorSystem, wanderer->objCode);
     if (wanderer->hasFly) {
@@ -1429,7 +1430,7 @@ static fx32 Wanderers_WaterCutShare(const Wanderer *wanderer) {
 // A drawn wanderer's billboard asked for in its actor slot (its sprite loads over the next frames), its own palette,
 // varied by its PID, asked for first so that the load keeps the sprite's colours; FALSE where its sprite can't load.
 // Where its species has a flying sprite that can load, that one's billboard too, shown while it swoops in to land (as
-// it starts, where it's landing) and as it flies away
+// it starts, where it's landing) and as it flies away, with its own palette in its own slot (ACTOR_PALETTE_FLY)
 static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
     FieldActorConfig config;
     FieldActorConfig flyConfig;
@@ -1465,8 +1466,12 @@ static BOOL Wanderers_Show(Field *field, Wanderer *wanderer, s8 slot) {
     at.y = wanderer->state == WANDERER_RISING    ? wanderer->y - WANDERER_RISE_DEPTH
            : wanderer->state == WANDERER_LANDING ? wanderer->y + WANDERER_FLY_HEIGHT
                                                  : wanderer->y;
-    PaperWhite2_ActorPalettes_Set((u32)slot, wanderer->inFlight ? flyCode : wanderer->objCode, wanderer->param.species,
-                                  wanderer->param.pid, wanderer->shiny);
+    PaperWhite2_ActorPalettes_Set((u32)slot, wanderer->objCode, wanderer->param.species, wanderer->param.pid,
+                                  wanderer->shiny);
+    if (wanderer->hasFly) {
+        PaperWhite2_ActorPalettes_Set(ACTOR_PALETTE_FLY + (u32)slot, flyCode, wanderer->param.species,
+                                      wanderer->param.pid, wanderer->shiny);
+    }
     Wanderers_ReadFaces(field, wanderer, &config);
     Wanderers_SetWaterCut(wanderer);
     FldBillboardActor_AddActorPosOrReserve(field->actorSystem, &config, wanderer->billboard, &at, NULL, NULL,
@@ -2853,7 +2858,12 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
     }
     Wanderers_SetCut(sys, wanderer, drawn, cut);
     pos.y += Field_GetActorYOffset(field);
-    PaperWhite2_ActorPalettes_Bind((u32)wanderer->actor, field->actorSystem, drawn);
+    // (both its sprites' palettes, the hidden one's too, so that it's ready when it lands or takes off)
+    PaperWhite2_ActorPalettes_Bind((u32)wanderer->actor, field->actorSystem, wanderer->billboard[1]);
+    if (wanderer->hasFly) {
+        PaperWhite2_ActorPalettes_Bind(ACTOR_PALETTE_FLY + (u32)wanderer->actor, field->actorSystem,
+                                       wanderer->flyBillboard[1]);
+    }
     BillboardActorScene_SetActorPos(BillboardActorSys_GetScene(sys), drawn, &pos);
     // A walking Pokémon's animation: one a direction, always playing (as an ambient's), by the sprite it shows
     anim = (drawn == wanderer->billboard[1] ? wanderer->byDirection : wanderer->flyByDirection)

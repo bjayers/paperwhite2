@@ -674,9 +674,27 @@ which for a bird is its flapping one, so a Pidove walked in the grass flapping. 
 A lander comes in on its flying sprite and switches to its walking sprite as it lands (`Wanderers_Land`); a flier
 switches to its flying sprite as it takes off (`Wanderers_StartLeave`). While it's drawn it has both billboards, made
 together (`Wanderers_Show`; the flying one only where its sprite can load, else it flies with its walking one), the
-other one hidden, so the switch is at once; its palette slot is given the sprite it shows (each sprite's own colours,
-varied by its PID). Both sprites are kept loaded while it's drawn (`PaperWhite2_WanderersUseObjCode`) and both count as
-its own in the view's count (`Wanderers_CountView`).
+other one hidden, so the switch is at once. Each sprite has its own palette slot (the walking one its actor slot's,
+the flying one `ACTOR_PALETTE_FLY` plus it; each sprite's own colours, varied by its PID), both made as it's shown and
+kept bound while it's drawn, so the switch only hides one billboard and shows the other. Both sprites are kept loaded
+while it's drawn (`PaperWhite2_WanderersUseObjCode`) and both count as its own in the view's count
+(`Wanderers_CountView`).
+
+**The switch's flicker on a 3DS** (2026-12-22). The user saw strips of pixels flicker across the screen as a Pidove
+landed or took off, on 3DS hardware. Until then one palette slot followed the sprite shown: a switch gave the slot the
+other sprite, so the next draw freed its copy and made one again (`ActorPalettes_MakeCopy`) in the field's update:
+seven reads from the card of the model table's member 24, the PID variation's two personal-record reads, palette VRAM
+allocated, a material copied and 32 bytes queued for the VBlank. Traced in py-desmume (every texture and palette load
+and VRAM bank switch with its scanline, every card read): the switch's VRAM writes were already all at the VBlank
+(lines 192-198), and nothing of it touched VRAM during the frame; its update spent about 240 scanlines in the card
+reads. Neither emulator shows the strips (they draw a frame's 3D at once), so the hardware's mechanism isn't proven;
+on a flashcart or nds-bootstrap a card read can hold off interrupts, which would delay the VBlank's transfers into the
+frame being drawn. With a slot each, a switch now reads, allocates, copies and sends nothing (traced: no card read,
+no `MakeCopy`, no load at a take-off or a landing's end); the two copies are made where the sprites are shown, as
+every sprite's is. The other strip seen in the traces is the water ring's model (`EncountTask_LoadModelCopy`), sent to
+VRAM mid-frame once a field as the first wanderer on rippling water is drawn. Costs 5 more slots: overlay 36 +0x180
+(0x168 of it BSS), 0x180 bytes less of the DS arena (80,640 to 80,256 bytes left), and up to 5 more 16-colour palettes
+(160 bytes of palette VRAM) and material slots while fliers are drawn.
 
 **Pidove** is the first: walking `OBJ_CODE_POKEMON_PIDOVE` (the game's standing Pidove, the ambients' perch sprite),
 flying `OBJ_CODE_FOLLOWER_PIDOVE` (its flapping follower), as Route 20's Pidove ambients pair them.
