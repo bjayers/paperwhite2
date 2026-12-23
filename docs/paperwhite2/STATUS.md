@@ -2,6 +2,25 @@
 
 Kept by both Claude sessions (see CLAUDE.md). Newest first.
 
+## 2026-12-23: wanderers' flights clear of walkways and cliffs (ROM session, a helper)
+
+- **The bug (the user's 3DS test):** in Virbank City fliers flew through the walkways over the canals as they landed
+  and flew away.
+- **The cause, proven:** a flight and a landing followed a fixed shape (8 tiles out, 6 up) along their heading and
+  never looked at the terrain; Virbank's Wingull and Pelipper sit on canal water 56 units under the city's ground, and
+  a landing glides in low. A test build counted the drawn flight frames with the feet under a terrain layer
+  (`FieldG3DMapper_GetTerrainAll`): Virbank 78 of 364 (every landing, up to 39 units deep), Route 20 with every species
+  flying 27 of 814 (the cliffs).
+- **The fix** (`Wanderers_PickFlight`, `encounters.md`, "Wanderers: flight paths clear of the terrain"): the path is
+  sampled about every 12 units against every terrain layer (bridges, walkways, cliff tops) and the tree tiles as it
+  starts; the heading is turned up to 90 degrees either way, then the reach halved, then straight up or down; none
+  clear, a sparkle instead. The record's spare byte keeps the reach (`flyTiles`).
+- **Tested** (py-desmume, the user's save, the same count): Virbank 0 of 468 frames (one 0.4-unit graze between samples),
+  Route 20 0 of 1,287; shots in the session scratchpad's `fliers/`. 10-35 terrain reads a flight. Overlay 36 +0x360,
+  864 bytes less of the DS arena.
+- **For the user:** in Virbank, watch Wingull and Pelipper land in and fly from the canals: none should pass through a
+  walkway or the canal walls; by narrow canals they come straight down and go straight up.
+
 ## 2026-12-22: the interaction menu freed with the field; the "recall after a name entry" freeze (ROM session, a helper)
 
 - **The bug (found by the joining's helper, below):** the old joining flow (the nickname entry, then the pet's recall)

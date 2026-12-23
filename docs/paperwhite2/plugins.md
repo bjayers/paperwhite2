@@ -1697,7 +1697,10 @@ clear of NPCs (`encounters.md`, "Wanderers: how they come and go").
   with the rustle (since 2026-12-22, `Wanderers_PickTree`; the
   chunks' tree tiles, a member of the map models' archive that `tools/paperwhite2/tree_tiles.py` derives from their
   tree textures and collision; `encounters.md`, "Wanderers: into the trees"); a slow species lumbers a tile or two, then sinks; `fly` lifts off and climbs away from the player on the
-  screen with its shadow under it (`Wanderers_FlyHeading`: never toward the camera), `teleport` blinks out. The ways of
+  screen with its shadow under it (`Wanderers_FlyHeading`: never toward the camera), `teleport` blinks out. A flight's
+  and a landing's path is checked against every terrain layer and the trees as it starts (`Wanderers_PickFlight`:
+  turned, shortened or straight up or down where blocked, else a sparkle; `encounters.md`, "Wanderers: flight paths
+  clear of the terrain"). The ways of
   going play faster than those of coming. One going is no wall for the player. By default a Flying type or one that
   floats flies and lands, any other runs and rises.
 - **Wandering:** a step every 20 to 80 frames onto a neighbouring tile of the same encounter type, at most 8 units

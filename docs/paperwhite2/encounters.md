@@ -455,17 +455,17 @@ reads it, and a wanderer keeps its species' bits in its record at its spawn.
 | Way | What it looks like | Constants |
 | --- | --- | --- |
 | `rise` (comes) | out of its grass, or in a dust cloud where its tile has none, as before | `WANDERER_RISE_FRAMES` 12, 20 units deep |
-| `land` (comes) | swoops in from the distance (up to 60 degrees either side of north, never from the camera's side), steeply at first, then gliding in flat, with the actors' shadow under it on the ground; its grass shakes with the rustle as it lands (or the landing puff, but for one that floats), and a shiny one sparkles | `WANDERER_LAND_FRAMES` 30, from 8 tiles out and 6 up (`WANDERER_FLY_REACH`, `_HEIGHT`, `WANDERER_LAND_SPREAD` 60) |
+| `land` (comes) | swoops in from the distance (up to 60 degrees either side of north, never from the camera's side), steeply at first, then gliding in flat, with the actors' shadow under it on the ground; its grass shakes with the rustle as it lands (or the landing puff, but for one that floats), and a shiny one sparkles | `WANDERER_LAND_FRAMES` 30, from 8 tiles out and 6 up (`WANDERER_FLY_TILES`, `_HEIGHT`, `WANDERER_LAND_SPREAD` 60), or nearer or straight down where the way is blocked ("Wanderers: flight paths clear of the terrain") |
 | `appear` (comes) | blinks in (2 frames shown, 2 hidden) in the Join Avenue's sparkle, then stands in its grass | `WANDERER_TELEPORT_FRAMES` 18, `_BLINK` 2 |
 | `run` (goes) | runs along a path to a goal off the screen, straight away from the player, a little faster than the bicycle; gone once it's past the screen and a tile more, or into a tree beside its first tiles ("Wanderers: into the trees"); where it has no path, or the player catches up, it goes where it is, as `burrow` ("Wanderers: fleeing that works", below); a slow species lumbers a tile or two, then goes the same way | `WANDERER_RUN_*`, `WANDERER_SEARCH_*`, `WANDERER_FLEE_*` |
-| `fly` (goes) | lifts off (its grass shaking, with the rustle), then pulls away as it climbs, away from the player on the screen: one north of the player (or level with it) heads away from it, turned up to 30 degrees either way and kept to the north's half; one south of it, between it and the camera, flies off to its side and 15 to 45 degrees north of east or west, so its climb carries it up and away across the screen; its shadow on the ground under it; gone at the flight's end or past the drawn range | `WANDERER_FLY_FRAMES` 22 (36 before), 8 tiles out and 6 up, `WANDERER_FLY_SPREAD` 30, `WANDERER_FLY_SIDE` 15 |
+| `fly` (goes) | lifts off (its grass shaking, with the rustle), then pulls away as it climbs, away from the player on the screen: one north of the player (or level with it) heads away from it, turned up to 30 degrees either way and kept to the north's half; one south of it, between it and the camera, flies off to its side and 15 to 45 degrees north of east or west, so its climb carries it up and away across the screen; its shadow on the ground under it; gone at the flight's end or past the drawn range | `WANDERER_FLY_FRAMES` 22 (36 before), 8 tiles out and 6 up, `WANDERER_FLY_SPREAD` 30, `WANDERER_FLY_SIDE` 15; turned, shorter or straight up where the way is blocked (the same section) |
 | `teleport` (goes) | blinks out in the sparkle, on the spot | `WANDERER_VANISH_FRAMES` 10 (18 before) |
 | `burrow` (goes) | sinks into its grass, or into sand or snow in a puff, on the spot; from other ground (a cave's floor, a path) in a dust cloud played twice as fast | `WANDERER_SINK_FRAMES` 6 (12 before), `WANDERER_CLOUD_SPEED` |
 
 A run respects collision as an actor's step does (`Wanderers_CanRunTo`, from any tile of its path): ground at most 8 units higher or lower, no
 tile that blocks (`MapTile_BlocksCollision`) or is water (`TILE_FLAG_WATER`), nothing that keeps an actor from leaving
 its tile that way or entering the next (`TileExitBlockCheck_*`, the ledges'), and no actor, other wanderer or the
-player on it; it may leave its grass. A flight ignores the ground and blocks no one (a flier's tile is free once it
+player on it; it may leave its grass. A flight keeps its path clear of the terrain ("Wanderers: flight paths clear of the terrain") and blocks no one (a flier's tile is free once it
 lifts off). One going can't be touched and goes on through an event or a menu, as a sinking one did.
 
 **When.** At its time out (20 to 40 seconds, as before) one drawn goes in one of its ways; one not drawn goes unseen.
@@ -682,6 +682,40 @@ constants above, to tune by the playtest.
 
 **Memory.** Overlay 36 +0x6a0 (1,696 bytes: about 1.1 KB of code, the bitmaps' 512 bytes and their state in BSS); no
 ARM9 main, no heap; the DS arena 0x16040 → 0x159a0 (86.4 KB left). ROM +40 KB (the member).
+
+## Wanderers: flight paths clear of the terrain
+
+The user's 3DS test (2026-12-23): in Virbank City fliers flew through the walkways over the canals as they landed and
+flew away. **The cause, proven:** a flight's and a landing's path were fixed shapes (8 tiles out and 6 up along their
+heading) that never looked at the ground. Virbank's Wingull and Pelipper sit on canal water 3.5 tiles (56 units) under
+the city's ground, so a landing, which glides in low (1.5 tiles up at 4 tiles out), went through the walkways and canal
+walls, and a flight away often did too. A test build counted every drawn frame of a flight whose feet were under a
+layer of the terrain more than 4 units over the flier's own tile and less than 40 over its feet (`FieldG3DMapper_GetTerrainAll`
+at its drawn position): in Virbank 78 of 364 flight frames (all 7 landings and 2 of 7 flights, up to 39 units deep);
+on Route 20, every species set to fly and land, 27 of 814 (into the cliffs, up to 12 units deep). The shots show a
+Wingull's landing vanish under the road and come out in the canal.
+
+**The fix** (`Wanderers_PickFlight`, once as the flight or landing starts): the path is sampled about every 12 units of
+its reach (10 samples, under a tile apart so no walkway is stepped over), each sample's height worked out as
+`Wanderers_Draw` moves it (`Wanderers_FlyLift`), and every terrain layer there read (`FieldG3DMapper_GetTerrainAll`: a
+bridge's or walkway's layer, a cliff's top, the height extensions). A layer more than 4 units over the flier's own
+tile's ground is in the way unless it is at least 8 units under its feet or 40 or more over them (over its head, as a
+bridge high above); a tree's tile (the kept tree bitmaps, `Wanderers_IsTree`) stands 2 tiles over its ground. The
+heading picked as before is tried first, then 30, 60 and 90 degrees round it either way (never toward the camera), at
+the full 8 tiles, then the same at 4 tiles (a steeper path), then straight up or down over its tile (`flyTiles` 0);
+with none clear a landing becomes an appearance in the sparkle and a flight a vanish. The record keeps the reach
+(`Wanderer.flyTiles`, in the record's spare byte; its size is unchanged) and `Wanderers_Draw` moves it out to that.
+Building walls and other blocking tiles carry no height in the terrain, so a flight may still pass over a building's
+roof line; the map's terrain and trees are what is checked.
+
+**Tested** (py-desmume, the user's save; a test build with the count above, not committed; shots in the session
+scratchpad's `fliers/`): Virbank's canals, 3,000 frames of every drawn wanderer made to leave and new ones to land, 0
+frames in the terrain of 468 (11 landings and 11 flights; one grazed a wall's edge by 0.4 units for a frame between
+samples); fliers by the narrow canal came straight down and went straight up, others turned away from the walkways or
+came in at 4 tiles. Route 20, 2,400 frames at two spots: 0 of 1,287. No landing or flight fell back to the sparkle in these
+runs. **Cost:** 10 terrain reads for a clear first path, 15-35 where it turns (about 10-46 of py-desmume's scanlines,
+once a flight; the worst case, everything blocked, is 106 reads). Overlay 36 +0x360 bytes, so 864 bytes less of the DS
+arena.
 
 ## Wanderers: walking and flying sprites
 

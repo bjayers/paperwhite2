@@ -214,7 +214,8 @@ frame as one goes (2026-12-22, "Wanderers: leaving at a seam"); A to meet almost
 it runs off, by shares; a lower first mood for rarer and aggressive ones) and shy common ones running off as the player
 comes near (2026-12-22, "Wanderers: A to meet one"); the wanderers' frame cost on entering an area trimmed (spawns one
 a frame, the species' data and sprites' faces kept, the chunks' spawn tiles at build time; 2026-12-22, "Wanderers: the
-frame's cost"); the user's
+frame's cost"); fliers' landings and flights kept clear of walkways, cliffs and trees (2026-12-23, "Wanderers: flight
+paths clear of the terrain"); the user's
 hand placements up to Castelia ported.
 
 Left:

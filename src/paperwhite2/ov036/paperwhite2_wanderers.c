@@ -239,18 +239,35 @@ enum {
 #define WANDERER_VANISH_FRAMES 10
 #define WANDERER_CLOUD_SPEED FX32_CONST(2)
 // A flight away (ENCOUNTERS_LEAVES_FLY) and a landing (ENCOUNTERS_ARRIVES_LAND): their frames, and how far from its
-// tile and how high it is at the flight's end and the landing's start, in units; a flight heads away from the player on
-// the screen (Wanderers_FlyHeading), turned by up to WANDERER_FLY_SPREAD degrees either way, or off to the side and
-// WANDERER_FLY_SIDE to WANDERER_FLY_SIDE + WANDERER_FLY_SPREAD degrees north of it, and a landing comes from up to
-// WANDERER_LAND_SPREAD degrees either side of north; both into the distance, never toward the camera, so that they read
-// as flying up and down
+// tile (in tiles) and how high it is (in units) at the flight's end and the landing's start; a flight heads away from
+// the player on the screen (Wanderers_FlyHeading), turned by up to WANDERER_FLY_SPREAD degrees either way, or off to
+// the side and WANDERER_FLY_SIDE to WANDERER_FLY_SIDE + WANDERER_FLY_SPREAD degrees north of it, and a landing comes
+// from up to WANDERER_LAND_SPREAD degrees either side of north; both into the distance, never toward the camera, so
+// that they read as flying up and down
 #define WANDERER_FLY_FRAMES 22
 #define WANDERER_LAND_FRAMES 30
-#define WANDERER_FLY_REACH FX32_CONST(16 * 8)
+#define WANDERER_FLY_TILES 8
 #define WANDERER_FLY_HEIGHT FX32_CONST(16 * 6)
 #define WANDERER_FLY_SPREAD 30
 #define WANDERER_FLY_SIDE 15
 #define WANDERER_LAND_SPREAD 60
+// A flight's or a landing's path kept clear of the terrain (Wanderers_PickFlight; the user saw fliers pass through
+// Virbank's walkways, a layer of ground over its canals): its path sampled about every WANDERER_FLY_SAMPLE_UNITS along
+// its reach (under a tile apart, so that no walkway is stepped over), where every layer of ground (a bridge's too) that
+// is more than WANDERER_FLY_STEP_UP over its own tile's must be at least WANDERER_FLY_CLEARANCE under its feet, unless
+// it's WANDERER_FLY_BODY or more over them (over its head, as a bridge high above); a tree's tile (Wanderers_IsTree)
+// stands WANDERER_FLY_TREE_TOP over its ground. Where its heading isn't clear, the ones WANDERER_FLY_TURN degrees round
+// it either way are tried (up to WANDERER_FLY_TURNS each way, none toward the camera), then the same at
+// WANDERER_FLY_SHORT_TILES (a steeper path), then straight up or down; one with none clear comes or goes in a sparkle
+// instead
+#define WANDERER_FLY_SAMPLE_UNITS FX32_CONST(12)
+#define WANDERER_FLY_STEP_UP FX32_CONST(4)
+#define WANDERER_FLY_CLEARANCE FX32_CONST(8)
+#define WANDERER_FLY_BODY FX32_CONST(40)
+#define WANDERER_FLY_TREE_TOP FX32_CONST(32)
+#define WANDERER_FLY_TURN 30
+#define WANDERER_FLY_TURNS 3
+#define WANDERER_FLY_SHORT_TILES 4
 // The shadow under one flying or landing, as an actor's (FldeffShadow_Init and _Draw): its lift over the ground, its
 // alpha and its polygon ID
 #define WANDERER_SHADOW_LIFT FX32_ONE
@@ -1300,6 +1317,113 @@ static void Wanderers_PlaceShadow(Field *field, const Wanderer *wanderer, const 
     BillboardActorScene_SetActorPos(scene, wanderer->shadow, &at);
 }
 
+// How high a flight (or a landing) is over its tile's ground when it's a share of its way out (or in): a flight lifts
+// off, then pulls away as it climbs; a landing swoops down steeply, then glides in flat (as Wanderers_Draw moves it)
+static fx32 Wanderers_FlyLift(fx32 share, BOOL landing) {
+    return landing ? FX_Mul(WANDERER_FLY_HEIGHT, FX_Mul(share, share)) : FX_Mul(WANDERER_FLY_HEIGHT, FX_Sqrt(share));
+}
+
+// Whether a layer of ground at a height is in the way of feet at another (its own tile's ground at base): one no higher
+// than a step up from its tile's is its own ground, and one far enough over its feet is over its head
+static BOOL Wanderers_IsInFlightWay(fx32 height, fx32 feet, fx32 base) {
+    return height > base + WANDERER_FLY_STEP_UP && feet < height + WANDERER_FLY_CLEARANCE &&
+           height < feet + WANDERER_FLY_BODY;
+}
+
+// Whether a flight's or a landing's path, tiles out along a heading (0 for straight up or down), passes clear of every
+// layer of ground under and over it (a bridge or walkway, a cliff's top) and of the trees, sampled along its reach
+static BOOL Wanderers_IsFlightClear(Field *field, const Wanderer *wanderer, u16 heading, u32 tiles, BOOL landing) {
+    FieldG3DMapperTerrain terrain;
+    VecFx32 feet;
+    VecFx32 at;
+    fx32 reach = WANDERER_TILE_UNITS * (fx32)tiles;
+    u32 samples = (u32)(reach / WANDERER_FLY_SAMPLE_UNITS);
+    u32 i;
+    u32 k;
+
+    Wanderers_Feet(wanderer, &feet);
+    if (Wanderers_IsHovering(wanderer)) {
+        feet.y += WANDERER_WATER_HOVER;
+    }
+    // (straight up or down: in the way of nothing over its tile, from its feet to its height and its body over that)
+    if (samples == 0) {
+        if (!FieldG3DMapper_GetTerrainAll(field->g3DMapper, &feet, &terrain)) {
+            return TRUE;
+        }
+        for (k = 0; k < terrain.layerCount; k++) {
+            fx32 height = terrain.layers[k].height;
+
+            if (height > wanderer->y + WANDERER_FLY_STEP_UP &&
+                height < feet.y + WANDERER_FLY_HEIGHT + WANDERER_FLY_BODY) {
+                return FALSE;
+            }
+        }
+        return TRUE;
+    }
+    for (i = 1; i <= samples; i++) {
+        fx32 share = FX32_ONE * (fx32)i / (fx32)samples;
+        fx32 out = FX_Mul(reach, share);
+        fx32 ground = 0;
+        BOOL hasGround = FALSE;
+
+        at.x = feet.x + FX_Mul(out, FX_SinIdx(heading));
+        at.z = feet.z - FX_Mul(out, FX_CosIdx(heading));
+        at.y = feet.y + Wanderers_FlyLift(share, landing);
+        if (!FieldG3DMapper_GetTerrainAll(field->g3DMapper, &at, &terrain)) {
+            continue;
+        }
+        for (k = 0; k < terrain.layerCount; k++) {
+            fx32 height = terrain.layers[k].height;
+
+            if (Wanderers_IsInFlightWay(height, at.y, wanderer->y)) {
+                return FALSE;
+            }
+            // (the ground under it there, for a tree's)
+            if (height <= at.y && (!hasGround || height > ground)) {
+                ground = height;
+                hasGround = TRUE;
+            }
+        }
+        if (hasGround && at.y < ground + WANDERER_FLY_TREE_TOP + WANDERER_FLY_CLEARANCE &&
+            Wanderers_IsTree(field, at.x / WANDERER_TILE_UNITS, at.z / WANDERER_TILE_UNITS)) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+// A flight's or a landing's path picked clear of the terrain from a heading (WANDERER_FLY_SAMPLE_UNITS): the heading,
+// else the nearest turned from it, at its full reach, then at its short one, then straight up or down; its heading and
+// reach set, or FALSE where none is clear
+static BOOL Wanderers_PickFlight(Field *field, Wanderer *wanderer, u16 heading, BOOL landing) {
+    static const u8 reaches[] = { WANDERER_FLY_TILES, WANDERER_FLY_SHORT_TILES };
+    u32 r;
+    s32 turn;
+
+    for (r = 0; r < NELEMS(reaches); r++) {
+        // (0, then 1 and -1 turns, 2 and -2...)
+        for (turn = 0; turn <= 2 * WANDERER_FLY_TURNS; turn++) {
+            s32 by = (turn & 1) ? (turn + 1) / 2 : -(turn / 2);
+            u16 tried = (u16)(heading + by * DEG_TO_IDX(WANDERER_FLY_TURN));
+
+            if (FX_CosIdx(tried) < 0) {
+                continue;
+            }
+            if (Wanderers_IsFlightClear(field, wanderer, tried, reaches[r], landing)) {
+                wanderer->heading = tried;
+                wanderer->flyTiles = reaches[r];
+                return TRUE;
+            }
+        }
+    }
+    if (Wanderers_IsFlightClear(field, wanderer, heading, 0, landing)) {
+        wanderer->heading = heading;
+        wanderer->flyTiles = 0;
+        return TRUE;
+    }
+    return FALSE;
+}
+
 // A wanderer's handles of the field let go of, as the field goes (which takes its billboards and effects with it): a
 // step ended where it was going, a rise done, a sink gone; its data kept
 static void Wanderers_Forget(Wanderer *wanderer) {
@@ -1729,6 +1853,7 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
     u32 tile;
     u32 overworld;
     u32 styles;
+    u32 arrival;
 
     if (inView) {
         slot = Wanderers_FreeSlot();
@@ -1790,13 +1915,19 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
         wanderer->timer = WANDERER_PAUSE_MIN + GFL_RandomLC(WANDERER_PAUSE_SPAN);
         return TRUE;
     }
-    switch (Wanderers_PickStyle(wanderer->arrives, ENCOUNTERS_ARRIVES_COUNT,
-                                wanderer->noGrass ? ENCOUNTERS_ARRIVES_LAND : ENCOUNTERS_ARRIVES_RISE)) {
+    arrival = Wanderers_PickStyle(wanderer->arrives, ENCOUNTERS_ARRIVES_COUNT,
+                                  wanderer->noGrass ? ENCOUNTERS_ARRIVES_LAND : ENCOUNTERS_ARRIVES_RISE);
+    // (where no way in is clear of the terrain round it, it appears in a sparkle instead)
+    if (arrival == ENCOUNTERS_ARRIVES_LAND &&
+        !Wanderers_PickFlight(
+            field, wanderer,
+            (u16)(DEG_TO_IDX(GFL_RandomLC(2 * WANDERER_LAND_SPREAD + 1)) - DEG_TO_IDX(WANDERER_LAND_SPREAD)), TRUE)) {
+        arrival = ENCOUNTERS_ARRIVES_APPEAR;
+    }
+    switch (arrival) {
     case ENCOUNTERS_ARRIVES_LAND:
         wanderer->state = WANDERER_LANDING;
         wanderer->timer = WANDERER_LAND_FRAMES;
-        wanderer->heading =
-            (u16)(DEG_TO_IDX(GFL_RandomLC(2 * WANDERER_LAND_SPREAD + 1)) - DEG_TO_IDX(WANDERER_LAND_SPREAD));
         // (facing the way it flies in, from its heading back to its tile)
         wanderer->facing = Wanderers_DirTo(-FX_SinIdx(wanderer->heading), FX_CosIdx(wanderer->heading));
         break;
@@ -2664,13 +2795,21 @@ static u16 Wanderers_FlyHeading(Field *field, const Wanderer *wanderer) {
 // slow one lumbers a tile or two), flies up and away from the player with its shadow under it (its grass shaking as it
 // takes off), vanishes in a sparkle, or sinks; one not drawn is gone at once, unseen
 static void Wanderers_StartLeave(Field *field, Wanderer *wanderer) {
+    u32 style;
+
     wanderer->leaveNow = FALSE;
     if (wanderer->actor == WANDERER_NONE || wanderer->billboard[1] == BILLBOARD_ACTOR_NONE) {
         Wanderers_Remove(field->actorSystem, wanderer);
         return;
     }
-    switch (Wanderers_PickStyle(wanderer->leaves, ENCOUNTERS_LEAVES_COUNT,
-                                wanderer->noGrass ? ENCOUNTERS_LEAVES_FLY : ENCOUNTERS_LEAVES_RUN)) {
+    style = Wanderers_PickStyle(wanderer->leaves, ENCOUNTERS_LEAVES_COUNT,
+                                wanderer->noGrass ? ENCOUNTERS_LEAVES_FLY : ENCOUNTERS_LEAVES_RUN);
+    // (where no way up and away is clear of the terrain round it, it vanishes in a sparkle instead)
+    if (style == ENCOUNTERS_LEAVES_FLY &&
+        !Wanderers_PickFlight(field, wanderer, Wanderers_FlyHeading(field, wanderer), FALSE)) {
+        style = ENCOUNTERS_LEAVES_TELEPORT;
+    }
+    switch (style) {
     case ENCOUNTERS_LEAVES_RUN: {
         FieldActor *player = FieldPlayer_GetActor(field->player);
 
@@ -2699,7 +2838,6 @@ static void Wanderers_StartLeave(Field *field, Wanderer *wanderer) {
         return;
     }
     case ENCOUNTERS_LEAVES_FLY:
-        wanderer->heading = Wanderers_FlyHeading(field, wanderer);
         wanderer->facing = Wanderers_DirTo(FX_SinIdx(wanderer->heading), -FX_CosIdx(wanderer->heading));
         wanderer->state = WANDERER_FLYING;
         wanderer->timer = WANDERER_FLY_FRAMES;
@@ -3070,16 +3208,17 @@ static void Wanderers_Draw(Field *field, BillboardActorSys *sys, Wanderer *wande
         fx32 reach;
         fx32 height;
 
-        // A flight lifts off, then pulls away as it climbs; a landing swoops down steeply, then glides in flat
+        // A flight lifts off, then pulls away as it climbs; a landing swoops down steeply, then glides in flat: out to
+        // the reach Wanderers_PickFlight found clear (Wanderers_FlyLift is the same path by its share of the reach)
         if (wanderer->state == WANDERER_FLYING) {
             fx32 t = FX32_ONE * (WANDERER_FLY_FRAMES - wanderer->timer) / WANDERER_FLY_FRAMES;
 
-            reach = FX_Mul(WANDERER_FLY_REACH, FX_Mul(t, t));
+            reach = FX_Mul(WANDERER_TILE_UNITS * wanderer->flyTiles, FX_Mul(t, t));
             height = FX_Mul(WANDERER_FLY_HEIGHT, t);
         } else {
             fx32 t = FX32_ONE * wanderer->timer / WANDERER_LAND_FRAMES;
 
-            reach = FX_Mul(WANDERER_FLY_REACH, t);
+            reach = FX_Mul(WANDERER_TILE_UNITS * wanderer->flyTiles, t);
             height = FX_Mul(WANDERER_FLY_HEIGHT, FX_Mul(t, t));
         }
         pos.x += FX_Mul(reach, FX_SinIdx(wanderer->heading));

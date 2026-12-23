@@ -94,6 +94,9 @@ typedef struct {
     // Whether it's of the zone before, going (or to go as soon as it stands) since the player crossed a seam out of
     // it: no part of the new zone's population, its spacing or its view's count, and gone with the field
     u8 leaving;
+    // How far out a flight's or a landing's path reaches, in tiles (along heading; 0 for straight up or down), as
+    // Wanderers_PickFlight found a path clear of the terrain round it
+    u8 flyTiles;
     // A friendly one (a passive one, rarely): its music note's frames to the next, whether it was met (its memory of
     // the interaction menu started; any wanderer met with A, docs/paperwhite2/encounters.md, "Wanderers: A to meet
     // one"), and its sex as rolled at its spawn (for joining)
