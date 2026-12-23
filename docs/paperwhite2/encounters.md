@@ -373,6 +373,68 @@ Bidoof on the ground; before, the note over the water's Azurill stood 25 pixels 
   toggle that makes every passive wanderer friendly, and the 1 in 100
   chance itself.
 
+## Wanderers: A to meet one
+
+The user's design of 2026-12-22 (code: `Wanderers_CheckTalk` and `Wanderers_TalkKind` in
+`src/paperwhite2/ov036/paperwhite2_wanderers.c`; the same global script 10257 as a friendly one's). Walking into a
+wanderer's tile still always starts its battle (a friendly one's still opens its meeting). **A in front of one**,
+standing, is the player's own way to meet almost any of them:
+
+| The wanderer | Interaction menu | Battle | Runs off |
+| --- | --- | --- | --- |
+| Friendly (the music note), or one met before that stayed | always | | |
+| Shiny | | always | never |
+| Passive or random (`WANDERER_MEET_SHARE`, `_ATTACK_SHARE`, `_RUN_SHARE`) | 60% | 30% | 10% |
+| Aggressive (`WANDERER_MEET_AGGRESSIVE_SHARE`, `_ATTACK_SHARE`, `_RUN_SHARE`) | 20% | 70% | 10% |
+
+- **Interaction menu:** a "?" over it and its cry, "The wild [Pokémon] is looking at you curiously." (a friendly one
+  keeps its note and "seems friendly!": 0x8028 tells the script which), then the friendly one's menu and reactions
+  (the table above: Feed and each Interact entry once, its mood's reactions, Battle with its mood's catch bonus, Pet
+  at the most mood to join with the ball recall, an angered or upset one may attack enraged).
+- **Its first mood is lower than a friendly one's (2),** so a berry it likes comes first: Pet is wary, and B lets it
+  run off, below 2. From its tier in the area's data (below) and how it wanders (`Wanderers_MetMood`):
+
+  | Tier | Passive or random | Aggressive |
+  | --- | --- | --- |
+  | Common (or a rustling spot's or an outbreak's, no tier) | 0 (neutral, `WANDERER_MET_MOOD`) | -1 |
+  | Uncommon | -1 | -2 |
+  | Rare, Very rare, Exotic | -2 | -2 (`WANDERER_MET_MOOD_LEAST`) |
+
+  A step is `WANDERER_MET_MOOD_STEP` (1); -2 is the least, since at -3 (upset) Pet makes it attack or run off. A liked
+  berry (+4) makes even a -2 one friendly; a loved one (+7) puts a common one at 7, a pet from joining.
+- **Battle:** a "!" over it and its cry, then its wild battle, as a touch.
+- **Runs off:** at once, in one of its species' ways of going, as after the player ran from its battle
+  ("Wanderers: how they come and go"; `leaveNow`).
+- **After a meeting where it stayed** (B at mood 2 or more), it remembers it (`met`, the interaction's memory while it's
+  out): A meets it again with no roll, it wanders at random and never into the player (an aggressive one no longer
+  chases), and walking into it starts its battle.
+- **No clash with the rest of A:** the field's own checks come first (`FieldEventProvider_Grid` in
+  `src/ov036/fieldmap_event.c`: an NPC or a sign in front makes its event, and the wanderers' grid event then does
+  nothing), and the follower's A after (the tile in front is the wanderer's, not the follower's). Runs off is an event
+  too (it ends at once), so its A goes nowhere else.
+
+### Shy common ones
+
+A passive wanderer of its area's **common tier** may run off as the player comes near: 5% (`WANDERER_SHY_PERCENT`)
+each time the player comes within 2 tiles of it (`WANDERER_SHY_TILES`, by the larger axis), rolled once an approach
+(the record's `playerNear`: on the frame the distance first drops to 2, not again until the player has gone farther
+and come back), in its way of going (once a step it's in ends). Never a shiny, friendly or met one, an uncommon or
+rarer one, or one already leaving (at a seam or after a battle).
+
+**Common** is the data's: `settings.json`'s first rarity tier (`common`, the largest share, 55%), which each habitat
+names as its `rarity` and the packer writes as the candidate's tier number 0 (`tools/paperwhite2/encounters.py`, by
+the tiers' order). The wanderer keeps the tier of the candidate it was picked from (`PaperWhite2_Encounters_GetPickedTier`,
+`ENCOUNTERS_TIER_COMMON`, `ENCOUNTERS_TIER_UNCOMMON`, `ENCOUNTERS_TIER_NONE`), the record's `tier` (in its padding:
+the record stays 120 bytes). The same species can be common in one area and rare in another.
+
+**Proven in py-desmume** (2026-12-22, the user's save, Route 20, test builds with the shares forced, the wanderer moved
+in front of the player in memory; the scratchpad's `meet/`): A at a common Swinub (random) gave the "?", "The wild
+Swinub is looking at you curiously.", its mood 0 and the menu, and B made it scurry away; a rare Ledyba made
+aggressive started at -2; with the attack share, A gave a "!" over it and its battle; with the run share, it ran off
+at once; a shiny one battled with the meeting forced; an NPC in front took the A first; with the shy chance at 100%, a
+common Seedot ran off on the frame the player came within 2 tiles (3 tiles off it stayed). **In the melonDS DSi
+harness:** A at a Nuzleaf opened the curious greeting and the menu, no exception.
+
 ## Wanderers: how they come and go
 
 The user's requests of 2026-12-21 (code: `src/paperwhite2/ov036/paperwhite2_wanderers.c`; the data in

@@ -68,7 +68,9 @@
 // away from the player with its shadow under it, vanishes in a sparkle, or sinks, all quickly. None spawns or steps
 // within WANDERER_NPC_CLEAR tiles of an NPC. Rarely a passive one is friendly: it doesn't keep away, a music note pops
 // over it now and then, and a touch (or A in front of it) opens the interaction menu, global script
-// SCRID_WANDERER_FRIENDLY with its Pokémon, instead of the battle; the script says how the meeting ends
+// SCRID_WANDERER_FRIENDLY with its Pokémon, instead of the battle; the script says how the meeting ends. A in front of
+// any other but a shiny one meets it the same way, or it attacks, or it runs off (a roll); and a
+// shy one, a passive one of its area's common tier, may run off as the player comes near
 
 // The field's frames a second
 #define WANDERER_FRAMES_A_SECOND 30
@@ -284,6 +286,28 @@ enum {
 // WANDERER_NOTE_BOTTOM pixels over the sprite's bottom at an actor's height (measured in py-desmume, 2026-12-22)
 #define WANDERER_NOTE_GAP 3
 #define WANDERER_NOTE_BOTTOM 33
+// A at one that isn't friendly (the user's design, 2026-12-22): any one but a shiny one, passive or aggressive, is met
+// (the interaction menu, as a friendly one is), attacks (its battle, a "!" over it) or runs off at once in its way of
+// going, by these shares, an aggressive one's (ENCOUNTERS_WANDERS_AGGRESSIVE) by its own, which mostly attacks; a shiny
+// one always attacks. Its first meeting starts its mood below a friendly one's (2), so
+// Pet is wary and B lets it run off until a berry it likes wins it over: neutral (0) for a common one, a step lower
+// for an uncommon one and another for a rarer one, a step lower again for an aggressive one, but never below
+// WANDERER_MET_MOOD_LEAST (-2; at -3 it's upset, and attacks or runs off at Pet). A rustling spot's or an outbreak's
+// (no tier) counts as common
+#define WANDERER_MEET_SHARE 60
+#define WANDERER_MEET_ATTACK_SHARE 30
+#define WANDERER_MEET_RUN_SHARE 10
+#define WANDERER_MEET_AGGRESSIVE_SHARE 20
+#define WANDERER_MEET_AGGRESSIVE_ATTACK_SHARE 70
+#define WANDERER_MEET_AGGRESSIVE_RUN_SHARE 10
+#define WANDERER_MET_MOOD 0
+#define WANDERER_MET_MOOD_STEP 1
+#define WANDERER_MET_MOOD_LEAST (-2)
+// A shy one (a passive one of its area's common tier, neither shiny, friendly nor met): the chance in 100 that it runs
+// off in its way of going as the player comes within WANDERER_SHY_TILES of it (by the larger axis), rolled once each
+// time the player comes that near
+#define WANDERER_SHY_PERCENT 5
+#define WANDERER_SHY_TILES 2
 // The meeting's script's work: the wanderer's species, level, actor ID, form, shininess (1 for a shiny one), ability
 // (2 either of its two, 3 its hidden one) and sex (0 male, 1 female, 2 none), as the gift routine (global 10256)
 // takes them
@@ -294,6 +318,8 @@ enum {
 #define WANDERER_WORK_SHINY 0x8024
 #define WANDERER_WORK_ABILITY 0x8025
 #define WANDERER_WORK_GENDER 0x8026
+// And whether it's a friendly one (1) or one met with A (0), for its greeting
+#define WANDERER_WORK_FRIENDLY 0x8028
 #define WANDERER_ABILITY_EITHER 2
 #define WANDERER_ABILITY_HIDDEN 3
 // A person's billboard animations, past which a sprite has one a direction (as paperwhite2_ambients.c)
@@ -374,6 +400,14 @@ typedef struct {
     fx32 pixelY;
 } WandererClip;
 
+// How a touch goes (WandererTouch's kind): its battle, its meeting (the interaction menu's script), or it runs off
+// (A's roll, Wanderers_CheckTalk)
+enum {
+    WANDERER_TOUCH_BATTLE,
+    WANDERER_TOUCH_MEET,
+    WANDERER_TOUCH_RUN,
+};
+
 // A run's path search's state (Wanderers_Search)
 enum {
     WANDERER_SEARCH_ON,
@@ -395,10 +429,12 @@ typedef struct {
     // wanderer drawn since they were counted
     u8 crowd;
     u8 near;
-    // The wanderer the player touched, or that touched the player (touchedPlayer), and how long its touch has waited
+    // The wanderer the player touched, or that touched the player (touchedPlayer), how long its touch has waited, and
+    // how it goes (WANDERER_TOUCH_*)
     s8 touch;
     u8 touchWait;
     u8 touchedPlayer;
+    u8 touchKind;
     // The friendly one being met, and how its meeting ends (INTERACT_WANDERER_*)
     s8 meeting;
     u8 outcome;
@@ -466,8 +502,8 @@ typedef struct {
     s8 index;
     // Whether the wanderer walked into the player (who is surprised), rather than the player into it
     u8 touchedPlayer;
-    // Whether it's a friendly one, met with the interaction menu rather than battled
-    u8 friendly;
+    // How it goes (WANDERER_TOUCH_*)
+    u8 kind;
 } WandererTouch;
 
 static WandererState sWanderers;
@@ -1512,6 +1548,7 @@ static BOOL Wanderers_Spawn(Field *field, Wanderer *wanderer, s16 x, s16 z, fx32
     if (!EventWildBattleCall_PickWanderer(Field_GetEncountSystem(field), type, &wanderer->param, &gender, &shiny)) {
         return FALSE;
     }
+    wanderer->tier = PaperWhite2_Encounters_GetPickedTier();
     wanderer->objCode = PaperWhite2_FollowingCodeFor(field->actorSystem, wanderer->param.species, wanderer->param.form,
                                                      gender, (u8)shiny);
     // Its species' own walking sprite, where it has one (a walking sheet takes its battle group's colours, shiny ones
@@ -1806,10 +1843,20 @@ static void Wanderers_Arrive(Field *field, Wanderer *wanderer) {
     }
 }
 
+// A touch, waiting for the player to be free (PaperWhite2_WanderersGridEvent): the wanderer of record index is held
+// still, and its touch goes as kind says (WANDERER_TOUCH_*)
+static void Wanderers_Touch(Wanderer *wanderer, s32 index, BOOL touchedPlayer, u8 kind) {
+    wanderer->state = WANDERER_TOUCHED;
+    sWanderers.touch = (s8)index;
+    sWanderers.touchWait = 0;
+    sWanderers.touchedPlayer = (u8)touchedPlayer;
+    sWanderers.touchKind = kind;
+}
+
 // A step tried, in an order by how it wanders: at random; toward the player when it's an aggressive one near enough
-// (faster); away from it when it's a passive one near or one a Repel keeps away; a friendly one at random, never into
-// the player (it waits to be met). Onto a free tile of its grass clear of the NPCs (or, near one, away from it), or
-// into the player, which touches it (not one that keeps away)
+// (faster); away from it when it's a passive one near or one a Repel keeps away; a friendly one, or one met that
+// stayed, at random, never into the player (it waits to be met). Onto a free tile of its grass clear of the NPCs (or,
+// near one, away from it), or into the player, which touches it (not one that keeps away)
 static void Wanderers_Step(Field *field, Wanderer *wanderer, s32 index) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     s32 px = GetGPosX(player);
@@ -1818,9 +1865,9 @@ static void Wanderers_Step(Field *field, Wanderer *wanderer, s32 index) {
     u8 behind = (u8)(GetActorFaceDir(player) ^ 1);
     BOOL repelled = Wanderers_IsRepelled(field, wanderer);
     s32 npcHere = Wanderers_NearestNPC(field, wanderer->x, wanderer->z);
-    u32 wanders = wanderer->friendly ? ENCOUNTERS_WANDERS_RANDOM
-                  : repelled         ? ENCOUNTERS_WANDERS_PASSIVE
-                                     : wanderer->wanders;
+    // (a friendly one, or one met that stayed, is at ease with the player)
+    BOOL atEase = wanderer->friendly || wanderer->met;
+    u32 wanders = atEase ? ENCOUNTERS_WANDERS_RANDOM : repelled ? ENCOUNTERS_WANDERS_PASSIVE : wanderer->wanders;
     u32 first = GFL_RandomLC(4);
     u8 order[4];
     s32 after[4];
@@ -1868,14 +1915,11 @@ static void Wanderers_Step(Field *field, Wanderer *wanderer, s32 index) {
             break;
         }
         if (Wanderers_IsPlayer(field, x, z)) {
-            if (wanders == ENCOUNTERS_WANDERS_PASSIVE || wanderer->friendly) {
+            if (wanders == ENCOUNTERS_WANDERS_PASSIVE || atEase) {
                 continue;
             }
             wanderer->facing = dir;
-            wanderer->state = WANDERER_TOUCHED;
-            sWanderers.touch = (s8)index;
-            sWanderers.touchWait = 0;
-            sWanderers.touchedPlayer = TRUE;
+            Wanderers_Touch(wanderer, index, TRUE, WANDERER_TOUCH_BATTLE);
             return;
         }
         // Never onto the tile behind the player, where the follower walks; and, but for a chase, never beside it
@@ -2590,6 +2634,25 @@ static void Wanderers_Water(Field *field, Wanderer *wanderer) {
 
 // A wanderer a frame on: its time, and, while it's drawn, its coming, steps and going; one not drawn stands still, and
 // goes unseen when its time is up (or when it would go at once, as one the player ran from)
+// A shy one (passive, of its area's common tier, neither shiny, friendly, met nor going) may run off in its way of
+// going as the player comes within WANDERER_SHY_TILES of it: rolled once each time the player comes that near, and it
+// goes once it stands (a step it's in ends first)
+static void Wanderers_CheckShy(Field *field, Wanderer *wanderer) {
+    FieldActor *player = FieldPlayer_GetActor(field->player);
+    BOOL near;
+
+    if (wanderer->tier != ENCOUNTERS_TIER_COMMON || wanderer->wanders != ENCOUNTERS_WANDERS_PASSIVE ||
+        wanderer->shiny || wanderer->friendly || wanderer->met || wanderer->leaving || wanderer->leaveNow ||
+        (wanderer->state != WANDERER_IDLE && wanderer->state != WANDERER_WALKING)) {
+        return;
+    }
+    near = Wanderers_Distance(wanderer->x - GetGPosX(player), wanderer->z - GetGPosZ(player)) <= WANDERER_SHY_TILES;
+    if (near && !wanderer->playerNear && GFL_RandomLC(100) < WANDERER_SHY_PERCENT) {
+        wanderer->leaveNow = TRUE;
+    }
+    wanderer->playerNear = (u8)near;
+}
+
 static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
     if (wanderer->state == WANDERER_FREE || wanderer->state == WANDERER_TOUCHED) {
         return;
@@ -2630,6 +2693,7 @@ static void Wanderers_Tick(Field *field, Wanderer *wanderer, s32 index) {
         Wanderers_StartLeave(field, wanderer);
         return;
     }
+    Wanderers_CheckShy(field, wanderer);
     switch (wanderer->state) {
     case WANDERER_RISING:
         if (--wanderer->timer == 0) {
@@ -3019,24 +3083,38 @@ BOOL PaperWhite2_WanderersCheckGridCollision(const FieldActor *actor, s16 x, s16
         // The player's step into one touches it, unless it's going (or about to), landing or its sprite is loading
         if (actor == FieldPlayer_GetActor(field->player) && !Wanderers_IsGoing(wanderer) && !wanderer->leaveNow &&
             wanderer->state != WANDERER_LANDING && !wanderer->loading && sWanderers.touch == WANDERER_NONE) {
-            wanderer->state = WANDERER_TOUCHED;
-            sWanderers.touch = (s8)i;
-            sWanderers.touchWait = 0;
-            sWanderers.touchedPlayer = FALSE;
+            Wanderers_Touch(wanderer, (s32)i, FALSE, wanderer->friendly ? WANDERER_TOUCH_MEET : WANDERER_TOUCH_BATTLE);
         }
         return TRUE;
     }
     return FALSE;
 }
 
-// A friendly one's meeting: its memory started at its first, and the menu's script run with its Pokémon
+// The mood one met with A starts its first meeting at (WANDERER_MET_MOOD and the rest): lower for a rarer tier and for
+// an aggressive one
+static s32 Wanderers_MetMood(const Wanderer *wanderer) {
+    s32 mood = WANDERER_MET_MOOD;
+
+    if (wanderer->tier == ENCOUNTERS_TIER_UNCOMMON) {
+        mood -= WANDERER_MET_MOOD_STEP;
+    } else if (wanderer->tier != ENCOUNTERS_TIER_COMMON && wanderer->tier != ENCOUNTERS_TIER_NONE) {
+        mood -= 2 * WANDERER_MET_MOOD_STEP;
+    }
+    if (wanderer->wanders == ENCOUNTERS_WANDERS_AGGRESSIVE) {
+        mood -= WANDERER_MET_MOOD_STEP;
+    }
+    return mood < WANDERER_MET_MOOD_LEAST ? WANDERER_MET_MOOD_LEAST : mood;
+}
+
+// A meeting (a friendly one's, or one's met with A): its memory started at its first, at a friendly one's mood or a
+// lower one (Wanderers_MetMood), and the menu's script run with its Pokémon
 static GameEvent *Wanderers_MeetingScript(GameEvent *event, WandererTouch *touch, Wanderer *wanderer) {
     u32 actorId = WANDERER_ACTOR_FIRST + touch->index;
     GameEvent *script;
     ScriptWork *work;
 
     if (!wanderer->met) {
-        PaperWhite2_Interact_Reset(actorId, WANDERER_FRIENDLY_MOOD);
+        PaperWhite2_Interact_Reset(actorId, wanderer->friendly ? WANDERER_FRIENDLY_MOOD : Wanderers_MetMood(wanderer));
         wanderer->met = TRUE;
     }
     sWanderers.meeting = touch->index;
@@ -3051,11 +3129,12 @@ static GameEvent *Wanderers_MeetingScript(GameEvent *event, WandererTouch *touch
     ScriptWork_SetWkValue(work, WANDERER_WORK_ABILITY,
                           touch->param.hiddenAbility ? WANDERER_ABILITY_HIDDEN : WANDERER_ABILITY_EITHER);
     ScriptWork_SetWkValue(work, WANDERER_WORK_GENDER, wanderer->gender);
+    ScriptWork_SetWkValue(work, WANDERER_WORK_FRIENDLY, wanderer->friendly);
     return script;
 }
 
-// A friendly one's meeting over, as its script said: it stays (and goes on wandering), or its battle starts (with the
-// catch bonus the script set, or enraged, when it's friendly no more); one that ran off or joined is already going.
+// A meeting over, as its script said: it stays (and goes on wandering), or its battle starts (with the catch bonus the
+// script set, or enraged, when it's friendly no more); one that ran off or joined is already going.
 // FALSE where there's no battle
 static BOOL Wanderers_EndMeetingEvent(GameEvent *event, WandererTouch *touch, Wanderer *wanderer) {
     u32 outcome = sWanderers.outcome;
@@ -3080,8 +3159,9 @@ static BOOL Wanderers_EndMeetingEvent(GameEvent *event, WandererTouch *touch, Wa
     return TRUE;
 }
 
-// The touch: the two face each other, its cry, a moment, then the battle; or, with a friendly one, a note over it, its
-// cry, and its meeting's script (whose end may start the battle)
+// The touch: the two face each other, its cry, a moment, then the battle; or, with one met, a note over a friendly one
+// (a "?" over another), its cry, and its meeting's script (whose end may start the battle); or, with one that runs off
+// at A, it goes at once in its way of going
 static GameEventReturnCode Wanderers_TouchEvent(GameEvent *event, u32 *state, void *data) {
     WandererTouch *touch = data;
     Field *field = touch->field;
@@ -3094,11 +3174,18 @@ static GameEventReturnCode Wanderers_TouchEvent(GameEvent *event, u32 *state, vo
         u8 dir = Wanderers_DirTo(wanderer->x - GetGPosX(player), wanderer->z - GetGPosZ(player));
 
         SetActorFaceDir(player, dir);
+        if (touch->kind == WANDERER_TOUCH_RUN) {
+            // (once the event is over, from where it stands)
+            wanderer->state = WANDERER_IDLE;
+            wanderer->leaveNow = TRUE;
+            sWanderers.touch = WANDERER_NONE;
+            return GAMEEVENT_DONE;
+        }
         // (DIR_UP and DIR_DOWN, DIR_LEFT and DIR_RIGHT are each other's)
         wanderer->facing = (u8)(dir ^ 1);
-        // A "!" over the one walked into, the surprised one, with the bubble's sound; a friendly one's note
-        if (touch->friendly) {
-            Wanderers_Bubble(field, wanderer, EMOTION_BUBBLE_NOTE, TRUE);
+        // A "!" over the one walked into, the surprised one, with the bubble's sound; a met one's note or "?"
+        if (touch->kind == WANDERER_TOUCH_MEET) {
+            Wanderers_Bubble(field, wanderer, wanderer->friendly ? EMOTION_BUBBLE_NOTE : EMOTION_BUBBLE_QUESTION, TRUE);
         } else if (touch->touchedPlayer) {
             FldeffEmotionBubble_SetActor(field->fieldEffects, player, EMOTION_BUBBLE_EXCLAMATION, TRUE);
         } else {
@@ -3115,7 +3202,7 @@ static GameEventReturnCode Wanderers_TouchEvent(GameEvent *event, u32 *state, vo
         if (touch->wait-- != 0) {
             break;
         }
-        if (touch->friendly) {
+        if (touch->kind == WANDERER_TOUCH_MEET) {
             GameEvent_ChainNext(event, Wanderers_MeetingScript(event, touch, wanderer));
             (*state) = 3;
             break;
@@ -3140,7 +3227,37 @@ static GameEventReturnCode Wanderers_TouchEvent(GameEvent *event, u32 *state, vo
     return GAMEEVENT_CONTINUE;
 }
 
-// A at a friendly one in front of the player, standing, touches it, as a step into it does
+// How A at a wanderer goes: a friendly one, or one met before, is met (again); a shiny one attacks; any other is met,
+// attacks or runs off, by the shares (WANDERER_MEET_*_SHARE, an aggressive one's own)
+static u8 Wanderers_TalkKind(const Wanderer *wanderer) {
+    u32 meet = WANDERER_MEET_SHARE;
+    u32 attack = WANDERER_MEET_ATTACK_SHARE;
+    u32 run = WANDERER_MEET_RUN_SHARE;
+    u32 roll;
+
+    if (wanderer->friendly || wanderer->met) {
+        return WANDERER_TOUCH_MEET;
+    }
+    if (wanderer->shiny) {
+        return WANDERER_TOUCH_BATTLE;
+    }
+    if (wanderer->wanders == ENCOUNTERS_WANDERS_AGGRESSIVE) {
+        meet = WANDERER_MEET_AGGRESSIVE_SHARE;
+        attack = WANDERER_MEET_AGGRESSIVE_ATTACK_SHARE;
+        run = WANDERER_MEET_AGGRESSIVE_RUN_SHARE;
+    }
+    roll = GFL_RandomLC(meet + attack + run);
+    if (roll < meet) {
+        return WANDERER_TOUCH_MEET;
+    }
+    if (roll < meet + attack) {
+        return WANDERER_TOUCH_BATTLE;
+    }
+    return WANDERER_TOUCH_RUN;
+}
+
+// A at a wanderer in front of the player, standing, touches it, as Wanderers_TalkKind says (the field's NPCs and
+// signs come first, and the follower's A after: fieldmap_event.c)
 static void Wanderers_CheckTalk(Field *field) {
     FieldActor *player = FieldPlayer_GetActor(field->player);
     Wanderer *list = Wanderers_List();
@@ -3161,13 +3278,10 @@ static void Wanderers_CheckTalk(Field *field) {
     for (i = 0; i < WANDERER_RECORDS; i++) {
         Wanderer *wanderer = &list[i];
 
-        if (wanderer->friendly && wanderer->actor != WANDERER_NONE && !wanderer->loading && !wanderer->leaveNow &&
+        if (wanderer->actor != WANDERER_NONE && !wanderer->loading && !wanderer->leaveNow && !wanderer->leaving &&
             (wanderer->state == WANDERER_IDLE || wanderer->state == WANDERER_WALKING) &&
             Wanderers_Covers(wanderer, x, z)) {
-            wanderer->state = WANDERER_TOUCHED;
-            sWanderers.touch = (s8)i;
-            sWanderers.touchWait = 0;
-            sWanderers.touchedPlayer = FALSE;
+            Wanderers_Touch(wanderer, (s32)i, FALSE, Wanderers_TalkKind(wanderer));
             return;
         }
     }
@@ -3201,7 +3315,7 @@ GameEvent *PaperWhite2_WanderersGridEvent(GameSystem *gsys, Field *field, GameEv
     touch->encType = wanderer->encType;
     touch->index = sWanderers.touch;
     touch->touchedPlayer = sWanderers.touchedPlayer;
-    touch->friendly = wanderer->friendly;
+    touch->kind = sWanderers.touchKind;
     return touchEvent;
 }
 

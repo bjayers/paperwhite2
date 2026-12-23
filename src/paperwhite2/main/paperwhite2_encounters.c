@@ -459,6 +459,13 @@ void PaperWhite2_Encounters_SetupParam(const WildEncSlot *slot, WildPkmParam *pa
     param->hiddenAbility = GFL_RandomLC(1000) < chance;
 }
 
+u8 PaperWhite2_Encounters_GetPickedTier(void) {
+    if (!sActive || sSlots == NULL || sBuild.candidate[sPicked] == ENCOUNTERS_SLOT_SPECIAL) {
+        return ENCOUNTERS_TIER_NONE;
+    }
+    return GetCandidates()[sBuild.candidate[sPicked]].tier;
+}
+
 void PaperWhite2_Encounters_RollPartner(EncountManager *manager, u32 able) {
     const EncountersCandidate *picked;
     u32 total = 0;
